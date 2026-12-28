@@ -240,6 +240,16 @@ test('recarga automática: liga, desliga e volta ao trocar', () => {
   g.w.setAutoReload(true); g.run(0.1); assert.equal(g.s.action, 'reload'); g.tap('slot1'); g.run(1); g.tap('slot2'); g.run(0.6); assert.equal(g.s.action, 'reload');
 });
 
+test('luneta por clique: abre, fica, volta depois do ferrolho, fecha; troca e recarga fecham', () => {
+  const g = rig(); g.w.setScopeToggle(true); g.take('awp');
+  g.tap('alt'); g.run(3); assert.ok(g.s.scoped); g.tap('fire'); g.run(0.4); assert.ok(!g.s.scoped); g.run(1.4); assert.ok(g.s.scoped);
+  g.tap('alt'); g.run(0.5); assert.ok(!g.s.scoped && g.s.ads === 0);
+  g.tap('alt'); g.run(0.5); assert.ok(g.s.scoped); g.tap('slot2'); g.tap('slot1'); g.run(1.5); assert.ok(!g.s.scoped);
+  g.tap('alt'); g.run(0.5); g.tap('reload'); g.run(4); assert.ok(!g.s.scoped);
+  g.w.setScopeToggle(false); g.down.add('alt'); g.run(0.5); assert.ok(g.s.scoped); g.down.clear(); g.run(0.5); assert.ok(!g.s.scoped);
+  g.w.setScopeToggle(true); g.take('ak47'); g.down.add('alt'); g.press.add('alt'); g.run(0.5); assert.equal(g.s.ads, 1); g.down.clear(); g.run(0.5); assert.equal(g.s.ads, 0); // as outras armas continuam segurando
+});
+
 test('80 mil passos aleatórios sem quebrar invariantes', () => {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const g = rig(), acts = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'cycle', 'wheelUp', 'wheelDown', 'reload', 'fire', 'alt'];

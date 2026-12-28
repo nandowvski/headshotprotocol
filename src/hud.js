@@ -16,7 +16,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   settings.keys = cleanKeys(settings.keys);
   let gap = -1; // abertura da mira já aplicada
   const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume'), crossSize: $('crossSize') };
-  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle') };
+  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle') };
   const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, crossSize: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) { fields[k].value = settings[k]; $(`${k}Out`).textContent = show[k](Number(settings[k])); }

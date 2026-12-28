@@ -82,6 +82,7 @@ function applySettings(s) {
   if (keysFor !== JSON.stringify(s.keys)) { keysFor = JSON.stringify(s.keys); input.setKeys(s.keys); }
   input.setCrouchToggle(s.crouchToggle);
   weapons.setAutoReload(s.autoReload);
+  weapons.setScopeToggle(s.scopeToggle);
   player.setFov(s.fov);
   audio.setVolume(s.volume);
   if (quality !== s.quality) {

@@ -168,6 +168,7 @@ body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
   </fieldset>
   <label class="check" for="autoReload"><input id="autoReload" type="checkbox"> Recarregar sozinho quando a bala acaba</label>
   <label class="check" for="crouchToggle"><input id="crouchToggle" type="checkbox"> Agachar por clique (aperta de novo para levantar)</label>
+  <label class="check" for="scopeToggle"><input id="scopeToggle" type="checkbox"> Luneta da AWP por clique (desligado: segurar)</label>
   <label class="check" for="fpsToggle"><input id="fpsToggle" type="checkbox"> Mostrar contador de FPS</label>
 </div>
 <div class="col">
@@ -280,7 +281,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, volume: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, crossSize: 1, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, volume: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, crossSize: 1, crossStyle: "cruz", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
@@ -7168,7 +7169,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   let time = 0, duration = 0;
   let cool = 0;
   let click = 0, altClick = 0, held = 0, altHeld = 0;
-  let autoReload2 = false;
+  let autoReload2 = false, scopeToggle = false, scopeOn = false;
   let dried = false, wantReload = false, struck = false;
   let aim = 0, aiming = false;
   let heat = 0, moving = 0, airborne = 0;
@@ -7226,7 +7227,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     state.ads = 0;
     state.scoped = false;
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
-    dried = wantReload = struck = false;
+    dried = wantReload = struck = scopeOn = false;
     chosen[state.slot] = id;
     if (state.kind !== "grenade") previous = id;
     player2.setCategory(state.category);
@@ -7344,6 +7345,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   function tryReload() {
     wantReload = false;
     if (state.kind !== "gun" || state.mag >= cfg.mag || state.reserve <= 0) return;
+    scopeOn = false;
     begin("reload", cfg.reload);
     state.shotIndex = 0;
     click = 0;
@@ -7351,7 +7353,8 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   }
   function updateAim(dt) {
     const can = state.kind === "gun" && state.action === "idle";
-    setAiming(can && input2.isDown("alt"));
+    if (scopeToggle && cfg.scope && input2.pressed("alt") && state.action !== "reload") scopeOn = !scopeOn;
+    setAiming(can && (scopeToggle && cfg.scope ? scopeOn : input2.isDown("alt")));
     if (state.kind === "gun") {
       const step2 = dt / cfg.adsTime;
       aim = aiming ? Math.min(aim + step2, 1) : Math.max(aim - step2, 0);
@@ -7538,6 +7541,12 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   function setAutoReload(on) {
     autoReload2 = on;
   }
+  function setScopeToggle(on) {
+    if (on !== scopeToggle) {
+      scopeToggle = on;
+      scopeOn = false;
+    }
+  }
   function setLoadout(map) {
     for (const slot of SLOTS) if (CONFIG.slots[slot].includes(map[slot])) loadout[slot] = map[slot];
   }
@@ -7550,7 +7559,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     updateSpread(0);
   }
   reset();
-  return { state, update, reset, select, buy, setLoadout, setAutoReload };
+  return { state, update, reset, select, buy, setLoadout, setAutoReload, setScopeToggle };
 }
 
 // src/view/rig.js
@@ -10651,7 +10660,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   settings.keys = cleanKeys(settings.keys);
   let gap = -1;
   const fields = { sens: $("sens"), fov: $("fov"), volume: $("volume"), crossSize: $("crossSize") };
-  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle") };
+  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle") };
   const show = { sens: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, crossSize: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) {
@@ -11281,6 +11290,7 @@ function applySettings(s) {
   }
   input.setCrouchToggle(s.crouchToggle);
   weapons.setAutoReload(s.autoReload);
+  weapons.setScopeToggle(s.scopeToggle);
   player.setFov(s.fov);
   audio.setVolume(s.volume);
   if (quality !== s.quality) {

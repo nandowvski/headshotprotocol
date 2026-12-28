@@ -66,7 +66,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   let time = 0, duration = 0; // ação atual
   let cool = 0; // > 0: falta esse tempo para poder atirar; < 0: já está pronta há esse tempo
   let click = 0, altClick = 0, held = 0, altHeld = 0; // cliques guardados e há quanto tempo o gatilho está apertado
-  let autoReload = false;
+  let autoReload = false, scopeToggle = false, scopeOn = false; // scopeToggle: um clique abre a luneta, outro fecha
   let dried = false, wantReload = false, struck = false;
   let aim = 0, aiming = false;
   let heat = 0, moving = 0, airborne = 0;
@@ -109,7 +109,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     state.action = 'idle'; state.progress = 0; state.shotAge = 99; state.shotIndex = 0;
     state.ads = 0; state.scoped = false;
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
-    dried = wantReload = struck = false;
+    dried = wantReload = struck = scopeOn = false;
     chosen[state.slot] = id;
     if (state.kind !== 'grenade') previous = id;
     player.setCategory(state.category);
@@ -206,6 +206,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function tryReload() {
     wantReload = false;
     if (state.kind !== 'gun' || state.mag >= cfg.mag || state.reserve <= 0) return;
+    scopeOn = false; // recarregar fecha a luneta
     begin('reload', cfg.reload);
     state.shotIndex = 0;
     click = 0;
@@ -214,7 +215,8 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
 
   function updateAim(dt) {
     const can = state.kind === 'gun' && (state.action === 'idle');
-    setAiming(can && input.isDown('alt'));
+    if (scopeToggle && cfg.scope && input.pressed('alt') && state.action !== 'reload') scopeOn = !scopeOn;
+    setAiming(can && (scopeToggle && cfg.scope ? scopeOn : input.isDown('alt')));
     if (state.kind === 'gun') {
       const step = dt / cfg.adsTime;
       aim = aiming ? Math.min(aim + step, 1) : Math.max(aim - step, 0);
@@ -384,6 +386,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     evOne.weapon = id; bus.emit('buy', evOne);
   }
   function setAutoReload(on) { autoReload = on; }
+  function setScopeToggle(on) { if (on !== scopeToggle) { scopeToggle = on; scopeOn = false; } }
   function setLoadout(map) { for (const slot of SLOTS) if (CONFIG.slots[slot].includes(map[slot])) loadout[slot] = map[slot]; }
 
   function reset() {
@@ -396,5 +399,5 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   }
   reset();
 
-  return { state, update, reset, select, buy, setLoadout, setAutoReload };
+  return { state, update, reset, select, buy, setLoadout, setAutoReload, setScopeToggle };
 }

@@ -5,6 +5,7 @@ await page.waitForTimeout(300);
 await page.click('#play');
 await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 8000 });
 const out = await page.evaluate(() => {
+  window.__game.weapons.setScopeToggle(false); // aqui a mira é sempre segurada
   const g = window.__game, C = g.CONFIG, W = C.weapons, log = [], fails = [];
   const ok = (c, m) => { if (!c) fails.push(m); };
   const run = (s, f) => { for (let i = 0; i < Math.round(s * 120); i++) { f?.(i); g.step(1 / 120); } };
