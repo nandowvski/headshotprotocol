@@ -93,4 +93,4 @@ Settings also: autoReload, crouchToggle, scopeToggle (AWP scope by click, defaul
 
 Varar (06:28-06:43 UTC): world.exit(origin,dir,at,out) acha a saída do obstáculo; ballistics.pierced(cfg,surface,path,total) devolve a parte do dano que
 sobra ou 0 (bala parou). Só category sniper passa de CONFIG.pierce.reach (0,9 m por dentro). world.raycast(...,clear=true) ignora vidro (granadas).
-cfg.headAlways (Deagle, AWP): na cabeça não perde os 25% do movimento e mata varando até CONFIG.pierce.corner (0,4 m). src/info.js é a ficha da arma e usa estas mesmas contas.
+cfg.headAlways (Deagle, AWP): na cabeça não perde os 25% do movimento e mata varando a menos de CONFIG.pierce.corner (0,25 m) da borda do obstáculo (world.nearEdge); pelo meio, não. src/info.js é a ficha da arma e usa estas mesmas contas.

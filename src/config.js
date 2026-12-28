@@ -35,8 +35,8 @@ export const CONFIG = {
   // Todo obstáculo pode ser varado, desde que o caminho da bala por dentro dele seja curto (parede, chapa, canto de caixa).
   // keep = parte do dano que sobra; power < 1 fura melhor, > 1 fura pior (expoente). reach = metros que a bala aguenta por dentro,
   // somando os obstáculos; fade = quanto do dano ainda se perde até lá. Só as armas de deep passam de reach (a sniper vara o meio da caixa).
-  // corner: até estes metros por dentro (chapa, vidro, quina), quem tem headAlways ainda mata na cabeça.
-  pierce: { keep: { glass: 0.9, wood: 0.65, metal: 0.6, concrete: 0.4, sand: 0.4 }, power: { rifle: 1, sniper: 0.5, pistol: 1.4 }, reach: 0.9, fade: { rifle: 0.5, sniper: 0.2, pistol: 0.5 }, deep: { sniper: true }, corner: 0.4, max: 4 },
+  // corner: só varando a esta distância (m) da borda do obstáculo quem tem headAlways ainda mata na cabeça; pelo meio, não.
+  pierce: { keep: { glass: 0.9, wood: 0.65, metal: 0.6, concrete: 0.4, sand: 0.4 }, power: { rifle: 1, sniper: 0.5, pistol: 1.4 }, reach: 0.9, fade: { rifle: 0.5, sniper: 0.2, pistol: 0.5 }, deep: { sniper: true }, corner: 0.25, max: 4 },
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
   slots: { primary: ['ak47', 'm4', 'parafal', 'awp'], pistol: ['r9', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'], he: ['he'], flash: ['flash'] },

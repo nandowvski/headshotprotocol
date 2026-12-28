@@ -311,6 +311,22 @@ export function createWorld({ scene, renderer }) {
     return true;
   }
 
+  /** O ponto atingido (out de um raycast com esta origem e direção) fica a menos de `margin` metros de um lado ou do topo do obstáculo? */
+  const beside = new THREE.Vector3(), step = new THREE.Vector3(), probe = {};
+  function nearEdge(origin, dir, hit, margin) {
+    const n = hit.normal, along = dir.dot(n);
+    for (let i = 0; i < 3; i++) {
+      // Para os lados e para cima ao longo da face; em face deitada, para os dois lados do tiro.
+      if (i === 2) step.set(0, 1, 0); else step.set(dir.z, 0, -dir.x).normalize().multiplyScalar(i ? 1 : -1);
+      step.addScaledVector(n, -step.dot(n));
+      if (step.lengthSq() < 1e-4) continue;
+      beside.copy(origin).addScaledVector(step.normalize(), margin);
+      // Mesma face ao lado = mesma distância. Bem mais longe, ou nada: a borda passou.
+      if (!raycast(beside, dir, hit.distance + 0.2 / Math.max(-along, 0.2), probe)) return true;
+    }
+    return false;
+  }
+
   // ---------- Visual ----------
   const group = new THREE.Group();
   group.name = 'mundo';
@@ -413,7 +429,7 @@ export function createWorld({ scene, renderer }) {
   setQuality({ shadows: true, shadowSize: 1024 });
 
   return {
-    colliders, moveBody, canStand, raycast, exit, setQuality, sun, group,
+    colliders, moveBody, canStand, raycast, exit, nearEdge, setQuality, sun, group,
     spawn: { position: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: SPAWN.yaw },
     bots: BOTS.map((b) => ({ team: b.team, position: new THREE.Vector3(b.x, 0, b.z), yaw: b.yaw, ...(b.route && { route: b.route }) })),
     menuCamera: { position: new THREE.Vector3(...MENU.position), target: new THREE.Vector3(...MENU.target) },

@@ -344,8 +344,8 @@ var CONFIG = {
   // Todo obstáculo pode ser varado, desde que o caminho da bala por dentro dele seja curto (parede, chapa, canto de caixa).
   // keep = parte do dano que sobra; power < 1 fura melhor, > 1 fura pior (expoente). reach = metros que a bala aguenta por dentro,
   // somando os obstáculos; fade = quanto do dano ainda se perde até lá. Só as armas de deep passam de reach (a sniper vara o meio da caixa).
-  // corner: até estes metros por dentro (chapa, vidro, quina), quem tem headAlways ainda mata na cabeça.
-  pierce: { keep: { glass: 0.9, wood: 0.65, metal: 0.6, concrete: 0.4, sand: 0.4 }, power: { rifle: 1, sniper: 0.5, pistol: 1.4 }, reach: 0.9, fade: { rifle: 0.5, sniper: 0.2, pistol: 0.5 }, deep: { sniper: true }, corner: 0.4, max: 4 },
+  // corner: só varando a esta distância (m) da borda do obstáculo quem tem headAlways ainda mata na cabeça; pelo meio, não.
+  pierce: { keep: { glass: 0.9, wood: 0.65, metal: 0.6, concrete: 0.4, sand: 0.4 }, power: { rifle: 1, sniper: 0.5, pistol: 1.4 }, reach: 0.9, fade: { rifle: 0.5, sniper: 0.2, pistol: 0.5 }, deep: { sniper: true }, corner: 0.25, max: 4 },
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
   slots: { primary: ["ak47", "m4", "parafal", "awp"], pistol: ["r9", "deagle", "python"], knife: ["m9", "karambit", "butterfly"], he: ["he"], flash: ["flash"] },
@@ -1228,21 +1228,21 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
   const result = { onGround: false, surface: "concrete", hitWall: false, hitCeiling: false, groundNormal: new THREE2.Vector3(0, 1, 0) };
   const DEFAULTS2 = { radius: 0.36, height: 1.8, stepHeight: 0.4 };
   function moveBody(p, v, dt, opts = DEFAULTS2) {
-    const r = opts.radius ?? 0.36, height = opts.height ?? 1.8, step2 = opts.stepHeight ?? 0.4;
-    stepNow = step2;
+    const r = opts.radius ?? 0.36, height = opts.height ?? 1.8, step3 = opts.stepHeight ?? 0.4;
+    stepNow = step3;
     result.hitWall = result.hitCeiling = false;
     const reach = r + MAX_MOVE + 0.02;
     gather(p.x, p.z, reach);
     let grounded = false;
-    if (v.y <= 1e-3) grounded = opts.wasOnGround ?? p.y - support(p.x, p.z, r, p.y + step2) <= 0.03;
+    if (v.y <= 1e-3) grounded = opts.wasOnGround ?? p.y - support(p.x, p.z, r, p.y + step3) <= 0.03;
     const dist = Math.max(Math.hypot(v.x, v.z), Math.abs(v.y)) * dt;
     const n2 = Math.max(1, Math.ceil(dist / MAX_MOVE)), h = dt / n2;
     for (let s = 0; s < n2; s++) {
       if (s > 0) gather(p.x, p.z, reach);
       const ox = p.x, oy = p.y, oz = p.z;
-      const allow = grounded ? step2 : AIR_STEP;
+      const allow = grounded ? step3 : AIR_STEP;
       const base2 = centerSupport(ox, oz, oy + allow);
-      const limit = Math.max(oy + allow, base2 + step2) + 1e-3;
+      const limit = Math.max(oy + allow, base2 + step3) + 1e-3;
       p.x += v.x * h;
       p.z += v.z * h;
       let settled = false;
@@ -1299,8 +1299,8 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
       }
       let g = support(p.x, p.z, r, limit);
       if (v.y <= 1e-3) {
-        if (p.y <= g + 1e-4 || grounded && p.y - g <= step2 + 0.02) {
-          if (g > oy && g - sup.center > step2 + 1e-3) g = Math.min(g, oy + LEDGE_RISE * h);
+        if (p.y <= g + 1e-4 || grounded && p.y - g <= step3 + 0.02) {
+          if (g > oy && g - sup.center > step3 + 1e-3) g = Math.min(g, oy + LEDGE_RISE * h);
           p.y = g;
           v.y = 0;
           grounded = true;
@@ -1500,6 +1500,19 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
     else out.normal.set(0, 0, 0).setComponent(last2.axis, d[last2.axis] > 0 ? 1 : -1);
     return true;
   }
+  const beside = new THREE2.Vector3(), step2 = new THREE2.Vector3(), probe = {};
+  function nearEdge(origin, dir, hit, margin) {
+    const n2 = hit.normal, along = dir.dot(n2);
+    for (let i = 0; i < 3; i++) {
+      if (i === 2) step2.set(0, 1, 0);
+      else step2.set(dir.z, 0, -dir.x).normalize().multiplyScalar(i ? 1 : -1);
+      step2.addScaledVector(n2, -step2.dot(n2));
+      if (step2.lengthSq() < 1e-4) continue;
+      beside.copy(origin).addScaledVector(step2.normalize(), margin);
+      if (!raycast(beside, dir, hit.distance + 0.2 / Math.max(-along, 0.2), probe)) return true;
+    }
+    return false;
+  }
   const group = new THREE2.Group();
   group.name = "mundo";
   const noise2 = buildNoise();
@@ -1603,9 +1616,9 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
           leaves[2] = trees.material.clone();
           leaves[2].alphaToCoverage = true;
         }
-        const probe = new THREE2.Group();
-        probe.add(new THREE2.Mesh(map.geometry, looks[2]), new THREE2.Mesh(sky.geometry, skies[2]), new THREE2.Mesh(trees.geometry, leaves[2]));
-        const shaders = renderer2.compileAsync(probe, new THREE2.PerspectiveCamera(), scene2);
+        const probe2 = new THREE2.Group();
+        probe2.add(new THREE2.Mesh(map.geometry, looks[2]), new THREE2.Mesh(sky.geometry, skies[2]), new THREE2.Mesh(trees.geometry, leaves[2]));
+        const shaders = renderer2.compileAsync(probe2, new THREE2.PerspectiveCamera(), scene2);
         await rich.build();
         await shaders;
         richReady = true;
@@ -1630,6 +1643,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
     canStand,
     raycast,
     exit: exit2,
+    nearEdge,
     setQuality,
     sun,
     group,
@@ -7648,7 +7662,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     const p = player2.state;
     evShot.moving = !p.onGround || p.speed > CONFIG.moving.speed;
     const pace = evShot.moving ? CONFIG.moving.factor : 1;
-    let left = 1, gone = 0, walls = 0, inside = 0;
+    let left = 1, gone = 0, walls = 0, inside = 0, corner = true;
     for (; ; ) {
       BALLISTICS[cfg.ballistics](env, shot, MAX_RANGE - gone);
       if (first) {
@@ -7660,12 +7674,13 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
       if (shot.hit === "character") {
         const b = shot.body;
         b.distance += gone;
-        const sure = cfg.headAlways && b.part === "head", k = sure ? 1 : pace, rest = sure && inside <= CONFIG.pierce.corner ? 1 : left;
+        const sure = cfg.headAlways && b.part === "head", k = sure ? 1 : pace, rest = sure && corner && inside <= CONFIG.pierce.reach ? 1 : left;
         const killed = hurt(b, shotDamage(cfg, b.part, b.distance, rest * k), walls, k < 1);
         if (killed && b.part === "head") continue;
       } else if (shot.hit === "world") {
         const w = shot.world, at = w.distance;
         mark(w);
+        if (cfg.headAlways) corner &&= world2.nearEdge(shot.origin, shot.direction, w, CONFIG.pierce.corner);
         if (++walls <= CONFIG.pierce.max && world2.exit(shot.origin, shot.direction, at, w)) {
           const path2 = w.distance - at, keep = pierced(cfg, w.surface, path2, inside += path2);
           if (!keep) break;

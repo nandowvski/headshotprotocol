@@ -18,7 +18,7 @@ function rig(infinite) {
   const target = { part: 'torso', dist: 10, on: false, behind: false, hp: 0, wall: 50, off: 0, damage: [] };
   const fill = (out, o, d, t) => { out.distance = t; out.point.copy(o).addScaledVector(d, t); out.normal.set(0, 0, 1); };
   const world = { raycast(o, d, max, out) { if (target.wall > max) return false; fill(out, o, d, target.wall); out.surface = target.surface || 'wood'; return !target.passed; },
-    exit(o, d, at, out) { if (target.solid) return false; target.passed = true; fill(out, o, d, at + (target.thick ?? 0.05)); return true; } };
+    exit(o, d, at, out) { if (target.solid) return false; target.passed = true; fill(out, o, d, at + (target.thick ?? 0.05)); return true; }, nearEdge: () => !!target.edge };
   const who = target.who = { isBehind: () => target.behind };
   const characters = {
     raycast(o, d, max, out) { // alvo: disco de raio 0,2 à frente, deslocado por off
@@ -99,21 +99,21 @@ test('varar: metal tira pouco, concreto tira mais, em toda arma e parte do corpo
   const rows = [];
   for (const id of GUNS) for (const part of ['head', 'torso', 'leg']) {
     const got = [null, 'metal', 'concrete'].map((surface) => { const g = rig(); g.take(id); Object.assign(g.target, { on: true, wide: true, dist: 4, part, surface, wall: surface ? 5 : 50 }); if (surface) g.target.wall = 2; g.tap('fire'); assert.equal(g.target.damage.length, 1); return g.target.damage[0]; });
-    if (part === 'head' && ['deagle', 'awp'].includes(id)) assert.deepEqual(got, [100, 100, 100]); else assert.ok(got[1] < Math.max(got[0], id === 'awp' ? 121 : 0) && got[2] < got[1] && got[2] >= 1, `${id} ${part} ${got}`);
+    assert.ok(got[1] < Math.max(got[0], id === 'awp' ? 121 : 0) && got[2] < got[1] && got[2] >= 1, `${id} ${part} ${got}`);
     rows.push(`${id} ${part} ${got.join('/')}`);
   }
   return rows.join('  ');
 });
 
 test('varar: caminho longo por dentro só com a sniper, e sem matar', () => {
-  const one = (id, surface, thick, part = 'torso') => { const g = rig(); g.take(id); Object.assign(g.target, { on: true, wide: true, dist: 4, part, surface, wall: 2, thick }); g.tap('fire'); return g.target.damage[0] ?? 0; };
+  const one = (id, surface, thick, part = 'torso', edge = false) => { const g = rig(); g.take(id); Object.assign(g.target, { on: true, wide: true, dist: 4, part, surface, wall: 2, thick, edge }); g.tap('fire'); return g.target.damage[0] ?? 0; };
   for (const id of GUNS) for (const surface of ['glass', 'metal', 'wood', 'concrete']) for (const part of ['head', 'torso', 'leg']) {
     const [thin, corner, long] = [0.05, 0.6, 2.4].map((t) => one(id, surface, t, part));
     assert.ok(thin >= corner && corner > 0, `${id} ${surface} ${part} ${thin}/${corner}`);
     if (catOf(id) !== 'sniper') assert.equal(long, 0, `${id} varou 2,4 m`); else if (surface !== 'glass') assert.ok(long >= 45 && long < 100, `sniper ${surface} ${part} ${long}`);
   }
   for (const id of GUNS) { const [g, m, c] = ['glass', 'metal', 'concrete'].map((s) => one(id, s, 0.05)); assert.ok(g > m && m > c, `${id} ${g}/${m}/${c}`); }
-  for (const id of ['deagle', 'awp']) for (const s of ['metal', 'wood', 'concrete']) { assert.equal(one(id, s, 0.38, 'head'), 100); assert.ok(one(id, s, 0.6, 'head') < 100, `${id} matou longe do canto`); assert.ok(one(id, s, 1.2, 'head') < 100); }
+  for (const id of ['deagle', 'awp']) for (const s of ['metal', 'wood', 'concrete']) for (const t of [0.05, 0.38, 1.2]) { assert.ok(one(id, s, t, 'head') < 100, `${id} matou pelo meio`); if (t > 1) assert.ok(one(id, s, t, 'head', true) < 100, `${id} matou em caminho longo`); if (t < 1) assert.equal(one(id, s, t, 'head', true), 100, `${id} no canto`); }
   assert.equal(one('ak47', 'metal', 0.95), 0); assert.ok(one('awp', 'glass', 0.05) >= 100);
 });
 
