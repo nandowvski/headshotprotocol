@@ -11,7 +11,8 @@ function describe(id) {
   const w = CONFIG.weapons[id];
   if (w.kind === 'gun') return `Tronco ${w.torso} · ${w.mag} balas · ${w.auto ? 'automática' : w.boltTime ? 'ferrolho' : 'tiro a tiro'}`;
   if (w.kind === 'knife') return `Rápido ${w.quick.damage} · Forte ${w.heavy.damage}`;
-  return id === 'he' ? `${w.count} unidades · dano em área` : `${w.count} unidades · cega quem olhar`;
+  const count = CONFIG.training.infinite ? 'Infinita no treino' : `${w.count} unidades`;
+  return `${count} · ${id === 'he' ? 'dano em área' : 'cega quem olhar'}`;
 }
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 

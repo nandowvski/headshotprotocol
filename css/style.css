@@ -26,12 +26,15 @@ fieldset input:checked+span{background:var(--paper);color:var(--ink);font-weight
 kbd{display:inline-block;font:700 13px/1 var(--text);background:#2a2d31;border:1px solid #5d6369;border-radius:4px;padding:5px 7px;margin-right:3px}
 #hud{position:fixed;inset:0;overflow:hidden;pointer-events:none;color:var(--paper)}
 #cross,#marker{position:absolute;left:50%;top:50%}
-.cross{--gap:5px;--size:1;--color:#f4f4f0;--len:calc(9px*var(--size));--far:calc(var(--gap) + var(--len)/2)}.cross.off{opacity:0}
-.cross i{position:absolute;width:calc(1px + 1px*var(--size));height:var(--len);margin:calc(var(--len)/-2) calc((1px + 1px*var(--size))/-2);background:var(--color);box-shadow:0 0 0 1px rgb(0 0 0/.65)}
-.cross i:nth-child(1){transform:translateY(calc(-1*var(--far)))}.cross i:nth-child(2){transform:translateY(var(--far))}
-.cross i:nth-child(3){transform:translateX(calc(-1*var(--far))) rotate(90deg)}.cross i:nth-child(4){transform:translateX(var(--far)) rotate(90deg)}
+.cross{--gap:5px;--w:9px;--h:9px;--t:2px;--o:-1px;--odd:0px;--color:#f4f4f0}.cross.off{opacity:0}
+/* --t espessura, --o desvio que centra a linha em pixel inteiro, --odd 1px quando a espessura é ímpar */
+.cross i,.cross b{position:absolute;left:0;top:0;background:var(--color);box-shadow:0 0 0 1px rgb(0 0 0/.65)}.cross.plain i,.cross.plain b{box-shadow:none}
+.cross i{width:var(--t);height:var(--h)}.cross i:nth-child(n+3){width:var(--w);height:var(--t)}
+.cross i:nth-child(1){transform:translate(var(--o),calc(-1*var(--gap) - var(--h)))}.cross i:nth-child(2){transform:translate(var(--o),calc(var(--gap) + var(--odd)))}
+.cross i:nth-child(3){transform:translate(calc(-1*var(--gap) - var(--w)),var(--o))}.cross i:nth-child(4){transform:translate(calc(var(--gap) + var(--odd)),var(--o))}
+.cross[data-w="0"] i:nth-child(n+3),.cross[data-h="0"] i:nth-child(-n+2){display:none}
 .colors{align-items:center}.colors label{flex:none}.colors span{width:36px;height:36px;padding:0;background:var(--c)}.colors input:checked+span{background:var(--c);box-shadow:0 0 0 3px var(--ink),0 0 0 6px var(--paper)}
-#crossDemo{position:relative;flex:1 0 130px;height:58px;background:#77736a;border-radius:4px}#crossDemo .cross{position:absolute;left:50%;top:50%}
+#crossDemo{position:relative;flex:none;height:84px;background:#77736a;border-radius:4px}#crossDemo .cross{position:absolute;left:50%;top:50%}
 #marker{width:42px;height:42px;margin:-21px;opacity:0;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round}
 #marker.on{opacity:1}#marker.down,#marker.head{stroke:#ff4a38}#marker.ally{stroke:var(--blue)}
 #pops span{position:absolute;left:0;top:0;opacity:0;white-space:nowrap;font-weight:700;font-size:17px;text-shadow:-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink),1px 1px 0 var(--ink),0 2px 2px var(--ink)}
@@ -49,7 +52,7 @@ kbd{display:inline-block;font:700 13px/1 var(--text);background:#2a2d31;border:1
 #fps{position:fixed;right:10px;top:8px;font-size:13px;color:var(--paper);background:rgb(21 23 26/.6);border-radius:4px;padding:2px 8px;pointer-events:none;font-variant-numeric:tabular-nums}
 .teams{display:grid;gap:4px;margin:6px 0 0;font-size:15px}.teams span::before{content:'';display:inline-block;width:14px;height:14px;border:3px solid #ff2b2b;margin-right:9px;vertical-align:-2px}.teams .ally::before{border-color:#2f8dff}
 .defs{position:absolute;width:0;height:0}
-.cross b{display:none;position:absolute;--dot:calc(2px + 2px*var(--size));width:var(--dot);height:var(--dot);margin:calc(var(--dot)/-2);border-radius:50%;background:var(--color);box-shadow:0 0 0 1px rgb(0 0 0/.65)}
+.cross b{display:none;width:var(--t);height:var(--t);transform:translate(var(--o),var(--o))}
 .cross[data-style=ambos] b,.cross[data-style=ponto] b{display:block}.cross[data-style=ponto] i{display:none}
 #ammo.single p{color:transparent}#ammo.single #reserve{display:none}
 #marker.head{width:58px;height:58px;margin:-29px;stroke-width:3.6}

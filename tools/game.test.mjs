@@ -72,6 +72,19 @@ const out = await page.evaluate(() => {
     if (hits[0]?.part === 'head' && (b.team === 'ally' ? hits[0].damage === 50 && !hits[0].killed : hits[0].killed)) mk++; else log.push(['errou andando', hits.map((h) => h.part)]);
   }
   log.push(['cabeça em bot andando', `${mk}/${tries}`]); ok(tries > 5 && mk === tries, `andando ${mk}/${tries}`);
+  // Uma bala, duas ou três cabeças coladas: todas morrem. Aliado na frente (não morre) segura a bala. Tiro no tronco não atravessa.
+  {
+    const foes = bots.filter((b) => b.team === 'enemy').slice(0, 3), pal = bots.find((b) => b.team === 'ally');
+    const lane = (order, part) => {
+      g.weapons.reset(); fresh(); g.weapons.select('awp'); run(1.2); g.input.simulate('alt', true); run(0.6);
+      p.position.set(-20, 0, 0); run(0.02); order.forEach((b, i) => { b.route = null; b.position.set(-14 + i * 0.75, 0, 0); b.yaw = order[0].yaw; });
+      let h = []; for (let t = 0; t < 3; t++) { g.step(1 / 240); order.forEach((b, i) => { b.position.set(-14 + i * 0.75, 0, 0); b.velocity.set(0, 0, 0); }); aim(order[0], part); }
+      hits.length = 0; g.input.simulate('fire', true); g.weapons.update(1e-4); g.input.simulate('fire', false); g.input.simulate('alt', false); h = hits.map((x) => [x.part, x.killed, x.c.name]); run(1.4); return h;
+    };
+    const two = lane([foes[0], foes[1], foes[2]], 'head'), blocked = lane([pal, foes[0]], 'head'), body = lane([foes[0], foes[1]], 'torso');
+    log.push(['atravessar', JSON.stringify([two, blocked, body])]);
+    ok(two.length >= 2 && two.every((x) => x[0] === 'head' && x[1]), 'bala não atravessou a cabeça'); ok(blocked.length === 1 && !blocked[0][1], 'aliado vivo não segurou'); ok(body.length === 1, 'tronco atravessou');
+  }
   // Renascer
   fresh(); g.weapons.select('ak47'); run(1); stand(still, 4); run(0.2); aim(still, 'head'); g.input.simulate('alt', true); run(0.4); aim(still, 'head'); hits.length = 0; tap('fire'); g.input.simulate('alt', false);
   ok(hits[0]?.killed, 'ak não matou'); run(5); aim(still, 'head'); g.input.simulate('alt', true); run(0.4); aim(still, 'head'); hits.length = 0; tap('fire'); g.input.simulate('alt', false); ok(hits[0]?.killed, 'bot não renasceu');

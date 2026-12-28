@@ -219,7 +219,7 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
   // ---------- Eventos ----------
   const weaponOf = (id) => CONFIG.weapons[id];
   const known = (s) => (bank.has(`step.${s}`) || bank.has(`step.${s}.L`) ? s : 'concrete');
-  let ground = 'concrete', lastEquip = null, knifeAt = -1, hitAt = -1, killAt = -1, boomAt = -1;
+  let ground = 'concrete', lastEquip = null, knifeAt = -1, hitAt = -1, headAt = -1, killAt = -1, boomAt = -1;
   // Um erro de som nunca pode derrubar o jogo.
   const on = (name, fn) => bus.on(name, (e) => { try { fn(e); } catch (err) { console.warn('Áudio:', name, err); } });
 
@@ -263,6 +263,7 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
   });
   on('hit', ({ part, killed }) => {
     const o = { group: 'feedback', priority: PRIORITY.feedback };
+    if (part === 'head') { if (ctx && Math.abs(ctx.currentTime - headAt) < 0.03) return; if (ctx) headAt = ctx.currentTime; } // duas cabeças com uma bala: um som só, o streak marca a segunda
     if (part === 'head') play('ding', { ...o, gain: 0.92, delay: 0.03, wobble: 0.008 });
     else if (!ctx || Math.abs(ctx.currentTime - hitAt) > 0.03) { // uma explosão acerta vários no mesmo instante: um tique só
       if (ctx) hitAt = ctx.currentTime;

@@ -19,7 +19,7 @@
   <div id="cross" class="cross"><i></i><i></i><i></i><i></i><b></b></div>
   <svg id="marker" viewBox="-20 -20 40 40"><path d="M-15-15-7-7M15-15 7-7M-15 15-7 7M15 15 7 7"/></svg>
   <div id="pops"></div>
-  <div id="headshot"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b>Headshot</b></div>
+  <div id="headshot"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b id="headshotText">Headshot</b></div>
   <div id="kills"><div id="skulls"></div><strong id="killCount">0</strong></div>
   <div id="hint"></div>
   <div id="bigName"></div>
@@ -49,8 +49,15 @@
   <input id="fov" type="range" min="70" max="110" step="1">
   <label for="volume">Volume <output id="volumeOut"></output></label>
   <input id="volume" type="range" min="0" max="1" step="0.05">
-  <label for="crossSize">Tamanho da mira <output id="crossSizeOut"></output></label>
-  <input id="crossSize" type="range" min="0.1" max="2.5" step="0.1">
+  <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
+  <label for="crossW">Largura da mira (horizontal) <output id="crossWOut"></output></label>
+  <input id="crossW" type="range" min="0" max="30" step="1">
+  <label for="crossH">Altura da mira (vertical) <output id="crossHOut"></output></label>
+  <input id="crossH" type="range" min="0" max="30" step="1">
+  <label for="crossThick">Espessura das linhas <output id="crossThickOut"></output></label>
+  <input id="crossThick" type="range" min="1" max="8" step="1">
+  <label for="crossGap">Abertura no centro <output id="crossGapOut"></output></label>
+  <input id="crossGap" type="range" min="0" max="2" step="0.1">
   <fieldset><legend>Tipo da mira</legend>
     <label><input type="radio" name="crossStyle" value="cruz"><span>Cruz</span></label>
     <label><input type="radio" name="crossStyle" value="ambos"><span>Cruz e ponto</span></label>
@@ -63,8 +70,8 @@
     <label title="Ciano"><input type="radio" name="crossColor" value="#20e8ff" aria-label="Ciano"><span style="--c:#20e8ff"></span></label>
     <label title="Rosa"><input type="radio" name="crossColor" value="#ff3fd0" aria-label="Rosa"><span style="--c:#ff3fd0"></span></label>
     <label title="Vermelho"><input type="radio" name="crossColor" value="#ff3b30" aria-label="Vermelho"><span style="--c:#ff3b30"></span></label>
-    <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
   </fieldset>
+  <label class="check" for="crossEdge"><input id="crossEdge" type="checkbox"> Contorno escuro na mira</label>
   <fieldset><legend>Qualidade</legend>
     <label><input type="radio" name="quality" value="baixo"><span>Baixo</span></label>
     <label><input type="radio" name="quality" value="medio"><span>Médio</span></label>

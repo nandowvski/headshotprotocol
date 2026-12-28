@@ -39,7 +39,7 @@ const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
 const smooth = (t) => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-export function createWeapons({ camera, world, characters, player, grenades, input, bus }) {
+export function createWeapons({ camera, world, characters, player, grenades, input, bus, infinite = false }) {
   const env = { world, characters };
   const shot = createShot();
   const right = new THREE.Vector3(), up = new THREE.Vector3(), forward = new THREE.Vector3();
@@ -61,7 +61,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     shotAge: 99, // segundos desde o último tiro
     shotIndex: 0, // quantos tiros já saíram nesta rajada
     ads: 0, scoped: false, spread: 0,
-    throwKind: 'long',
+    throwKind: 'long', infinite,
   };
   let cfg = null;
   let time = 0, duration = 0; // ação atual
@@ -162,7 +162,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
         if (passed(cfg.phases.magout)) reloadEvent('magout');
         if (passed(cfg.phases.magin)) {
           const a = ammo[state.id], n = Math.min(cfg.mag - a.mag, a.reserve);
-          a.mag += n; a.reserve -= n;
+          a.mag += n; if (!infinite) a.reserve -= n;
           state.mag = a.mag; state.reserve = a.reserve;
           reloadEvent('magin');
         }
@@ -201,7 +201,8 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     evThrow.weapon = state.id; evThrow.kind = state.throwKind; bus.emit('throw', evThrow);
   }
   function launch() {
-    state.mag = --ammo[state.id].mag;
+    if (!infinite) ammo[state.id].mag--;
+    state.mag = ammo[state.id].mag;
     readCamera();
     grenades.throwOne(state.id, shot.origin, forward, state.throwKind);
   }
@@ -270,18 +271,22 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     state.shotAge = late;
     state.shotIndex++;
     readCamera();
+    let through = false; // a mesma bala continuando depois de uma cabeça
     for (let i = 0; i < cfg.pellets; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.tan(state.spread) * Math.sqrt(Math.random()); // uniforme no disco
-      aimAt(Math.cos(a) * r, Math.sin(a) * r);
+      if (!through) aimAt(Math.cos(a) * r, Math.sin(a) * r);
       BALLISTICS[cfg.ballistics](env, shot);
-      if (i === 0) { evShot.weapon = id; evShot.hit = shot.hit; bus.emit('shot', evShot); }
+      if (i === 0 && !through) { evShot.weapon = id; evShot.hit = shot.hit; bus.emit('shot', evShot); }
       if (shot.hit === 'world') {
         evImpact.point = shot.world.point; evImpact.normal = shot.world.normal; evImpact.surface = shot.world.surface;
         bus.emit('impact', evImpact);
       } else if (shot.hit === 'character') {
         const b = shot.body;
-        hurt(b, gunDamage(cfg, b.part, b.distance));
+        const killed = hurt(b, gunDamage(cfg, b.part, b.distance));
+        // Cabeça de quem morreu não segura a bala: ela segue e pega quem está atrás (morto já não conta na próxima busca).
+        if (killed && b.part === 'head') { i--; through = true; continue; }
       }
+      through = false;
     }
     // Coice depois do tiro: a bala sai exatamente onde a mira estava.
     const pattern = PATTERNS[id];
@@ -299,7 +304,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function hurt(body, amount) {
     amount = friendly(body.character.team, amount);
     hitInfo.part = body.part; hitInfo.point = body.point; hitInfo.distance = body.distance;
-    characters.damage(body.character, amount, hitInfo);
+    return characters.damage(body.character, amount, hitInfo);
   }
 
   function strike(heavy) {

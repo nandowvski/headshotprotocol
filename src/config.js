@@ -28,8 +28,9 @@ export const CONFIG = {
   },
   mouse: { radPerCount: 0.0011 }, // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, volume: 0.7, quality: 'medio', fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, crossSize: 1, crossStyle: 'cruz', crossColor: '#f4f4f0' },
+  settings: { sens: 1, fov: 90, volume: 0.7, quality: 'medio', fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: 'cruz', crossColor: '#f4f4f0' },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
+  training: { infinite: true }, // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
   slots: { primary: ['ak47', 'm4', 'parafal', 'awp'], pistol: ['r9', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'], he: ['he'], flash: ['flash'] },

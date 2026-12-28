@@ -31,7 +31,7 @@ const out = await page.evaluate(async () => {
   // ciclo completo pelo teclado, com desenho
   g.player.reset(); g.weapons.reset(); g.characters.reset(); g.hud.reset(); log.length = 0;
   g.input.simulate('slot4', true); g.step(1 / 60); g.input.simulate('slot4', false); for (let i = 0; i < 60; i++) g.step(1 / 60); g.input.simulate('fire', true); for (let i = 0; i < 60; i++) g.step(1 / 60); g.input.simulate('fire', false); for (let i = 0; i < 160; i++) g.step(1 / 60);
-  ok(log.some((l) => l[0] === 'explode') && g.weapons.state.mag === 2, 'ciclo pelo teclado'); g.render();
+  ok(log.some((l) => l[0] === 'explode') && g.weapons.state.mag === 3 && document.getElementById('mag').textContent === '∞', 'ciclo pelo teclado, granada infinita'); g.render();
   return res;
 });
 console.log(out.join('\n'));

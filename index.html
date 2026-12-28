@@ -36,12 +36,15 @@ fieldset input:checked+span{background:var(--paper);color:var(--ink);font-weight
 kbd{display:inline-block;font:700 13px/1 var(--text);background:#2a2d31;border:1px solid #5d6369;border-radius:4px;padding:5px 7px;margin-right:3px}
 #hud{position:fixed;inset:0;overflow:hidden;pointer-events:none;color:var(--paper)}
 #cross,#marker{position:absolute;left:50%;top:50%}
-.cross{--gap:5px;--size:1;--color:#f4f4f0;--len:calc(9px*var(--size));--far:calc(var(--gap) + var(--len)/2)}.cross.off{opacity:0}
-.cross i{position:absolute;width:calc(1px + 1px*var(--size));height:var(--len);margin:calc(var(--len)/-2) calc((1px + 1px*var(--size))/-2);background:var(--color);box-shadow:0 0 0 1px rgb(0 0 0/.65)}
-.cross i:nth-child(1){transform:translateY(calc(-1*var(--far)))}.cross i:nth-child(2){transform:translateY(var(--far))}
-.cross i:nth-child(3){transform:translateX(calc(-1*var(--far))) rotate(90deg)}.cross i:nth-child(4){transform:translateX(var(--far)) rotate(90deg)}
+.cross{--gap:5px;--w:9px;--h:9px;--t:2px;--o:-1px;--odd:0px;--color:#f4f4f0}.cross.off{opacity:0}
+/* --t espessura, --o desvio que centra a linha em pixel inteiro, --odd 1px quando a espessura é ímpar */
+.cross i,.cross b{position:absolute;left:0;top:0;background:var(--color);box-shadow:0 0 0 1px rgb(0 0 0/.65)}.cross.plain i,.cross.plain b{box-shadow:none}
+.cross i{width:var(--t);height:var(--h)}.cross i:nth-child(n+3){width:var(--w);height:var(--t)}
+.cross i:nth-child(1){transform:translate(var(--o),calc(-1*var(--gap) - var(--h)))}.cross i:nth-child(2){transform:translate(var(--o),calc(var(--gap) + var(--odd)))}
+.cross i:nth-child(3){transform:translate(calc(-1*var(--gap) - var(--w)),var(--o))}.cross i:nth-child(4){transform:translate(calc(var(--gap) + var(--odd)),var(--o))}
+.cross[data-w="0"] i:nth-child(n+3),.cross[data-h="0"] i:nth-child(-n+2){display:none}
 .colors{align-items:center}.colors label{flex:none}.colors span{width:36px;height:36px;padding:0;background:var(--c)}.colors input:checked+span{background:var(--c);box-shadow:0 0 0 3px var(--ink),0 0 0 6px var(--paper)}
-#crossDemo{position:relative;flex:1 0 130px;height:58px;background:#77736a;border-radius:4px}#crossDemo .cross{position:absolute;left:50%;top:50%}
+#crossDemo{position:relative;flex:none;height:84px;background:#77736a;border-radius:4px}#crossDemo .cross{position:absolute;left:50%;top:50%}
 #marker{width:42px;height:42px;margin:-21px;opacity:0;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round}
 #marker.on{opacity:1}#marker.down,#marker.head{stroke:#ff4a38}#marker.ally{stroke:var(--blue)}
 #pops span{position:absolute;left:0;top:0;opacity:0;white-space:nowrap;font-weight:700;font-size:17px;text-shadow:-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink),1px 1px 0 var(--ink),0 2px 2px var(--ink)}
@@ -59,7 +62,7 @@ kbd{display:inline-block;font:700 13px/1 var(--text);background:#2a2d31;border:1
 #fps{position:fixed;right:10px;top:8px;font-size:13px;color:var(--paper);background:rgb(21 23 26/.6);border-radius:4px;padding:2px 8px;pointer-events:none;font-variant-numeric:tabular-nums}
 .teams{display:grid;gap:4px;margin:6px 0 0;font-size:15px}.teams span::before{content:'';display:inline-block;width:14px;height:14px;border:3px solid #ff2b2b;margin-right:9px;vertical-align:-2px}.teams .ally::before{border-color:#2f8dff}
 .defs{position:absolute;width:0;height:0}
-.cross b{display:none;position:absolute;--dot:calc(2px + 2px*var(--size));width:var(--dot);height:var(--dot);margin:calc(var(--dot)/-2);border-radius:50%;background:var(--color);box-shadow:0 0 0 1px rgb(0 0 0/.65)}
+.cross b{display:none;width:var(--t);height:var(--t);transform:translate(var(--o),var(--o))}
 .cross[data-style=ambos] b,.cross[data-style=ponto] b{display:block}.cross[data-style=ponto] i{display:none}
 #ammo.single p{color:transparent}#ammo.single #reserve{display:none}
 #marker.head{width:58px;height:58px;margin:-29px;stroke-width:3.6}
@@ -115,7 +118,7 @@ body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
   <div id="cross" class="cross"><i></i><i></i><i></i><i></i><b></b></div>
   <svg id="marker" viewBox="-20 -20 40 40"><path d="M-15-15-7-7M15-15 7-7M-15 15-7 7M15 15 7 7"/></svg>
   <div id="pops"></div>
-  <div id="headshot"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b>Headshot</b></div>
+  <div id="headshot"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b id="headshotText">Headshot</b></div>
   <div id="kills"><div id="skulls"></div><strong id="killCount">0</strong></div>
   <div id="hint"></div>
   <div id="bigName"></div>
@@ -145,8 +148,15 @@ body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
   <input id="fov" type="range" min="70" max="110" step="1">
   <label for="volume">Volume <output id="volumeOut"></output></label>
   <input id="volume" type="range" min="0" max="1" step="0.05">
-  <label for="crossSize">Tamanho da mira <output id="crossSizeOut"></output></label>
-  <input id="crossSize" type="range" min="0.1" max="2.5" step="0.1">
+  <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
+  <label for="crossW">Largura da mira (horizontal) <output id="crossWOut"></output></label>
+  <input id="crossW" type="range" min="0" max="30" step="1">
+  <label for="crossH">Altura da mira (vertical) <output id="crossHOut"></output></label>
+  <input id="crossH" type="range" min="0" max="30" step="1">
+  <label for="crossThick">Espessura das linhas <output id="crossThickOut"></output></label>
+  <input id="crossThick" type="range" min="1" max="8" step="1">
+  <label for="crossGap">Abertura no centro <output id="crossGapOut"></output></label>
+  <input id="crossGap" type="range" min="0" max="2" step="0.1">
   <fieldset><legend>Tipo da mira</legend>
     <label><input type="radio" name="crossStyle" value="cruz"><span>Cruz</span></label>
     <label><input type="radio" name="crossStyle" value="ambos"><span>Cruz e ponto</span></label>
@@ -159,8 +169,8 @@ body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
     <label title="Ciano"><input type="radio" name="crossColor" value="#20e8ff" aria-label="Ciano"><span style="--c:#20e8ff"></span></label>
     <label title="Rosa"><input type="radio" name="crossColor" value="#ff3fd0" aria-label="Rosa"><span style="--c:#ff3fd0"></span></label>
     <label title="Vermelho"><input type="radio" name="crossColor" value="#ff3b30" aria-label="Vermelho"><span style="--c:#ff3b30"></span></label>
-    <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
   </fieldset>
+  <label class="check" for="crossEdge"><input id="crossEdge" type="checkbox"> Contorno escuro na mira</label>
   <fieldset><legend>Qualidade</legend>
     <label><input type="radio" name="quality" value="baixo"><span>Baixo</span></label>
     <label><input type="radio" name="quality" value="medio"><span>Médio</span></label>
@@ -281,8 +291,10 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, volume: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, crossSize: 1, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, volume: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
+  training: { infinite: true },
+  // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
   slots: { primary: ["ak47", "m4", "parafal", "awp"], pistol: ["r9", "deagle", "python"], knife: ["m9", "karambit", "butterfly"], he: ["he"], flash: ["flash"] },
@@ -7133,7 +7145,7 @@ var KNIFE_FAN = [[0, 0], [4, 0], [-4, 0], [0, 5], [0, -5], [8, 0], [-8, 0], [8, 
 var clamp012 = (v) => Math.min(Math.max(v, 0), 1);
 var smooth6 = (t) => t * t * (3 - 2 * t);
 var lerp4 = (a, b, t) => a + (b - a) * t;
-function createWeapons({ camera: camera2, world: world2, characters: characters2, player: player2, grenades: grenades2, input: input2, bus: bus2 }) {
+function createWeapons({ camera: camera2, world: world2, characters: characters2, player: player2, grenades: grenades2, input: input2, bus: bus2, infinite = false }) {
   const env = { world: world2, characters: characters2 };
   const shot = createShot();
   const right2 = new THREE13.Vector3(), up2 = new THREE13.Vector3(), forward = new THREE13.Vector3();
@@ -7164,7 +7176,8 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     ads: 0,
     scoped: false,
     spread: 0,
-    throwKind: "long"
+    throwKind: "long",
+    infinite
   };
   let cfg = null;
   let time = 0, duration = 0;
@@ -7289,7 +7302,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
         if (passed(cfg.phases.magin)) {
           const a = ammo[state.id], n = Math.min(cfg.mag - a.mag, a.reserve);
           a.mag += n;
-          a.reserve -= n;
+          if (!infinite) a.reserve -= n;
           state.mag = a.mag;
           state.reserve = a.reserve;
           reloadEvent("magin");
@@ -7341,7 +7354,8 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     bus2.emit("throw", evThrow);
   }
   function launch() {
-    state.mag = --ammo[state.id].mag;
+    if (!infinite) ammo[state.id].mag--;
+    state.mag = ammo[state.id].mag;
     readCamera();
     grenades2.throwOne(state.id, shot.origin, forward, state.throwKind);
   }
@@ -7403,11 +7417,12 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     state.shotAge = late;
     state.shotIndex++;
     readCamera();
+    let through = false;
     for (let i = 0; i < cfg.pellets; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.tan(state.spread) * Math.sqrt(Math.random());
-      aimAt(Math.cos(a) * r, Math.sin(a) * r);
+      if (!through) aimAt(Math.cos(a) * r, Math.sin(a) * r);
       BALLISTICS[cfg.ballistics](env, shot);
-      if (i === 0) {
+      if (i === 0 && !through) {
         evShot.weapon = id;
         evShot.hit = shot.hit;
         bus2.emit("shot", evShot);
@@ -7419,8 +7434,14 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
         bus2.emit("impact", evImpact);
       } else if (shot.hit === "character") {
         const b = shot.body;
-        hurt(b, gunDamage(cfg, b.part, b.distance));
+        const killed = hurt(b, gunDamage(cfg, b.part, b.distance));
+        if (killed && b.part === "head") {
+          i--;
+          through = true;
+          continue;
+        }
       }
+      through = false;
     }
     const pattern = PATTERNS[id];
     if (pattern) {
@@ -7438,7 +7459,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     hitInfo.part = body2.part;
     hitInfo.point = body2.point;
     hitInfo.distance = body2.distance;
-    characters2.damage(body2.character, amount, hitInfo);
+    return characters2.damage(body2.character, amount, hitInfo);
   }
   function strike(heavy2) {
     readCamera();
@@ -10455,7 +10476,7 @@ function createAudio({ bus: bus2, camera: camera2, context = null, ambience = !c
   }
   const weaponOf = (id) => CONFIG.weapons[id];
   const known = (s) => bank.has(`step.${s}`) || bank.has(`step.${s}.L`) ? s : "concrete";
-  let ground = "concrete", lastEquip = null, knifeAt = -1, hitAt = -1, killAt = -1, boomAt = -1;
+  let ground = "concrete", lastEquip = null, knifeAt = -1, hitAt = -1, headAt = -1, killAt = -1, boomAt = -1;
   const on = (name, fn) => bus2.on(name, (e) => {
     try {
       fn(e);
@@ -10512,6 +10533,10 @@ function createAudio({ bus: bus2, camera: camera2, context = null, ambience = !c
   });
   on("hit", ({ part, killed }) => {
     const o = { group: "feedback", priority: PRIORITY.feedback };
+    if (part === "head") {
+      if (ctx && Math.abs(ctx.currentTime - headAt) < 0.03) return;
+      if (ctx) headAt = ctx.currentTime;
+    }
     if (part === "head") play2("ding", { ...o, gain: 0.92, delay: 0.03, wobble: 8e-3 });
     else if (!ctx || Math.abs(ctx.currentTime - hitAt) > 0.03) {
       if (ctx) hitAt = ctx.currentTime;
@@ -10661,11 +10686,18 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   if (!document.querySelector(`input[name=crossColor][value="${settings.crossColor}"]`)) settings.crossColor = CONFIG.settings.crossColor;
   if (!["cruz", "ambos", "ponto"].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
+  if (settings.crossSize) {
+    const k = settings.crossSize;
+    delete settings.crossSize;
+    settings.crossW = settings.crossH = Math.round(9 * k);
+    settings.crossThick = Math.max(1, Math.round(1 + k));
+    settings.crossGap = Math.min(k, 1);
+  }
   settings.keys = cleanKeys(settings.keys);
   let gap = -1;
-  const fields = { sens: $("sens"), fov: $("fov"), volume: $("volume"), crossSize: $("crossSize") };
-  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle") };
-  const show = { sens: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, crossSize: (v) => `${Math.round(v * 100)}%` };
+  const fields = { sens: $("sens"), fov: $("fov"), volume: $("volume"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
+  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), crossEdge: $("crossEdge") };
+  const show = { sens: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) {
       fields[k].value = settings[k];
@@ -10674,7 +10706,16 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     document.querySelector(`input[name=quality][value=${settings.quality}]`).checked = true;
     for (const r of document.querySelectorAll("input[name=crossColor]")) r.checked = r.value === settings.crossColor;
     for (const el2 of document.querySelectorAll(".cross")) {
-      el2.style.setProperty("--size", settings.crossSize);
+      const t = settings.crossThick;
+      el2.style.setProperty("--w", `${settings.crossW}px`);
+      el2.style.setProperty("--h", `${settings.crossH}px`);
+      el2.style.setProperty("--t", `${t}px`);
+      el2.style.setProperty("--o", `${-Math.floor(t / 2)}px`);
+      el2.style.setProperty("--odd", `${t % 2}px`);
+      el2.style.setProperty("--gap", `${Math.round(5 * settings.crossGap)}px`);
+      el2.dataset.w = settings.crossW;
+      el2.dataset.h = settings.crossH;
+      el2.classList.toggle("plain", !settings.crossEdge);
       el2.style.setProperty("--color", settings.crossColor);
       el2.dataset.style = settings.crossStyle;
     }
@@ -10802,9 +10843,14 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     $("marker").className.baseVal = p.el.className;
     markT = h.part === "head" ? 0.42 : h.killed ? 0.28 : 0.15;
     if (h.character.team === "ally") return;
-    if (h.part === "head" && !h.blast) replay($("headshot"));
+    if (h.part === "head" && !h.blast) {
+      heads++;
+      $("headshotText").textContent = heads > 1 ? `Headshot x${heads}` : "Headshot";
+      replay($("headshot"));
+    }
     if (h.killed) countKill(h.part === "head" && !h.blast);
   });
+  let heads = 0;
   let kills = 0, killAge = 99;
   function replay(el2) {
     el2.classList.remove("go");
@@ -10878,6 +10924,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
       nameT -= dt;
       markT -= dt;
+      heads = 0;
       killAge += dt;
       warnT -= dt;
       if (killAge > 5) flag("kills", "dim", true);
@@ -10893,8 +10940,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       flag("ammo", "knife", w.kind === "knife");
       flag("ammo", "single", w.kind === "grenade");
       if (w.kind !== "knife") {
-        text2("mag", w.mag);
-        text2("reserve", w.reserve);
+        text2("mag", w.infinite && w.kind === "grenade" ? "∞" : w.mag);
+        text2("reserve", w.infinite ? "∞" : w.reserve);
       }
       flag("ammo", "low", isGun && w.mag <= CONFIG.weapons[w.id].mag * 0.25);
       const empty = isGun && w.mag === 0 && w.action !== "reload" && !(settings.autoReload && w.reserve > 0);
@@ -10904,8 +10951,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       flag("scope", "on", w.scoped);
       flag("cross", "off", w.scoped || isGun && w.ads > 0.7);
       const px = isGun ? Math.tan(w.spread) / Math.tan(camera2.fov * Math.PI / 360) * (innerHeight / 2) : 5;
-      const small = Math.min(settings.crossSize, 1);
-      const g = Math.round(Math.min(Math.max(px, 3) * small, innerHeight * 0.3) * 2) / 2;
+      const g = Math.round(Math.min(Math.max(px, 3) * settings.crossGap, innerHeight * 0.3));
       if (g !== gap) {
         gap = g;
         $("cross").style.setProperty("--gap", `${g}px`);
@@ -10943,7 +10989,8 @@ function describe(id) {
   const w = CONFIG.weapons[id];
   if (w.kind === "gun") return `Tronco ${w.torso} · ${w.mag} balas · ${w.auto ? "automática" : w.boltTime ? "ferrolho" : "tiro a tiro"}`;
   if (w.kind === "knife") return `Rápido ${w.quick.damage} · Forte ${w.heavy.damage}`;
-  return id === "he" ? `${w.count} unidades · dano em área` : `${w.count} unidades · cega quem olhar`;
+  const count = CONFIG.training.infinite ? "Infinita no treino" : `${w.count} unidades`;
+  return `${count} · ${id === "he" ? "dano em área" : "cega quem olhar"}`;
 }
 var el = (tag, cls, text2) => {
   const e = document.createElement(tag);
@@ -11226,7 +11273,7 @@ var characters = createCharacters({ scene, world, player, bus });
 player.setBodies(characters.bodies);
 var effects = createEffects({ scene, camera, world, bus });
 var grenades = createGrenades({ scene, camera, world, characters, player, effects, bus });
-var weapons = createWeapons({ camera, world, characters, player, grenades, input, bus });
+var weapons = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite: CONFIG.training.infinite });
 var view = createView({ viewScene, viewCamera, camera, player, weapons, bus });
 effects.setMuzzleSource(view.muzzleWorld);
 var audio = createAudio({ bus, camera });

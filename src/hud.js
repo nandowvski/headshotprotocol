@@ -13,16 +13,20 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   if (!['cruz', 'ambos', 'ponto'].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
 
+  if (settings.crossSize) { // versão antiga: um tamanho só para tudo
+    const k = settings.crossSize; delete settings.crossSize;
+    settings.crossW = settings.crossH = Math.round(9 * k); settings.crossThick = Math.max(1, Math.round(1 + k)); settings.crossGap = Math.min(k, 1);
+  }
   settings.keys = cleanKeys(settings.keys);
   let gap = -1; // abertura da mira já aplicada
-  const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume'), crossSize: $('crossSize') };
-  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle') };
-  const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, crossSize: (v) => `${Math.round(v * 100)}%` };
+  const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume'), crossW: $('crossW'), crossH: $('crossH'), crossThick: $('crossThick'), crossGap: $('crossGap') };
+  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle'), crossEdge: $('crossEdge') };
+  const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) { fields[k].value = settings[k]; $(`${k}Out`).textContent = show[k](Number(settings[k])); }
     document.querySelector(`input[name=quality][value=${settings.quality}]`).checked = true;
     for (const r of document.querySelectorAll('input[name=crossColor]')) r.checked = r.value === settings.crossColor;
-    for (const el of document.querySelectorAll('.cross')) { el.style.setProperty('--size', settings.crossSize); el.style.setProperty('--color', settings.crossColor); el.dataset.style = settings.crossStyle; }
+    for (const el of document.querySelectorAll('.cross')) { const t = settings.crossThick; el.style.setProperty('--w', `${settings.crossW}px`); el.style.setProperty('--h', `${settings.crossH}px`); el.style.setProperty('--t', `${t}px`); el.style.setProperty('--o', `${-Math.floor(t / 2)}px`); el.style.setProperty('--odd', `${t % 2}px`); el.style.setProperty('--gap', `${Math.round(5 * settings.crossGap)}px`); el.dataset.w = settings.crossW; el.dataset.h = settings.crossH; el.classList.toggle('plain', !settings.crossEdge); el.style.setProperty('--color', settings.crossColor); el.dataset.style = settings.crossStyle; }
     document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
     gap = -1; paintKeys();
     for (const k in checks) checks[k].checked = settings[k];
@@ -94,11 +98,12 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     $('marker').className.baseVal = p.el.className;
     markT = h.part === 'head' ? 0.42 : h.killed ? 0.28 : 0.15;
     if (h.character.team === 'ally') return;
-    if (h.part === 'head' && !h.blast) replay($('headshot'));
+    if (h.part === 'head' && !h.blast) { heads++; $('headshotText').textContent = heads > 1 ? `Headshot x${heads}` : 'Headshot'; replay($('headshot')); }
     if (h.killed) countKill(h.part === 'head' && !h.blast);
   });
 
   // ---------- Caveiras: uma por inimigo abatido, vermelha quando foi na cabeça ----------
+  let heads = 0; // cabeças acertadas neste quadro: uma bala pode atravessar mais de uma
   let kills = 0, killAge = 99;
   function replay(el) { el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
   function countKill(head) {
@@ -133,7 +138,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     update(dt, w, pl) {
       if (w.id !== lastId) { lastId = w.id; nameT = 1.6; text('wname', w.name); text('bigName', w.name); }
       nameT -= dt; markT -= dt;
-      killAge += dt; warnT -= dt;
+      heads = 0; killAge += dt; warnT -= dt;
       if (killAge > 5) flag('kills', 'dim', true);
       if (white > 0) {
         white = Math.max(0, white - dt);
@@ -145,7 +150,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       text('hp', Math.ceil(pl.health));
       const isGun = w.kind === 'gun';
       flag('ammo', 'knife', w.kind === 'knife'); flag('ammo', 'single', w.kind === 'grenade');
-      if (w.kind !== 'knife') { text('mag', w.mag); text('reserve', w.reserve); }
+      if (w.kind !== 'knife') { text('mag', w.infinite && w.kind === 'grenade' ? '∞' : w.mag); text('reserve', w.infinite ? '∞' : w.reserve); }
       flag('ammo', 'low', isGun && w.mag <= CONFIG.weapons[w.id].mag * 0.25);
       const empty = isGun && w.mag === 0 && w.action !== 'reload' && !(settings.autoReload && w.reserve > 0);
       flag('hint', 'on', empty || warnT > 0);
@@ -154,8 +159,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       flag('scope', 'on', w.scoped);
       flag('cross', 'off', w.scoped || (isGun && w.ads > 0.7));
       const px = isGun ? Math.tan(w.spread) / Math.tan((camera.fov * Math.PI) / 360) * (innerHeight / 2) : 5;
-      const small = Math.min(settings.crossSize, 1); // mira menor também fecha a abertura
-      const g = Math.round(Math.min(Math.max(px, 3) * small, innerHeight * 0.3) * 2) / 2;
+      const g = Math.round(Math.min(Math.max(px, 3) * settings.crossGap, innerHeight * 0.3)); // pixel inteiro: linha sempre nítida
       if (g !== gap) { gap = g; $('cross').style.setProperty('--gap', `${g}px`); }
       for (const p of pops) {
         if (p.t <= 0) continue;

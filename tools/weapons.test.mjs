@@ -11,7 +11,7 @@ const { createPlayer } = await import('../src/player.js').catch(() => ({}));
 const W = CONFIG.weapons, ALL = Object.keys(W), GUNS = ALL.filter((i) => W[i].kind === 'gun'), KNIVES = ALL.filter((i) => W[i].kind === 'knife');
 const catOf = (id) => CONFIG.weapons[id].category;
 
-function rig() {
+function rig(infinite) {
   const down = new Set(), press = new Set(), bus = createBus(), log = [];
   const input = { isDown: (a) => down.has(a), pressed: (a) => press.has(a) };
   const camera = new THREE.PerspectiveCamera(); camera.position.set(0, 1.66, 0); camera.rotation.order = 'YXZ';
@@ -34,7 +34,7 @@ function rig() {
   };
   for (const e of ['shot', 'dryfire', 'equip', 'reload', 'bolt', 'ads', 'swing', 'knifeHit', 'impact', 'pin', 'throw', 'buy', 'noGrenade']) bus.on(e, (d) => log.push([e, d.phase ?? d.active ?? d.heavy ?? d.weapon, d.direction?.clone()]));
   const thrown = [], grenades = { throwOne: (id, o, d, kind) => thrown.push([id, kind]) };
-  const w = createWeapons({ camera, world, characters, player, grenades, input, bus });
+  const w = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite });
   const g = { w, thrown, s: w.state, down, press, log, camera, target, player, t: 0,
     step(dt) { w.update(dt); press.clear(); g.t += dt; },
     run(sec, dt = 1 / 120) { for (let i = Math.round(sec / dt); i > 0; i--) g.step(dt); },
@@ -257,6 +257,11 @@ test('luneta por clique: abre, fica, volta depois do ferrolho, fecha; troca e re
   g.tap('alt'); g.run(0.5); g.tap('reload'); g.run(4); assert.ok(!g.s.scoped);
   g.w.setScopeToggle(false); g.down.add('alt'); g.run(0.5); assert.ok(g.s.scoped); g.down.clear(); g.run(0.5); assert.ok(!g.s.scoped);
   g.w.setScopeToggle(true); g.take('ak47'); g.down.add('alt'); g.press.add('alt'); g.run(0.5); assert.equal(g.s.ads, 1); g.down.clear(); g.run(0.5); assert.equal(g.s.ads, 0); // as outras armas continuam segurando
+});
+
+test('treino: munição reserva e granadas infinitas, pente gasta', () => {
+  for (const id of GUNS) { const g = rig(true); g.take(id); for (let k = 0; k < 12; k++) { g.tap('fire'); g.run(1.5); assert.equal(g.s.mag, W[id].mag - 1); g.tap('reload'); g.run(W[id].reload + 1.5); assert.equal(g.s.mag, W[id].mag); assert.equal(g.s.reserve, W[id].reserve); } }
+  const g = rig(true); g.take('he'); for (let k = 0; k < 15; k++) { g.tap('fire'); g.run(1.6); assert.equal(g.s.id, 'he'); } assert.equal(g.thrown.length, 15);
 });
 
 test('80 mil passos aleatórios sem quebrar invariantes', () => {

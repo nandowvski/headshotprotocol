@@ -8,7 +8,7 @@ await page.click('#play'); await page.waitForFunction(()=>document.body.dataset.
 await w(600); ok(await name()==='M4','começa com a M4 escolhida: '+await name());
 await page.keyboard.press('Digit3'); await w(900); ok(await name()==='Butterfly','tecla 3: '+await name());
 await page.keyboard.press('Digit4'); await w(900); ok(await name()==='Granada explosiva','tecla 4: '+await name());
-await page.mouse.down(); await w(900); await page.screenshot({path:S+'hold.png'}); await page.mouse.up(); await w(900); ok(await page.textContent('#mag')==='2','granada lançada, resta '+await page.textContent('#mag'));
+await page.mouse.down(); await w(900); await page.screenshot({path:S+'hold.png'}); await page.mouse.up(); await w(900); ok(await page.textContent('#mag')==='∞','granada lançada, resta '+await page.textContent('#mag'));
 await page.keyboard.press('Digit5'); await w(900); ok(await name()==='Flashbang','tecla 5');
 await page.mouse.down({button:'right'}); await w(900); await page.mouse.up({button:'right'}); await page.waitForFunction(()=>document.getElementById("white").style.opacity>0.2,null,{timeout:9000}).catch(()=>{}); await page.screenshot({path:S+"flash.png"}); ok(Number(await page.evaluate(()=>document.getElementById('white').style.opacity))>0,'clarão na tela');
 await w(3500);

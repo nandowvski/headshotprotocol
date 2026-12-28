@@ -37,7 +37,7 @@ const characters = createCharacters({ scene, world, player, bus });
 player.setBodies(characters.bodies);
 const effects = createEffects({ scene, camera, world, bus });
 const grenades = createGrenades({ scene, camera, world, characters, player, effects, bus });
-const weapons = createWeapons({ camera, world, characters, player, grenades, input, bus });
+const weapons = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite: CONFIG.training.infinite });
 const view = createView({ viewScene, viewCamera, camera, player, weapons, bus });
 effects.setMuzzleSource(view.muzzleWorld);
 const audio = createAudio({ bus, camera });
