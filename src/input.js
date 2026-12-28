@@ -1,21 +1,16 @@
 // Teclado e mouse: captura do mouse, tela cheia e estado das ações.
 // Convenção de consumeLook(): x positivo = mouse para a direita, y positivo = mouse para baixo (radianos).
 import { CONFIG } from './config.js';
+import { DEFAULTS, table } from './keys.js';
 
-const KEYS = {
-  KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'jump', ControlLeft: 'crouch', ControlRight: 'crouch', KeyC: 'crouch', ShiftLeft: 'walk', ShiftRight: 'walk',
-  KeyR: 'reload', KeyQ: 'cycle', Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Digit5: 'slot5',
-  Numpad1: 'slot1', Numpad2: 'slot2', Numpad3: 'slot3', Numpad4: 'slot4', Numpad5: 'slot5',
-};
-const BUTTONS = ['fire', null, 'alt'];
-const BUTTON_CODES = ['Mouse0', 'Mouse1', 'Mouse2'];
-const BUTTON_MASKS = [1, 4, 2]; // bits de event.buttons
+const BUTTON_CODES = ['Mouse0', 'Mouse1', 'Mouse2', 'Mouse3', 'Mouse4'];
+const BUTTON_MASKS = [1, 4, 2, 8, 16]; // bits de event.buttons
 const MOVES = new Set(['forward', 'back', 'left', 'right']);
 // Teclas presas ao jogo em tela cheia: Ctrl (agachar) + vizinha não pode virar atalho do navegador.
 // De fora, de propósito: Escape (sai do jogo), Tab, Alt, Meta e F4 (para Alt+Tab e Alt+F4 continuarem funcionando).
-const LOCKED = [...Object.keys(KEYS), ...'BDEFGHIJKLMNOPTUVXYZ'.split('').map((c) => `Key${c}`),
-  'Digit0', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Minus', 'Equal', 'Quote', 'Slash', 'Backquote', 'Backspace',
+const FREE = new Set(['Tab']);
+const LOCKED = ['Space', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => `Key${c}`),
+  ...'0123456789'.split('').flatMap((n) => [`Digit${n}`, `Numpad${n}`]), 'Minus', 'Equal', 'Quote', 'Slash', 'Backquote', 'Backspace',
   'F1', 'F2', 'F3', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
 
 const RETRY_FOR = 2600, RETRY_EVERY = 150; // ms: o Chrome recusa por ~1,3 s depois do Esc
@@ -25,6 +20,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createInput({ canvas, bus }) {
   const doc = canvas.ownerDocument, win = doc.defaultView;
+  let bind = table(DEFAULTS); // tecla ou botão -> ação
   const down = new Map();    // origem física (tecla/botão/simulação) -> ação
   const counts = Object.create(null); // ação -> quantas origens a seguram
   const edges = new Set();   // apertadas neste quadro
@@ -32,6 +28,9 @@ export function createInput({ canvas, bus }) {
   let lookX = 0, lookY = 0, scale = CONFIG.mouse.radPerCount * CONFIG.settings.sens;
   let captured = false, wasFullscreen = false, token = 0, pending = null;
   let raw = false, rawWorks = true, skipMoves = 0, recent = 0;
+  let ui = null; // null = jogo | 'cursor' = compra aberta | 'typing' = chat aberto
+  const evMove = { x: 0, y: 0 }, evDigit = { n: 0 };
+  let crouchToggle = false, low = false; // agachar por clique: aperta uma vez abaixa, outra vez levanta
   let wheel = 0, wheelAt = 0, pulseAt = -1e9;
 
   const held = (a) => (counts[a] || 0) > 0;
@@ -45,6 +44,7 @@ export function createInput({ canvas, bus }) {
     down.set(source, action);
     counts[action] = (counts[action] || 0) + 1;
     if (edge) edges.add(action);
+    if (edge && action === 'crouch') low = !low;
     if (MOVES.has(action)) refreshMove();
   }
   function lift(source) {
@@ -125,7 +125,7 @@ export function createInput({ canvas, bus }) {
     wasFullscreen = !!doc.fullscreenElement;
     skipMoves = 1; recent = 0;
     win.addEventListener('beforeunload', guard);
-    try { win.navigator.keyboard?.lock?.(LOCKED)?.catch?.(() => {}); } catch { /* opcional */ }
+    try { win.navigator.keyboard?.lock?.([...new Set([...LOCKED, ...Object.keys(bind).filter((k) => !FREE.has(k) && !k.startsWith('Mouse'))])])?.catch?.(() => {}); } catch { /* opcional */ }
   }
   function capture() {
     if (captured && isLocked()) return Promise.resolve(true);
@@ -137,7 +137,7 @@ export function createInput({ canvas, bus }) {
   }
   function release() {
     token++; pending = null;
-    captured = false;
+    captured = false; ui = null;
     clear();
     win.removeEventListener('beforeunload', guard);
     try { win.navigator.keyboard?.unlock?.(); } catch { /* opcional */ }
@@ -160,16 +160,24 @@ export function createInput({ canvas, bus }) {
     if (!e.ctrlKey) { lift('ControlLeft'); lift('ControlRight'); }
   }
   function reconcileButtons(e) {
-    for (let i = 0; i < 3; i++) if (!(e.buttons & BUTTON_MASKS[i])) lift(BUTTON_CODES[i]);
+    for (let i = 0; i < 5; i++) if (!(e.buttons & BUTTON_MASKS[i])) lift(BUTTON_CODES[i]);
   }
   listen(win, 'keydown', (e) => {
     if (!captured) return;
     if (e.code === 'Escape') { lose(); return; }
+    if (ui === 'typing') {
+      // Enquanto escreve, nenhum atalho do navegador; copiar, colar e afins continuam.
+      const shortcut = (e.ctrlKey || e.metaKey) && !altGr(e) && !/^Key[ACVXZ]$/.test(e.code);
+      if (shortcut || e.code === 'Tab' || /^F\d/.test(e.code)) e.preventDefault();
+      return;
+    }
     eat(e);
     if (e.code !== 'ShiftLeft' && e.code !== 'ShiftRight' && e.code !== 'ControlLeft' && e.code !== 'ControlRight') reconcileKeys(e);
     // Teclado brasileiro no Windows: AltGr chega como Ctrl esquerdo + Alt direito. Não é agachar.
     if (e.code === 'AltRight' || altGr(e)) { lift('ControlLeft'); if (e.code === 'ControlLeft') return; }
-    const action = KEYS[e.code];
+    const action = bind[e.code];
+    const digit = ui === 'cursor' && /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+    if (digit) { if (!e.repeat) { evDigit.n = Number(digit[1]); bus.emit('uiDigit', evDigit); } return; }
     if (!action) return;
     // Repetição automática: só serve para retomar o andar de quem já segurava a tecla ao continuar.
     if (e.repeat && !MOVES.has(action)) return;
@@ -177,21 +185,23 @@ export function createInput({ canvas, bus }) {
   });
   listen(win, 'keyup', (e) => {
     if (!captured) return;
+    if (ui === 'typing') { lift(e.code); return; }
     eat(e);
     lift(e.code);
     // No macOS, soltar outras teclas com Cmd apertado não gera evento.
-    if (e.code === 'MetaLeft' || e.code === 'MetaRight') for (const s of [...down.keys()]) if (KEYS[s]) lift(s);
+    if (e.code === 'MetaLeft' || e.code === 'MetaRight') for (const s of [...down.keys()]) if (!s.startsWith('Mouse')) lift(s);
     reconcileKeys(e);
   });
   listen(win, 'mousedown', (e) => {
     if (!captured) return;
     eat(e);
-    const action = BUTTONS[e.button];
+    if (ui) { if (ui === 'cursor' && e.button === 0) bus.emit('uiClick'); return; }
+    const action = bind[BUTTON_CODES[e.button]];
     if (!action) return;
     lift(BUTTON_CODES[e.button]);
     press(BUTTON_CODES[e.button], action);
   });
-  listen(win, 'mouseup', (e) => { if (captured) { eat(e); if (e.button < 3) lift(BUTTON_CODES[e.button]); } });
+  listen(win, 'mouseup', (e) => { if (captured) { eat(e); if (e.button < 5) lift(BUTTON_CODES[e.button]); } });
   listen(win, 'mousemove', (e) => {
     if (!captured || !isLocked()) return;
     reconcileButtons(e);
@@ -202,11 +212,13 @@ export function createInput({ canvas, bus }) {
     if (size > ABSURD) return;
     // Sem leitura crua, o Windows às vezes entrega um salto isolado. Dois grandes seguidos são movimento de verdade.
     if (!raw && size > SPIKE && size > 8 * (before + 10)) return;
+    if (ui === 'cursor') { evMove.x = x; evMove.y = y; bus.emit('uiMove', evMove); return; }
     lookX += x * scale; lookY += y * scale;
   });
   listen(win, 'wheel', (e) => {
     if (!captured) return;
     eat(e);
+    if (ui) return;
     // Com Shift apertado o navegador manda a roda no eixo X.
     const d = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), now = performance.now();
     if (now - wheelAt > 250 || d * wheel < 0) wheel = 0;
@@ -230,12 +242,17 @@ export function createInput({ canvas, bus }) {
 
   return {
     move,
-    isDown: held,
+    isDown: (a) => (crouchToggle && a === 'crouch' ? low : held(a)),
     pressed: (a) => edges.has(a),
     consumeLook() { look.x = lookX; look.y = lookY; lookX = lookY = 0; return look; },
     setSensitivity(mult) { if (mult > 0) scale = CONFIG.mouse.radPerCount * mult; },
+    setKeys(keys) { clear(); bind = table(keys); },
+    setCrouchToggle(on) { if (on !== crouchToggle) { crouchToggle = on; low = false; } },
+    standUp() { low = false; },
     capture,
     release,
+    /** Tela por cima do jogo: solta tudo que estava apertado e desvia mouse e teclado. */
+    setUi(mode) { clear(); ui = mode; },
     exitFullscreen() { if (doc.fullscreenElement && doc.exitFullscreen) Promise.resolve(doc.exitFullscreen()).catch(() => {}); },
     endFrame() { edges.clear(); },
     simulate(action, isDown) {

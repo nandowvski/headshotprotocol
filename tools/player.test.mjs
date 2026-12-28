@@ -36,7 +36,7 @@ for (const cat of Object.keys(CONFIG.weight)) {
 }
 {
   const apex = RATES.map((f) => { const g = make([]); hold(g, 'jump'); let m = 0, air = 0; g.run(1.5, f, () => { m = Math.max(m, g.s.position.y); if (!g.s.onGround) air += 1 / f; }); return [m, air, g.log.filter((l) => l.e === 'jump').length, g.log.filter((l) => l.e === 'land')]; });
-  ok(apex.every((a) => near(a[0], 1.19, 0.012)), 'altura do pulo', apex.map((a) => a[0].toFixed(3)).join(' '));
+  ok(apex.every((a) => near(a[0], 1.1, 0.012) && a[1] / 1.1 < 0.6), 'altura do pulo', apex.map((a) => a[0].toFixed(3)).join(' '));
   ok(apex.every((a) => a[2] === 1), 'espaço segurado não quica');
   ok(apex.every((a) => a[3].length === 1 && near(a[3][0].impact, apex[3][3][0].impact, 0.005)), 'um pouso por pulo, impacto igual', apex.map((a) => a[3][0]?.impact.toFixed(3)).join(' '));
 }
@@ -99,7 +99,7 @@ ok(RATES.every((f) => { const g = make([box(-3, 0, -9, 3, 1.5, -5)]); hold(g, 'f
   const b = make([]); hold(b, 'forward', 'sprint'); let hi = 0; b.run(12, 144, (t) => { if (b.s.onGround) { hold(b, 'jump'); } else drop(b, 'jump'); const l = Math.floor(t * 3) % 2; hold(b, l ? 'left' : 'right'); drop(b, l ? 'right' : 'left'); b.input.simulateLook(l ? -6 : 6, 0); hi = Math.max(hi, b.s.speed); }); ok(hi <= 5.901 && b.log.filter((l) => l.e === 'jump').length > 12, 'pular em série não acelera', `máx ${hi.toFixed(3)}`);
   const edge = (late, f) => { const c = make([box(-2, 0, -2, 2, 2, 2)]); c.s.position.y = 2; hold(c, 'forward'); let left = -1; for (let i = 0; i < 3 * f; i++) { if (left < 0 && c.s.position.y < 2 - 1e-6 && !c.s.onGround) left = 0; if (left >= 0) { left += 1 / f; if (left >= late) { hold(c, 'jump'); } } c.step(1 / f); } return c.log.some((l) => l.e === 'jump' && l.position.y > 0.5); };
   ok(RATES.every((f) => edge(0.05, f)) && RATES.every((f) => !edge(0.16, f)), 'tolerância na beirada');
-  const buf = (lead, f) => { const c = make([]); hold(c, 'jump'); c.step(1 / f); drop(c, 'jump'); let done = false; c.run(1.4, f, (t) => { if (!done && t >= 0.69 - lead) { hold(c, 'jump'); done = true; } }); return c.log.filter((l) => l.e === 'jump').length; };
+  const buf = (lead, f) => { const c = make([]); hold(c, 'jump'); c.step(1 / f); drop(c, 'jump'); let done = false; c.run(1.4, f, (t) => { if (!done && t >= 0.532 - lead) { hold(c, 'jump'); done = true; } }); return c.log.filter((l) => l.e === 'jump').length; };
   ok(RATES.every((f) => buf(0.07, f) === 2 && buf(0.3, f) === 1), 'pulo adiantado');
 }
 { // passos

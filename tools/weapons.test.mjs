@@ -32,9 +32,10 @@ function rig() {
     state: { position: new THREE.Vector3(), speed: 0, onGround: true, crouch: 0 }, cat: '', kicks: [], ads: null,
     setCategory(c) { this.cat = c; }, setAds(...a) { this.ads = a; }, addRecoil(p, y, r) { this.kicks.push([p, y, r]); },
   };
-  for (const e of ['shot', 'dryfire', 'equip', 'reload', 'bolt', 'ads', 'swing', 'knifeHit', 'impact']) bus.on(e, (d) => log.push([e, d.phase ?? d.active ?? d.heavy ?? d.weapon, d.direction?.clone()]));
-  const w = createWeapons({ camera, world, characters, player, input, bus });
-  const g = { w, s: w.state, down, press, log, camera, target, player, t: 0,
+  for (const e of ['shot', 'dryfire', 'equip', 'reload', 'bolt', 'ads', 'swing', 'knifeHit', 'impact', 'pin', 'throw', 'buy', 'noGrenade']) bus.on(e, (d) => log.push([e, d.phase ?? d.active ?? d.heavy ?? d.weapon, d.direction?.clone()]));
+  const thrown = [], grenades = { throwOne: (id, o, d, kind) => thrown.push([id, kind]) };
+  const w = createWeapons({ camera, world, characters, player, grenades, input, bus });
+  const g = { w, thrown, s: w.state, down, press, log, camera, target, player, t: 0,
     step(dt) { w.update(dt); press.clear(); g.t += dt; },
     run(sec, dt = 1 / 120) { for (let i = Math.round(sec / dt); i > 0; i--) g.step(dt); },
     tap(a, dt = 1 / 120) { press.add(a); g.step(dt); },
@@ -177,8 +178,8 @@ test('troca: teclas, Q, roda, memória e reset', () => {
   g.tap('slot1'); assert.equal(g.count('equip'), 0);
   g.tap('cycle'); assert.equal(g.s.id, 'm4'); assert.equal(g.s.action, 'equip'); g.tap('fire'); g.run(0.3); assert.equal(g.count('shot'), 0);
   g.tap('slot3'); assert.equal(g.s.id, 'm9'); g.tap('cycle'); assert.equal(g.s.id, 'karambit');
-  g.tap('wheelDown'); assert.equal(g.s.id, 'm4'); g.tap('cycle'); g.tap('cycle'); assert.equal(g.s.id, 'awp'); assert.equal(g.player.cat, 'sniper'); g.tap('cycle'); assert.equal(g.s.id, 'ak47');
-  g.tap('wheelUp'); assert.equal(g.s.id, 'karambit'); g.tap('slot2'); g.tap('slot3'); assert.equal(g.s.id, 'karambit'); assert.equal(g.player.cat, 'knife');
+  g.tap('wheelDown'); assert.equal(g.s.id, 'he'); g.tap('wheelDown'); assert.equal(g.s.id, 'flash'); g.tap('wheelDown'); assert.equal(g.s.id, 'm4'); g.tap('cycle'); g.tap('cycle'); assert.equal(g.s.id, 'awp'); assert.equal(g.player.cat, 'sniper'); g.tap('cycle'); assert.equal(g.s.id, 'ak47');
+  g.tap('wheelUp'); g.tap('wheelUp'); g.tap('wheelUp'); assert.equal(g.s.id, 'karambit'); g.tap('slot2'); g.tap('slot3'); assert.equal(g.s.id, 'karambit'); assert.equal(g.player.cat, 'knife');
   g.tap('slot1'); g.run(1); g.tap('fire'); g.tap('slot2'); g.tap('slot1'); assert.equal(g.s.mag, 29);
   g.w.reset(); assert.equal(g.s.id, 'ak47'); g.tap('slot3'); assert.equal(g.s.id, 'm9'); g.tap('slot1'); g.tap('cycle'); assert.equal(g.s.mag, 30);
 });
@@ -191,7 +192,8 @@ test('espalhamento', () => {
     const run = CONFIG.weight[catOf(id)].run, walk = CONFIG.weight[catOf(id)].walk;
     v.parado = at({}); v.mira = at({}, 1); v.agachado = at({ crouch: 1 }); v.anda = at({ speed: walk }); v.corre = at({ speed: run }); v.miraAnda = at({ speed: walk * 0.6 }, 1); v.pulo = at({ onGround: false });
     assert.ok(Math.abs(v.mira - c.spreadAds) < 1e-9 && v.mira < 0.0016); assert.ok(Math.abs(v.parado - c.spreadHip) < 1e-9);
-    assert.ok(v.agachado < v.parado && v.parado < v.anda && v.anda < v.corre && v.corre < v.pulo && v.miraAnda < v.anda && v.miraAnda > v.mira);
+    if (c.scope) assert.ok(v.agachado > 0.05); else assert.equal(v.agachado, 0); assert.equal(at({ crouch: 1 }, 1), 0); // agachado: bala no centro exato da mira
+    assert.ok(v.agachado <= v.parado && v.parado < v.anda && v.anda < v.corre && v.corre < v.pulo && v.miraAnda < v.anda && v.miraAnda > v.mira);
     rows.push(`\n     ${id.padEnd(8)}` + Object.entries(v).map(([k, x]) => `${k} ${(x * 57.3).toFixed(2)}°`).join('  '));
   }
   // cone real e uniforme no disco
@@ -214,14 +216,38 @@ test('recuo total e padrão fixo', () => {
   return out.join(', ');
 });
 
+test('granadas: pino, segurar, soltar, contagem, acabar, cancelar e comprar', () => {
+  const g = rig(); g.take('m4'); g.take('he'); assert.equal(g.s.mag, 3);
+  g.tap('fire'); assert.equal(g.s.action, 'pull'); assert.equal(g.s.throwKind, 'long'); g.run(0.5); assert.equal(g.s.action, 'throw'); assert.equal(g.thrown.length, 1); g.run(1.2);
+  assert.equal(g.s.mag, 2); assert.equal(g.s.action, 'idle');
+  g.down.add('alt'); g.press.add('alt'); g.run(3); assert.equal(g.s.action, 'hold'); assert.equal(g.thrown.length, 1); g.tap('slot1'); g.run(1); assert.equal(g.s.id, 'm4'); g.down.clear();
+  g.tap('slot4'); g.run(1); assert.equal(g.s.mag, 2);
+  for (let i = 0; i < 2; i++) { g.tap('alt'); g.run(2); }
+  assert.deepEqual(g.thrown.map((t) => t[1]), ['long', 'short', 'short']); assert.equal(g.s.id, 'm4'); // acabou: volta a arma de antes
+  g.tap('slot4'); assert.equal(g.s.id, 'm4'); assert.equal(g.count('noGrenade'), 1);
+  g.tap('wheelDown'); g.tap('wheelDown'); g.tap('wheelDown'); assert.equal(g.s.id, 'flash');
+  g.w.buy('he'); assert.equal(g.s.id, 'he'); assert.equal(g.s.mag, 3);
+  g.w.setLoadout({ primary: 'awp', knife: 'karambit' }); g.w.reset(); assert.equal(g.s.id, 'awp'); g.tap('slot3'); assert.equal(g.s.id, 'karambit'); g.tap('slot4'); assert.equal(g.s.mag, 3);
+});
+
+test('recarga automática: liga, desliga e volta ao trocar', () => {
+  for (const id of GUNS) {
+    const g = rig(); g.w.setAutoReload(true); g.take(id); g.down.add('fire');
+    for (let i = 0; i < 3000 && g.count('reload', 'start') === 0; i++) g.tap('fire');
+    assert.equal(g.s.mag, 0, id); assert.equal(g.s.action, 'reload'); g.down.clear(); g.run(W[id].reload + 0.1); assert.equal(g.s.mag, W[id].mag);
+  }
+  const g = rig(); g.take('r9'); for (let i = 0; i < 400; i++) g.tap('fire', 1 / 60); assert.equal(g.s.mag, 0); assert.equal(g.count('reload', 'start'), 0);
+  g.w.setAutoReload(true); g.run(0.1); assert.equal(g.s.action, 'reload'); g.tap('slot1'); g.run(1); g.tap('slot2'); g.run(0.6); assert.equal(g.s.action, 'reload');
+});
+
 test('80 mil passos aleatórios sem quebrar invariantes', () => {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const g = rig(), acts = ['slot1', 'slot2', 'slot3', 'slot4', 'cycle', 'wheelUp', 'wheelDown', 'reload', 'fire', 'alt'];
+  const g = rig(), acts = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'cycle', 'wheelUp', 'wheelDown', 'reload', 'fire', 'alt'];
   Object.assign(g.target, { on: true, dist: 1.5 });
   let prev = 'idle', prevId = 'ak47', age = 0, shots = 0; const total = {}, sinceShot = {};
   for (let i = 0; i < 80000; i++) {
     const dt = [1 / 30, 1 / 60, 1 / 144, 1 / 240, 0.05][Math.floor(rnd() * 5)];
-    if (rnd() < 0.12) { const a = acts[rnd() < 0.6 ? 7 + Math.floor(rnd() * 3) : Math.floor(rnd() * acts.length)]; if (rnd() < 0.7 || a === 'fire' || a === 'alt') { if (g.down.has(a)) g.down.delete(a); else { g.down.add(a); g.press.add(a); } } }
+    if (rnd() < 0.12) { const a = acts[rnd() < 0.6 ? 8 + Math.floor(rnd() * 3) : Math.floor(rnd() * acts.length)]; if (rnd() < 0.7 || a === 'fire' || a === 'alt') { if (g.down.has(a)) g.down.delete(a); else { g.down.add(a); g.press.add(a); } } }
     for (const a of acts) if (a !== 'fire' && a !== 'alt') g.down.delete(a);
     if (rnd() < 0.05) Object.assign(g.player.state, { speed: rnd() * 7, onGround: rnd() < 0.8, crouch: rnd() });
     if (rnd() < 0.002) { g.w.reset(); for (const k in total) delete total[k]; for (const k in sinceShot) delete sinceShot[k]; }
@@ -239,7 +265,7 @@ test('80 mil passos aleatórios sem quebrar invariantes', () => {
     if (c.kind === 'gun') { assert.ok(s.mag >= 0 && s.mag <= c.mag && s.reserve >= 0 && s.reserve <= c.reserve); assert.equal(s.mag + s.reserve + (total[s.id] || 0), c.mag + c.reserve); }
     assert.ok(s.progress >= 0 && s.progress <= 1 && s.ads >= 0 && s.ads <= 1 && Number.isFinite(s.spread) && s.spread >= 0 && s.spread < 0.35);
     assert.ok(!s.scoped || s.id === 'awp'); assert.equal(g.player.cat, s.category); assert.equal(catOf(s.id), s.category);
-    age = s.action === prev && s.id === prevId && s.action !== 'idle' && !g.count('swing') && !g.count('equip') && !n && !g.count('reload', 'start') ? age + dt : 0; assert.ok(age < 3.5, `travou em ${s.action}`);
+    age = s.action === prev && s.id === prevId && s.action !== 'idle' && s.action !== 'hold' && !g.count('throw') && !g.count('pin') && !g.count('swing') && !g.count('equip') && !n && !g.count('reload', 'start') ? age + dt : 0; assert.ok(s.action === 'hold' || age < 3.5, `travou em ${s.action}`);
   }
   return `${shots} tiros`;
 });

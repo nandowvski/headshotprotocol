@@ -18,8 +18,8 @@ A character with yaw 0 FACES -Z.
 input.js   createInput({canvas,bus}) -> { move:{x,y} (x right, y forward, length<=1), isDown(a), pressed(a) (this frame), consumeLook()->{x,y}
            radians since last call (reused object), setSensitivity(mult), capture()->Promise<bool>, release(), exitFullscreen(), endFrame(),
            simulate(action,down), simulateLook(countsX,countsY) }
-           Actions: forward back left right jump crouch sprint fire alt reload slot1 slot2 slot3 slot4 cycle wheelUp wheelDown
-           WASD/arrows, Space, Ctrl or C crouch, Shift, left/right mouse, R, 1-4, Q, wheel. Use event.code. preventDefault on every key/mouse/context
+           Actions: forward back left right jump crouch walk fire alt reload slot1..slot5 cycle score buy chatAll chatTeam wheelUp wheelDown
+           WASD/arrows, Space, Ctrl or C crouch, Shift, left/right mouse, R, 1-5, Q, wheel, Tab score, B buy, T/Y chat. Default movement is RUN; Shift = silent walk. Use event.code. preventDefault on every key/mouse/context
            menu/wheel/drag while captured. capture(): requestFullscreen + pointer lock {unadjustedMovement:true} with fallback to plain lock, retry over
            Chrome's ~1.3 s cooldown after Esc, resolve false if refused (main shows the message); fullscreen refusal alone is not failure.
            navigator.keyboard.lock (if present) for all game keys EXCEPT Escape so Ctrl+W/Ctrl+D etc. never hit the browser; also a
@@ -76,3 +76,17 @@ Teams: world.bots entries carry team:'enemy'|'ally'; characters expose character
 and render only the frames you look at. Other modules may not exist yet: test yours with your own `tools/<module>.html` + `tools/<module>.test.mjs` with small stubs.
 LOOK at your screenshots (Read tool) in `shots/<module>-*.png` and fix what looks bad. Browser and CPU are shared by 7 agents: keep runs short. Always await close().
 Report briefly: done, verified (with numbers), known gaps, problems in others' files. Do not start agents, publish, use git, or message anyone.
+
+## Second update (owner's words on 2026-12-28; wins over anything older above)
+Slots: 1 primary, 2 pistol, 3 knife, 4 explosive grenade (`he`), 5 flashbang (`flash`). weapons.state also has `slot` and, for grenades, `kind:'grenade'`, `mag` = how many are left, `throwKind:'long'|'short'`.
+Grenade actions in state.action: 'equip', 'pull' (progress 0..1 over cfg.pull: pin comes out, arm goes back), 'hold' (armed, waiting for the button to be released; may last forever, progress 1),
+'throw' (progress 0..1 over cfg.throwTime; the grenade leaves the hand at cfg.releaseAt; from then on the hand is EMPTY; when it ends another equip follows, or the previous weapon comes back if none is left). 'pull'/'hold' can be cancelled by switching weapon.
+src/grenades.js createGrenades({scene,world,characters,player,bus}) -> { throwOne(id, origin, direction, kind), update(dt), reset(), active } : flight, bounces, fuse, blast damage, who gets blinded. Uses `worldModel(id)` from view/grenades.js.
+characters.blind(character, seconds): that bot is flashed. weapons.buy(id): gives it full and puts it in the hand.
+New events: pin {weapon}   throw {weapon,kind}   bounce {weapon,position,surface,speed (m/s)}   explode {position,surface}   flash {position,blind (0..1, how strongly the PLAYER is blinded),time (s)}
+            buy {weapon}   noGrenade {weapon}   chat {team:bool}   ui kinds also 'open'|'close' (overlays)
+setQuality(q): `q.detail` 0 Baixo, 1 Médio, 2 Alto. Owner: "Alto = more detailed, really beautiful textures; Médio = textures a little lower but more FPS; Baixo = worse look, but FPS very high".
+The three must be CLEARLY different in screenshots of the same view. Measured on the owner's PC (RX 6700 XT, 1080p): today ~1.1 ms per frame at every level, so Alto can afford about 2x today's GPU cost; Baixo must cost much less than today, CPU too (fewer draw calls), because many players have weak integrated GPUs.
+setQuality runs mid-game from the pause menu: no leaks, no long freeze (<300 ms), any order of levels.
+Loadout, buying, scoreboard and chat live in src/overlays.js (`weapons.setLoadout`, `weapons.buy`); key bindings in src/keys.js (settings.keys, `input.setKeys`); while a buy menu or chat is open `input.setUi('cursor'|'typing')` redirects mouse and keyboard, pointer lock stays on.
+Settings also: autoReload, crouchToggle, crossStyle ('cruz'|'ambos'|'ponto'). `streak {count}` [hud] fires on every enemy kill. Crouched on the ground = spread 0 (snipers only when scoped). Mid-air the mouse bends the trajectory (player.airSteer).

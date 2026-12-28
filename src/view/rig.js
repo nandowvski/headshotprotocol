@@ -6,9 +6,11 @@ import { PALETTE } from '../look.js';
 import { MODELS as RIFLES } from './rifles.js';
 import { MODELS as PISTOLS } from './pistols.js';
 import { MODELS as KNIVES } from './knives.js';
-import { Spring, clamp, clamp01, lerp, smooth, makeViewMaterial, makeEnvironment, mergePieces, turn } from './util.js';
+import { MODELS as GRENADES } from './grenades.js';
+import { addMarks } from './marks.js';
+import { Spring, clamp, clamp01, lerp, smooth, VIEW_MATERIALS, makeViewMaterial, makeEnvironment, mergePieces, turn } from './util.js';
 
-const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES };
+const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES, ...GRENADES };
 const BLEND = 0.17; // s para desfazer a diferença quando uma ação é interrompida
 const DROP = 0.085; // s para a arma antiga sair da tela
 const FLASH = 0.04;
@@ -39,13 +41,19 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   const sun = new THREE.DirectionalLight(0xfff0d8, 2.9);
   const sunDir = SUN.clone();
   viewScene.add(sun);
-  viewScene.environment = makeEnvironment();
+  const envs = [null, makeEnvironment(), null]; // por nível; o de Alto nasce na primeira vez que for escolhido
+  viewScene.environment = envs[1];
   viewScene.environmentIntensity = 1;
+  // Baixo não usa ambiente: uma luz de céu e chão faz o preenchimento. Alto ganha um contraluz frio que recorta as arestas.
+  const fill = new THREE.HemisphereLight(0xdfe9f2, 0x9a8a70, 2.1), rim = new THREE.DirectionalLight(0xbfd8ff, 2.4);
+  rim.position.set(-0.75, 0.55, -0.6);
+  fill.visible = rim.visible = false;
+  viewScene.add(fill, rim);
 
   const models = {};
   for (const id in DEFS) {
     const def = DEFS[id], b = def.build();
-    const m = { id, def, ...b, out: zero(), prev: zero(), err: zero(), nodes: [], hands: [], t: 1, fresh: true, action: 'idle', progress: 0 };
+    const m = { id, def, ...b, out: zero(), prev: zero(), err: zero(), nodes: [], hands: [], t: 1, fresh: true, action: 'idle', progress: 0, throwKind: '' };
     const seen = new Set();
     const track = (o) => { if (o?.isObject3D && o !== b.root && !seen.has(o)) { seen.add(o); m.nodes.push(new Tracked(o)); } };
     for (const k in b.parts) [].concat(b.parts[k]).forEach(track);
@@ -99,7 +107,9 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
 
   // ---------- cápsulas ----------
   const caseGeo = mergePieces([turn([[-0.017, 0.0001], [-0.017, 0.0058], [-0.0152, 0.0058], [-0.0148, 0.0047], [-0.0135, 0.0047], [-0.013, 0.0058], [0.008, 0.0054], [0.012, 0.004], [0.018, 0.004], [0.0165, 0.0001]], PALETTE.brass, undefined, undefined, 9)]);
-  const cases = new THREE.InstancedMesh(caseGeo, makeViewMaterial(), MAX_CASES); // material próprio: instâncias usam outro shader
+  const cases = new THREE.InstancedMesh(caseGeo, null, MAX_CASES);
+  const caseMaterials = [0, 1, 2].map(makeViewMaterial); // materiais próprios: instâncias usam outro shader
+  cases.material = caseMaterials[1];
   cases.frustumCulled = false;
   cases.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   viewScene.add(cases);
@@ -124,11 +134,11 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   const S = {
     swayX: new Spring(15), swayY: new Spring(15), swayRoll: new Spring(9), run: new Spring(11), move: new Spring(12), strafe: new Spring(9), fwd: new Spring(9),
     air: new Spring(11), land: new Spring(13), crouch: new Spring(16), kickZ: new Spring(30), kickP: new Spring(27), kickR: new Spring(20), kickY: new Spring(20),
-    sway: new Spring(9), lag: new Spring(9), bob: new Spring(9), act: new Spring(12), kickCrouch: new Spring(14),
+    sway: new Spring(9), lag: new Spring(9), bob: new Spring(9), act: new Spring(12), tense: new Spring(10), kickCrouch: new Spring(14),
   };
   let shown = null, lower = 1, raising = 0.3, ads = 0, time = 0, bobPhase = 0, lastStride = 0, lastYaw = 0, lastPitch = 0, lastCrouch = 0;
   let warm = true, landHit = 0;
-  const rest = { action: 'idle', progress: 0, shotAge: 9, ads: 0, mag: 1, id: '' };
+  const rest = { action: 'idle', progress: 0, shotAge: 9, ads: 0, mag: 1, id: '', throwKind: 'long' };
   const muzzleView = new THREE.Vector3(0.1, -0.1, -0.8);
 
   const weight = () => CONFIG.weight[CONFIG.weapons[weapons.state.id]?.category] ?? CONFIG.weight.rifle;
@@ -164,8 +174,12 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     for (const n of m.nodes) { n.o.position.copy(n.bp); n.o.quaternion.copy(n.bq); } // pose sem mistura: a função pode deixar um nó como estava
     m.def.pose(m, state, o);
     for (const n of m.nodes) { n.bp.copy(n.o.position); n.bq.copy(n.o.quaternion); }
-    const cut = !m.fresh && (state.action !== m.action || state.progress < m.progress - 1e-4);
-    m.action = state.action; m.progress = state.progress;
+    // Na granada pino, armada, arremesso e novo saque já emendam um no outro: misturar aí só atrasaria o gesto.
+    const flows = m.def.freeze && state.throwKind === m.throwKind && (m.action === 'hold' ? state.action === 'throw'
+      : (m.action === 'pull' && (state.action === 'hold' || state.action === 'throw') && (1 - m.progress) * CONFIG.weapons[m.id].pull <= dt + 0.002)
+      || (m.action === 'throw' && state.action === 'equip' && (1 - m.progress) * CONFIG.weapons[m.id].throwTime <= dt + 0.002));
+    const cut = !m.fresh && !flows && (state.action !== m.action || state.progress < m.progress - 1e-4 || (m.def.freeze && state.throwKind !== m.throwKind && state.action !== 'idle' && state.action !== 'equip'));
+    m.action = state.action; m.progress = state.progress; m.throwKind = state.throwKind;
     if (m.fresh) { m.t = 1; m.fresh = false; }
     else if (cut) {
       m.t = 0;
@@ -212,7 +226,8 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
       if (lower >= 1) { show(s.id); raising = Math.max(0.2, (cfg?.equip ?? 0.6) * 0.55); }
     } else lower = Math.max(0, lower - dt / raising);
     const m = models[shown], current = shown === s.id;
-    if (!current) { rest.shotAge += dt; rest.id = shown; } else { rest.shotAge = s.shotAge; rest.mag = s.mag; }
+    if (!current) { rest.shotAge += dt; rest.id = shown; } else { rest.shotAge = s.shotAge; rest.mag = s.mag; rest.throwKind = s.throwKind; }
+    if (current || !m.def.freeze) { rest.action = 'idle'; rest.progress = 0; } else { rest.action = m.action; rest.progress = m.progress; } // granada: desce no gesto em que estava
     const pose = runPose(m, current ? s : rest, dt);
     const low = lower * lower * (3 - 2 * lower);
 
@@ -243,7 +258,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     const busy = S.act.update(!current || s.action !== 'idle' || (s.shotAge ?? 9) < 0.35 ? 1 : 0, dt);
     const gait = S.move.update(ground * clamp01(speed / wt.walk), dt);
     const run = S.run.update(p.running && ground ? clamp01((speed - wt.walk * 0.6) / (wt.run - wt.walk * 0.6)) : 0, dt) * free * 0.3; // correr é o normal: a arma quase não abaixa
-    const lowered = run * (1 - busy) * (cfg?.kind === 'knife' ? 0.35 : 1);
+    const lowered = run * (1 - busy) * (cfg?.kind === 'knife' ? 0.35 : cfg?.kind === 'grenade' ? 0.5 : 1);
     let ds = (p.stride ?? 0) - lastStride;
     lastStride = p.stride ?? 0;
     if (ds > 0 && ds < 0.6) bobPhase = (bobPhase + ds) % 2;
@@ -265,13 +280,17 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     const calm = lerp(1, 0.05, aim), breath = lerp(1, 0.04, aim) * (0.6 + 0.4 * swayK);
     const b1 = Math.sin(time * 1.7) * 0.0018 * breath, b2 = Math.sin(time * 0.93 + 1) * 0.0012 * breath;
 
+    // Granada armada: braço firme, com um tremor miúdo de tensão.
+    const tense = S.tense.update(current && s.action === 'hold' ? 1 : 0, dt);
+    const tx = Math.sin(time * 31) * 0.0005 * tense, ty = (Math.sin(time * 23 + 1) * 0.0006 - 0.003) * tense;
+
     // Composição. Em telas estreitas a arma chega mais perto do centro; em largas, afasta um pouco.
     const wide = clamp(viewCamera.aspect / (16 / 9), 0.8, 1.1);
     const hip = m.def.hip, at = m.def.ads ?? hip;
     const arc = aim * free * 4; // leve arco no caminho da mira
     holder.position.set(
-      lerp(hip.p[0] * wide, at.p[0], aim) + (sx + bx + b2 - side * 0.008) * calm - lowered * 0.012 - crouch * 0.008 * free,
-      lerp(hip.p[1], at.p[1], aim) + (sy + by + b1 + air) * calm - land * lerp(1, 0.12, aim) - arc * 0.006 - lowered * 0.022 + crouch * 0.01 * free - dip * free - low * 0.3,
+      lerp(hip.p[0] * wide, at.p[0], aim) + (sx + bx + b2 - side * 0.008) * calm - lowered * 0.012 - crouch * 0.008 * free + tx,
+      lerp(hip.p[1], at.p[1], aim) + (sy + by + b1 + air) * calm - land * lerp(1, 0.12, aim) - arc * 0.006 - lowered * 0.022 + crouch * 0.01 * free - dip * free - low * 0.3 + ty,
       lerp(hip.p[2], at.p[2], aim) + kz + (ahead * 0.012) * calm + lowered * 0.04 + low * 0.06);
     holder.rotation.set(
       lerp(hip.r[0], at.r[0], aim) + kp + (sy * 0.9 + b1 * 2 + by * 0.8 - air * 1.6) * calm - land * 0.7 * lerp(1, 0.1, aim) - lowered * 0.13 - low * 0.75,
@@ -332,7 +351,6 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     if (!warm) return;
     warm = false;
     for (const id in models) models[id].root.visible = id === shown;
-    flashMesh.onAfterRender = () => {};
   };
 
   /** Posição, no mundo, da boca do cano. Corrige a diferença entre o campo de visão da arma e o do jogo. */
@@ -352,10 +370,56 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     flash.visible = false;
   }
 
-  function setQuality() {} // o custo da arma é igual em todos os níveis
+  /** 0 Baixo: Lambert liso e mãos simples; 1 Médio; 2 Alto: material rico, reflexos melhores, contraluz e gravações. */
+  let detail = 1;
+  function setQuality(q) {
+    const d = clamp(Math.round(q?.detail ?? 1), 0, 2);
+    if (d === detail) return;
+    detail = d;
+    for (const id in models) {
+      const m = models[id];
+      m.root.traverse((o) => {
+        if (VIEW_MATERIALS.includes(o.material)) o.material = VIEW_MATERIALS[d];
+        if (o.userData.levels) o.geometry = o.userData.levels[d ? 1 : 0];
+      });
+      if (d === 2 && !m.marks) m.marks = addMarks(m);
+      if (m.marks) m.marks.visible = d === 2;
+    }
+    cases.material = caseMaterials[d];
+    if (d) viewScene.environment = envs[d] ??= makeEnvironment(true);
+    viewScene.environmentIntensity = d === 2 ? 1.15 : 1;
+    fill.visible = d === 0; rim.visible = d === 2;
+    warm = true; // o próximo quadro compila e envia tudo deste nível de uma vez: nada engasga no primeiro tiro ou na recarga
+  }
+  /** Desenha a arma de lado, sem as mãos, num canvas 2D (cartões do inventário). */
+  const side = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10), box = new THREE.Box3(), part = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3(), clearColor = new THREE.Color();
+  function drawIcon(renderer, id, canvas) {
+    const m = models[id], w = canvas.width, h = canvas.height, seen = viewScene.children.map((o) => o.visible), roots = Object.values(models).map((o) => o.root.visible);
+    const homes = m.hands.map((x) => { const p = x.o.parent; p.remove(x.o); return p; });
+    for (const o of viewScene.children) if (!o.isLight && !o.children.includes(holder) && o !== holder) o.visible = false;
+    for (const k in models) models[k].root.visible = k === id;
+    holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0); m.root.position.set(0, 0, 0); m.root.rotation.set(0, 0, 0);
+    sun.position.set(-0.55, 0.75, -0.2);
+    holder.updateMatrixWorld(true);
+    box.makeEmpty();
+    m.root.traverse((o) => { if (o.isMesh && o.visible) { o.geometry.computeBoundingBox(); box.union(part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } });
+    box.getSize(size); box.getCenter(mid);
+    const half = Math.max(size.z / 2 / (w / h), size.y / 2) * 1.12;
+    side.top = half; side.bottom = -half; side.right = half * w / h; side.left = -side.right; side.updateProjectionMatrix();
+    side.position.set(mid.x - 3, mid.y, mid.z); side.lookAt(mid);
+    const ratio = renderer.getPixelRatio(), alpha = renderer.getClearAlpha(), full = renderer.getSize(new THREE.Vector2());
+    renderer.getClearColor(clearColor); renderer.setClearColor(0x2a2d31, 1);
+    renderer.setViewport(0, 0, w / ratio, h / ratio);
+    renderer.clear(); renderer.render(viewScene, side);
+    canvas.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - h, w, h, 0, 0, w, h);
+    renderer.setViewport(0, 0, full.x, full.y); renderer.setClearColor(clearColor, alpha);
+    m.hands.forEach((x, i) => homes[i].add(x.o));
+    viewScene.children.forEach((o, i) => { o.visible = seen[i]; });
+    Object.values(models).forEach((o, i) => { o.root.visible = roots[i]; });
+  }
   /** Opcional: direção (para o sol) usada no cenário. */
   function setSun(direction) { sunDir.copy(direction).normalize(); }
 
   reset();
-  return { muzzleWorld, update, reset, setQuality, setSun, models, holder, get shown() { return shown; } };
+  return { muzzleWorld, update, reset, setQuality, setSun, drawIcon, models, holder, get shown() { return shown; } };
 }

@@ -4,7 +4,7 @@ const { page, close, errors } = await openView();
 let bad = 0;
 const ok = (c, msg) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FALHA', msg); };
 try {
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
     const { THREE, CONFIG, W, P, bus, view, viewCamera, camera, viewScene, renderer, step, run, equip, size } = T;
     const res = { cont: [], ads: [], tris: {} };
     size(1920, 1080);
@@ -28,7 +28,7 @@ try {
     const ids = Object.keys(view.models);
     for (const id of ids) {
       const c = CONFIG.weapons[id]; worst = { d: 0, g: 0 }; where = {}; last = null; still(); equip(id);
-      const acts = c.kind === 'gun' ? [['reload', c.reload]].concat(c.boltTime ? [['bolt', c.boltTime]] : []) : [['quick', c.quick.time], ['heavy', c.heavy.time]];
+      const acts = c.kind === 'gun' ? [['reload', c.reload]].concat(c.boltTime ? [['bolt', c.boltTime]] : []) : c.kind === 'grenade' ? [['pull', c.pull]] : [['quick', c.quick.time], ['heavy', c.heavy.time]];
       acts.push(['equip', c.equip]);
       for (const [a, t] of acts) {
         play(id, a, t, 1); idle(id);
@@ -37,6 +37,25 @@ try {
         for (const cut of [0.2, 0.5, 0.8]) { play(id, a, t, cut); } idle(id); // recomeça sobre si mesma
         res.cont.push([id, a, full.d, full.g, worst.d, worst.g, where.d, where.g]);
       }
+    }
+    // ---- granadas: sequência inteira, cancelamentos por troca, mão vazia
+    res.nade = [];
+    for (const id of ['he', 'flash']) for (const kind of ['long', 'short']) {
+      const c = CONFIG.weapons[id], m = view.models[id]; worst = { d: 0, g: 0 }; where = {}; last = null; still(); equip(id); W.throwKind = kind; W.mag = 3;
+      const hold = (t) => { W.action = 'hold'; W.progress = 1; for (let i = 0; i < t / dt; i++) { step(dt); watch(`${id}/hold`); } };
+      play(id, 'pull', c.pull, 1); const ringGone = !m.parts.ring.visible || m.handL.visible; hold(0.5);
+      let early = true, late = false; W.action = 'throw'; for (let i = 0; i <= Math.round(c.throwTime / dt); i++) { W.progress = Math.min(1, i * dt / c.throwTime); step(dt); watch(`${id}/throw`); if (W.progress < c.releaseAt) early &&= m.nade.visible; else late ||= m.nade.visible; }
+      v.set(0, 0.06, 0); m.parts.swing.localToWorld(v).project(viewCamera); const low = v.y; // topo da mão ao fim do arremesso: abaixo da tela
+      play(id, 'equip', c.equip, 1); idle(id); const seq = { ...worst }, sw = { ...where };
+      let back = false;
+      for (const cut of [0.1, 0.3, 0.4, 0.6, 0.9]) { play(id, 'pull', c.pull, cut); W.id = 'm9'; play('m9', 'equip', 0.45, 1); W.id = id; play(id, 'equip', c.equip, 1); idle(id); }
+      play(id, 'pull', c.pull, 1); hold(0.1); W.id = 'm9'; play('m9', 'equip', 0.45, 1); W.id = id; play(id, 'equip', c.equip, 1);
+      play(id, 'pull', c.pull, 1); play(id, 'throw', c.throwTime, 1); W.id = 'ak47'; W.action = 'equip'; W.progress = 0; for (let i = 0; i < 40; i++) { step(dt); if (view.shown === id && m.nade.visible) back = true; }
+      // mesma pose em 30 e 240 fps
+      const sim = (h) => { still(); equip(id); const o = []; let T0 = 0; for (const [a, t] of [['pull', c.pull], ['hold', 0.2], ['throw', c.throwTime], ['equip', c.equip]]) { const n = Math.round(t * 30) * h / 30; for (let i = 1; i <= n; i++) { W.action = a; W.progress = a === 'hold' ? 1 : i / n; step(1 / h); if (i % (h / 30) === 0) o.push(m.parts.swing.getWorldPosition(new THREE.Vector3())); } } return o; };
+      const A = sim(30), B = sim(240); let gap = 0, at = 0; A.forEach((p, i) => { const d = p.distanceTo(B[i]); if (d > gap) { gap = d; at = i; } });
+      res.nade.push({ n: `${id}/${kind}`, seq, sw, cut: { ...worst }, cw: { ...where }, ringGone, early, late, low, back, gap, at });
+      W.throwKind = undefined; W.mag = 30;
     }
     // ---- mira
     for (const id of ids) {
@@ -62,7 +81,7 @@ try {
     equip('ak47');
     for (let i = 0; i < 6000; i++) {
       if (rnd() < 0.05) { W.id = ids[Math.floor(rnd() * ids.length)]; W.action = 'equip'; W.progress = 0; W.ads = 0; }
-      if (rnd() < 0.05) { const g = CONFIG.weapons[W.id].kind === 'gun'; W.action = g ? ['idle', 'reload', 'bolt'][Math.floor(rnd() * 3)] : ['idle', 'quick', 'heavy'][Math.floor(rnd() * 3)]; W.progress = 0; }
+      if (rnd() < 0.05) { const g = CONFIG.weapons[W.id].kind === 'gun'; W.action = g ? ['idle', 'reload', 'bolt'][Math.floor(rnd() * 3)] : (CONFIG.weapons[W.id].kind === 'grenade' ? ['pull', 'hold', 'throw'] : ['idle', 'quick', 'heavy'])[Math.floor(rnd() * 3)]; W.progress = 0; }
       if (rnd() < 0.1 && CONFIG.weapons[W.id].kind === 'gun') { W.shotAge = 0; bus.emit('shot', { weapon: W.id }); }
       W.progress = Math.min(1, W.progress + 0.02); W.ads = Math.max(0, Math.min(1, W.ads + (rnd() - 0.5) * 0.2));
       P.yaw += (rnd() - 0.5) * 0.5; P.pitch = (rnd() - 0.5); P.onGround = rnd() < 0.7; P.velocity.set(rnd() * 8 - 4, rnd() * 10 - 5, rnd() * 8 - 4); P.speed = rnd() * 6; P.running = rnd() < 0.5; P.crouch = rnd(); P.stride += 0.05;
@@ -82,10 +101,27 @@ try {
     const g0 = renderer.info.memory.geometries, p0 = renderer.info.programs.length;
     for (const id of ids) { equip(id); if (CONFIG.weapons[id].kind === 'gun') { bus.emit('shot', { weapon: id }); step(1 / 60); } renderer.render(viewScene, viewCamera); }
     res.warm = [renderer.info.memory.geometries - g0, renderer.info.programs.length - p0];
+    // ---- qualidade: qualquer ordem, sem vazar, um quadro só para aquecer
+    res.q = [];
+    const visit = (d) => { const t = performance.now(); view.setQuality({ detail: d }); step(1 / 60); renderer.info.reset(); renderer.render(viewScene, viewCamera); renderer.getContext().finish(); return Math.round(performance.now() - t); };
+    equip('ak47'); for (const d of [0, 1, 2]) { const ms = visit(d); const p1 = renderer.info.programs.length; for (const id of ids) { equip(id); if (CONFIG.weapons[id].kind === 'gun') { bus.emit('shot', { weapon: id }); step(1 / 60); } renderer.render(viewScene, viewCamera); } equip('ak47'); renderer.info.reset(); renderer.render(viewScene, viewCamera); res.q.push([d, ms, renderer.info.programs.length - p1, renderer.info.render.calls, renderer.info.render.triangles]); }
+    const mem = () => [renderer.info.memory.geometries, renderer.info.memory.textures, renderer.info.programs.length].join(); const m0 = mem();
+    res.revisit = [2, 0, 1, 2, 1, 0, 2, 0, 1].map(visit); res.leak = [m0, mem()];
+    const { worldModel } = await import('/src/view/grenades.js');
+    res.world = ['he', 'flash'].map((id) => { const a = worldModel(id), b = worldModel(id), g = a.geometry, x = g.boundingBox; return [id, g.attributes.position.count / 3, x.max.y - x.min.y, Math.abs(x.max.y + x.min.y), a !== b && b.geometry === g && b.material === a.material && a.material.isMeshLambertMaterial]; });
     return res;
   });
   const f = (n) => n.toFixed(4);
   for (const [id, a, d, g, cd, cg, wd, wg] of r.cont) ok(cd < 0.055 && cg < 0.32, `${id}/${a}: normal ${f(d)} m ${f(g)} rad; cortada ${f(cd)} m ${f(cg)} rad por 1/240 s (${wd} | ${wg})`);
+  for (const n of r.nade) {
+    ok(n.seq.d < 0.055 && n.seq.g < 0.32 && n.cut.d < 0.055 && n.cut.g < 0.32, `${n.n}: sequência ${f(n.seq.d)} m ${f(n.seq.g)} rad (${n.sw.d}); com cancelamentos ${f(n.cut.d)} m ${f(n.cut.g)} rad (${n.cw.d} | ${n.cw.g})`);
+    ok(n.early && !n.late && !n.back && n.ringGone && n.low < -1, `${n.n}: sai da mão na hora certa, mão vazia até o fim e ao trocar (fim em y=${n.low.toFixed(2)})`);
+    ok(n.gap < 0.03, `${n.n}: 30 x 240 fps diferem no máximo ${(n.gap * 1000).toFixed(1)} mm (quadro ${n.at})`);
+  }
+  for (const w of r.world) ok(w[1] < 250 && Math.abs(w[2] - 0.12) < 0.005 && w[3] < 1e-6 && w[4], `modelo do cenário ${w[0]}: ${w[1]} triângulos, ${w[2].toFixed(3)} m, dividido`);
+  for (const id of ['he', 'flash']) ok(r.tris[id][0] < 900, `${id}: ${r.tris[id][0]} triângulos`);
+  for (const q of r.q) ok(q[2] === 0, `qualidade ${q[0]}: ${q[1]} ms na 1a vez, ${q[2]} programas novos depois, ${q[3]} desenhos, ${q[4]} triângulos`);
+  ok(r.leak[0] === r.leak[1], `trocar de qualidade não vaza (${r.leak.join(' -> ')}); ms ao voltar: ${r.revisit}`);
   for (const [id, e, w] of r.ads) ok(e < 1, `mira ${id}: ${e.toFixed(2)} px parado, ${w.toFixed(2)} px andando`);
   ok(r.muzzle < 1, `boca do cano no mundo x na tela: ${r.muzzle.toFixed(3)} px`);
   console.log('fps 30/60/240', JSON.stringify(r.fps));

@@ -1,7 +1,7 @@
-// Lógica das armas: máquina de estados, munição, espalhamento, recuo, tiro e faca. Não cria nenhum modelo 3D.
+// Lógica das armas: máquina de estados, munição, espalhamento, recuo, tiro, faca e arremesso de granada. Não cria nenhum modelo 3D.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { BALLISTICS, createShot, gunDamage } from './ballistics.js';
+import { BALLISTICS, createShot, friendly, gunDamage } from './ballistics.js';
 
 const DEG = Math.PI / 180;
 const SLOTS = Object.keys(CONFIG.slots); // teclas 1 em diante e ordem da roda do mouse
@@ -39,11 +39,14 @@ const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
 const smooth = (t) => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-export function createWeapons({ camera, world, characters, player, input, bus }) {
+export function createWeapons({ camera, world, characters, player, grenades, input, bus }) {
   const env = { world, characters };
   const shot = createShot();
   const right = new THREE.Vector3(), up = new THREE.Vector3(), forward = new THREE.Vector3();
 
+  const loadout = {}; // modelo de cada slot ao começar
+  for (const slot of SLOTS) loadout[slot] = CONFIG.slots[slot][0];
+  let previous = ''; // última arma que não é granada: volta para a mão quando elas acabam
   const ammo = {}, chosen = {}, slotOf = {}, interval = {};
   for (const slot of SLOTS) for (const id of CONFIG.slots[slot]) {
     slotOf[id] = slot;
@@ -57,11 +60,13 @@ export function createWeapons({ camera, world, characters, player, input, bus })
     shotAge: 99, // segundos desde o último tiro
     shotIndex: 0, // quantos tiros já saíram nesta rajada
     ads: 0, scoped: false, spread: 0,
+    throwKind: 'long',
   };
   let cfg = null;
   let time = 0, duration = 0; // ação atual
   let cool = 0; // > 0: falta esse tempo para poder atirar; < 0: já está pronta há esse tempo
   let click = 0, altClick = 0, held = 0, altHeld = 0; // cliques guardados e há quanto tempo o gatilho está apertado
+  let autoReload = false;
   let dried = false, wantReload = false, struck = false;
   let aim = 0, aiming = false;
   let heat = 0, moving = 0, airborne = 0;
@@ -69,7 +74,7 @@ export function createWeapons({ camera, world, characters, player, input, bus })
   // Um objeto por evento, sempre reaproveitado (quem ouve copia o que precisar).
   const evShot = { weapon: '', origin: shot.origin, direction: shot.direction, end: shot.end, hit: null };
   const evReload = { weapon: '', phase: '' }, evBolt = { weapon: '', phase: '' }, evAds = { weapon: '', active: false };
-  const evOne = { weapon: '' }, evSwing = { weapon: '', heavy: false };
+  const evOne = { weapon: '' }, evThrow = { weapon: '', kind: '' }, evSwing = { weapon: '', heavy: false };
   const evImpact = { point: null, normal: null, surface: '' };
   const evKnife = { weapon: '', heavy: false, target: '', point: null, normal: null, surface: '' };
   const hitInfo = { part: '', point: null, direction: shot.direction, distance: 0 };
@@ -106,11 +111,18 @@ export function createWeapons({ camera, world, characters, player, input, bus })
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
     dried = wantReload = struck = false;
     chosen[state.slot] = id;
+    if (state.kind !== 'grenade') previous = id;
     player.setCategory(state.category);
   }
 
   function select(id) {
     if (id === state.id || !slotOf[id]) return;
+    evOne.weapon = id;
+    if (CONFIG.weapons[id].kind === 'grenade' && ammo[id].mag <= 0) { bus.emit('noGrenade', evOne); return; }
+    draw(id);
+  }
+
+  function draw(id) {
     hold(id);
     begin('equip', cfg.equip);
     evOne.weapon = id;
@@ -122,7 +134,10 @@ export function createWeapons({ camera, world, characters, player, input, bus })
     for (let i = 0; i < SLOTS.length; i++) if (input.pressed(SLOT_KEYS[i])) slot = SLOTS[i];
     if (!slot) {
       const step = (input.pressed('wheelDown') ? 1 : 0) - (input.pressed('wheelUp') ? 1 : 0);
-      if (step) slot = SLOTS[(SLOTS.indexOf(state.slot) + step + SLOTS.length) % SLOTS.length];
+      if (step) {
+        let i = SLOTS.indexOf(state.slot);
+        do { i = (i + step + SLOTS.length) % SLOTS.length; slot = SLOTS[i]; } while (ammo[chosen[slot]].mag <= 0 && CONFIG.weapons[chosen[slot]].kind === 'grenade'); // a roda pula granada que acabou
+      }
     }
     if (slot) { if (slot !== state.slot) select(chosen[slot]); return; }
     if (input.pressed('cycle')) {
@@ -135,6 +150,7 @@ export function createWeapons({ camera, world, characters, player, input, bus })
     cool -= dt;
     state.shotAge += dt;
     if (state.action === 'idle') return;
+    if (state.action === 'hold') { if (!input.isDown(throwButton())) release(); return; }
     const before = time;
     time += dt;
     const passed = (at) => before < at * duration && time >= at * duration;
@@ -153,6 +169,9 @@ export function createWeapons({ camera, world, characters, player, input, bus })
         if (passed(cfg.boltPhases.open)) boltEvent('open');
         if (passed(cfg.boltPhases.close)) boltEvent('close');
         break;
+      case 'throw':
+        if (passed(cfg.releaseAt)) launch();
+        break;
       case 'quick': case 'heavy':
         if (!struck && time >= cfg[state.action].hitAt * duration) { struck = true; strike(state.action === 'heavy'); }
         break;
@@ -161,7 +180,27 @@ export function createWeapons({ camera, world, characters, player, input, bus })
       const was = state.action;
       finish();
       if (was === 'reload') reloadEvent('end');
+      else if (was === 'pull') { if (input.isDown(throwButton())) { state.action = 'hold'; state.progress = 1; } else release(); }
+      else if (was === 'throw') { if (state.mag > 0) draw(state.id); else select(previous); }
     } else state.progress = time / duration;
+  }
+
+  // ---------- Granada ----------
+  const throwButton = () => (state.throwKind === 'long' ? 'fire' : 'alt');
+  function pullPin(kind) {
+    click = altClick = cool = 0;
+    state.throwKind = kind;
+    begin('pull', cfg.pull);
+    evOne.weapon = state.id; bus.emit('pin', evOne);
+  }
+  function release() {
+    begin('throw', cfg.throwTime);
+    evThrow.weapon = state.id; evThrow.kind = state.throwKind; bus.emit('throw', evThrow);
+  }
+  function launch() {
+    state.mag = --ammo[state.id].mag;
+    readCamera();
+    grenades.throwOne(state.id, shot.origin, forward, state.throwKind);
   }
 
   function tryReload() {
@@ -200,11 +239,13 @@ export function createWeapons({ camera, world, characters, player, input, bus })
     if (state.shotAge > cfg.recoilRecover && state.shotAge > interval[state.id] * 1.25) state.shotIndex = 0;
     // A sniper só fica precisa com a luneta aberta de verdade.
     const focus = cfg.scope ? clamp01((state.ads - 0.7) / 0.3) : state.ads;
-    const cone = lerp(cfg.spreadHip, cfg.spreadAds, focus)
-      + cfg.spreadMove * moving * lerp(1, 0.6, focus)
-      + cfg.spreadAir * airborne
-      + heat * lerp(1, 0.45, focus);
-    state.spread = cone * lerp(1, cfg.spreadCrouch, clamp01(p.crouch));
+    // Agachado no chão a bala sai exatamente no centro da mira, até na rajada (o recuo continua mexendo a mira).
+    // A sniper sem luneta é a exceção.
+    const low = clamp01(p.crouch) * (1 - airborne), exact = low * (cfg.scope ? focus : 1);
+    const cone = (lerp(cfg.spreadHip, cfg.spreadAds, focus) + heat * lerp(1, 0.45, focus)) * (1 - exact)
+      + cfg.spreadMove * moving * lerp(1, 0.6, focus) * lerp(1, 0.35, low)
+      + cfg.spreadAir * airborne;
+    state.spread = cone < 1e-4 ? 0 : cone;
   }
 
   function readCamera() {
@@ -251,7 +292,7 @@ export function createWeapons({ camera, world, characters, player, input, bus })
   }
 
   function hurt(body, amount) {
-    if (body.character.team === 'ally') amount = Math.min(Math.round(amount * CONFIG.ally.factor), CONFIG.ally.max);
+    amount = friendly(body.character.team, amount);
     hitInfo.part = body.part; hitInfo.point = body.point; hitInfo.distance = body.distance;
     characters.damage(body.character, amount, hitInfo);
   }
@@ -294,6 +335,11 @@ export function createWeapons({ camera, world, characters, player, input, bus })
       else if (click > 0 || firing) swing(false, Math.min(ready, click > 0 ? KNIFE_BUFFER - click : held));
       return;
     }
+    if (state.kind === 'grenade') {
+      if (state.mag <= 0) return;
+      if (click > 0 || firing) pullPin('long'); else if (altClick > 0 || input.isDown('alt')) pullPin('short');
+      return;
+    }
     const auto = cfg.auto && firing;
     if (click <= 0 && !auto) return;
     if (state.mag <= 0) {
@@ -317,6 +363,7 @@ export function createWeapons({ camera, world, characters, player, input, bus })
     const buffer = state.kind === 'knife' ? KNIFE_BUFFER : CLICK_BUFFER;
     if (input.pressed('fire')) { click = buffer; held = 0; dried = false; }
     if (input.pressed('alt')) { altClick = buffer; altHeld = 0; }
+    if (autoReload && state.kind === 'gun' && state.mag <= 0 && state.reserve > 0 && state.action === 'idle' && cool <= 0) wantReload = true;
     if (input.pressed('reload')) wantReload = state.action !== 'reload';
     if (wantReload && state.action === 'idle') tryReload(); // R durante o ferrolho ou a troca vale assim que terminar
     updateAim(dt);
@@ -324,15 +371,30 @@ export function createWeapons({ camera, world, characters, player, input, bus })
     useTrigger();
   }
 
+  function fill(id) {
+    const w = CONFIG.weapons[id];
+    ammo[id].mag = w.kind === 'grenade' ? w.count : w.mag;
+    ammo[id].reserve = w.reserve ?? 0;
+  }
+  /** Compra: vem cheia e já na mão. */
+  function buy(id) {
+    if (!slotOf[id]) return;
+    fill(id);
+    draw(id);
+    evOne.weapon = id; bus.emit('buy', evOne);
+  }
+  function setAutoReload(on) { autoReload = on; }
+  function setLoadout(map) { for (const slot of SLOTS) if (CONFIG.slots[slot].includes(map[slot])) loadout[slot] = map[slot]; }
+
   function reset() {
-    for (const id in ammo) { ammo[id].mag = CONFIG.weapons[id].mag; ammo[id].reserve = CONFIG.weapons[id].reserve; }
-    for (const slot of SLOTS) chosen[slot] = CONFIG.slots[slot][0];
+    for (const id in ammo) fill(id);
+    for (const slot of SLOTS) chosen[slot] = loadout[slot];
     moving = airborne = 0;
-    hold('ak47');
+    hold(chosen.primary);
     player.setAds(0, 1, false);
     updateSpread(0);
   }
   reset();
 
-  return { state, update, reset, select };
+  return { state, update, reset, select, buy, setLoadout, setAutoReload };
 }

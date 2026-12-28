@@ -1,4 +1,5 @@
 // Como o tiro viaja. Nesta fase tudo é instantâneo (hitscan).
+import { CONFIG } from './config.js';
 import * as THREE from 'three';
 
 export const MAX_RANGE = 200;
@@ -29,6 +30,8 @@ function hitscan(env, shot, maxDist = MAX_RANGE) {
 export const BALLISTICS = { hitscan };
 
 /** Dano final. Cabeça é sempre fatal; a distância só reduz tronco e membros. Arredonda uma única vez. */
+/** Fogo amigo: o aliado leva só uma parte, com teto por golpe. */
+export const friendly = (team, amount) => (team === 'ally' ? Math.min(Math.round(amount * CONFIG.ally.factor), CONFIG.ally.max) : amount);
 export function gunDamage(cfg, part, distance) {
   if (part === 'head') return cfg.head;
   const base = part === 'torso' ? cfg.torso : cfg.limb;

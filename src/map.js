@@ -162,4 +162,8 @@ export const bots = [
   { team: 'enemy', x: 3, z: -14, yaw: Math.PI, route: [{ x: 3, z: -14, gait: 'walk' }, { x: 3, z: 6, gait: 'walk' }, { x: 8, z: 6, gait: 'run' }, { x: 8, z: -14, gait: 'run' }] },
   { team: 'enemy', x: -13, z: -9, yaw: -Math.PI / 2, route: [{ x: -13, z: -9, gait: 'run' }, { x: -3, z: -9, gait: 'run' }, { x: -3, z: -15, gait: 'jump' }, { x: -13, z: -15, gait: 'crouch' }] },
   { team: 'ally', x: -3, z: 8.4, yaw: Math.PI / 2, route: [{ x: -3, z: 8.4, gait: 'walk' }, { x: -11, z: 8.4, gait: 'walk' }, { x: -11, z: 5.2, gait: 'walk' }, { x: -3, z: 5.2, gait: 'walk' }] },
+  { team: 'enemy', x: -2, z: -4.8, yaw: Math.PI / 2 },
+  { team: 'enemy', x: 13, z: 9, yaw: -Math.PI / 2, route: [{ x: 13, z: 9, gait: 'run' }, { x: 20.5, z: 9, gait: 'walk' }, { x: 20.5, z: -11, gait: 'run' }, { x: 13, z: -11, gait: 'crouch' }] },
+  { team: 'ally', x: -20, z: -8, yaw: -Math.PI / 2 },
+  { team: 'ally', x: -12, z: 18, yaw: -Math.PI / 2, route: [{ x: -12, z: 18, gait: 'run' }, { x: 0, z: 18, gait: 'run' }, { x: 0, z: 15.4, gait: 'walk' }, { x: -12, z: 15.4, gait: 'walk' }] },
 ];

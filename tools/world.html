@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createWorld } from '../src/world.js';
 import { createBus } from '../src/bus.js';
+import { CONFIG } from '../src/config.js';
 import { matte, TEAM } from '../src/look.js';
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -14,5 +15,17 @@ const world = createWorld({ scene, renderer, bus: createBus() });
 const dummies = new THREE.Group(); scene.add(dummies); // bonecos de escala
 for (const b of world.bots) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.16, 4, 12), matte(TEAM[b.team])); m.position.copy(b.position); m.position.y = 0.9; dummies.add(m); }
 window.shot = (p, t, fov = 58.7, up) => { camera.fov = fov; camera.up.set(...(up ?? [0, 1, 0])); camera.position.set(...p); camera.lookAt(...t); camera.updateProjectionMatrix(); renderer.info.reset(); renderer.render(scene, camera); return { ...renderer.info.render }; };
-window.T = { THREE, renderer, scene, world, dummies };
+// Mesma sequência do jogo (applySettings em main.js); devolve o tempo da troca e o do primeiro quadro.
+window.level = async (name) => {
+  const q = CONFIG.quality[name], gl = renderer.getContext(), px = new Uint8Array(4), t0 = performance.now();
+  renderer.shadowMap.enabled = q.shadows; const done = world.setQuality(q);
+  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); renderer.shadowMap.needsUpdate = true;
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t1 = performance.now();
+  let espera = 0, trava = 0, last = t1; // espera = até o Alto aparecer; trava = maior pausa da página nesse tempo
+  const beat = setInterval(() => { const n = performance.now(); trava = Math.max(trava, n - last); last = n; }, 4);
+  await done; clearInterval(beat); espera = Math.round(performance.now() - t1); const t2 = performance.now();
+  renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  return { troca: Math.round(t1 - t0), espera, trava: Math.round(trava), quadro: Math.round(performance.now() - t2) };
+};
+window.T = { THREE, renderer, scene, camera, world, dummies };
 </script>

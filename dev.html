@@ -14,31 +14,94 @@
 <canvas id="game" tabindex="-1"></canvas>
 
 <div id="hud" aria-hidden="true">
+  <div id="white"></div>
   <div id="scope"><i></i><i></i></div>
-  <div id="cross" class="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="cross" class="cross"><i></i><i></i><i></i><i></i><b></b></div>
   <svg id="marker" viewBox="-20 -20 40 40"><path d="M-15-15-7-7M15-15 7-7M-15 15-7 7M15 15 7 7"/></svg>
   <div id="pops"></div>
+  <div id="headshot"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b>Headshot</b></div>
+  <div id="kills"><div id="skulls"></div><strong id="killCount">0</strong></div>
   <div id="hint"></div>
   <div id="bigName"></div>
   <div id="life"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong></div>
   <div id="ammo"><span id="wname"></span><p><strong id="mag"></strong> / <span id="reserve"></span></p></div>
 </div>
+<svg class="defs" aria-hidden="true"><symbol id="skullShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.5C6.6 1.5 2.5 5.3 2.5 10.4c0 3.1 1.5 5.4 3.7 6.9v2.9c0 .8.6 1.4 1.4 1.4h1.2v-2.3h1.5v2.3h3.4v-2.3h1.5v2.3h1.2c.8 0 1.4-.6 1.4-1.4v-2.9c2.2-1.5 3.7-3.8 3.7-6.9 0-5.1-4.1-8.9-9.5-8.9zM8 9.2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm8 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm-4 4.6 1.5 3h-3z"/></symbol></svg>
+<template id="skull"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg></template>
+
+<div id="chat"><ul id="chatLog"></ul><form id="chatForm" hidden><label for="chatText" id="chatTo">Todos</label><input id="chatText" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Escreva e aperte Enter"></form></div>
+<section id="score" aria-label="Placar" hidden>
+  <h2>Placar</h2>
+  <table><thead><tr><th>Aliados</th><th>Kills</th><th>Mortes</th><th>Na cabeça</th><th>Dano</th></tr></thead><tbody id="scoreAlly"></tbody></table>
+  <table><thead><tr><th>Inimigos</th><th>Kills</th><th>Mortes</th><th>Na cabeça</th><th>Dano</th></tr></thead><tbody id="scoreEnemy"></tbody></table>
+  <p id="scoreSum"></p>
+</section>
+<section id="buy" aria-label="Comprar armas" hidden>
+  <h2>Comprar armas</h2><p>Clique, ou aperte o número do slot e depois o da arma. No treino é tudo grátis. <kbd data-key="buy"></kbd> fecha.</p>
+  <div id="kitBuy" class="kit"></div>
+</section>
+<section id="options" aria-label="Configurações">
+<div class="col">
+  <h2>Configurações</h2>
+  <label for="sens">Sensibilidade do mouse <output id="sensOut"></output></label>
+  <input id="sens" type="range" min="0.1" max="5" step="0.1">
+  <label for="fov">Campo de visão <output id="fovOut"></output></label>
+  <input id="fov" type="range" min="70" max="110" step="1">
+  <label for="volume">Volume <output id="volumeOut"></output></label>
+  <input id="volume" type="range" min="0" max="1" step="0.05">
+  <label for="crossSize">Tamanho da mira <output id="crossSizeOut"></output></label>
+  <input id="crossSize" type="range" min="0.1" max="2.5" step="0.1">
+  <fieldset><legend>Tipo da mira</legend>
+    <label><input type="radio" name="crossStyle" value="cruz"><span>Cruz</span></label>
+    <label><input type="radio" name="crossStyle" value="ambos"><span>Cruz e ponto</span></label>
+    <label><input type="radio" name="crossStyle" value="ponto"><span>Só ponto</span></label>
+  </fieldset>
+  <fieldset class="colors"><legend>Cor da mira</legend>
+    <label title="Branco"><input type="radio" name="crossColor" value="#f4f4f0" aria-label="Branco"><span style="--c:#f4f4f0"></span></label>
+    <label title="Verde"><input type="radio" name="crossColor" value="#39ff5a" aria-label="Verde"><span style="--c:#39ff5a"></span></label>
+    <label title="Amarelo"><input type="radio" name="crossColor" value="#ffe935" aria-label="Amarelo"><span style="--c:#ffe935"></span></label>
+    <label title="Ciano"><input type="radio" name="crossColor" value="#20e8ff" aria-label="Ciano"><span style="--c:#20e8ff"></span></label>
+    <label title="Rosa"><input type="radio" name="crossColor" value="#ff3fd0" aria-label="Rosa"><span style="--c:#ff3fd0"></span></label>
+    <label title="Vermelho"><input type="radio" name="crossColor" value="#ff3b30" aria-label="Vermelho"><span style="--c:#ff3b30"></span></label>
+    <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
+  </fieldset>
+  <fieldset><legend>Qualidade</legend>
+    <label><input type="radio" name="quality" value="baixo"><span>Baixo</span></label>
+    <label><input type="radio" name="quality" value="medio"><span>Médio</span></label>
+    <label><input type="radio" name="quality" value="alto"><span>Alto</span></label>
+  </fieldset>
+  <label class="check" for="autoReload"><input id="autoReload" type="checkbox"> Recarregar sozinho quando a bala acaba</label>
+  <label class="check" for="crouchToggle"><input id="crouchToggle" type="checkbox"> Agachar por clique (aperta de novo para levantar)</label>
+  <label class="check" for="fpsToggle"><input id="fpsToggle" type="checkbox"> Mostrar contador de FPS</label>
+</div>
+<div class="col">
+  <h2>Controles</h2>
+  <p>Clique em uma tecla e aperte a nova. Vale também para os botões do mouse. A roda sempre troca de arma.</p>
+  <div id="keyList"></div>
+  <button id="keysReset" type="button">Voltar aos controles padrão</button>
+</div>
+</section>
+<svg id="cursor" viewBox="0 0 24 24" hidden><path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/></svg>
 <div id="fps"></div>
 
 <main id="menu" class="panel">
   <h1>Headshot Protocol <span>beta</span></h1>
   <button id="play" class="main" type="button">Jogar</button>
   <p class="notice" role="alert" hidden></p>
+  <button id="toOptions" type="button" aria-expanded="false">Configurações e controles</button>
+  <section class="gear" aria-label="Seu equipamento"><h2>Seu equipamento</h2><div id="kitMenu" class="kit"></div></section>
   <ul class="keys">
-    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Correr</li>
-    <li><kbd>Shift</kbd> Andar sem barulho</li>
-    <li><kbd>Ctrl</kbd> ou <kbd>C</kbd> Agachar</li>
-    <li><kbd>Espaço</kbd> Pular</li>
-    <li><kbd>Clique</kbd> Atirar ou golpe rápido</li>
-    <li><kbd>Botão direito</kbd> Mirar ou golpe forte</li>
-    <li><kbd>R</kbd> Recarregar</li>
-    <li><kbd>1</kbd> Principal <kbd>2</kbd> Pistola <kbd>3</kbd> Faca</li>
-    <li><kbd>Q</kbd> Trocar o modelo da arma na mão</li>
+    <li><kbd data-key="forward"></kbd><kbd data-key="left"></kbd><kbd data-key="back"></kbd><kbd data-key="right"></kbd> Correr</li>
+    <li><kbd data-key="walk"></kbd> Andar sem barulho</li>
+    <li><kbd data-key="crouch"></kbd> Agachar: tiro exato na mira</li>
+    <li><kbd data-key="jump"></kbd> Pular</li>
+    <li><kbd data-key="fire"></kbd> Atirar, granada longe</li>
+    <li><kbd data-key="alt"></kbd> Mirar, granada perto</li>
+    <li><kbd data-key="reload"></kbd> Recarregar</li>
+    <li><kbd data-key="slot1"></kbd><kbd data-key="slot2"></kbd><kbd data-key="slot3"></kbd><kbd data-key="slot4"></kbd><kbd data-key="slot5"></kbd> ou roda: trocar de slot</li>
+    <li><kbd data-key="cycle"></kbd> Próximo modelo do slot</li>
+    <li><kbd data-key="buy"></kbd> Comprar armas <kbd data-key="score"></kbd> Placar</li>
+    <li><kbd data-key="chatTeam"></kbd> Chat da equipe <kbd data-key="chatAll"></kbd> Chat geral</li>
     <li><kbd>Esc</kbd> Pausar e ajustar</li>
   </ul>
   <p class="teams"><span class="enemy">Contorno vermelho: inimigo</span><span class="ally">Contorno azul: aliado</span></p>
@@ -49,29 +112,6 @@
   <button id="resume" class="main" type="button">Continuar</button>
   <p class="notice" role="alert" hidden></p>
   <div class="row"><button id="restart" type="button">Reiniciar</button><button id="exit" type="button">Sair para a tela inicial</button></div>
-  <label for="sens">Sensibilidade do mouse <output id="sensOut"></output></label>
-  <input id="sens" type="range" min="0.1" max="5" step="0.1">
-  <label for="fov">Campo de visão <output id="fovOut"></output></label>
-  <input id="fov" type="range" min="70" max="110" step="1">
-  <label for="volume">Volume <output id="volumeOut"></output></label>
-  <input id="volume" type="range" min="0" max="1" step="0.05">
-  <label for="crossSize">Tamanho da mira <output id="crossSizeOut"></output></label>
-  <input id="crossSize" type="range" min="0.5" max="2.5" step="0.1">
-  <fieldset class="colors"><legend>Cor da mira</legend>
-    <label title="Branco"><input type="radio" name="crossColor" value="#f4f4f0" aria-label="Branco"><span style="--c:#f4f4f0"></span></label>
-    <label title="Verde"><input type="radio" name="crossColor" value="#39ff5a" aria-label="Verde"><span style="--c:#39ff5a"></span></label>
-    <label title="Amarelo"><input type="radio" name="crossColor" value="#ffe935" aria-label="Amarelo"><span style="--c:#ffe935"></span></label>
-    <label title="Ciano"><input type="radio" name="crossColor" value="#20e8ff" aria-label="Ciano"><span style="--c:#20e8ff"></span></label>
-    <label title="Rosa"><input type="radio" name="crossColor" value="#ff3fd0" aria-label="Rosa"><span style="--c:#ff3fd0"></span></label>
-    <label title="Vermelho"><input type="radio" name="crossColor" value="#ff3b30" aria-label="Vermelho"><span style="--c:#ff3b30"></span></label>
-    <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i></div></div>
-  </fieldset>
-  <fieldset><legend>Qualidade</legend>
-    <label><input type="radio" name="quality" value="baixo"><span>Baixo</span></label>
-    <label><input type="radio" name="quality" value="medio"><span>Médio</span></label>
-    <label><input type="radio" name="quality" value="alto"><span>Alto</span></label>
-  </fieldset>
-  <label class="check" for="fpsToggle"><input id="fpsToggle" type="checkbox"> Mostrar contador de FPS</label>
 </section>
 <script type="module" src="src/main.js"></script>
 </body>

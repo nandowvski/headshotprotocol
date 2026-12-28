@@ -1,12 +1,14 @@
 // Personagens de teste: bots parados e em rota, vida, dano, morte, renascimento, colisão entre corpos e hitbox.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { Rig, BONE_PART, wrap } from './charmodel.js';
+import { Rig, BONE_PART, wrap, sunDirection } from './charmodel.js';
 
 const CC = CONFIG.character, GRAVITY = CONFIG.player.gravity;
 const GAIT = { idle: 0, walk: 2.1, run: 4.9, crouch: 1.35, jump: 4.6 }; // m/s dos bots
 const JUMP_SPEED = 6.2, CROUCH_HEIGHT = CONFIG.player.crouchHeight, SHRINK = 0.45, POP = 0.32;
 const REACH = 0.55; // distância para considerar o ponto da rota alcançado
+const BLIND_FADE = 0.8; // nos últimos instantes de cegueira o braço vai baixando
+const THROW = [1.45, 0.6], THROW_FAR = 8.5, DRAG = 7; // corpo jogado pela explosão: metros de perto e de longe; freio do corpo no chão
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export function createCharacters({ scene, world, player, bus }) {
@@ -23,12 +25,13 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   // Sombra redonda barata: uma chamada de desenho para todos.
-  const spots = world.bots || [];
+  const spots = world.bots || [], named = { enemy: 0, ally: 0 };
+  let detail = 1;
   const blobGeo = new THREE.RingGeometry(0, 1.25, 20, 4).rotateX(-Math.PI / 2), bpos = blobGeo.attributes.position;
   const fade = new Float32Array(bpos.count * 4).fill(1); // borda macia: alfa por vértice
   for (let i = 0; i < bpos.count; i++) { const k = 1 - Math.hypot(bpos.getX(i), bpos.getZ(i)) / 1.25; fade[i * 4 + 3] = clamp(k * k * (3 - 2 * k) * 1.25, 0, 1); }
   blobGeo.setAttribute('color', new THREE.BufferAttribute(fade, 4));
-  const blob = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x15171a, vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, spots.length));
+  const blob = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x15171a, vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, spots.length * 3)); // corpo + dois pés (só no Alto)
   blob.frustumCulled = false; blob.raycast = () => {}; blob.name = 'sombras'; blob.renderOrder = -2; blob.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(blob);
   const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), bp = new THREE.Vector3(), bs = new THREE.Vector3(), upV = new THREE.Vector3(0, 1, 0), bn = new THREE.Vector3(), by = new THREE.Quaternion();
@@ -42,7 +45,8 @@ export function createCharacters({ scene, world, player, bus }) {
     const c = {
       index, team, position, velocity, body, rig, yaw: 0, health: CC.health, alive: true, state: 'alive', time: 0, spawnAge: 9,
       home: new THREE.Vector3().copy(spot.position), homeYaw: spot.yaw || 0, route: spot.route?.length ? spot.route : null, waypoint: 0, gait: 'idle',
-      drive: { position, velocity, yaw: 0, onGround: true, crouch: false, ground },
+      drive: { position, velocity, yaw: 0, onGround: true, crouch: false, blind: 0, ground },
+      name: `${team === 'ally' ? 'Aliado' : 'Inimigo'} ${++named[team]}`, deaths: 0, blindTime: 0, thrown: false,
       opts: { radius: CC.radius, height: CC.height, stepHeight: CONFIG.player.stepHeight, wasOnGround: true },
       onGround: true, jumped: false, jumpWait: 0, legLength: 0, stuck: 0, best: Infinity, hop: 0, shoved: 0, yawVel: 0, nudgeX: 0, nudgeZ: 0, side: index % 2 ? 1 : -1, crouching: false, returning: false,
       isBehind(p) { // arco de ~100° nas costas
@@ -58,7 +62,7 @@ export function createCharacters({ scene, world, player, bus }) {
   function place(c, at, instant) {
     c.position.copy(at); c.velocity.set(0, 0, 0);
     c.yaw = c.homeYaw; c.health = CC.health; c.alive = true; c.state = 'alive'; c.time = 0; c.yawVel = c.nudgeX = c.nudgeZ = 0;
-    c.waypoint = c.route ? nearestAhead(c) : 0; c.jumped = false; c.stuck = 0; c.best = Infinity; c.hop = 0; c.jumpWait = 0; c.legLength = 0; c.shoved = 0; c.returning = false;
+    c.waypoint = c.route ? nearestAhead(c) : 0; c.jumped = false; c.stuck = 0; c.best = Infinity; c.hop = 0; c.jumpWait = 0; c.legLength = 0; c.shoved = 0; c.returning = false; c.blindTime = c.drive.blind = 0; c.thrown = false;
     c.onGround = c.opts.wasOnGround = c.drive.onGround = true; c.crouching = c.drive.crouch = false; c.drive.yaw = c.yaw;
     c.body.active = true; c.body.height = CC.height; c.opts.height = CC.height;
     c.spawnAge = instant ? 9 : 0;
@@ -90,7 +94,18 @@ export function createCharacters({ scene, world, player, bus }) {
     if (bi >= 0) { c.waypoint = bi; c.best = Infinity; c.legLength = 0; }
   }
 
+  /** Ofuscado: freia onde está, sem mexer na rota, e no fim retoma de onde parou. */
+  function dazed(c, dt) {
+    c.blindTime = Math.max(0, c.blindTime - dt);
+    const u = clamp(c.blindTime / BLIND_FADE, 0, 1); c.drive.blind = u * u * (3 - 2 * u);
+    c.gait = 'idle'; c.stuck = 0; c.best = Infinity;
+    if (c.jumpWait > 0) { c.jumpWait = 0; c.jumped = false; c.drive.crouch = c.crouching; } // desiste do pulo que ia dar
+    if (c.onGround) { const k = Math.exp(-10 * dt); c.velocity.x *= k; c.velocity.z *= k; }
+    c.yawVel *= Math.exp(-12 * dt); c.yaw = wrap(c.yaw + c.yawVel * dt);
+  }
+
   function think(c, dt) {
+    if (c.blindTime > 0) { dazed(c, dt); return; }
     let tx = c.home.x, tz = c.home.z, gait = 'idle', want = 0;
     if (c.route) {
       let w = c.route[c.waypoint], d = Math.hypot(w.x - c.position.x, w.z - c.position.z);
@@ -218,23 +233,41 @@ export function createCharacters({ scene, world, player, bus }) {
     return true;
   }
 
-  const evHit = { character: null, part: '', damage: 0, killed: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
+  const evHit = { character: null, part: '', damage: 0, killed: false, blast: false, weapon: undefined, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
   const evDeath = { character: null, position: new THREE.Vector3() }, evRespawn = { character: null };
 
-  function damage(c, amount, { part = 'torso', point, direction, distance = 0 } = {}) {
+  /** Granada de luz. Repetir vale o maior tempo restante; morte e reinício limpam. */
+  function blind(c, seconds) {
+    if (!c || !c.alive || !(seconds > 0)) return;
+    c.blindTime = Math.max(c.blindTime, seconds);
+  }
+
+  function damage(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon } = {}) {
     if (!c.alive || !(amount > 0)) return false;
     c.health = Math.max(0, c.health - amount);
     if (c.health < 1e-6) c.health = 0;
     const killed = c.health === 0;
     if (direction) evHit.direction.copy(direction); else evHit.direction.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     if (point) evHit.point.copy(point); else evHit.point.copy(c.position).setY(c.position.y + 1.2);
-    evHit.character = c; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance;
+    evHit.character = c; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon;
     let dx = evHit.direction.x, dz = evHit.direction.z; const l = Math.hypot(dx, dz);
     if (l < 0.05) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
     if (killed) {
+      c.deaths++; c.blindTime = c.drive.blind = 0;
       c.alive = false; c.state = 'dead'; c.time = 0; c.body.active = false; c.jumpWait = 0; c.drive.crouch = false;
-      fallDirection(c, dx, dz);
-      c.rig.die(dir.x, dir.z, c.yaw);
+      if (blast) {
+        const far = THROW[0] + (THROW[1] - THROW[0]) * clamp(distance / THROW_FAR, 0, 1);
+        const room = fallDirection(c, dx, dz, far), away = clamp(dir.x * dx + dir.z * dz + 0.3, 0, 1); // parede atrás: cai de lado, quase sem voo
+        const v = Math.min(far, room) * away * DRAG;
+        c.velocity.set(dir.x * v, Math.max(0, c.velocity.y) + 1.7 * away * Math.min(1, room / far), dir.z * v); c.thrown = true; c.onGround = false;
+        c.rig.die(dir.x, dir.z, c.yaw, 0.52);
+      } else {
+        fallDirection(c, dx, dz);
+        c.rig.die(dir.x, dir.z, c.yaw);
+      }
+    } else if (blast) {
+      const k = clamp(amount / 70, 0, 1); c.rig.blast(dx, dz, c.yaw, k);
+      c.velocity.x += dx * 2.2 * k; c.velocity.z += dz * 2.2 * k; // meio passo para trás
     } else c.rig.flinch(part, dx, dz, c.yaw, amount / 45);
     bus.emit('hit', evHit);
     if (killed) { evDeath.character = c; evDeath.position.copy(c.position); bus.emit('death', evDeath); }
@@ -242,19 +275,20 @@ export function createCharacters({ scene, world, player, bus }) {
   }
   /** Cai na direção do tiro; correndo, o embalo ajuda. Se houver parede, escolhe o lado livre mais próximo. */
   const TRY = [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI];
-  function fallDirection(c, dx, dz) {
+  function fallDirection(c, dx, dz, extra = 0) { // devolve os metros livres além do corpo deitado
     dx += c.velocity.x * 0.14; dz += c.velocity.z * 0.14;
     const base = Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : c.yaw;
     from.set(c.position.x, c.position.y + 0.45, c.position.z);
-    let far = -1, bestA = base;
+    let far = -1, bestA = base, room = 0;
     for (const t of TRY) {
       dir.set(Math.sin(base + t), 0, Math.cos(base + t));
-      const need = 1.75 + Math.max(0, (c.velocity.x * dir.x + c.velocity.z * dir.z) / 7); // corpo deitado + embalo
+      const need = 1.75 + extra + Math.max(0, (c.velocity.x * dir.x + c.velocity.z * dir.z) / 7); // corpo deitado + embalo
       const d = (world.raycast(from, dir, need, rayOut) ? rayOut.distance : need) / need;
-      if (d > far + 0.03) { far = d; bestA = base + t; }
+      if (d > far + 0.03) { far = d; bestA = base + t; room = d * need - 1.75; }
       if (far >= 1) break;
     }
     dir.set(Math.sin(bestA), 0, Math.cos(bestA));
+    return Math.max(0, room);
   }
 
   const out0 = { distance: 0, normal: new THREE.Vector3(), bone: -1 };
@@ -289,6 +323,7 @@ export function createCharacters({ scene, world, player, bus }) {
     rig.update(dt, c.drive);
   }
   function shadows() {
+    if (detail === 0) return; // Baixo: sem sombra no chão, nem os raios para achá-lo
     for (let i = 0; i < list.length; i++) {
       const c = list[i], r = c.rig, s = r.root.visible ? r.scale : 0;
       gOut.y = c.position.y; gOut.nx = gOut.nz = 0; 
@@ -299,7 +334,14 @@ export function createCharacters({ scene, world, player, bus }) {
       bq.setFromUnitVectors(upV, bn.y > 0.3 ? bn : upV);
       by.setFromAxisAngle(upV, c.yaw + Math.atan2(r.fallDir.x, r.fallDir.z) * (c.alive ? 0 : 1));
       bp.set(px, gOut.y + 0.012, pz); bs.set((0.4 + 0.02 * lie) * near * s, 1, (0.4 + 0.5 * lie) * near * s);
+      const wide = detail === 2 ? 1 + 0.25 * (1 - lie) : 1; bs.x *= wide; bs.z *= wide;
       blob.setMatrixAt(i, bm.compose(bp, bq.multiply(by), bs));
+      if (detail === 2) for (let k = 0; k < 2; k++) { // Alto: contato macio embaixo de cada pé, some quando o pé sobe
+        const f = r.feet[k], e = r.bones[k ? 12 : 9].matrixWorld.elements, up = clamp((e[13] - f.y - 0.085) / 0.16, 0, 1), q = s * (1 - lie) * (1 - up) * (c.onGround ? 1 : 0);
+        bn.set(f.nx, Math.sqrt(Math.max(0.05, 1 - f.nx * f.nx - f.nz * f.nz)), f.nz); bq.setFromUnitVectors(upV, bn); by.setFromAxisAngle(upV, f.yaw);
+        bp.set(e[12] - Math.sin(f.yaw) * 0.045, f.y + 0.014, e[14] - Math.cos(f.yaw) * 0.045); bs.set(0.105 * q, 1, 0.2 * q);
+        blob.setMatrixAt(list.length + i * 2 + k, bm.compose(bp, bq.multiply(by), bs));
+      }
     }
     blob.instanceMatrix.needsUpdate = true;
   }
@@ -312,8 +354,11 @@ export function createCharacters({ scene, world, player, bus }) {
       if (c.alive) { think(c, dt); move(c, dt); continue; }
       c.time += dt;
       if (c.state === 'dead') {
-        const k = Math.exp(-7 * dt); c.velocity.x *= k; c.velocity.z *= k; // embalo do corpo
-        move(c, dt);
+        const k = Math.exp(-DRAG * dt); // embalo do corpo
+        if (c.thrown && dt > 0) { // jogado pela explosão: velocidade média do quadro, para a distância ser igual em qualquer FPS
+          const m = (1 - k) / (DRAG * dt); c.velocity.x *= m; c.velocity.z *= m;
+          move(c, dt); c.velocity.x *= k / m; c.velocity.z *= k / m;
+        } else { c.velocity.x *= k; c.velocity.z *= k; move(c, dt); }
         if (c.time < 1.2) { // parede no caminho da queda: o corpo recua aos poucos em vez de atravessar
           const f = c.rig.fallDir, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
           dir.set(cy * f.x + sy * f.z, 0, -sy * f.x + cy * f.z); from.set(c.position.x, c.position.y + 0.3, c.position.z);
@@ -327,11 +372,19 @@ export function createCharacters({ scene, world, player, bus }) {
     shadows();
   }
 
-  function reset() { for (const c of list) place(c, c.home, true); shadows(); }
-  function setQuality() {} // boneco e contorno de time são iguais em todas as qualidades
+  function reset() { for (const c of list) { place(c, c.home, true); c.deaths = 0; } shadows(); }
+  /** 0 Baixo: cor chapada, malha enxuta, sem sombra. 1 Médio. 2 Alto: relevo, costuras, brilho e sombra de contato. Contorno e hitbox iguais em todos. */
+  function setQuality(q) {
+    detail = clamp(Math.round(q?.detail ?? 1), 0, 2);
+    if (world.sun?.position) sunDirection.value.copy(world.sun.position).sub(world.sun.target ? world.sun.target.position : down.set(0, 0, 0)).normalize();
+    down.set(0, -1, 0);
+    for (const c of list) c.rig.setDetail(detail);
+    blob.visible = detail > 0; blob.count = detail === 2 ? list.length * 3 : list.length; blob.material.opacity = detail === 2 ? 0.5 : 0.6;
+    shadows();
+  }
 
   spots.forEach(make);
   blob.count = list.length;
   shadows();
-  return { list, bodies, raycast, damage, update, reset, setQuality };
+  return { list, bodies, raycast, damage, blind, update, reset, setQuality };
 }

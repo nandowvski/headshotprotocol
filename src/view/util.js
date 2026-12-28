@@ -43,21 +43,15 @@ function finishOf(color) {
   return best;
 }
 
-/** Material das armas e mãos. Nunca use no cenário (luzes diferentes forçariam troca de shader). */
-export function makeViewMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true });
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 finish; varying vec4 vFin; varying vec3 vObj;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFin = finish; vObj = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+const NOISE = `
       varying vec4 vFin; varying vec3 vObj;
       float vHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float vNoise(vec3 p) {
         vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(vHash(i), vHash(i + vec3(1, 0, 0)), f.x), mix(vHash(i + vec3(0, 1, 0)), vHash(i + vec3(1, 1, 0)), f.x), f.y),
           mix(mix(vHash(i + vec3(0, 0, 1)), vHash(i + vec3(1, 0, 1)), f.x), mix(vHash(i + vec3(0, 1, 1)), vHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-      }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      }`;
+const COLOR = [null, /* Médio */ `
       vec3 vP = vObj + 7.0;
       float wood = step(0.5, vFin.z) * step(vFin.z, 1.5), cloth = step(1.5, vFin.z);
       float broad = vNoise(vP * vec3(120.0, 120.0, 55.0));
@@ -65,18 +59,78 @@ export function makeViewMaterial() {
       float veins = 0.5 + 0.5 * sin((vObj.y * 1.6 + vObj.x) * 520.0 + broad * 5.0 + vObj.z * 22.0);
       diffuseColor.rgb *= mix(0.9 + 0.12 * broad + 0.08 * fine, 0.6 + 0.3 * veins + 0.38 * fine, wood) * mix(1.0, 0.84 + 0.3 * fine, cloth);
       float wear = vFin.w * smoothstep(0.25, 0.7, broad * 0.75 + fine * 0.35);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.09, wear);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vFin.y + (broad - 0.5) * 0.16 - wear * 0.12, 0.05, 1.0);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.x;');
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.09, wear);`, /* Alto: grão fino, riscos, aresta gasta quebrada, poros e verniz na madeira, trama no tecido; tudo também mexe no relevo */ `
+      vec3 vP = vObj + 7.0;
+      float wood = step(0.5, vFin.z) * step(vFin.z, 1.5), cloth = step(1.5, vFin.z);
+      float hard = (1.0 - wood) * (1.0 - cloth), metal = hard * step(0.02, vFin.x), plastic = hard - metal;
+      float px = length(fwidth(vObj)); // tamanho do pixel no objeto: o detalhe some antes de cintilar
+      float near = 1.0 - smoothstep(0.0006, 0.0016, px);
+      float broad = vNoise(vP * vec3(120.0, 120.0, 55.0));
+      float fine = vNoise(wood > 0.5 ? vP * vec3(420.0, 520.0, 16.0) : vP * 850.0);
+      float grain = mix(0.5, vNoise(vP * (wood > 0.5 ? vec3(1500.0, 1700.0, 60.0) : vec3(2100.0))), near);
+      float smear = vNoise(vP * vec3(38.0, 46.0, 24.0));
+      // riscos: ruído muito esticado em duas direções, só onde a peça foi mais usada
+      vec2 q = vec2(vP.z, vP.y + vP.x * 0.6);
+      float s1 = vNoise(vec3(dot(q, vec2(0.96, 0.28)) * 34.0, dot(q, vec2(-0.28, 0.96)) * 850.0, 3.0));
+      float s2 = vNoise(vec3(dot(q, vec2(0.8, -0.6)) * 48.0, dot(q, vec2(0.6, 0.8)) * 1000.0, 9.0));
+      float scratch = max(smoothstep(0.83, 0.95, s1) * smoothstep(0.42, 0.62, smear), smoothstep(0.86, 0.96, s2) * smoothstep(0.5, 0.7, broad)) * near * hard;
+      // madeira: veios largos, poros escuros compridos
+      float veins = 0.5 + 0.5 * sin((vObj.y * 1.6 + vObj.x) * 520.0 + broad * 5.0 + vObj.z * 22.0);
+      float pore = wood * smoothstep(0.62, 0.85, grain) * (0.4 + 0.6 * fine);
+      // tecido: fios cruzados a 45 graus
+      float th = 1.0 - smoothstep(0.0005, 0.0013, px);
+      float wa = sin((vObj.x + vObj.y + vObj.z) * 2300.0), wb = sin((vObj.x + vObj.y - vObj.z) * 2300.0);
+      float weave = 0.5 + 0.5 * mix(0.0, max(wa * 0.9, wb) * step(0.0, wa * wb) + min(wa, wb) * 0.45, th);
+      vec3 base = diffuseColor.rgb;
+      base *= mix(0.86 + 0.16 * broad + 0.1 * fine + 0.08 * (grain - 0.5), 1.0, wood);
+      base = mix(base, base * mix(vec3(0.5, 0.42, 0.36), vec3(1.12, 1.04, 0.94), clamp(0.12 + 0.55 * veins + 0.45 * fine, 0.0, 1.0)) * (1.0 - 0.5 * pore), wood);
+      // camuflagem discreta na manga (só no verde-oliva da farda; a luva não é verde)
+      float farda = cloth * smoothstep(0.02, 0.05, base.g - base.b);
+      float mancha = vNoise(vP * vec3(34.0, 34.0, 25.0)) * 0.75 + broad * 0.25;
+      base = mix(base, base * vec3(0.5, 0.52, 0.55), farda * smoothstep(0.55, 0.59, mancha));
+      base = mix(base, base * vec3(1.55, 1.3, 1.25), farda * smoothstep(0.37, 0.33, mancha));
+      base *= mix(1.0, (0.62 + 0.6 * weave) * (0.84 + 0.3 * smear), cloth);
+      base *= 1.0 - 0.22 * hard * smoothstep(0.55, 0.85, smear); // óleo e fuligem em manchas largas
+      float edge = vFin.w * smoothstep(0.34, 0.6, broad * 0.5 + fine * 0.3 + grain * 0.28);
+      float bare = clamp(edge * 2.0, 0.0, 1.0) * mix(0.5, 1.0, metal);
+      base = mix(base, mix(base * 1.5 + 0.06, vec3(0.42, 0.43, 0.45), metal * 0.7), bare);
+      base = mix(base, base * 1.35 + mix(0.05, 0.1, metal), scratch * mix(0.35, 0.75, metal));
+      diffuseColor.rgb = base;
+      float wear = max(bare, scratch * 0.8);
+      float relief = hard * (grain * mix(0.00009, 0.00005, metal) - scratch * 0.00006) + wood * (fine * 0.00008 - pore * 0.00016) + cloth * weave * 0.00022 * th;`];
+const ROUGH = [null, 'float roughnessFactor = clamp(vFin.y + (broad - 0.5) * 0.16 - wear * 0.12, 0.05, 1.0);',
+  'float roughnessFactor = clamp(vFin.y * mix(1.0, 0.72, max(metal, wood)) + (smear - 0.5) * 0.24 * (1.0 - cloth) + (fine - 0.5) * 0.12 + pore * 0.3 - wear * 0.1, 0.06, 1.0);'];
+const METAL = [null, 'float metalnessFactor = vFin.x;', 'float metalnessFactor = mix(vFin.x, 0.95, wear * metal);'];
+
+/** Material das armas e mãos por nível: 0 Lambert simples, 1 padrão, 2 rico. Nunca use no cenário (luzes diferentes forçariam troca de shader). */
+export function makeViewMaterial(detail = 1) {
+  if (!detail) return new THREE.MeshLambertMaterial({ vertexColors: true });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 finish; varying vec4 vFin; varying vec3 vObj;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFin = finish; vObj = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + NOISE)
+      .replace('#include <color_fragment>', '#include <color_fragment>' + COLOR[detail])
+      .replace('#include <roughnessmap_fragment>', ROUGH[detail])
+      .replace('#include <metalnessmap_fragment>', METAL[detail]);
+    if (detail > 1) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `
+      { // relevo a partir da altura, sem textura (mesma conta do bumpMap do three)
+        vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+        float det = dot(sx, r1) * faceDirection;
+        vec3 g = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2);
+        normal = normalize(abs(det) * normal - g);
+      }`);
   };
-  m.customProgramCacheKey = () => 'viewGun';
+  m.customProgramCacheKey = () => 'viewGun' + detail;
   return m;
 }
-export const viewMaterial = makeViewMaterial();
+/** Um material por nível, dividido por todas as armas: trocar de qualidade é só trocar a referência. */
+export const VIEW_MATERIALS = [0, 1, 2].map(makeViewMaterial);
+export const viewMaterial = VIEW_MATERIALS[1];
 
 /** Ambiente mínimo para os reflexos (céu, horizonte claro, chão de areia, blocos escuros); o three o filtra uma vez no primeiro desenho. */
-export function makeEnvironment() {
-  const W = 256, H = 128, data = new Uint16Array(W * H * 4), half = THREE.DataUtils.toHalfFloat;
+export function makeEnvironment(rich = false) {
+  const W = rich ? 512 : 256, H = W / 2, data = new Uint16Array(W * H * 4), half = THREE.DataUtils.toHalfFloat;
   const zen = new THREE.Color(0x9fb4c6), hor = new THREE.Color(0xf2ece0), gnd = new THREE.Color(PALETTE.sand), dark = new THREE.Color(PALETTE.concreteDark);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const y = Math.sin(((j + 0.5) / H - 0.5) * Math.PI), a = i / W * Math.PI * 2;
@@ -84,6 +138,11 @@ export function makeEnvironment() {
     const wall = 0.1 + 0.13 * Math.max(0, Math.sin(a * 3 + 0.7)) + 0.06 * Math.sin(a * 7);
     if (y > -0.04 && y < wall) _c.lerp(dark, 0.72);
     const box = Math.max(0, 1 - Math.abs(y - 0.72) * 5) * Math.max(0, Math.sin(a * 2 + 1)) * 2.6; // nuvens claras: brilho comprido no aço
+    if (rich) { // Alto: céu mais contrastado, faixa de luz estreita e quina das construções nítida, para reflexos que correm pelo metal
+      const strip = Math.max(0, 1 - Math.abs(y - 0.42) * 22) * smooth(0.1, 0.3, Math.sin(a * 2 + 2.2)) * 2.4;
+      const win = y > 0.02 && y < wall * 0.8 && Math.sin(a * 46) > 0.55 ? 0.5 : 0;
+      _c.multiplyScalar(y < 0 ? 0.82 : 0.94); _c.r += strip + win; _c.g += strip * 0.97 + win * 0.85; _c.b += strip * 0.92 + win * 0.6;
+    }
     const o = (j * W + i) * 4;
     data[o] = half(_c.r + box); data[o + 1] = half(_c.g + box); data[o + 2] = half(_c.b + box); data[o + 3] = half(1);
   }

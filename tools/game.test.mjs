@@ -31,7 +31,7 @@ const out = await page.evaluate(() => {
   const fresh = () => { g.characters.reset(); run(0.05); };
   const table = {};
   for (const id of Object.keys(W)) {
-    const w = W[id]; g.weapons.reset(); g.weapons.select(id); run(1.2);
+    const w = W[id]; if (w.kind === 'grenade') continue; g.weapons.reset(); g.weapons.select(id); run(1.2);
     table[id] = {};
     for (const part of ['head', 'torso', 'arm', 'leg']) {
       fresh(); const back = false;
@@ -59,7 +59,7 @@ const out = await page.evaluate(() => {
   // Bots andando: um tiro de R9 na cabeça e um palmo ao lado.
   g.weapons.reset(); g.weapons.select('r9'); run(1);
   let mk = 0, tries = 0, miss = 0;
-  for (const b of bots.slice(3)) for (let k = 0; k < 8; k++) {
+  for (const b of bots.filter((c) => c.route)) for (let k = 0; k < 8; k++) {
     g.weapons.reset(); g.weapons.select('r9'); fresh(); run(1 + k * 1.7);
     // acompanha de cima do ombro, 4 m atrás, com linha livre
     stand(b, 4, true); run(0.02); g.input.simulate('alt', true); let t = 0;
@@ -88,7 +88,7 @@ const out = await page.evaluate(() => {
 for (const l of out.log) console.log(l[0] + ':', l[1]);
 // Bagunça: entradas aleatórias com pausa, continuar, reiniciar, sair e qualidade no meio.
 const fuzz = await page.evaluate(async () => {
-  const g = __game, A = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'alt', 'reload', 'slot1', 'slot2', 'slot3', 'slot4', 'cycle'];
+  const g = __game, A = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'alt', 'reload', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'cycle', 'buy', 'chatAll', 'chatTeam', 'score'];
   let r = 7; const R = () => (r = (r * 16807) % 2147483647) / 2147483647; let bad = 0, pauses = 0, jump = 0;
   for (let k = 0; k < 40; k++) {
     for (let i = 0; i < 400; i++) { if (R() < 0.2) g.input.simulate(A[R() * A.length | 0], R() < 0.6); if (R() < 0.3) g.input.simulateLook((R() - 0.5) * 300, (R() - 0.5) * 80); g.step(1 / (30 + R() * 200)); const q = g.player.state.position; if (!Number.isFinite(q.x + q.y + q.z) || q.y < -0.5) bad++; }

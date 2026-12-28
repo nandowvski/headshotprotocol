@@ -1,15 +1,21 @@
 // Todos os números de ajuste do jogo. Unidades: metros, segundos, radianos (salvo indicação).
 // Regras de dano vêm do roteiro da Fase 1: não mude sem o Nando pedir.
-const gun = (o) => ({ kind: 'gun', ballistics: 'hitscan', pellets: 1, head: 100, spreadCrouch: 0.75, ...o });
+const gun = (o) => ({ kind: 'gun', ballistics: 'hitscan', pellets: 1, head: 100, ...o });
 const knife = (o) => ({ kind: 'knife', category: 'knife', auto: false, mag: Infinity, reserve: Infinity,
   quick: { damage: 40, time: 0.42, hitAt: 0.3 }, heavy: { damage: 65, time: 0.95, hitAt: 0.42 }, // hitAt = fração do golpe
   backMultiplier: 2, reach: 1.7, equip: 0.55, ...o });
+
+// Granada: segurar o botão tira o pino e segura armada; soltar arremessa. Esquerdo = longe, direito = curto por baixo.
+const grenade = (o) => ({ kind: 'grenade', category: 'grenade', auto: false, equip: 0.45, pull: 0.32, throwTime: 0.42, releaseAt: 0.3, // releaseAt = fração do arremesso
+  long: { speed: 19, up: 0.12 }, short: { speed: 8.5, up: 0.22 }, ...o });
 
 export const CONFIG = {
   player: {
     radius: 0.36, standHeight: 1.8, crouchHeight: 1.25, eyeOffset: 0.14, // olho = altura - eyeOffset
     crouchTime: 0.16, crouchFactor: 0.65, adsFactor: 0.85, scopeFactor: 0.65,
-    gravity: 20, jumpSpeed: 6.9, airAccel: 12, stepHeight: 0.4, coyoteTime: 0.08, jumpBuffer: 0.12,
+    gravity: 31, jumpSpeed: 8.25, airAccel: 8, // pulo de 1,1 m em 0,53 s
+    airSteer: 0.6, airSteerMax: 2.4, airLean: 0.05, // no ar o mouse curva a trajetória: fração do giro, teto (rad/s) e inclinação máxima do corpo (rad)
+    stepHeight: 0.4, coyoteTime: 0.08, jumpBuffer: 0.12,
     maxPitch: 1.54, health: 100, blend: 0.18, // blend: tempo da transição de peso ao trocar de arma
   },
   // Peso por categoria: velocidade (m/s) e resposta. O normal é correr (run); Shift anda sem barulho (walk). accel/stop = tempo até ~95% da velocidade / até parar.
@@ -17,15 +23,16 @@ export const CONFIG = {
     knife: { walk: 3.6, run: 6.9, accel: 0.12, stop: 0.1, sway: 0.55, bob: 0.8, lag: 0.6, fovRun: 7, fovBase: 3 },
     pistol: { walk: 3.4, run: 6.6, accel: 0.14, stop: 0.11, sway: 0.7, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
     rifle: { walk: 3.1, run: 5.9, accel: 0.19, stop: 0.14, sway: 1, bob: 1, lag: 1, fovRun: 4, fovBase: 0 },
+    grenade: { walk: 3.5, run: 6.7, accel: 0.13, stop: 0.11, sway: 0.65, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
     sniper: { walk: 2.6, run: 4.9, accel: 0.3, stop: 0.21, sway: 1.5, bob: 1.15, lag: 1.7, fovRun: 3, fovBase: 0 },
   },
   mouse: { radPerCount: 0.0011 }, // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, volume: 0.7, quality: 'medio', fps: true, crossSize: 1, crossColor: '#f4f4f0' },
+  settings: { sens: 1, fov: 90, volume: 0.7, quality: 'medio', fps: true, autoReload: true, crouchToggle: false, crossSize: 1, crossStyle: 'cruz', crossColor: '#f4f4f0' },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
-  slots: { primary: ['ak47', 'm4', 'parafal', 'awp'], pistol: ['r9', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'] },
+  slots: { primary: ['ak47', 'm4', 'parafal', 'awp'], pistol: ['r9', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'], he: ['he'], flash: ['flash'] },
   // Fases da recarga em fração do tempo total; lógica, som e animação usam estes mesmos números.
   weapons: {
     ak47: gun({ category: 'rifle', name: 'AK-47', torso: 35, limb: 22, auto: true, rpm: 600, mag: 30, reserve: 90, reload: 2.45, phases: { magout: 0.2, magin: 0.52, bolt: 0.76 }, equip: 0.7, spreadHip: 0.011, spreadAds: 0.0012, spreadMove: 0.045, spreadAir: 0.11, spreadPerShot: 0.0026, spreadMax: 0.04, recoil: 1.15, recoilRecover: 0.38, adsFov: 0.72, adsTime: 0.2, falloff: [25, 70, 0.8] }),
@@ -38,10 +45,12 @@ export const CONFIG = {
     m9: knife({ name: 'M9', equip: 0.45 }),
     karambit: knife({ name: 'Karambit', equip: 0.8 }),
     butterfly: knife({ name: 'Butterfly', equip: 1.0 }),
+    he: grenade({ name: 'Granada explosiva', count: 3, fuse: 1.7, damage: 120, radius: 8.5 }),
+    flash: grenade({ name: 'Flashbang', count: 3, fuse: 1.5, radius: 32, blind: 3.6 }), // blind: segundos no pior caso
   },
-  quality: { // pr = teto da resolução interna; shadows = mapa de sombra estático (desenhado uma vez)
-    baixo: { pr: 0.7, shadows: false, shadowSize: 512, particles: 0.4 },
-    medio: { pr: 1, shadows: true, shadowSize: 1024, particles: 0.8 },
-    alto: { pr: 1.5, shadows: true, shadowSize: 2048, particles: 1 },
+  quality: { // detail = nível das texturas e dos modelos; pr = teto da resolução interna; shadows = mapa de sombra estático (desenhado uma vez)
+    baixo: { detail: 0, pr: 0.7, shadows: false, shadowSize: 512, particles: 0.4 },
+    medio: { detail: 1, pr: 1, shadows: true, shadowSize: 1024, particles: 0.8 },
+    alto: { detail: 2, pr: 1.5, shadows: true, shadowSize: 2048, particles: 1 },
   },
 };

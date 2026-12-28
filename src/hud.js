@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { ACTIONS, DEFAULTS, allowed, assign, cleanKeys, keyName } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'headshot-protocol-settings';
@@ -9,27 +10,67 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   const settings = { ...CONFIG.settings };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* sem armazenamento */ }
   if (!document.querySelector(`input[name=crossColor][value="${settings.crossColor}"]`)) settings.crossColor = CONFIG.settings.crossColor;
+  if (!['cruz', 'ambos', 'ponto'].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
 
+  settings.keys = cleanKeys(settings.keys);
+  let gap = -1; // abertura da mira já aplicada
   const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume'), crossSize: $('crossSize') };
+  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle') };
   const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, crossSize: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) { fields[k].value = settings[k]; $(`${k}Out`).textContent = show[k](Number(settings[k])); }
     document.querySelector(`input[name=quality][value=${settings.quality}]`).checked = true;
     for (const r of document.querySelectorAll('input[name=crossColor]')) r.checked = r.value === settings.crossColor;
-    for (const el of document.querySelectorAll('.cross')) { el.style.setProperty('--size', settings.crossSize); el.style.setProperty('--color', settings.crossColor); }
-    $('fpsToggle').checked = settings.fps;
+    for (const el of document.querySelectorAll('.cross')) { el.style.setProperty('--size', settings.crossSize); el.style.setProperty('--color', settings.crossColor); el.dataset.style = settings.crossStyle; }
+    document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
+    gap = -1; paintKeys();
+    for (const k in checks) checks[k].checked = settings[k];
     $('fps').hidden = !settings.fps;
   }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* sem armazenamento */ } }
   function changed() {
     paintSettings();
     onSettings(settings);
-    try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* sem armazenamento */ }
+    save();
   }
   for (const k in fields) fields[k].addEventListener('input', () => { settings[k] = Number(fields[k].value); changed(); });
   document.querySelectorAll('input[name=quality]').forEach((r) => r.addEventListener('change', () => { settings.quality = r.value; changed(); }));
   document.querySelectorAll('input[name=crossColor]').forEach((r) => r.addEventListener('change', () => { settings.crossColor = r.value; changed(); }));
-  $('fpsToggle').addEventListener('change', (e) => { settings.fps = e.target.checked; changed(); });
+  document.querySelectorAll('input[name=crossStyle]').forEach((r) => r.addEventListener('change', () => { settings.crossStyle = r.value; changed(); }));
+  for (const k in checks) checks[k].addEventListener('change', () => { settings[k] = checks[k].checked; changed(); });
+  // ---------- Troca de teclas ----------
+  const keyButtons = {};
+  let waiting = null; // ação esperando a tecla nova
+  for (const a in ACTIONS) {
+    const row = document.createElement('p'), b = document.createElement('button');
+    b.type = 'button'; keyButtons[a] = b;
+    row.append(ACTIONS[a][0], b); $('keyList').append(row);
+    b.addEventListener('click', () => { waiting = a; paintKeys(); });
+  }
+  function paintKeys() {
+    for (const a in keyButtons) { const b = keyButtons[a], w = waiting === a; b.textContent = w ? 'Aperte...' : keyName(settings.keys[a]); b.classList.toggle('wait', w); b.setAttribute('aria-label', `${ACTIONS[a][0]}: ${b.textContent}`); }
+    for (const k of document.querySelectorAll('[data-key]')) k.textContent = keyName(settings.keys[k.dataset.key]);
+  }
+  function take(e, code) {
+    if (!waiting) return;
+    e.preventDefault(); e.stopPropagation();
+    if (code !== 'Escape' && !allowed(code)) return; // continua esperando uma tecla que possa ser usada
+    if (code !== 'Escape') assign(settings.keys, waiting, code);
+    waiting = null;
+    changed();
+  }
+  addEventListener('keydown', (e) => take(e, e.code), true);
+  let swallow = false; // o clique que escolheu um botão do mouse não pode apertar mais nada na tela
+  addEventListener('mousedown', (e) => { swallow = !!waiting; take(e, `Mouse${e.button}`); }, true);
+  for (const n of ['mouseup', 'click', 'auxclick', 'contextmenu']) addEventListener(n, (e) => { if (!swallow) return; e.preventDefault(); e.stopPropagation(); if (n === 'click' || n === 'auxclick') swallow = false; }, true);
+  $('keysReset').addEventListener('click', () => { settings.keys = { ...DEFAULTS }; changed(); });
+  function showOptions(on) {
+    document.body.classList.toggle('options', on);
+    $('toOptions').setAttribute('aria-expanded', on);
+    $('toOptions').textContent = on ? 'Voltar ao equipamento' : 'Configurações e controles';
+  }
+  $('toOptions').addEventListener('click', () => showOptions(!document.body.classList.contains('options')));
   $('play').addEventListener('click', onPlay);
   $('resume').addEventListener('click', onPlay);
   $('restart').addEventListener('click', onRestart);
@@ -43,45 +84,78 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   // Números de dano: conjunto fixo de elementos reaproveitados.
   const pops = Array.from({ length: 14 }, () => { const el = document.createElement('span'); $('pops').append(el); return { el, t: 0, at: new THREE.Vector3() }; });
   const proj = new THREE.Vector3();
-  let nextPop = 0, markT = 0, nameT = 0, lastId = '', gap = -1;
+  let nextPop = 0, markT = 0, nameT = 0, lastId = '';
   bus.on('hit', (h) => {
     const p = pops[nextPop++ % pops.length];
     p.t = 1.1;
     p.at.copy(h.point);
-    p.el.textContent = `${h.character.team === 'ally' ? 'Aliado: ' : ''}${PARTS[h.part]} — ${Math.round(h.damage)}`;
+    p.el.textContent = `${h.character.team === 'ally' ? 'Aliado: ' : ''}${h.blast ? 'Explosão' : PARTS[h.part]} — ${Math.round(h.damage)}`;
     p.el.className = h.character.team === 'ally' ? 'ally' : h.part === 'head' ? 'head' : h.killed ? 'down' : '';
     $('marker').className.baseVal = p.el.className;
-    markT = h.killed ? 0.28 : 0.15;
+    markT = h.part === 'head' ? 0.42 : h.killed ? 0.28 : 0.15;
+    if (h.character.team === 'ally') return;
+    if (h.part === 'head' && !h.blast) replay($('headshot'));
+    if (h.killed) countKill(h.part === 'head' && !h.blast);
   });
+
+  // ---------- Caveiras: uma por inimigo abatido, vermelha quando foi na cabeça ----------
+  let kills = 0, killAge = 99;
+  function replay(el) { el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
+  function countKill(head) {
+    kills++; killAge = 0;
+    const s = $('skull').content.firstElementChild.cloneNode(true);
+    if (head) s.classList.add('head');
+    $('skulls').append(s);
+    if ($('skulls').childElementCount > 5) $('skulls').firstElementChild.remove();
+    text('killCount', kills); flag('kills', 'any', true); flag('kills', 'dim', false);
+    bus.emit('streak', { count: kills });
+  }
+
+  // ---------- Clarão da flashbang ----------
+  let white = 0, whiteFor = 0, whiteMax = 0;
+  bus.on('flash', ({ blind, time }) => { if (blind > 0.05 && time > white) { white = whiteFor = time; whiteMax = Math.min(1, blind * 1.25); } });
+  let warnT = 0;
+  bus.on('noGrenade', () => { warnT = 1.8; });
 
   let frames = 0, busy = 0, since = 0;
   return {
-    settings,
+    settings, save,
     start() { changed(); },
     setNotice(t) { document.querySelectorAll('.notice').forEach((n) => { n.textContent = t; n.hidden = !t; }); },
     setMode(mode) {
       document.body.dataset.mode = mode;
+      waiting = null; showOptions(false); paintKeys();
+      if (mode !== 'playing') $(mode === 'paused' ? 'pause' : 'menu').append($('options'));
       if (mode === 'playing') document.activeElement?.blur();
       else $(mode === 'paused' ? 'resume' : 'play').focus({ preventScroll: true });
     },
-    reset() { for (const p of pops) { p.t = 0; p.el.style.opacity = 0; } markT = 0; lastId = ''; },
+    reset() { for (const p of pops) { p.t = 0; p.el.style.opacity = 0; } markT = warnT = white = kills = 0; lastId = ''; $('skulls').replaceChildren(); $('headshot').classList.remove('go'); flag('kills', 'any', false); text('killCount', 0); $('white').style.opacity = 0; },
     update(dt, w, pl) {
       if (w.id !== lastId) { lastId = w.id; nameT = 1.6; text('wname', w.name); text('bigName', w.name); }
       nameT -= dt; markT -= dt;
+      killAge += dt; warnT -= dt;
+      if (killAge > 5) flag('kills', 'dim', true);
+      if (white > 0) {
+        white = Math.max(0, white - dt);
+        const k = Math.min(1, white / (whiteFor * 0.6)); // cheio no começo, some aos poucos no fim
+        $('white').style.opacity = (whiteMax * k * k * (3 - 2 * k)).toFixed(3);
+      }
       flag('bigName', 'on', nameT > 0);
       flag('marker', 'on', markT > 0);
       text('hp', Math.ceil(pl.health));
       const isGun = w.kind === 'gun';
-      flag('ammo', 'knife', !isGun);
-      if (isGun) { text('mag', w.mag); text('reserve', w.reserve); }
+      flag('ammo', 'knife', w.kind === 'knife'); flag('ammo', 'single', w.kind === 'grenade');
+      if (w.kind !== 'knife') { text('mag', w.mag); text('reserve', w.reserve); }
       flag('ammo', 'low', isGun && w.mag <= CONFIG.weapons[w.id].mag * 0.25);
-      const empty = isGun && w.mag === 0 && w.action !== 'reload';
-      flag('hint', 'on', empty);
-      if (empty) text('hint', w.reserve > 0 ? 'Pressione R para recarregar' : 'Sem munição');
+      const empty = isGun && w.mag === 0 && w.action !== 'reload' && !(settings.autoReload && w.reserve > 0);
+      flag('hint', 'on', empty || warnT > 0);
+      if (warnT > 0) text('hint', `Acabou. Aperte ${keyName(settings.keys.buy)} para pegar mais.`);
+      else if (empty) text('hint', w.reserve > 0 ? `Pressione ${keyName(settings.keys.reload)} para recarregar` : 'Sem munição');
       flag('scope', 'on', w.scoped);
       flag('cross', 'off', w.scoped || (isGun && w.ads > 0.7));
       const px = isGun ? Math.tan(w.spread) / Math.tan((camera.fov * Math.PI) / 360) * (innerHeight / 2) : 5;
-      const g = Math.round(Math.min(Math.max(px, 3), innerHeight * 0.3) * 2) / 2;
+      const small = Math.min(settings.crossSize, 1); // mira menor também fecha a abertura
+      const g = Math.round(Math.min(Math.max(px, 3) * small, innerHeight * 0.3) * 2) / 2;
       if (g !== gap) { gap = g; $('cross').style.setProperty('--gap', `${g}px`); }
       for (const p of pops) {
         if (p.t <= 0) continue;

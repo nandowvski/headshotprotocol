@@ -55,5 +55,23 @@ for (const [i, t] of [[0, 1], [1, 1], [2, 1], [3, 2.2], [4, 2.6], [5, 3.1]]) {
   const has = await page.evaluate(([i, t]) => { const g = __game, c = g.characters.list[i]; if (!c) return false; for (let k = 0; k < t * 60; k++) g.characters.update(1 / 60); let a = c.yaw + Math.PI + 0.5; const p = new g.THREE.Vector3(); for (let k = 0; k < 12; k++) { a += 0.5; p.set(c.position.x + Math.sin(a) * 4, 1.6, c.position.z + Math.cos(a) * 4); if (g.world.canStand(p, 0.3, 0.3)) break; } g.camera.position.copy(p); g.camera.fov = 45; g.camera.updateProjectionMatrix(); g.camera.lookAt(c.position.x, 0.95, c.position.z); g.camera.updateMatrixWorld(); g.renderer.clear(); g.renderer.render(g.scene, g.camera); return g.renderer.domElement.toDataURL(); }, [i, t]);
   if (has) (await import('node:fs')).writeFileSync(`shots/characters-map${i}.png`, Buffer.from(has.split(',')[1], 'base64'));
 }
+// explosão no mapa real: corpo jogado para todo lado nunca atravessa parede
+const boom = await page.evaluate(() => {
+  const g = __game, { THREE } = g, out = { n: 0, bad: 0, far: 0 }, a = new THREE.Vector3(), b = new THREE.Vector3(), o = { point: new THREE.Vector3(), normal: new THREE.Vector3() }, at = new Map();
+  g.player.state.position.set(0, 50, 0);
+  for (let k = 0; k < 48; k++) {
+    g.characters.reset(); for (let i = 0; i < 40 + k * 23; i++) g.characters.update(1 / 60);
+    for (const c of g.characters.list) { at.set(c, c.position.clone()); g.characters.damage(c, 100, { direction: new THREE.Vector3(Math.sin(k * 0.8), 0.2, Math.cos(k * 0.8)), distance: 1, blast: true, weapon: 'he' }); }
+    for (let i = 0; i < 90; i++) g.characters.update(1 / 60);
+    for (const c of g.characters.list) { out.n++; const p = at.get(c); out.far = Math.max(out.far, Math.hypot(c.position.x - p.x, c.position.z - p.z)); a.copy(p).setY(p.y + 0.9); b.copy(c.position).setY(c.position.y + 0.3).sub(a); let l = b.length(); const w1 = l > 0.1 && g.world.raycast(a, b.divideScalar(l), l, o); a.copy(c.position).setY(c.position.y + 0.3); b.set(0, 0.2, 0).applyMatrix4(c.rig.bones[2].matrixWorld).sub(a); l = b.length(); if (w1 || g.world.raycast(a, b.divideScalar(l), l - 0.05, o)) out.bad++; }
+  }
+  g.characters.reset(); return out;
+});
+ok(boom.bad === 0 && boom.far <= 1.55, 'explosão no mapa: não atravessa parede, até 1,5 m', JSON.stringify(boom));
+// os três níveis no mapa, mesma vista
+for (const [d, nome] of [[0, 'baixo'], [1, 'medio'], [2, 'alto']]) {
+  const url = await page.evaluate((d) => { const g = __game; g.characters.reset(); g.characters.setQuality({ detail: d }); g.characters.update(1 / 60); const [c] = g.characters.list; let a = c.yaw + Math.PI + 0.1; const p = new g.THREE.Vector3(); for (let k = 0; k < 12; k++) { a += 0.5; p.set(c.position.x + Math.sin(a) * 3.2, 1.6, c.position.z + Math.cos(a) * 3.2); if (g.world.canStand(p, 0.3, 0.3)) break; } g.camera.position.copy(p); g.camera.fov = 40; g.camera.updateProjectionMatrix(); g.camera.lookAt(c.position.x, 1, c.position.z); g.camera.updateMatrixWorld(); g.renderer.clear(); g.renderer.render(g.scene, g.camera); return g.renderer.domElement.toDataURL(); }, d);
+  (await import('node:fs')).writeFileSync(`shots/characters-map-${nome}.png`, Buffer.from(url.split(',')[1], 'base64'));
+}
 ok(errors.length === 0, 'console sem erros', errors.join('|').slice(0, 300));
 await close(); console.log(bad ? `${bad} FALHAS` : 'TUDO OK'); process.exit(bad ? 1 : 0);

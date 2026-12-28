@@ -67,13 +67,14 @@ export function createPlayer({ camera, world, input, bus }) {
   let fovSetting = CONFIG.settings.fov;
   // Recuo: "goal" é o deslocamento pedido pelas armas e volta a zero; "kick" é a câmera seguindo atrás.
   const goalP = spring(), goalY = spring(), kickP = spring(), kickY = spring();
+  let turn = 0; // giro do mouse neste quadro (rad)
   let recoilHold = 0, recoilW = 12;
 
   function lookAround() {
     const l = input.consumeLook(), k = Math.exp(zoom.x);
     let up = -l.y * k, left = -l.x * k;
     up = compensate(up, goalP, kickP); left = compensate(left, goalY, kickY);
-    state.yaw += left;
+    state.yaw += left; turn = left;
     state.pitch = clamp(state.pitch + up, -P.maxPitch, P.maxPitch);
   }
 
@@ -110,6 +111,9 @@ export function createPlayer({ camera, world, input, bus }) {
   /** No ar: guarda o embalo e corrige pouco; nunca passa da maior entre a velocidade atual e a desejada. */
   function airMove(dt, tx, tz, target) {
     const v = state.velocity, x0 = v.x, z0 = v.z;
+    // O mouse vira a trajetória de leve, como quem gira o corpo no pulo.
+    const most = P.airSteerMax * dt, a = clamp(turn * P.airSteer, -most, most);
+    if (a !== 0) { const c = Math.cos(a), s = Math.sin(a); v.x = x0 * c + z0 * s; v.z = z0 * c - x0 * s; }
     if (target > 0.01) {
       const cap = Math.max(Math.hypot(x0, z0), target);
       v.x += (tx / target) * P.airAccel * dt; v.z += (tz / target) * P.airAccel * dt;
@@ -195,7 +199,7 @@ export function createPlayer({ camera, world, input, bus }) {
         const speed = Math.sqrt(Math.max(0, fall * fall + 2 * P.gravity * (y0 - p.y))), impact = clamp((speed - 1.5) / 10.5, 0, 1);
         if (impact > 0) {
           state.landing = Math.max(state.landing, impact);
-          dip.v -= impact * 2.6;
+          dip.v -= impact * 3;
           evLand.surface = surface; evLand.impact = impact;
           bus.emit('land', evLand);
         }
@@ -234,7 +238,8 @@ export function createPlayer({ camera, world, input, bus }) {
     stepOffset *= Math.exp(-dt / 0.055);
     follow(dip, 0, 15, dt);
     const side = state.velocity.x * Math.cos(state.yaw) - state.velocity.z * Math.sin(state.yaw);
-    follow(roll, state.onGround ? (-side / 6) * 0.014 : 0, 11, dt);
+    // No chão inclina com o passo de lado; no ar, com o giro do mouse.
+    follow(roll, state.onGround ? (-side / 6) * 0.014 : P.airLean * Math.tanh((turn / dt) * 0.35), 11, dt);
     follow(bob, state.onGround && state.speed > 0.3 ? (state.speed / 6) * lerp(1, 0.15, ads) : 0, 10, dt);
 
     const w = weight, over = state.running ? smooth((state.speed - w.walk * 0.9) / (w.run - w.walk * 0.9)) : 0;
@@ -260,7 +265,7 @@ export function createPlayer({ camera, world, input, bus }) {
     state.yaw = world.spawn.yaw; state.pitch = 0;
     state.onGround = true; state.running = false; state.speed = 0; state.stride = 0.5; state.landing = 0; state.crouch = crouchT = 0;
     body.height = P.standHeight;
-    sinceGround = buffer = stepOffset = recoilHold = 0; jumped = false;
+    turn = sinceGround = buffer = stepOffset = recoilHold = 0; jumped = false;
     for (const s of [dip, roll, bob, goalP, goalY, kickP, kickY]) snap(s, 0);
     input.consumeLook();
   }

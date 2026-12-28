@@ -6,10 +6,12 @@ import { createWorld } from './world.js';
 import { createPlayer } from './player.js';
 import { createCharacters } from './characters.js';
 import { createEffects } from './effects.js';
+import { createGrenades } from './grenades.js';
 import { createWeapons } from './weapons.js';
 import { createView } from './view/rig.js';
 import { createAudio } from './audio.js';
 import { createHud } from './hud.js';
+import { createOverlays } from './overlays.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
@@ -34,11 +36,13 @@ const player = createPlayer({ camera, world, input, bus });
 const characters = createCharacters({ scene, world, player, bus });
 player.setBodies(characters.bodies);
 const effects = createEffects({ scene, camera, world, bus });
-const weapons = createWeapons({ camera, world, characters, player, input, bus });
+const grenades = createGrenades({ scene, camera, world, characters, player, effects, bus });
+const weapons = createWeapons({ camera, world, characters, player, grenades, input, bus });
 const view = createView({ viewScene, viewCamera, camera, player, weapons, bus });
 effects.setMuzzleSource(view.muzzleWorld);
 const audio = createAudio({ bus, camera });
 const hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
+const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c) });
 
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
@@ -62,18 +66,22 @@ async function play() {
 function pause() {
   if (mode !== 'playing') return;
   mode = 'paused';
+  overlays.close(true);
   input.release();
   hud.setMode(mode);
   bus.emit('ui', { kind: 'pause' });
 }
-function resetGame() { player.reset(); weapons.reset(); view.reset(); characters.reset(); effects.reset(); hud.reset(); }
+function resetGame() { input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); effects.reset(); hud.reset(); overlays.reset(); }
 function restart() { resetGame(); play(); }
 function exit() { resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); }
 bus.on('releaseInput', pause); // Esc, perda do mouse ou da janela
 
-let quality = null;
+let quality = null, keysFor = '';
 function applySettings(s) {
   input.setSensitivity(s.sens);
+  if (keysFor !== JSON.stringify(s.keys)) { keysFor = JSON.stringify(s.keys); input.setKeys(s.keys); }
+  input.setCrouchToggle(s.crouchToggle);
+  weapons.setAutoReload(s.autoReload);
   player.setFov(s.fov);
   audio.setVolume(s.volume);
   if (quality !== s.quality) {
@@ -91,9 +99,12 @@ function step(dt) {
   if (mode === 'playing') {
     player.update(dt);
     characters.update(dt);
+    overlays.update(dt);
     weapons.update(dt);
+    grenades.update(dt);
     view.update(dt);
     effects.update(dt);
+    camera.rotation.x += effects.shake.x; camera.rotation.y += effects.shake.y; camera.rotation.z += effects.shake.roll;
   } else if (mode === 'menu') {
     menuTime += dt;
     const c = world.menuCamera;
@@ -138,7 +149,8 @@ function frame(now) {
 hud.start();
 resize();
 hud.setMode('menu');
+overlays.start();
 if (testing) {
-  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, weapons, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, overlays, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);

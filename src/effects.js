@@ -1,10 +1,21 @@
 // Efeitos no mundo: traçante, poeira, faísca, lascas e marcas na parede. Realismo leve, sem sangue.
-// Tudo em 6 lotes instanciados de tamanho fixo; nada é criado durante o jogo.
+// Também as granadas: explosão, clarão, rastro, queimado no chão e tremor da câmera (`shake`).
+// Tudo em 8 lotes instanciados de tamanho fixo; nada é criado durante o jogo.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { PALETTE, matte } from './look.js';
 
-const DECALS = 120, SLASHES = 24, TRACERS = 16, PUFFS = 72, BITS = 96, SPARKS = 72;
+const DECALS = 120, SLASHES = 24, TRACERS = 16, PUFFS = 96, BITS = 96, SPARKS = 96, CLOUDS = 208, SCORCHES = 16;
+
+// Quantidades da explosão por q.detail (0 Baixo, 1 Médio, 2 Alto). soft = maciez da borda da nuvem; grow compensa ter menos nuvens.
+const BLAST = [
+  { fire: 5, smoke: 3, ring: 7, jets: 0, sparks: 9, bits: 6, flash: 2, soft: 0.4, grow: 1.2, gap: 0.6, few: 1 },
+  { fire: 10, smoke: 6, ring: 14, jets: 5, sparks: 20, bits: 14, flash: 4, soft: 0.58, grow: 1, gap: 0.27, few: 1 },
+  { fire: 15, smoke: 9, ring: 24, jets: 8, sparks: 32, bits: 22, flash: 7, soft: 0.8, grow: 1, gap: 0.18, few: 1.4 },
+];
+const FULL = 0, JET = 1, FLAT = 2; // orientação: virada para a câmera, esticada na direção do voo, deitada no chão
+const CLOUD = 0, GLOW = 1, RING = 2; // desenho no shader
+const SHAKE = { time: 0.45, reach: 26, max: 0.02 }; // segundos, metros, radianos
 
 const TRACER = { // meia largura (m), comprimento (m), velocidade (m/s)
   rifle: [0.02, 5, 260], pistol: [0.017, 3, 220], sniper: [0.032, 11, 380],
@@ -24,7 +35,7 @@ const HOLE = { rifle: 0.075, pistol: 0.062, sniper: 0.11 };
 
 const col = (hex) => new THREE.Color(hex);
 for (const k in SURFACES) { const s = SURFACES[k]; s.dustColor = col(s.dustColor); s.chipColor = col(s.chipColor); s.raw = col(s.raw); }
-const C = { hot: col(0xffe3b0), ember: col(0xff9a48), cloth: col(0xc2b8a6), fleck: col(0x7d7363), ground: col(0xc2b294) };
+const C = { hot: col(0xffe3b0), ember: col(0xff9a48), cloth: col(0xc2b8a6), fleck: col(0x7d7363), ground: col(0xc2b294), white: col(0xffffff), spark: col(0xf4f7ff), trail: col(0xd2d2cc), flash: new THREE.Color(9, 6.6, 3.6), halo: new THREE.Color(2.6, 1.15, 0.32) };
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // ---- textura gerada uma vez: em cada célula, brilho (multiplicado pela cor da superfície) e opacidade
@@ -110,6 +121,118 @@ function atlas() {
   return t;
 }
 
+// Mesmo ruído, com a tabela de sorteios pronta: as texturas da explosão têm muitos pontos.
+const TABLE = Float32Array.from({ length: 4096 }, (_, i) => hash(i & 63, i >> 6));
+function quick(a, b) {
+  const i = Math.floor(a), j = Math.floor(b), fa = a - i, fb = b - j, s = fa * fa * (3 - 2 * fa), t = fb * fb * (3 - 2 * fb);
+  const i0 = i & 63, i1 = (i + 1) & 63, j0 = (j & 63) << 6, j1 = ((j + 1) & 63) << 6;
+  return mix(mix(TABLE[j0 + i0], TABLE[j0 + i1], s), mix(TABLE[j1 + i0], TABLE[j1 + i1], s), t);
+}
+const soft3 = (a, b) => quick(a, b) * 0.53 + quick(a * 2.1 + 9, b * 2.1) * 0.28 + quick(a * 4.3, b * 4.3 + 5) * 0.19;
+
+/** Nuvens da explosão (2 células de 192): RG = normal do volume, B = ruído do calor, A = densidade. */
+function billows() {
+  const N = 192, w = N * 2, data = new Uint8Array(w * N * 4), height = new Float32Array(N * N);
+  for (let cell = 0; cell < 2; cell++) {
+    const balls = Array.from({ length: 24 }, (_, i) => {
+      const a = i * 2.4 + cell, d = Math.sqrt(i / 24) * 0.62;
+      return [Math.cos(a) * d, Math.sin(a) * d, 0.2 + 0.17 * hash(i, cell + 3), 0.42 * (1 - d)];
+    });
+    const at = (v) => ((v + 0.5) / N) * 2 - 1;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { // bolas fundidas, com a borda torcida pelo ruído
+      const u0 = at(i), v0 = at(j), u = u0 + (soft3(u0 * 4 + 7, v0 * 4 + cell * 9) - 0.5) * 0.3, v = v0 + (soft3(u0 * 4, v0 * 4 + 21 + cell * 9) - 0.5) * 0.3;
+      let h = 0;
+      for (let n = 0; n < balls.length; n++) { const b = balls[n], x = u - b[0], y = v - b[1], k = b[2] * b[2] - x * x - y * y; if (k > 0) h = Math.max(h, Math.sqrt(k) + b[3]); }
+      height[j * N + i] = h + (soft3(u0 * 9 + cell, v0 * 9) - 0.5) * 0.022;
+    }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const h = (a, b) => height[Math.min(Math.max(b, 0), N - 1) * N + Math.min(Math.max(a, 0), N - 1)];
+      const gx = (h(i - 3, j) - h(i + 3, j)) * 8, gy = (h(i, j - 3) - h(i, j + 3)) * 8, l = Math.hypot(gx, gy, 1);
+      const u = at(i), v = at(j), rim = 1 - smooth(0.55, 0.97, Math.hypot(u, v)), o = (j * w + cell * N + i) * 4;
+      data[o] = (gx / l * 0.5 + 0.5) * 255; data[o + 1] = (gy / l * 0.5 + 0.5) * 255;
+      data[o + 2] = soft3(u * 5 + 3, v * 5 + cell * 5) * 255;
+      data[o + 3] = Math.min(smooth(0.0, 0.72, h(i, j)) * rim * (0.65 + 0.6 * soft3(u * 6, v * 6 + 40 + cell)), 1) * 255;
+    }
+  }
+  const t = new THREE.DataTexture(data, w, N);
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+/** Queimado da explosão: miolo de fuligem e riscos que saem do centro. */
+function burn() {
+  const N = 256, data = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = ((i + 0.5) / N) * 2 - 1, v = ((j + 0.5) / N) * 2 - 1, r = Math.hypot(u, v), c = u / (r || 1), s = v / (r || 1), o = (j * N + i) * 4;
+    const ray = quick(c * 4 + 20, s * 4) * 0.65 + quick(c * 11 + 3, s * 11 + 9) * 0.35, grain = soft3(u * 10, v * 10);
+    const reach = 0.42 + 0.55 * ray, soot = 1 - smooth(reach * 0.12, reach, r + (grain - 0.5) * 0.18);
+    const ash = 1 - smooth(0.05, 0.24, r + (grain - 0.5) * 0.2); // centro raspado, um pouco mais claro
+    data[o] = data[o + 1] = data[o + 2] = (0.2 + grain * 0.12 + ash * 0.1) * 255;
+    data[o + 3] = soot * (0.62 + 0.45 * grain) * (1 - smooth(0.85, 0.99, r)) * 235;
+  }
+  const t = new THREE.DataTexture(data, N, N);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+/** Material das nuvens: fumaça iluminada, fogo e clarão no mesmo desenho (alfa pré-multiplicado mistura e soma). */
+function cloudMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, soft: { value: 0.42 }, sun: { value: new THREE.Vector3(-0.45, 0.75, 0.42) } }]),
+    fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, premultipliedAlpha: true,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    vertexShader: `
+      #include <common>
+      #include <fog_pars_vertex>
+      attribute vec4 tone; attribute vec4 fx; // fx: desenho + célula*4, calor, desgaste, altura do chão
+      uniform vec3 sun;
+      varying vec4 vTone; varying vec4 vFx; varying vec2 vAt; varying vec3 vSun; varying float vUp;
+      void main() {
+        vTone = tone; vFx = fx; vAt = position.xy;
+        vec3 ax = instanceMatrix[0].xyz, ay = instanceMatrix[1].xyz, az = instanceMatrix[2].xyz;
+        vSun = vec3(dot(ax, sun) / max(length(ax), 1e-5), dot(ay, sun) / max(length(ay), 1e-5), dot(az, sun) / max(length(az), 1e-5));
+        vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vUp = world.y - fx.w;
+        vec4 mvPosition = viewMatrix * world;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <fog_pars_fragment>
+      uniform sampler2D map; uniform float soft;
+      varying vec4 vTone; varying vec4 vFx; varying vec2 vAt; varying vec3 vSun; varying float vUp;
+      void main() {
+        float id = floor(vFx.x + 0.5), cell = floor(id / 4.0), kind = id - cell * 4.0, r = length(vAt), alpha, cover = 1.0;
+        vec4 t = texture2D(map, vec2((vAt.x * 0.5 + 0.5 + cell) * 0.5, vAt.y * 0.5 + 0.5));
+        vec3 c = vTone.rgb;
+        if (kind < 0.5) {
+          alpha = smoothstep(vFx.z, vFx.z + soft, t.a) * vTone.a;
+          vec3 n = vec3(t.rg * 2.0 - 1.0, 0.0); n.z = sqrt(max(1.0 - dot(n.xy, n.xy), 0.0));
+          c *= 0.5 + 1.5 * smoothstep(-0.5, 1.0, dot(n, vSun));
+          float h = vFx.y * (0.5 + 1.0 * t.b + 0.35 * n.z); // miolo mais quente que a borda
+          vec3 fire = mix(vec3(0.85, 0.09, 0.01), vec3(2.3, 0.62, 0.06), smoothstep(0.25, 0.85, h));
+          fire = mix(fire, vec3(4.2, 2.1, 0.5), smoothstep(0.85, 1.5, h));
+          float lit = smoothstep(0.1, 0.42, h);
+          c = mix(c, fire, lit); cover = 1.0 - 0.35 * lit;
+          alpha *= smoothstep(-0.02, 0.4, vUp); // some aos poucos ao encostar no chão
+        } else if (kind < 1.5) {
+          float g = max(1.0 - r, 0.0); alpha = min(g * g * (1.0 + 2.5 * g * g), 1.0) * vTone.a * smoothstep(0.0, 0.7, vUp); cover = 0.0;
+        } else {
+          float band = smoothstep(0.45, 0.86, r) * (1.0 - smoothstep(0.88, 1.0, r));
+          alpha = band * (0.45 + 0.9 * t.b) * vTone.a;
+        }
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+        gl_FragColor = vec4(gl_FragColor.rgb * alpha, alpha * cover);
+      }`,
+  });
+}
+
 /** Fita de 0 a 1 em Y, transparente nas bordas e na cauda, quente perto da ponta. */
 function ribbon() {
   const pos = [], colr = [], index = [], edge = col(0xff8a2a), core = col(0xfff3d2), c = new THREE.Color();
@@ -131,9 +254,15 @@ export function createEffects({ scene, camera, world, bus }) {
   const sprite = (opts, normal) => {
     const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, ...opts });
     m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;')
-        .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (vMapUv + cell) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 cell;')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
       if (normal) sh.vertexShader = sh.vertexShader.replace('#include <defaultnormal_vertex>', normal);
+      else { // longe (pela distância aparente, já contando a luneta) a marca cresce e escurece; cell.z limita o tanto perto de quinas
+        sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+          float away = max(length((modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz) * 1.77 / projectionMatrix[1][1] - 11.0, 0.0) / 34.0;
+          vColor.rgb *= mix(1.0, 0.35, min(away * 1.6, 1.0)); vColor.a *= 1.0 + min(away, 1.0);`)
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xy *= 1.0 + min(away * 2.6, cell.z);');
+      }
     };
     m.customProgramCacheKey = () => (normal ? 'fumaca' : 'marca');
     return m;
@@ -141,17 +270,25 @@ export function createEffects({ scene, camera, world, bus }) {
   const onWall = sprite({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   // a fumaça recebe luz como um volume (de cima e da câmera), não como um plano que gira
   const cloud = sprite({}, 'vec3 transformedNormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz + vec3(0.0, 0.0, 0.7));');
+  const soot = new THREE.MeshLambertMaterial({ map: burn(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const fumes = cloudMaterial();
+  fumes.uniforms.map.value = billows();
+  scene.traverse((o) => { if (o.isDirectionalLight) fumes.uniforms.sun.value.copy(o.position).sub(o.target.position).normalize(); });
   const glow = { vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false };
 
   /** Lote instanciado. Com sprite, cada instância tem cor com opacidade e célula da textura. */
   function batch(geometry, material, max, order = 0) {
     const mesh = new THREE.InstancedMesh(geometry, material, max);
-    const isSprite = material === onWall || material === cloud;
-    const tints = new THREE.InstancedBufferAttribute(new Float32Array(max * (isSprite ? 4 : 3)).fill(1), isSprite ? 4 : 3).setUsage(THREE.DynamicDrawUsage);
+    const isSprite = material === onWall || material === cloud || material === soot;
+    const isCloud = material === fumes;
+    const tints = new THREE.InstancedBufferAttribute(new Float32Array(max * (isSprite || isCloud ? 4 : 3)).fill(1), isSprite || isCloud ? 4 : 3).setUsage(THREE.DynamicDrawUsage);
     if (isSprite) {
       geometry.setAttribute('color', tints);
-      geometry.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2).setUsage(THREE.DynamicDrawUsage));
+      geometry.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage));
       mesh.receiveShadow = true;
+    } else if (isCloud) {
+      geometry.setAttribute('tone', tints);
+      geometry.setAttribute('fx', new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage));
     } else mesh.instanceColor = tints;
     mesh.userData.tints = tints;
     mesh.renderOrder = order;
@@ -171,10 +308,12 @@ export function createEffects({ scene, camera, world, bus }) {
     sparks: batch(streak, new THREE.MeshBasicMaterial({ ...glow, blending: THREE.AdditiveBlending }), SPARKS, 3),
     tracers: batch(streak, new THREE.MeshBasicMaterial(glow), TRACERS, 4),
   };
+  const heavy = { scorch: batch(quad(), soot, SCORCHES, 0), clouds: batch(quad(), fumes, CLOUDS, 2.5) }; // granadas
+  const all = { ...meshes, ...heavy };
   let warm = 3;
 
   let muzzle = null;
-  let amount = CONFIG.quality[CONFIG.settings.quality].particles;
+  let amount = 1, blast = BLAST[1];
   let category = 'rifle';
 
   const x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), p = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Vector3(), back = new THREE.Vector3();
@@ -193,12 +332,13 @@ export function createEffects({ scene, camera, world, bus }) {
   function tintSprite(mesh, i, color, alpha, cell) {
     const c = mesh.userData.tints.array, o = i * 4, a = mesh.geometry.attributes.cell.array;
     c[o] = color.r; c[o + 1] = color.g; c[o + 2] = color.b; c[o + 3] = alpha;
-    a[i * 2] = cell % COLUMNS; a[i * 2 + 1] = Math.floor(cell / COLUMNS);
+    a[i * 3] = cell % COLUMNS; a[i * 3 + 1] = Math.floor(cell / COLUMNS);
   }
   function commit(mesh, n) {
     if (n > 0) {
       mesh.instanceMatrix.needsUpdate = mesh.userData.tints.needsUpdate = true;
-      if (mesh.geometry.attributes.cell) mesh.geometry.attributes.cell.needsUpdate = true;
+      const extra = mesh.geometry.attributes.cell || mesh.geometry.attributes.fx;
+      if (extra) extra.needsUpdate = true;
     }
     mesh.count = n;
     mesh.visible = n > 0;
@@ -206,7 +346,7 @@ export function createEffects({ scene, camera, world, bus }) {
 
   // ---- marcas na parede (anel: a mais antiga dá lugar à nova)
   function marks(mesh, max) { return { mesh, max, next: 0, used: 0 }; }
-  const holes = marks(meshes.holes, DECALS), slashes = marks(meshes.slashes, SLASHES);
+  const holes = marks(meshes.holes, DECALS), slashes = marks(meshes.slashes, SLASHES), burns = marks(heavy.scorch, SCORCHES);
 
   /** Se a borda da marca cairia fora da face (quina de caixa), puxa a marca para dentro. */
   function keepOnFace(at, n, axis, radius) {
@@ -217,6 +357,22 @@ export function createEffects({ scene, camera, world, bus }) {
       if (!world.raycast(q, v, 0.05, probe)) shift -= s;
     }
     if (shift) at.addScaledVector(axis, shift * radius * 0.85);
+  }
+  /** Quanto do raio cabe na face em volta do ponto, em passos (0 = nada). Também recusa o que sairia do outro lado de uma parede fina. */
+  function fit(at, n, ax, ay, radius) {
+    for (let f = 1; f > 0.3; f -= 0.22) {
+      let ok = true;
+      for (let i = 0; i < 8 && ok; i++) {
+        const a = i * Math.PI / 4, r = radius * f * 0.85;
+        back.copy(ax).multiplyScalar(Math.cos(a)).addScaledVector(ay, Math.sin(a));
+        q.copy(at).addScaledVector(n, 0.06);
+        const blocked = world.raycast(q, back, r, probe);
+        q.addScaledVector(back, r);
+        if (blocked) { back.negate(); ok = !world.raycast(q, back, r, probe) || probe.distance < 0.05; } else { v.copy(n).negate(); ok = world.raycast(q, v, 0.12, probe); }
+      }
+      if (ok) return f;
+    }
+    return 0;
   }
   function mark(set, point, normal, sx, sy, angle, color, cell) {
     z.copy(normal).normalize();
@@ -231,6 +387,14 @@ export function createEffects({ scene, camera, world, bus }) {
     p.addScaledVector(z, 0.002 + (i % 8) * 0.0004); // marcas sobrepostas não piscam
     put(set.mesh, i, q, v, z, sx, sy, 1, p);
     tintSprite(set.mesh, i, color, 1, cell);
+    if (set === holes) { // só cresce de longe o que couber na face
+      let room = 2.6;
+      for (let k = 0; k < 4 && room > 0.3; k++) {
+        back.copy(k < 2 ? x : y).multiplyScalar(k % 2 ? 1 : -1);
+        while (room > 0.3) { q.copy(p).addScaledVector(back, sx * 0.6 * (1 + room)).addScaledVector(z, 0.03); v.copy(z).negate(); if (world.raycast(q, v, 0.06, probe)) break; room -= 0.75; }
+      }
+      set.mesh.geometry.attributes.cell.array[i * 3 + 2] = Math.max(room, 0.3);
+    }
     set.next = (i + 1) % set.max;
     set.used = Math.min(set.used + 1, set.max);
     commit(set.mesh, set.used);
@@ -368,7 +532,182 @@ export function createEffects({ scene, camera, world, bus }) {
     return alive;
   }
 
+  // ---- nuvens das granadas: tudo em função da idade, como as outras partículas
+  const clouds = { mesh: heavy.clouds, next: 0, on: false, items: Array.from({ length: CLOUDS }, () => ({
+    live: false, age: 0, life: 1, mode: FULL, kind: CLOUD, cell: 0, drag: 5, rise: 0, from: 1, to: 1, grow: 5, stretch: 1, roll: 0, spin: 0,
+    heat: 0, cool: 1, alpha: 1, hold: 0.4, wear: 0.5, ground: 0, at: new THREE.Vector3(), vel: new THREE.Vector3(), color: new THREE.Color() })) };
+  const dir = new THREE.Vector3(), floor = new THREE.Vector3(), floorN = new THREE.Vector3(), sunny = new THREE.Vector3(), tone = new THREE.Color();
+
+  /** size cresce de from até to; hold = fração da vida antes de começar a sumir; wear = quanto a nuvem se desfaz no fim. */
+  function puff(kind, mode, at, color, alpha, life, from, to, ground) {
+    const o = clouds.items[clouds.next = (clouds.next + 1) % CLOUDS];
+    clouds.on = o.live = true; o.age = 0; o.kind = kind; o.mode = mode; o.cell = Math.random() < 0.5 ? 0 : 1;
+    o.at.copy(at); o.vel.set(0, 0, 0); o.color.copy(color); o.alpha = alpha; o.life = life; o.from = from; o.to = to; o.ground = ground;
+    o.drag = 6; o.rise = 0; o.grow = 6; o.stretch = 1; o.roll = rand(0, 6.28); o.spin = 0; o.heat = 0; o.cool = 1; o.hold = 0.4; o.wear = 0.5;
+    return o;
+  }
+  /** Velocidade na direção `dir`, encurtada se houver parede no caminho. */
+  function push(o, speed) {
+    const way = speed / o.drag;
+    if (world.raycast(o.at, dir, way, probe)) speed *= Math.max(probe.distance - o.to * 0.3, 0) / way;
+    o.vel.copy(dir).multiplyScalar(speed);
+  }
+  function drawClouds(dt) {
+    const m = heavy.clouds, tones = m.userData.tints.array, fx = m.geometry.attributes.fx.array;
+    let n = 0;
+    for (let i = 0; i < CLOUDS; i++) {
+      const o = clouds.items[i];
+      if (!o.live) continue;
+      if (o.age >= o.life) { o.live = false; continue; }
+      const k = o.age / o.life, s = o.from + (o.to - o.from) * (1 - Math.exp(-o.grow * o.age));
+      p.copy(o.at).addScaledVector(o.vel, (1 - Math.exp(-o.drag * o.age)) / o.drag);
+      p.y += o.rise * o.age;
+      let alpha = o.alpha * (1 - smooth(o.hold, 1, k));
+      if (o.mode === FLAT) { z.copy(floorN.set(0, 1, 0)); x.copy(SIDE); y.crossVectors(z, x); put(m, n, x, y, z, s, s, 1, p); } else {
+        z.subVectors(camera.position, p);
+        const dist = z.length() || 1; z.divideScalar(dist);
+        if (o.mode === JET) {
+          y.copy(o.vel).normalize(); x.crossVectors(y, z);
+          if (x.lengthSq() < 1e-6) x.copy(SIDE);
+          x.normalize(); z.crossVectors(x, y);
+          put(m, n, x, y, z, s, s * o.stretch, 1, p);
+        } else {
+          p.addScaledVector(z, Math.min(s * 0.35, dist * 0.3));
+          x.crossVectors(Math.abs(z.y) > 0.98 ? SIDE : UP, z).normalize(); y.crossVectors(z, x);
+          const a = o.roll + o.spin * o.age, c = Math.cos(a), sn = Math.sin(a);
+          q.copy(x).multiplyScalar(c).addScaledVector(y, sn); v.crossVectors(z, q);
+          put(m, n, q, v, z, s, s, 1, p);
+        }
+        if (o.kind === CLOUD) alpha *= smooth(0.35, 1.3, dist / s); // em cima do olho ela some
+      }
+      const t = n * 4;
+      tones[t] = o.color.r; tones[t + 1] = o.color.g; tones[t + 2] = o.color.b; tones[t + 3] = alpha;
+      fx[t] = o.kind + o.cell * 4; fx[t + 1] = o.heat * Math.max(1 - o.age / o.cool, 0); fx[t + 2] = o.wear * k * k; fx[t + 3] = o.ground;
+      o.age += dt;
+      n++;
+    }
+    commit(m, n);
+    clouds.on = n > 0;
+  }
+
+  /** Acha o chão embaixo do ponto: preenche floor e floorN. Devolve a superfície, ou '' se está alto demais. */
+  function findFloor(at, reach) {
+    q.copy(at); q.y += 0.12; v.set(0, -1, 0);
+    if (!world.raycast(q, v, reach, probe)) { floor.copy(at); floor.y = -999; floorN.copy(UP); return ''; }
+    floor.copy(probe.point); floorN.copy(probe.normal);
+    return probe.surface;
+  }
+  /** Na sombra a fumaça e a poeira ficam mais escuras. */
+  function shadeAt(at) {
+    sunny.copy(fumes.uniforms.sun.value); q.copy(at); q.y += 0.6;
+    return world.raycast(q, sunny, 60, probe) ? 0.6 : 1;
+  }
+  function scorch(at, n, half) {
+    z.copy(n); x.crossVectors(Math.abs(z.y) > 0.9 ? SIDE : UP, z).normalize(); y.crossVectors(z, x);
+    const f = fit(at, z, x, y, half);
+    if (f) mark(burns, at, n, half * f, half * f, rand(0, 6.28), C.white, 0);
+    return f;
+  }
+
+  // Tremor: uma soma de ondas em função do tempo desde a explosão, igual em qualquer FPS.
+  const shake = { x: 0, y: 0, roll: 0 }, jolts = Array.from({ length: 4 }, () => ({ t: 9, power: 0, turn: 0 }));
+  let nextJolt = 0, shaking = false;
+  function updateShake(dt) {
+    shake.x = shake.y = shake.roll = 0; shaking = false;
+    for (let i = 0; i < jolts.length; i++) {
+      const j = jolts[i];
+      if ((j.t += dt) >= SHAKE.time) continue;
+      shaking = true;
+      const left = 1 - j.t / SHAKE.time, e = j.power * left * left * smooth(0, 0.03, j.t);
+      shake.x += e * (0.75 * Math.sin(j.t * 47 + 1.2) + 0.35 * Math.sin(j.t * 83 + j.turn));
+      shake.y += e * (0.55 * Math.sin(j.t * 41 + j.turn) + 0.3 * Math.sin(j.t * 71));
+      shake.roll += e * 0.8 * Math.sin(j.t * 36 + j.turn * 2);
+    }
+    const max = SHAKE.max * 1.5; // várias juntas não passam disto
+    shake.x = Math.min(Math.max(shake.x, -max), max); shake.y = Math.min(Math.max(shake.y, -max), max); shake.roll = Math.min(Math.max(shake.roll, -max), max);
+  }
+
+  // Rastro: cada granada no ar é reconhecida pela última posição; um sopro a cada tantos metros.
+  const trails = Array.from({ length: 8 }, () => ({ at: new THREE.Vector3(), seen: -9, left: 0 }));
+  let clock = 0;
+
   // ---- eventos
+  bus.on('explode', (e) => {
+    const surface = findFloor(e.position, 1.4), s = SURFACES[surface || e.surface] || SURFACES.concrete, g = blast.grow, low = floor.y;
+    const shade = shadeAt(e.position);
+    let room = 0;
+    if (surface) room = floorN.y > 0.98 ? scorch(floor, floorN, 1.55) : 0;
+    dir.copy(e.position); dir.y = Math.max(dir.y, low + 0.45); q.copy(dir);
+    const centre = sunny.copy(q);
+    let o;
+    if (room) {
+      p.copy(floor); p.y += 0.04;
+      o = puff(GLOW, FLAT, p, C.halo, 0.85, 0.3, 5.5 * room, 6 * room, -999); o.hold = 0;
+      o = puff(RING, FLAT, p, tone.copy(s.dustColor).multiplyScalar(shade), 0.55, 0.42, 0.6, 5.2 * room, low); o.grow = 9; o.hold = 0.15;
+    }
+    if (surface) {
+      for (let i = 0; i < blast.ring; i++) { // onda de poeira rente ao chão
+        const a = ((i + rand(-0.3, 0.3)) / blast.ring) * Math.PI * 2;
+        p.copy(floor); p.y += 0.22; dir.set(Math.cos(a), 0, Math.sin(a));
+        o = puff(CLOUD, FULL, p, tone.copy(s.dustColor).multiplyScalar(shade * rand(0.7, 0.95)), 0.5, rand(0.75, 1.15), 0.3 * g, rand(0.65, 0.95) * g, low);
+        o.drag = 4.2; o.rise = rand(0.1, 0.35); o.spin = rand(-0.8, 0.8); o.grow = 4; o.hold = 0.15; push(o, rand(10, 14));
+      }
+      for (let i = 0; i < blast.jets; i++) { // jatos de terra
+        const a = rand(0, 6.28), up = rand(1, 2.6);
+        p.copy(floor); p.y += 0.1; dir.set(Math.cos(a), up, Math.sin(a)).normalize();
+        o = puff(CLOUD, JET, p, tone.copy(s.dustColor).multiplyScalar(shade * rand(0.28, 0.45)), 0.85, rand(0.45, 0.7), 0.14, rand(0.3, 0.42), low);
+        o.drag = 5; o.stretch = rand(2.6, 3.8); o.hold = 0.2; o.roll = 0; o.wear = 0.7; push(o, rand(9, 16));
+      }
+    }
+    for (let i = 0; i < blast.smoke; i++) { // coluna de fumaça que sobe
+      dir.set(rand(-1, 1), rand(0, 0.8), rand(-1, 1)).normalize();
+      o = puff(CLOUD, FULL, centre, tone.setRGB(1.06, 1, 0.94).multiplyScalar(rand(0.06, 0.13) * shade), 0.7, rand(1.6, 2.05), 0.6 * g, rand(1.2, 1.7) * g, low);
+      o.heat = rand(0.6, 0.85); o.cool = rand(0.35, 0.55); o.rise = rand(1.2, 1.9); o.spin = rand(-0.5, 0.5); o.grow = 2.6; o.hold = 0.18; o.wear = 0.75; push(o, rand(3, 8));
+    }
+    for (let i = 0; i < blast.fire; i++) { // bola de fogo que vira fumaça escura
+      dir.set(rand(-1, 1), rand(-0.15, 1), rand(-1, 1)).normalize();
+      o = puff(CLOUD, FULL, centre, tone.setRGB(1.08, 1, 0.92).multiplyScalar(rand(0.04, 0.1) * shade), 0.95, rand(0.8, 1.35), 0.5 * g, rand(0.85, 1.35) * g, low);
+      o.heat = rand(0.85, 1.15); o.cool = rand(0.4, 0.7); o.rise = rand(0.6, 1.3); o.spin = rand(-0.9, 0.9); o.grow = 9; o.drag = 7; o.hold = 0.25; o.wear = 0.7; push(o, rand(5, 15));
+    }
+    // clarão por último, para somar por cima das nuvens: miolo por ~60 ms e halo
+    o = puff(GLOW, FULL, centre, C.flash, 1, 0.085, 2.6, 3.8, low); o.grow = 30; o.hold = 0.55;
+    o = puff(GLOW, FULL, centre, C.halo, 0.6, 0.26, 4, 5.4, low); o.hold = 0;
+    const size = sizeFor(centre);
+    for (let i = 0; i < blast.sparks; i++) {
+      o = spawn(sparkles, centre, UP, rand(1, 6), rand(6, 15), Math.random() < 0.5 ? C.hot : C.ember);
+      o.life = rand(0.35, 0.9); o.drag = 1.9; o.gravity = 9; o.size = 0.022 * size * rand(0.7, 1.3); o.stretch = rand(18, 34);
+    }
+    for (let i = 0; i < blast.bits; i++) {
+      o = spawn(bits, centre, UP, rand(3, 8), rand(3, 7), s.chipColor);
+      o.life = rand(0.6, 1.1); o.drag = 0.8; o.gravity = 15; o.size = 0.045 * Math.min(size, 2) * rand(0.6, 1.5); o.color.multiplyScalar(rand(0.35, 0.8));
+    }
+    // fuligem também na parede mais próxima
+    let near = 1.1, axis = -1;
+    q.copy(centre);
+    for (let i = 0; i < 4; i++) { dir.set(i === 0 ? 1 : i === 1 ? -1 : 0, 0, i === 2 ? 1 : i === 3 ? -1 : 0); if (world.raycast(centre, dir, near, probe)) { near = probe.distance; axis = i; floor.copy(probe.point); floorN.copy(probe.normal); } }
+    if (axis >= 0 && Math.abs(floorN.y) < 0.1) scorch(floor, floorN, 1.25 - near * 0.5);
+    // tremor conforme a distância
+    const power = 1 - camera.position.distanceTo(e.position) / SHAKE.reach;
+    if (power > 0) { const j = jolts[nextJolt = (nextJolt + 1) % jolts.length]; j.t = 0; j.power = SHAKE.max * power * power; j.turn = rand(0, 6.28); shaking = true; }
+  });
+  bus.on('flash', (e) => { // o branco na tela é do HUD; aqui só o estouro no mundo
+    const surface = findFloor(e.position, 1.2), low = floor.y, shade = shadeAt(e.position);
+    const centre = sunny.copy(e.position); centre.y = Math.max(centre.y, low + 0.2);
+    let o;
+    if (surface && floorN.y > 0.98) { p.copy(floor); p.y += 0.04; o = puff(GLOW, FLAT, p, C.white, 0.7, 0.22, 2.4, 2.8, -999); o.hold = 0; o.color.multiplyScalar(2); }
+    for (let i = 0; i < blast.flash; i++) {
+      dir.set(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize();
+      o = puff(CLOUD, FULL, centre, tone.setScalar(rand(0.6, 0.8) * shade), 0.42, rand(0.9, 1.4), 0.16, rand(0.4, 0.65) * blast.grow, low);
+      o.rise = rand(0.25, 0.6); o.spin = rand(-0.6, 0.6); o.grow = 3; o.hold = 0.1; o.wear = 0.6; push(o, rand(1, 3.5));
+    }
+    o = puff(GLOW, FULL, centre, C.white, 1, 0.1, 1.5, 2.3, low); o.grow = 25; o.hold = 0.5; o.color.multiplyScalar(9);
+    o = puff(GLOW, FULL, centre, C.white, 0.5, 0.24, 2.6, 3.4, low); o.hold = 0; o.color.multiplyScalar(2);
+    const size = sizeFor(centre);
+    for (let i = blast.sparks >> 1; i > 0; i--) {
+      o = spawn(sparkles, centre, UP, rand(0.5, 3), rand(4, 9), C.spark);
+      o.life = rand(0.15, 0.4); o.drag = 3; o.gravity = 9; o.size = 0.015 * size * rand(0.7, 1.2); o.stretch = rand(16, 30);
+    }
+  });
   bus.on('shot', (e) => {
     category = CONFIG.weapons[e.weapon]?.category ?? 'rifle';
     const t = tracers[nextTracer = (nextTracer + 1) % TRACERS];
@@ -411,31 +750,67 @@ export function createEffects({ scene, camera, world, bus }) {
   const isIdle = (k) => {
     if (k === 'holes') return !holes.used;
     if (k === 'slashes') return !slashes.used;
+    if (k === 'scorch') return !burns.used;
+    if (k === 'clouds') return !clouds.on;
     return !(k === 'tracers' ? tracersOn : k === 'puffs' ? puffs.on : k === 'bits' ? bits.on : sparkles.on);
   };
 
+  function applyQuality(q) {
+    blast = BLAST[q.detail ?? 1] || BLAST[1];
+    amount = q.particles * blast.few;
+    fumes.uniforms.soft.value = blast.soft;
+  }
+  applyQuality(CONFIG.quality[CONFIG.settings.quality]);
+
   return {
+    /** Tremor da câmera em radianos, para somar à rotação já pronta do quadro (não ao yaw/pitch guardado). */
+    shake,
+    /** Rastro leve de uma granada em voo. Chamar uma vez por quadro para cada granada. */
+    trail(position, dt = 1 / 60) {
+      let best = null, near = 60 * dt + 0.2, oldest = trails[0];
+      for (let i = 0; i < trails.length; i++) {
+        const t = trails[i], d = t.at.distanceTo(position);
+        if (clock - t.seen < 0.15 && d < near) { best = t; near = d; }
+        if (t.seen < oldest.seen) oldest = t;
+      }
+      if (!best) { oldest.at.copy(position); oldest.seen = clock; oldest.left = blast.gap; return; }
+      let along = best.left;
+      if (near > 0) dir.subVectors(position, best.at).divideScalar(near);
+      for (; along <= near; along += blast.gap) {
+        p.copy(best.at).addScaledVector(dir, along);
+        const o = puff(CLOUD, FULL, p, C.trail, 0.17, 0.42, 0.07, 0.22, -999);
+        o.grow = 5; o.hold = 0; o.rise = 0.1; o.age = dt * (1 - along / near);
+      }
+      best.left = along - near;
+      best.at.copy(position); best.seen = clock;
+    },
     setMuzzleSource(fn) { muzzle = fn; },
     update(dt) {
+      clock += dt;
+      if (shaking) updateShake(dt);
+      if (clouds.on) drawClouds(dt);
       if (warm > 0) warm--;
       if (tracersOn) tracersOn = drawTracers(dt);
       if (puffs.on) drawParticles(puffs, dt);
       if (bits.on) drawParticles(bits, dt);
       if (sparkles.on) drawParticles(sparkles, dt);
-      if (warm > 0) for (const k in meshes) { const m = meshes[k]; if (!m.count) m.instanceMatrix.array.fill(0, 0, 16); m.count = Math.max(m.count, 1); m.visible = true; m.instanceMatrix.needsUpdate = true; }
-      else if (warm === 0) { warm = -1; for (const k in meshes) if (isIdle(k)) commit(meshes[k], 0); }
+      if (warm > 0) for (const k in all) { const m = all[k]; if (!m.count) m.instanceMatrix.array.fill(0, 0, 16); m.count = Math.max(m.count, 1); m.visible = true; m.instanceMatrix.needsUpdate = true; }
+      else if (warm === 0) { warm = -1; for (const k in all) if (isIdle(k)) commit(all[k], 0); }
     },
     reset() {
       for (const t of tracers) t.live = false;
-      for (const set of [puffs, bits, sparkles]) for (const o of set.items) o.live = false;
-      holes.next = holes.used = slashes.next = slashes.used = 0;
-      for (const k in meshes) commit(meshes[k], 0);
+      for (const set of [puffs, bits, sparkles, clouds]) { set.on = false; for (const o of set.items) o.live = false; }
+      for (const t of trails) t.seen = -9;
+      for (const j of jolts) j.t = 9;
+      shake.x = shake.y = shake.roll = 0; tracersOn = shaking = false; clock = 0;
+      holes.next = holes.used = slashes.next = slashes.used = burns.next = burns.used = 0;
+      for (const k in all) commit(all[k], 0);
       warm = 3;
     },
     setQuality(quality) {
-      amount = quality.particles;
+      applyQuality(quality);
       warm = 3; // main.js refaz os materiais: compila de novo fora da hora do tiro
     },
-    debug: { meshes },
+    debug: { meshes, heavy, all },
   };
 }

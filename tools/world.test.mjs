@@ -81,7 +81,7 @@ const body = (x, y, z) => ({ p: V(x, y, z), v: V(), ground: true, h: 1.8 });
   check('bot 1 à vista do nascimento', see(eye, b1.position.clone().setY(1.6)) && see(eye, b1.position.clone().setY(0.2)), eye.distanceTo(b1.position).toFixed(1) + ' m');
   const far = V(FIRE_LINE, 1.66, b2.position.z), d1 = start.distanceTo(b1.position), d3 = start.distanceTo(b3.position), d2 = b2.position.x - FIRE_LINE;
   check('linha de 45 m da sniper', Math.abs(d2 - 45) < 0.01 && see(far, b2.position.clone().setY(1.6)) && see(far, b2.position.clone().setY(0.2)), `${d2} m`);
-  check('distâncias e times', Math.abs(d1 - 12) < 1 && Math.abs(d3 - 10) < 1 && see(eye, b3.position.clone().setY(1)) && world.bots.map((b) => b.team[0]).join('') === 'eeaeea', `inimigo ${d1.toFixed(1)} m, aliado ${d3.toFixed(1)} m`);
+  check('distâncias e times', Math.abs(d1 - 12) < 1 && Math.abs(d3 - 10) < 1 && see(eye, b3.position.clone().setY(1)) && world.bots.map((b) => b.team[0]).join('') === 'eeaeeaeeaa', `inimigo ${d1.toFixed(1)} m, aliado ${d3.toFixed(1)} m`);
   let open = 0, n = 0; // campo aberto: do nascimento se vê quase todo o pátio
   for (let x = -27; x < 28; x++) for (let z = -19; z < 20; z++) { n++; if (see(eye, V(x, 1.2, z))) open++; }
   check('campo aberto', open / n > 0.9, `${(open / n * 100).toFixed(0)}% à vista do nascimento`);

@@ -1,0 +1,38 @@
+<!DOCTYPE html><meta charset="utf-8"><title>efeitos das granadas</title>
+<style>body{margin:0}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<canvas id="c"></canvas>
+<script type="module">
+// Palco próprio: chão, paredes, caixote e bonecos parados. Os eventos são emitidos à mão.
+import * as THREE from 'three';
+import { createBus } from '../src/bus.js'; import { createEffects } from '../src/effects.js';
+import { matte, PALETTE } from '../src/look.js'; import { CONFIG } from '../src/config.js';
+const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(PALETTE.sky);
+scene.add(new THREE.HemisphereLight(0xd6e4f2, 0xc9b594, 2.9)); const sun = new THREE.DirectionalLight(0xffe9c8, 3.9); sun.position.set(-27, 44, 25); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 120 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.001; scene.add(sun);
+const camera = new THREE.PerspectiveCamera(59, innerWidth / innerHeight, 0.05, 160); camera.rotation.order = 'YXZ'; camera.position.set(0, 1.66, 0);
+const solids = [], AXES = ['x', 'y', 'z'];
+const box = (x, y, z, w, h, d, color, surface) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matte(color)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+  solids.push({ surface, min: new THREE.Vector3(x - w / 2, y - h / 2, z - d / 2), max: new THREE.Vector3(x + w / 2, y + h / 2, z + d / 2) }); };
+box(0, -0.5, 0, 120, 1, 120, PALETTE.sand, 'sand');
+box(0, 3, -48, 60, 6, 0.4, PALETTE.plaster, 'concrete'); box(5, 1.5, -10, 0.3, 3, 8, PALETTE.concrete, 'concrete'); box(-5, 0.6, -10, 1.2, 1.2, 1.2, PALETTE.wood, 'wood');
+for (const [x, z] of [[1.2, -13], [-1.6, -8], [2, -23], [2, -43]]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.1, 4, 16), matte(0xb03030)); m.position.set(x, 0.85, z); m.castShadow = true; scene.add(m); }
+// raio contra caixas, sem alocar (para medir só os efeitos)
+const world = { raycast(o, d, max, out) {
+  let best = max, hit = null, axis = 'y';
+  for (const s of solids) { let a = -Infinity, b = Infinity, ax = 'y';
+    for (const k of AXES) { if (d[k] === 0) { if (o[k] < s.min[k] || o[k] > s.max[k]) { a = 1; b = 0; } continue; } let t0 = (s.min[k] - o[k]) / d[k], t1 = (s.max[k] - o[k]) / d[k]; if (t0 > t1) { const t = t0; t0 = t1; t1 = t; } if (t0 > a) { a = t0; ax = k; } if (t1 < b) b = t1; }
+    if (a <= b && a >= 0 && a < best) { best = a; hit = s; axis = ax; } }
+  if (!hit) return false;
+  out.distance = best; out.point.copy(o).addScaledVector(d, best); out.normal.set(0, 0, 0); out.normal[axis] = d[axis] > 0 ? -1 : 1; out.surface = hit.surface; return true; } };
+const bus = createBus(), t0 = performance.now(), effects = createEffects({ scene, camera, world, bus }), createMs = performance.now() - t0;
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+const step = (dt, n = 1) => { for (let i = 0; i < n; i++) effects.update(dt); };
+const render = () => { camera.updateMatrixWorld(); renderer.render(scene, camera); return renderer.info.render.calls; };
+const seed = (s) => { Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+const boom = (x, y, z) => bus.emit('explode', { position: v(x, y, z), surface: 'sand' });
+const flash = (x, y, z) => bus.emit('flash', { position: v(x, y, z), blind: 0, time: 0 });
+const shot = (x, y, z, n) => { bus.emit('shot', { weapon: 'ak47', end: v(x, y, z) }); bus.emit('impact', { point: v(x, y, z), normal: n, surface: 'concrete' }); };
+window.T = { THREE, scene, camera, bus, effects, step, render, seed, boom, flash, shot, v, CONFIG, renderer, createMs };
+</script>
