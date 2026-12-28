@@ -213,6 +213,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       if (Math.hypot(x, z) < 1e-3) return;
       const a = arcs[nextArc++ % arcs.length]; a.x = x; a.z = z; a.t = 1.6;
     });
+    bus.on('replay', (e) => { flag('hud', 'replay', e.on); flag('hud', 'zoom', e.on && e.scoped); if (e.on) { text('replayName', e.name); text('replayGun', gunName(e.weapon)); } });
     when('playerDeath', (e) => {
       const gun = gunName(e.weapon), by = e.by && e.by !== 'player' ? called(e.by) : '';
       death = by ? `Abatido por ${by}${gun ? `, ${gun}` : ''}${e.part === 'head' ? ', na cabeça' : ''}` : e.weapon === 'c4' ? 'A C4 pegou você' : 'Você caiu';

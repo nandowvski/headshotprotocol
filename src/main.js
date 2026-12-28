@@ -18,6 +18,7 @@ import { createBots } from './bots.js';
 import { createOnline } from './net/client.js';
 import { createLocal, createRtc, createSfu, localSignal, openTransport } from './net/transport.js';
 import { createAccount } from './net/account.js';
+import { createKillcam } from './killcam.js';
 import { createLobby } from './lobby.js';
 
 const canvas = document.getElementById('game');
@@ -69,6 +70,7 @@ bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset();
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
 let entering = false;
+const killcam = createKillcam({ scene, camera, characters, player, weapons, view, input, bus });
 let game = 'treino', side = 'tr'; // o que está sendo jogado
 
 /** kind e side vêm do menu; "Continuar" chama sem nada. */
@@ -97,7 +99,7 @@ function pause() {
   hud.setMode(mode);
   bus.emit('ui', { kind: 'pause' });
 }
-function resetGame() { input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); effects.reset(); drops.reset(); hud.reset(); overlays.reset(); }
+function resetGame() { killcam.stop(); input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); effects.reset(); drops.reset(); hud.reset(); overlays.reset(); }
 function begin() {
   match.stop(); resetGame();
   if (game === 'destruicao') { bots.setLevel(hud.settings.level); botMatch.start(side); }
@@ -228,6 +230,7 @@ function step(dt) {
     grenades.update(dt);
     drops.update(dt);
     match.update(dt);
+    killcam.update(dt, match.active);
     view.update(dt);
     effects.update(dt);
     camera.rotation.x += effects.shake.x; camera.rotation.y += effects.shake.y; camera.rotation.z += effects.shake.roll;
@@ -249,7 +252,7 @@ function render() {
   renderer.info.reset();
   renderer.clear();
   renderer.render(scene, camera);
-  if (mode !== 'menu' && !weapons.state.scoped && player.state.alive !== false) { renderer.clearDepth(); renderer.render(viewScene, viewCamera); }
+  if (mode !== 'menu' && (killcam.on ? !killcam.scoped : !weapons.state.scoped && player.state.alive !== false)) { renderer.clearDepth(); renderer.render(viewScene, viewCamera); }
 }
 
 function resize() {
@@ -281,6 +284,6 @@ resize();
 hud.setMode('menu');
 overlays.start();
 if (testing) {
-  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, overlays, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);

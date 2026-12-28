@@ -500,6 +500,6 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   load(world.bots);
-  return { list, bodies, load, revive, setXray, muzzle: muzzleOf, raycast, damage, blind, update, reset, setQuality,
+  return { group, list, bodies, load, revive, setXray, muzzle: muzzleOf, raycast, damage, blind, update, reset, setQuality,
     pose, announce, /** fn(c, dano, info): recebe os golpes locais em quem vem da rede e devolve se mataria. */ setRemote(fn) { remote = fn; } };
 }

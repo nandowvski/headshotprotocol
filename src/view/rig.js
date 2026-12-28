@@ -154,9 +154,10 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   const rest = { action: 'idle', progress: 0, shotAge: 9, ads: 0, mag: 1, id: '', throwKind: 'long' };
   const muzzleView = new THREE.Vector3(0.1, -0.1, -0.8);
 
-  const weight = () => CONFIG.weight[heft(CONFIG.weapons[weapons.state.id])] ?? CONFIG.weight.rifle;
+  let W = weapons.state, P = player.state; // de quem é a mão na tela
+  const weight = () => CONFIG.weight[heft(CONFIG.weapons[W.id])] ?? CONFIG.weight.rifle;
 
-  bus.on('shot', (e) => {
+  function kick(e) {
     const cfg = CONFIG.weapons[e.weapon], k = cfg && KICK[cfg.category];
     if (!k || !shown) return;
     const s = cfg.recoil, a = 1 - ads * 0.72, side = Math.random() * 2 - 1;
@@ -169,7 +170,8 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     flashMesh.rotation.z = Math.random() * Math.PI * 2;
     flashMat.uniforms.uSeed.value = Math.random();
     if (!cfg.boltTime && e.weapon !== 'python') eject((CASE_SIZE[cfg.category] ?? 1) * (e.weapon === 'deagle' ? 1.25 : 1));
-  });
+  }
+  bus.on('shot', (e) => { if (W === weapons.state) kick(e); });
   bus.on('bolt', (e) => { if (e.phase === 'open' && e.weapon === shown) eject(CASE_SIZE[heft(CONFIG.weapons[e.weapon])] ?? CASE_SIZE.sniper); });
   bus.on('land', (e) => { landHit = clamp01(e.impact ?? 0.5); });
 
@@ -229,7 +231,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   }
 
   function update(dt) {
-    const s = weapons.state, p = player.state, cfg = CONFIG.weapons[s.id], wt = weight();
+    const s = W, p = P, cfg = CONFIG.weapons[s.id], wt = weight();
     dt = Math.max(dt, 0);
     time += dt;
 
@@ -380,7 +382,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     for (const id in models) { models[id].fresh = true; if (!warm) models[id].root.visible = false; }
     for (const c of pool) c.life = 0;
     shown = null; lower = 1; raising = 0.35; ads = 0; time = 0; bobPhase = 0; flashT = 1; flashShown = true; landHit = 0;
-    lastYaw = player.state.yaw; lastPitch = player.state.pitch; lastStride = player.state.stride ?? 0; lastCrouch = player.state.crouch ?? 0;
+    lastYaw = P.yaw; lastPitch = P.pitch; lastStride = P.stride ?? 0; lastCrouch = P.crouch ?? 0;
     flash.visible = false;
   }
 
@@ -436,5 +438,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   function setSun(direction) { sunDir.copy(direction).normalize(); }
 
   reset();
-  return { muzzleWorld, update, reset, setQuality, setSun, drawIcon, models, holder, get shown() { return shown; } };
+  /** Mostra a arma de outra pessoa (câmera da morte): estados no formato de weapons.state e player.state. null volta para a sua. */
+  function act(w, p) { W = w ?? weapons.state; P = w ? p : player.state; reset(); if (w && DEFS[W.id]) { show(W.id); lower = 0; } }
+  return { act, kick, muzzleWorld, update, reset, setQuality, setSun, drawIcon, models, holder, get shown() { return shown; } };
 }

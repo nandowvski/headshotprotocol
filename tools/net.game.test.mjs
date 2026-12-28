@@ -57,7 +57,8 @@ try {
   await move();
   const heard = await pages.a.evaluate(() => __game.log.filter((l) => l[0] === 'chatIn').map((l) => l[1].text)); ok(heard[0] === 'oi <b>Ana</b>', 'chat chega como texto', heard[0]);
   // tiro: a vítima vê, sabe de onde e o placar bate
-  const killed = await pages.a.evaluate(() => __game.shootFoe()); await new Promise((r) => setTimeout(r, 500)); [a, b] = await both(() => __game.snap());
+  const killed = await pages.a.evaluate(() => __game.shootFoe()); const seen = pages.b.evaluate(async () => [await __game.wait(() => __game.killcam.on, 3), __game.killcam.killer?.name]); await new Promise((r) => setTimeout(r, 500)); [a, b] = await both(() => __game.snap());
+  const rep = await seen; ok(rep[0] && rep[1] === 'Ana', 'replay da morte pela tela de quem matou', String(rep));
   const la = await pages.a.evaluate(() => __game.log), lb = await pages.b.evaluate(() => __game.log), n = (l, e) => l.filter((x) => x[0] === e).length;
   ok(killed && !b.alive && a.me.kills === 1 && b.me.deaths === 1 && b.foe.kills === 1, 'A mata B e os dois concordam', JSON.stringify([a.me, b.me]));
   ok(n(la, 'kill') === 1 && n(lb, 'kill') === 1 && la.filter((x) => x[0] === 'hit' && x[1].killed).length === 1, 'morte contada uma vez só');
