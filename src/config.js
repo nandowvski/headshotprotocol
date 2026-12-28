@@ -1,0 +1,45 @@
+// Todos os números de ajuste do jogo. Unidades: metros, segundos, radianos (salvo indicação).
+// Regras de dano vêm do roteiro da Fase 1: não mude sem o Nando pedir.
+const gun = (o) => ({ kind: 'gun', ballistics: 'hitscan', pellets: 1, head: 100, spreadCrouch: 0.75, ...o });
+const knife = (o) => ({ kind: 'knife', category: 'knife', auto: false, mag: Infinity, reserve: Infinity,
+  quick: { damage: 40, time: 0.42, hitAt: 0.3 }, heavy: { damage: 65, time: 0.95, hitAt: 0.42 }, // hitAt = fração do golpe
+  backMultiplier: 2, reach: 1.7, equip: 0.55, ...o });
+
+export const CONFIG = {
+  player: {
+    radius: 0.36, standHeight: 1.8, crouchHeight: 1.25, eyeOffset: 0.14, // olho = altura - eyeOffset
+    crouchTime: 0.16, crouchFactor: 0.5, adsFactor: 0.6, scopeFactor: 0.45,
+    gravity: 20, jumpSpeed: 6.9, airAccel: 12, stepHeight: 0.4, coyoteTime: 0.08, jumpBuffer: 0.12,
+    maxPitch: 1.54, health: 100, blend: 0.18, // blend: tempo da transição de peso ao trocar de arma
+  },
+  // Peso por categoria: velocidade (m/s) e resposta. accel/stop = tempo até ~95% da velocidade / até parar.
+  weight: {
+    knife: { walk: 4.9, run: 6.9, accel: 0.12, stop: 0.1, sway: 0.55, bob: 0.8, lag: 0.6, fovRun: 7, fovBase: 3 },
+    pistol: { walk: 4.7, run: 6.6, accel: 0.14, stop: 0.11, sway: 0.7, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
+    rifle: { walk: 4.2, run: 5.9, accel: 0.19, stop: 0.14, sway: 1, bob: 1, lag: 1, fovRun: 4, fovBase: 0 },
+    sniper: { walk: 3.6, run: 4.9, accel: 0.3, stop: 0.21, sway: 1.5, bob: 1.15, lag: 1.7, fovRun: 3, fovBase: 0 },
+  },
+  mouse: { radPerCount: 0.0011 }, // vezes a sensibilidade do menu (padrão 1)
+  // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
+  settings: { sens: 1, fov: 90, volume: 0.7, quality: 'medio', fps: true },
+  character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
+  slots: { rifle: ['ak47', 'm4', 'parafal'], pistol: ['r9', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'], sniper: ['awp'] },
+  // Fases da recarga em fração do tempo total; lógica, som e animação usam estes mesmos números.
+  weapons: {
+    ak47: gun({ category: 'rifle', name: 'AK-47', torso: 35, limb: 22, auto: true, rpm: 600, mag: 30, reserve: 90, reload: 2.45, phases: { magout: 0.2, magin: 0.52, bolt: 0.76 }, equip: 0.7, spreadHip: 0.011, spreadAds: 0.0012, spreadMove: 0.045, spreadAir: 0.11, spreadPerShot: 0.0026, spreadMax: 0.04, recoil: 1.15, recoilRecover: 0.38, adsFov: 0.72, adsTime: 0.2, falloff: [25, 70, 0.8] }),
+    m4: gun({ category: 'rifle', name: 'M4', torso: 30, limb: 19, auto: true, rpm: 690, mag: 30, reserve: 90, reload: 2.2, phases: { magout: 0.2, magin: 0.52, bolt: 0.78 }, equip: 0.65, spreadHip: 0.0095, spreadAds: 0.001, spreadMove: 0.04, spreadAir: 0.1, spreadPerShot: 0.0021, spreadMax: 0.034, recoil: 0.9, recoilRecover: 0.34, adsFov: 0.72, adsTime: 0.19, falloff: [25, 70, 0.8] }),
+    parafal: gun({ category: 'rifle', name: 'Parafal', torso: 45, limb: 28, auto: true, rpm: 480, mag: 20, reserve: 80, reload: 2.65, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.78, spreadHip: 0.0115, spreadAds: 0.001, spreadMove: 0.05, spreadAir: 0.12, spreadPerShot: 0.0034, spreadMax: 0.045, recoil: 1.5, recoilRecover: 0.42, adsFov: 0.7, adsTime: 0.22, falloff: [30, 80, 0.85] }),
+    r9: gun({ category: 'pistol', name: 'R9', torso: 20, limb: 12, auto: false, rpm: 420, mag: 15, reserve: 60, reload: 1.35, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.45, spreadHip: 0.008, spreadAds: 0.0015, spreadMove: 0.018, spreadAir: 0.07, spreadPerShot: 0.004, spreadMax: 0.03, recoil: 0.7, recoilRecover: 0.24, adsFov: 0.84, adsTime: 0.13, falloff: [18, 50, 0.7] }),
+    deagle: gun({ category: 'pistol', name: 'Desert Eagle', torso: 45, limb: 25, auto: false, rpm: 240, mag: 7, reserve: 35, reload: 1.65, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.52, spreadHip: 0.0105, spreadAds: 0.0013, spreadMove: 0.032, spreadAir: 0.1, spreadPerShot: 0.014, spreadMax: 0.05, recoil: 2.2, recoilRecover: 0.36, adsFov: 0.82, adsTime: 0.15, falloff: [20, 55, 0.75] }),
+    python: gun({ category: 'pistol', name: 'Python', torso: 55, limb: 30, auto: false, rpm: 140, mag: 6, reserve: 30, reload: 1.95, phases: { magout: 0.24, magin: 0.56, bolt: 0.78 }, equip: 0.55, spreadHip: 0.0105, spreadAds: 0.001, spreadMove: 0.034, spreadAir: 0.1, spreadPerShot: 0.017, spreadMax: 0.05, recoil: 2.7, recoilRecover: 0.42, adsFov: 0.82, adsTime: 0.16, falloff: [22, 60, 0.75] }),
+    awp: gun({ category: 'sniper', name: 'AWP', torso: 120, limb: 92, auto: false, rpm: 41, boltTime: 1.2, boltPhases: { open: 0.28, close: 0.62 }, mag: 5, reserve: 25, reload: 3.4, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.95, spreadHip: 0.075, spreadAds: 0.0002, spreadMove: 0.06, spreadAir: 0.14, spreadPerShot: 0, spreadMax: 0.15, recoil: 3.2, recoilRecover: 0.55, adsFov: 0.25, scope: true, adsTime: 0.24, falloff: null }),
+    m9: knife({ name: 'M9', equip: 0.45 }),
+    karambit: knife({ name: 'Karambit', equip: 0.8 }),
+    butterfly: knife({ name: 'Butterfly', equip: 1.0 }),
+  },
+  quality: { // pr = teto da resolução interna; shadows = mapa de sombra estático (desenhado uma vez)
+    baixo: { pr: 0.7, shadows: false, shadowSize: 512, particles: 0.4, outlines: false },
+    medio: { pr: 1, shadows: true, shadowSize: 1024, particles: 0.8, outlines: true },
+    alto: { pr: 1.5, shadows: true, shadowSize: 2048, particles: 1, outlines: true },
+  },
+};

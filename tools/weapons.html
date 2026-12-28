@@ -1,0 +1,36 @@
+<!DOCTYPE html><meta charset="utf-8"><title>efeitos</title>
+<style>body{margin:0}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { createBus } from '../src/bus.js'; import { createEffects } from '../src/effects.js'; import { createWeapons } from '../src/weapons.js';
+import { toon, PALETTE, outline } from '../src/look.js'; import { CONFIG } from '../src/config.js';
+const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(PALETTE.sky);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xf0bf6c, 1.6)); const sun = new THREE.DirectionalLight(0xfff0d0, 2); sun.position.set(4, 8, 6); scene.add(sun);
+const camera = new THREE.PerspectiveCamera(59, innerWidth / innerHeight, 0.05, 160); camera.rotation.order = 'YXZ'; camera.position.set(0, 1.66, 0);
+const solids = [];
+const box = (x, y, z, w, h, d, color, surface) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon(color)); m.position.set(x, y, z); m.userData.surface = surface; scene.add(m); solids.push(m); m.updateMatrixWorld(); return m; };
+box(0, -0.5, 0, 120, 1, 120, PALETTE.sand, 'sand');
+box(-3, 1.5, -6, 2.8, 3, 0.3, PALETTE.cream, 'concrete'); box(0, 1.5, -6, 2.8, 3, 0.3, PALETTE.wood, 'wood'); box(3, 1.5, -6, 2.8, 3, 0.3, PALETTE.metal, 'metal');
+box(0, 3, -45, 40, 6, 0.4, PALETTE.coral, 'concrete');
+const dummy = outline(new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.1, 4, 10), toon(PALETTE.teal)), 0.02); dummy.position.set(6, 0.85, -7); scene.add(dummy); dummy.updateMatrixWorld();
+const rc = new THREE.Raycaster();
+const cast = (list, o, d, max, out) => { rc.set(o, d); rc.far = max; const h = rc.intersectObjects(list, false)[0]; if (!h) return null; out.distance = h.distance; out.point.copy(h.point); out.normal.copy(h.face.normal); return h; };
+const world = { raycast(o, d, m, out) { const h = cast(solids, o, d, m, out); if (h) out.surface = h.object.userData.surface; return !!h; } };
+const bus = createBus();
+const who = { position: new THREE.Vector3(6, 0, -7), isBehind: () => false };
+const characters = { raycast(o, d, m, out) { const h = cast([dummy], o, d, m, out); if (h) { out.character = who; out.part = h.point.y > 1.35 ? 'head' : 'torso'; } return !!h; },
+  damage(ch, damage, i) { bus.emit('hit', { character: ch, damage, killed: false, ...i }); } };
+const down = new Set(), press = new Set();
+const input = { isDown: (a) => down.has(a), pressed: (a) => press.has(a) };
+const player = { state: { position: new THREE.Vector3(), speed: 0, onGround: true, crouch: 0 }, setCategory() {}, setAds() {}, addRecoil() {} };
+const effects = createEffects({ scene, camera, world, bus });
+effects.setMuzzleSource((o) => o.set(0.2, -0.16, -0.7).applyQuaternion(camera.quaternion).add(camera.position));
+const weapons = createWeapons({ camera, world, characters, player, input, bus });
+const step = (dt) => { weapons.update(dt); effects.update(dt); press.clear(); };
+const render = () => { camera.updateMatrixWorld(); renderer.render(scene, camera); return renderer.info.render.calls; };
+const look = (x, y, z) => { camera.lookAt(x, y, z); };
+window.T = { THREE, scene, camera, bus, effects, weapons, down, press, step, render, look, solids, who, CONFIG, renderer };
+</script>

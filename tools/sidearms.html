@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script></head>
+<body><canvas id="c"></canvas><script type="module">
+// Bancada: rig de verdade com weapons/player de mentira. boot() é chamado pelo teste.
+window.boot = async () => {
+  const THREE = await import('three');
+  const { createBus } = await import('../src/bus.js'); const { CONFIG } = await import('../src/config.js');
+  const { createView } = await import('../src/view/rig.js');
+  const P = await import('../src/view/pistols.js'), K = await import('../src/view/knives.js');
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+  renderer.autoClear = false;
+  const viewScene = new THREE.Scene(), viewCamera = new THREE.PerspectiveCamera(50, 16 / 9, 0.01, 6), camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 100);
+  const state = { id: 'r9', mag: 5, action: 'idle', progress: 0, shotAge: 9, shotIndex: 0, ads: 0, scoped: false };
+  const player = { state: { position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, crouch: 0, running: false, speed: 0, stride: 0 } };
+  const bus = createBus();
+  const view = createView({ viewScene, viewCamera, camera, player, weapons: { state }, bus });
+  const set = (id, o = {}) => { Object.assign(state, { id, mag: 5, action: 'idle', progress: 0, shotAge: 9, ads: 0 }, o); };
+  const settle = (id, o) => { set(id, { ads: o?.ads ?? 0, mag: o?.mag ?? 5 }); view.reset(); for (let i = 0; i < 60; i++) view.update(0.05); if (o?.dir !== undefined) { view.models[id].flip = o.dir ^ 1; view.models[id].was = false; } set(id, o); for (let i = 0; i < 30; i++) view.update(0.02); };
+  // quadros: [{id, ...estado, label}], cam opcional {p, t} para olhar o modelo de lado
+  const sheet = (frames, cols, w, h, cam) => {
+    const rows = Math.ceil(frames.length / cols);
+    renderer.setPixelRatio(1); renderer.setSize(cols * w, rows * h); renderer.setScissorTest(true);
+    settle(frames[0].id, frames[0]); renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.render(viewScene, viewCamera);
+    viewCamera.aspect = w / h; viewCamera.updateProjectionMatrix();
+    let c2 = viewCamera;
+    if (cam) { c2 = new THREE.PerspectiveCamera(cam.fov ?? 25, w / h, 0.01, 6); }
+    frames.forEach((f, i) => {
+      settle(f.id, f);
+      if (cam) { const g = view.models[f.id].root; view.holder.position.set(0, 0, 0); view.holder.rotation.set(0, 0, 0); view.holder.updateMatrixWorld(true); c2.position.set(...cam.p); c2.lookAt(...cam.t); if (cam.nohands) { view.models[f.id].handR.visible = view.models[f.id].handL.visible = false; } }
+      const x = (i % cols) * w, y = (rows - 1 - Math.floor(i / cols)) * h;
+      renderer.setViewport(x, y, w - 2, h - 2); renderer.setScissor(x, y, w - 2, h - 2);
+      renderer.setClearColor(0x9fd8d8); renderer.clear(); renderer.render(viewScene, c2);
+      if (cam?.nohands) { view.models[f.id].handR.visible = true; view.models[f.id].handL.visible = !K.MODELS[f.id]; }
+    });
+  };
+  window.T = { THREE, CONFIG, view, viewCamera, viewScene, renderer, state, player, bus, set, settle, sheet, P: P.MODELS, K: K.MODELS };
+};
+</script></body></html>

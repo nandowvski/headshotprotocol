@@ -1,0 +1,310 @@
+// Jogador em primeira pessoa: movimento, câmera, recuo e campo de visão.
+// Tudo que varia no tempo usa solução exata (não passo a passo), para ser igual a 30 ou 240 quadros por segundo.
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+
+const P = CONFIG.player;
+const DEG = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+const spring = (x = 0) => ({ x, v: 0 });
+/** Mola com amortecimento crítico, exata para qualquer dt. w = rapidez (1/s). */
+function follow(s, target, w, dt) {
+  const d = s.x - target, k = s.v + w * d, e = Math.exp(-w * dt);
+  s.x = target + (d + k * dt) * e;
+  s.v = (s.v - w * k * dt) * e;
+}
+function snap(s, x) { s.x = x; s.v = 0; }
+
+function pull(s, sign, amount) {
+  if (amount === 0) return;
+  // Freia a volta já em curso na mesma proporção; sem isto ela passaria de zero.
+  if (s.v * sign > 0 && s.x * sign < 0) s.v *= Math.max(0, 1 + (sign * amount) / s.x);
+  s.x += sign * amount;
+}
+/**
+ * O que o jogador puxa contra o recuo é descontado do que ainda ia voltar, para a mira não passar do ponto.
+ * Devolve a parte do movimento que sobra para a mira em si.
+ */
+function compensate(d, goal, kick) {
+  const most = Math.abs(goal.x) > Math.abs(kick.x) ? goal.x : kick.x;
+  if (d * most >= 0) return d;
+  const c = Math.min(Math.abs(d), Math.abs(most)), sign = Math.sign(d);
+  pull(goal, sign, Math.min(c, Math.max(0, -sign * goal.x))); pull(kick, sign, c);
+  return d - sign * c;
+}
+
+// Aproximação do alvo: exponencial + parcela constante (LINEAR), para terminar em tempo finito.
+const LINEAR = 0.1;
+const ACCEL_K = Math.log((1 + LINEAR) / (0.05 + LINEAR)); // chega a 95% no tempo "accel"
+const STOP_K = Math.log((1 + LINEAR) / LINEAR);           // chega a 0 no tempo "stop"
+
+const AIR_STEP = 0.12;    // degrau tolerado no ar: evita travar na quina da caixa
+const STAND_PRESS = -1;   // empurra de leve para o chão enquanto anda
+const RECOIL_HOLD = 0.4;  // fração do tempo de volta em que o recuo fica parado (mantém o spray acumulando)
+const MAX_FOV = 125;      // teto horizontal com todos os efeitos somados
+
+export function createPlayer({ camera, world, input, bus }) {
+  const state = {
+    position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, crouch: 0, running: false,
+    speed: 0, stride: 0.5, landing: 0, health: P.health, category: 'rifle',
+  };
+  const weight = { ...CONFIG.weight[state.category] };
+  const move = new THREE.Vector3();
+  const body = { radius: P.radius, height: P.standHeight, stepHeight: P.stepHeight, wasOnGround: true };
+  const evStep = { position: state.position, surface: 'concrete', gait: 'walk', foot: 'L' };
+  const evJump = { position: state.position, surface: 'concrete' };
+  const evLand = { position: state.position, surface: 'concrete', impact: 0 };
+
+  let bodies = [], surface = 'concrete';
+  let crouchT = 0, sinceGround = 0, buffer = 0, jumped = false;
+  let ads = 0, adsFactor = 1, scoped = false;
+  let stepOffset = 0;
+  const dip = spring(), roll = spring(), bob = spring();
+  const baseFov = spring(CONFIG.settings.fov), runFov = spring(), zoom = spring(); // zoom = ln(fator da mira)
+  let fovSetting = CONFIG.settings.fov;
+  // Recuo: "goal" é o deslocamento pedido pelas armas e volta a zero; "kick" é a câmera seguindo atrás.
+  const goalP = spring(), goalY = spring(), kickP = spring(), kickY = spring();
+  let recoilHold = 0, recoilW = 12;
+
+  function lookAround() {
+    const l = input.consumeLook(), k = Math.exp(zoom.x);
+    let up = -l.y * k, left = -l.x * k;
+    up = compensate(up, goalP, kickP); left = compensate(left, goalY, kickY);
+    state.yaw += left;
+    state.pitch = clamp(state.pitch + up, -P.maxPitch, P.maxPitch);
+  }
+
+  function updateRecoil(dt) {
+    const active = Math.max(0, dt - recoilHold); // parte do quadro depois da pausa
+    recoilHold = Math.max(0, recoilHold - dt);
+    if (active > 0) { follow(goalP, 0, recoilW, active); follow(goalY, 0, recoilW, active); }
+    follow(kickP, goalP.x, 48, dt); follow(kickY, goalY.x, 48, dt);
+  }
+
+  function updateCrouch(dt) {
+    const want = input.isDown('crouch') || (crouchT > 0 && !world.canStand(state.position, P.radius, P.standHeight));
+    crouchT = clamp(crouchT + (want ? dt : -dt) / P.crouchTime, 0, 1);
+    state.crouch = smooth(crouchT);
+    body.height = lerp(P.standHeight, P.crouchHeight, state.crouch);
+  }
+
+  /** Velocidade no chão. Deixa em move.x/z a média do quadro e em velocity o valor final. */
+  function groundMove(dt, tx, tz, target) {
+    const v = state.velocity;
+    const ex = v.x - tx, ez = v.z - tz, e0 = Math.hypot(ex, ez);
+    if (e0 < 1e-6) { v.x = move.x = tx; v.z = move.z = tz; return; }
+    const stopping = target < 0.01;
+    const tau = stopping ? weight.stop / STOP_K : weight.accel / ACCEL_K;
+    const c = LINEAR * (stopping ? weight.run : target);
+    const t = Math.min(dt, tau * Math.log((e0 + c) / c)); // instante em que alcança o alvo
+    const decay = Math.exp(-t / tau);
+    const end = t < dt ? 0 : Math.max(0, (e0 + c) * decay - c);
+    const mean = ((e0 + c) * tau * (1 - decay) - c * t) / dt / e0;
+    v.x = tx + ex * (end / e0); v.z = tz + ez * (end / e0);
+    move.x = tx + ex * mean; move.z = tz + ez * mean;
+  }
+
+  /** No ar: guarda o embalo e corrige pouco; nunca passa da maior entre a velocidade atual e a desejada. */
+  function airMove(dt, tx, tz, target) {
+    const v = state.velocity, x0 = v.x, z0 = v.z;
+    if (target > 0.01) {
+      const cap = Math.max(Math.hypot(x0, z0), target);
+      v.x += (tx / target) * P.airAccel * dt; v.z += (tz / target) * P.airAccel * dt;
+      const s = Math.hypot(v.x, v.z);
+      if (s > cap) { v.x *= cap / s; v.z *= cap / s; }
+    }
+    move.x = (x0 + v.x) / 2; move.z = (z0 + v.z) / 2;
+  }
+
+  /** Contato com personagens: não entra no corpo, escorrega em volta e é empurrado de leve se for invadido. */
+  function touchBodies(dt) {
+    const p = state.position, v = state.velocity;
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i];
+      if (!b.active || p.y >= b.position.y + b.height || p.y + body.height <= b.position.y) continue;
+      let nx = p.x - b.position.x, nz = p.z - b.position.z;
+      const reach = P.radius + b.radius, d = Math.hypot(nx, nz), gap = d - reach;
+      if (gap > 1) continue;
+      if (d > 1e-4) { nx /= d; nz /= d; } else { nx = Math.sin(state.yaw); nz = Math.cos(state.yaw); }
+      const vn = move.x * nx + move.z * nz;
+      const least = gap > 0 ? -gap / dt : Math.min(-gap / 0.08, 3.5); // folga que resta, ou empurrão para fora
+      if (vn >= least) continue;
+      let side = 0;
+      if (vn < 0) {
+        const tx = -nz, tz = nx, along = move.x * tx + move.z * tz;
+        side = (along < 0 ? -1 : 1) * (Math.min(least, 0) - vn) * 0.45;
+        move.x += tx * side; move.z += tz * side;
+      }
+      move.x += nx * (least - vn); move.z += nz * (least - vn);
+      const into = v.x * nx + v.z * nz;
+      if (gap <= 0 && into < 0) { v.x -= nx * into; v.z -= nz * into; }
+    }
+  }
+
+  function walk(dt) {
+    const p = state.position, v = state.velocity, m = input.move;
+    const k = 1 - Math.exp((-3 * dt) / P.blend), to = CONFIG.weight[state.category];
+    for (const key in weight) weight[key] += (to[key] - weight[key]) * k;
+
+    const moving = m.x !== 0 || m.y !== 0;
+    state.running = moving && m.y >= 0 && input.isDown('sprint') && crouchT < 0.5 && ads < 0.3;
+    let target = 0;
+    if (moving) {
+      target = state.running ? weight.run : weight.walk;
+      target = lerp(target, weight.walk * (scoped ? P.scopeFactor : P.adsFactor), ads);
+      target *= lerp(1, P.crouchFactor, state.crouch);
+    }
+    const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
+    const tx = (m.x * cos - m.y * sin) * target, tz = (-m.x * sin - m.y * cos) * target;
+
+    buffer = input.pressed('jump') ? P.jumpBuffer : Math.max(0, buffer - dt);
+    const wasOnGround = state.onGround;
+    sinceGround = wasOnGround ? 0 : sinceGround + dt;
+    let leaping = false;
+    if (buffer > 0 && !jumped && (wasOnGround || sinceGround <= P.coyoteTime)) {
+      buffer = 0; jumped = leaping = true;
+      state.onGround = false;
+      v.y = P.jumpSpeed;
+      evJump.surface = surface;
+      bus.emit('jump', evJump);
+    }
+
+    const grounded = state.onGround;
+    if (grounded) groundMove(dt, tx, tz, target); else airMove(dt, tx, tz, target);
+    touchBodies(dt);
+    move.y = grounded ? STAND_PRESS : v.y - (P.gravity * dt) / 2;
+
+    const mx = move.x, my = move.y, mz = move.z, y0 = p.y, x0 = p.x, z0 = p.z, fall = v.y;
+    body.stepHeight = grounded ? P.stepHeight : AIR_STEP;
+    body.wasOnGround = grounded;
+    const r = world.moveBody(p, move, dt, body);
+    // Parede: tira da velocidade só a parte que o mundo barrou, e continua deslizando.
+    const rx = move.x - mx, rz = move.z - mz, rl = Math.hypot(rx, rz);
+    if (rl > 1e-6) {
+      const into = (v.x * rx + v.z * rz) / rl;
+      if (into < 0) { v.x -= (rx / rl) * into; v.z -= (rz / rl) * into; }
+    }
+
+    const landed = r.onGround && !leaping && (grounded || my <= 0);
+    if (landed) {
+      surface = r.surface || surface;
+      if (!grounded) {
+        const speed = Math.sqrt(Math.max(0, fall * fall + 2 * P.gravity * (y0 - p.y))), impact = clamp((speed - 1.5) / 10.5, 0, 1);
+        if (impact > 0) {
+          state.landing = Math.max(state.landing, impact);
+          dip.v -= impact * 2.6;
+          evLand.surface = surface; evLand.impact = impact;
+          bus.emit('land', evLand);
+        }
+      }
+      v.y = 0; jumped = false;
+    } else if (grounded) v.y = 0; // saiu da beirada: começa a cair do zero
+    else if (my > 0 && move.y < my - 1e-6) v.y = Math.min(0, move.y); // bateu a cabeça
+    else v.y = fall - P.gravity * dt;
+    state.onGround = landed;
+
+    // Degrau: a câmera sobe suave mesmo que o corpo suba de uma vez. Rampas ficam de fora.
+    const dx = p.x - x0, dz = p.z - z0, dy = p.y - y0;
+    const excess = grounded ? (landed ? dy : 0) : Math.max(0, dy - Math.max(0, my * dt));
+    if (Math.abs(excess) > Math.hypot(dx, dz) * 1.1 + 0.015) stepOffset = clamp(stepOffset - excess, -0.6, 0.6);
+
+    state.speed = Math.hypot(v.x, v.z);
+    if (state.onGround && state.speed > 0.6) {
+      const before = Math.floor(state.stride);
+      state.stride += (state.speed * dt) / (0.75 + 0.2 * state.speed); // passada mais longa quanto mais rápido
+      if (Math.floor(state.stride) > before) {
+        evStep.surface = surface;
+        evStep.gait = crouchT > 0.5 ? 'crouch' : state.running ? 'run' : 'walk';
+        evStep.foot = Math.floor(state.stride) % 2 ? 'L' : 'R';
+        bus.emit('footstep', evStep);
+      }
+    } else if (state.onGround) {
+      const rest = Math.floor(state.stride) + 0.5; // parado: descansa entre dois passos, para o próximo sair logo
+      state.stride += (rest - state.stride) * (1 - Math.exp(-6 * dt));
+    }
+    if (p.y < -10) respawn();
+  }
+
+  function updateEffects(dt) {
+    state.landing *= Math.exp(-dt / 0.12);
+    if (state.landing < 0.001) state.landing = 0;
+    stepOffset *= Math.exp(-dt / 0.055);
+    follow(dip, 0, 15, dt);
+    const side = state.velocity.x * Math.cos(state.yaw) - state.velocity.z * Math.sin(state.yaw);
+    follow(roll, state.onGround ? (-side / 6) * 0.014 : 0, 11, dt);
+    follow(bob, state.onGround && state.speed > 0.3 ? (state.speed / 6) * lerp(1, 0.15, ads) : 0, 10, dt);
+
+    const w = weight, over = state.running ? smooth((state.speed - w.walk * 0.9) / (w.run - w.walk * 0.9)) : 0;
+    follow(baseFov, fovSetting, 12, dt);
+    follow(runFov, w.fovBase + (state.onGround || state.running ? over * w.fovRun : 0), 8, dt);
+    follow(zoom, ads * Math.log(adsFactor), 34, dt);
+  }
+
+  function place() {
+    const p = state.position, phase = state.stride * Math.PI, sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
+    const bx = Math.sin(phase) * 0.012 * bob.x, by = -Math.cos(phase * 2) * 0.02 * bob.x;
+    const eye = Math.max(body.height - P.eyeOffset + by + dip.x + stepOffset, 0.3);
+    camera.position.set(p.x + cos * bx, p.y + eye, p.z - sin * bx);
+    camera.rotation.set(clamp(state.pitch + kickP.x, -P.maxPitch, P.maxPitch), state.yaw + kickY.x, roll.x, 'YXZ');
+    const h = Math.min(baseFov.x + runFov.x, MAX_FOV) * DEG;
+    const fov = (Math.atan(Math.tan(h / 2) * (9 / 16) * Math.exp(zoom.x)) * 2) / DEG;
+    if (Math.abs(fov - camera.fov) > 1e-4) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  }
+
+  function respawn() {
+    state.position.copy(world.spawn.position);
+    state.velocity.set(0, 0, 0);
+    state.yaw = world.spawn.yaw; state.pitch = 0;
+    state.onGround = true; state.running = false; state.speed = 0; state.stride = 0.5; state.landing = 0; state.crouch = crouchT = 0;
+    body.height = P.standHeight;
+    sinceGround = buffer = stepOffset = recoilHold = 0; jumped = false;
+    for (const s of [dip, roll, bob, goalP, goalY, kickP, kickY]) snap(s, 0);
+    input.consumeLook();
+  }
+
+  function reset() {
+    respawn();
+    state.health = P.health;
+    ads = 0; adsFactor = 1; scoped = false;
+    Object.assign(weight, CONFIG.weight[state.category]);
+    snap(baseFov, fovSetting); snap(runFov, weight.fovBase); snap(zoom, 0);
+    place();
+  }
+
+  camera.rotation.order = 'YXZ';
+  respawn();
+
+  return {
+    state,
+    update(dt) {
+      lookAround();
+      if (dt > 0) {
+        dt = Math.min(dt, 0.1);
+        updateRecoil(dt);
+        updateCrouch(dt);
+        walk(dt);
+        updateEffects(dt);
+      }
+      place();
+    },
+    reset,
+    setBodies(list) { bodies = list || []; },
+    setCategory(cat) { if (CONFIG.weight[cat]) state.category = cat; },
+    setAds(amount, fovFactor = 1, isScoped = false) {
+      ads = clamp(amount, 0, 1); scoped = isScoped;
+      if (fovFactor > 0) adsFactor = fovFactor;
+    },
+    /** Chute da câmera em radianos: pitch positivo sobe, yaw positivo vira para a esquerda. */
+    addRecoil(pitch, yaw = 0, recoverTime = 0.35) {
+      goalP.x = Math.min(goalP.x + pitch, P.maxPitch - state.pitch); goalY.x += yaw;
+      goalP.v = goalY.v = 0;
+      recoilHold = recoverTime * RECOIL_HOLD;
+      recoilW = 4.7 / (recoverTime * (1 - RECOIL_HOLD));
+    },
+    /** Graus horizontais em tela 16:9, como no menu. */
+    setFov(deg) { fovSetting = clamp(deg, 40, 120); },
+  };
+}

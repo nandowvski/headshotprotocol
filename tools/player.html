@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>teste de entrada</title><body style="height:2000px"><canvas id="game" width="400" height="300"></canvas><button id="go">Jogar</button>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { createInput } from '/src/input.js'; import { createBus } from '/src/bus.js';
+const canvas = document.getElementById('game'), bus = createBus(); window.lost = 0; bus.on('releaseInput', () => { lost++; });
+window.input = createInput({ canvas, bus }); window.bus = bus; window.canvas = canvas;
+document.getElementById('go').addEventListener('click', async () => { window.result = await input.capture(); });
+window.ready = true;
+</script>

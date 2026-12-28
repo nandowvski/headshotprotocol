@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createWorld } from '../src/world.js';
+import { createBus } from '../src/bus.js';
+import { toon, outline } from '../src/look.js';
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.setSize(innerWidth, innerHeight, false);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58.7, innerWidth / innerHeight, 0.05, 160);
+const world = createWorld({ scene, renderer, bus: createBus() });
+const dummies = new THREE.Group(); scene.add(dummies); // bonecos de escala
+for (const b of world.bots) { const m = outline(new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.16, 4, 12), toon(0xff6847))); m.position.copy(b.position); m.position.y = 0.9; dummies.add(m); }
+window.shot = (p, t, fov = 58.7, up) => { camera.fov = fov; camera.up.set(...(up ?? [0, 1, 0])); camera.position.set(...p); camera.lookAt(...t); camera.updateProjectionMatrix(); renderer.info.reset(); renderer.render(scene, camera); return { ...renderer.info.render }; };
+window.T = { THREE, renderer, scene, world, dummies };
+</script>

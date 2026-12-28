@@ -1,0 +1,334 @@
+// Personagens de teste: bots parados e em rota, vida, dano, morte, renascimento, colisão entre corpos e hitbox.
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+import { Rig, BONE_PART, wrap } from './charmodel.js';
+
+const CC = CONFIG.character, GRAVITY = CONFIG.player.gravity;
+const GAIT = { idle: 0, walk: 2.1, run: 4.9, crouch: 1.35, jump: 4.6 }; // m/s dos bots
+const JUMP_SPEED = 6.2, CROUCH_HEIGHT = CONFIG.player.crouchHeight, SHRINK = 0.45, POP = 0.32;
+const REACH = 0.55; // distância para considerar o ponto da rota alcançado
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+export function createCharacters({ scene, world, player, bus }) {
+  const list = [], bodies = [];
+  const group = new THREE.Group(); group.name = 'personagens'; scene.add(group);
+
+  const down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3(), dir = new THREE.Vector3(), push = new THREE.Vector3();
+  const rayOut = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
+  const probe = { distance: 0, normal: new THREE.Vector3(), bone: 0 };
+  /** Altura e inclinação do chão num ponto, para o pé assentar em rampa e degrau. */
+  function ground(x, y, z, out) {
+    from.set(x, y + 0.55, z);
+    if (world.raycast?.(from, down, 1.05, rayOut) && rayOut.normal.y > 0.6) { out.y = rayOut.point.y; out.nx = rayOut.normal.x; out.nz = rayOut.normal.z; }
+  }
+
+  // Sombra redonda barata: uma chamada de desenho para todos.
+  const spots = world.bots || [];
+  const blobGeo = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
+  const blob = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x24123a, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, spots.length));
+  blob.frustumCulled = false; blob.raycast = () => {}; blob.name = 'sombras'; blob.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(blob);
+  const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), bp = new THREE.Vector3(), bs = new THREE.Vector3(), upV = new THREE.Vector3(0, 1, 0), bn = new THREE.Vector3(), by = new THREE.Quaternion();
+  const gOut = { y: 0, nx: 0, nz: 0 };
+
+  function make(spot, index) {
+    const position = new THREE.Vector3(), velocity = new THREE.Vector3();
+    const body = { position, velocity, radius: CC.radius, height: CC.height, active: true };
+    const rig = new Rig(index % 2);
+    group.add(rig.root);
+    const c = {
+      index, position, velocity, body, rig, yaw: 0, health: CC.health, alive: true, state: 'alive', time: 0, spawnAge: 9,
+      home: new THREE.Vector3().copy(spot.position), homeYaw: spot.yaw || 0, route: spot.route?.length ? spot.route : null, waypoint: 0, gait: 'idle',
+      drive: { position, velocity, yaw: 0, onGround: true, crouch: false, ground },
+      opts: { radius: CC.radius, height: CC.height, stepHeight: CONFIG.player.stepHeight, wasOnGround: true },
+      onGround: true, jumped: false, jumpWait: 0, legLength: 0, stuck: 0, best: Infinity, hop: 0, shoved: 0, yawVel: 0, nudgeX: 0, nudgeZ: 0, side: index % 2 ? 1 : -1, crouching: false, returning: false,
+      isBehind(p) { // arco de ~100° nas costas
+        const x = p.x - position.x, z = p.z - position.z, l = Math.hypot(x, z);
+        return l > 1e-4 && (x * Math.sin(c.yaw) + z * Math.cos(c.yaw)) / l >= 0.6428;
+      },
+    };
+    list.push(c); bodies.push(body);
+    place(c, c.home, true);
+    return c;
+  }
+
+  function place(c, at, instant) {
+    c.position.copy(at); c.velocity.set(0, 0, 0);
+    c.yaw = c.homeYaw; c.health = CC.health; c.alive = true; c.state = 'alive'; c.time = 0; c.yawVel = c.nudgeX = c.nudgeZ = 0;
+    c.waypoint = c.route ? nearestAhead(c) : 0; c.jumped = false; c.stuck = 0; c.best = Infinity; c.hop = 0; c.jumpWait = 0; c.legLength = 0; c.shoved = 0; c.returning = false;
+    c.onGround = c.opts.wasOnGround = c.drive.onGround = true; c.crouching = c.drive.crouch = false; c.drive.yaw = c.yaw;
+    c.body.active = true; c.body.height = CC.height; c.opts.height = CC.height;
+    c.spawnAge = instant ? 9 : 0;
+    c.rig.root.visible = true;
+    c.rig.reset(c.drive);
+    if (!instant) { c.rig.scale = 0.15; c.rig.update(0, c.drive); }
+  }
+
+  /** Rota fechada: ao nascer, começa pelo ponto seguinte ao mais próximo. */
+  function nearestAhead(c) {
+    let bi = 0, bd = Infinity;
+    c.route.forEach((w, i) => { const d = Math.hypot(w.x - c.position.x, w.z - c.position.z); if (d < bd) { bd = d; bi = i; } });
+    return bd < 1.2 ? (bi + 1) % c.route.length : bi;
+  }
+
+  const clearLine = (c, x, z) => {
+    from.set(c.position.x, c.position.y + 0.6, c.position.z); dir.set(x - from.x, 0, z - from.z);
+    const l = dir.length(); if (l < 0.01) return true;
+    return !world.raycast(from, dir.multiplyScalar(1 / l), l, rayOut);
+  };
+  /** Travou ou foi empurrado: volta para o ponto de rota mais próximo com caminho livre. */
+  function recover(c) {
+    let bi = -1, bd = Infinity;
+    for (let i = 0; i < c.route.length; i++) {
+      if (i === c.waypoint && c.stuck > 2.5) continue;
+      const w = c.route[i], d = Math.hypot(w.x - c.position.x, w.z - c.position.z);
+      if (d > REACH && d < bd && clearLine(c, w.x, w.z)) { bd = d; bi = i; }
+    }
+    if (bi >= 0) { c.waypoint = bi; c.best = Infinity; c.legLength = 0; }
+  }
+
+  function think(c, dt) {
+    let tx = c.home.x, tz = c.home.z, gait = 'idle', want = 0;
+    if (c.route) {
+      let w = c.route[c.waypoint], d = Math.hypot(w.x - c.position.x, w.z - c.position.z);
+      if (d < REACH) { c.waypoint = (c.waypoint + 1) % c.route.length; c.best = Infinity; c.legLength = 0; c.jumped = false; w = c.route[c.waypoint]; d = Math.hypot(w.x - c.position.x, w.z - c.position.z); }
+      if (!c.legLength) c.legLength = Math.max(d, 0.1);
+      tx = w.x; tz = w.z; gait = GAIT[w.gait] ? w.gait : 'walk'; want = GAIT[gait];
+      if (d < c.best - 0.05) { c.best = d; c.stuck = 0; } else c.stuck += dt;
+      if (c.stuck > 1.6 && c.hop <= 0) { c.hop = 1.6; c.side = -c.side; recover(c); }
+      if (c.stuck > 9 && !nearPlayer(c, 3)) { respawnAt(c); return; } // último recurso, nunca na cara do jogador
+      c.hop -= dt;
+      // pulo no meio do trecho, com uma agachadinha antes
+      if (gait === 'jump' && !c.jumped && d < c.legLength * 0.5 + 0.9 && c.onGround && Math.hypot(c.velocity.x, c.velocity.z) > 2.6) { c.jumped = true; c.jumpWait = 0.11; }
+    } else { // parado: se for empurrado, espera e volta andando para o lugar
+      const d = Math.hypot(tx - c.position.x, tz - c.position.z);
+      const busy = Math.hypot(tx - playerBody.position.x, tz - playerBody.position.z) < 1.3; // o jogador está no lugar dele
+      if (d > 0.35 && !nearPlayer(c, 1.1) && !busy) c.shoved += dt; else if (d <= 0.35 && !c.returning) c.shoved = 0;
+      if (c.shoved > 0.9) c.returning = true;
+      if (c.returning) { gait = 'walk'; want = clamp(d * 2.6, 0.5, 1.7); if (d < 0.09) { c.returning = false; c.shoved = 0; want = 0; gait = 'idle'; } if (nearPlayer(c, 0.85) || busy) want = 0; c.stuck += dt; if (c.stuck > 12) { c.stuck = 0; c.returning = false; c.home.copy(c.position); } } else c.stuck = 0;
+    }
+    c.gait = gait;
+    let dx = tx - c.position.x, dz = tz - c.position.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    // desvia de corpos à frente
+    if (want > 0) {
+      for (let i = -1; i < list.length; i++) {
+        const o = i < 0 ? playerBody : list[i].body;
+        if (o === c.body || !o.active) continue;
+        const ox = o.position.x - c.position.x, oz = o.position.z - c.position.z, od = Math.hypot(ox, oz), range = 1.1 + want * 0.35;
+        if (od > range || od < 1e-3 || Math.abs(o.position.y - c.position.y) > 1.6 || od > l + 0.3) continue;
+        const ahead = (ox * dx + oz * dz) / od;
+        if (ahead < 0.2) continue;
+        const cross = dx * oz - dz * ox, s = Math.abs(cross) > 0.12 ? -Math.sign(cross) : c.side, k = clamp((range - od) / (range - 0.7), 0, 1) * ahead * 1.6;
+        dx += -dz * s * k; dz += dx * s * k; const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
+      }
+    }
+    // giro suave: aceleração e velocidade de giro limitadas
+    const goal = want > 0 ? Math.atan2(-dx, -dz) : c.homeYaw, err = wrap(goal - c.yaw), turnTop = want > 3 ? 4.6 : 3.6;
+    const yv = clamp(err * 6, -turnTop, turnTop);
+    c.yawVel += (yv - c.yawVel) * (1 - Math.exp(-12 * dt));
+    c.yaw = wrap(c.yaw + c.yawVel * dt);
+    const speed = want * clamp(Math.cos(err) * 1.1, want > 0 ? 0.28 : 0, 1);
+    const vx = -Math.sin(c.yaw) * speed, vz = -Math.cos(c.yaw) * speed;
+    if (c.onGround) { const k = 1 - Math.exp(-(want ? 7 : 10) * dt); c.velocity.x += (vx - c.velocity.x) * k; c.velocity.z += (vz - c.velocity.z) * k; }
+    if (c.jumpWait > 0) { c.jumpWait -= dt; if (c.jumpWait <= 0 && c.onGround) { c.velocity.y = JUMP_SPEED; c.onGround = false; } }
+    const low = gait === 'crouch';
+    if (low !== c.crouching && (low || world.canStand(c.position, CC.radius, CC.height))) c.crouching = low;
+    c.drive.crouch = c.crouching || c.jumpWait > 0;
+    c.opts.height = c.body.height = c.crouching ? CROUCH_HEIGHT : CC.height;
+  }
+
+  const playerBody = { position: player.state.position, velocity: player.state.velocity, radius: CONFIG.player.radius, height: CONFIG.player.standHeight, active: true };
+  const nearPlayer = (c, r) => Math.hypot(c.position.x - playerBody.position.x, c.position.z - playerBody.position.z) < r && Math.abs(c.position.y - playerBody.position.y) < 2;
+
+  function move(c, dt) {
+    c.velocity.y -= GRAVITY * dt;
+    c.opts.wasOnGround = c.onGround && c.velocity.y <= 0;
+    const vx = c.velocity.x, vz = c.velocity.z, x = c.position.x, z = c.position.z;
+    const r = world.moveBody(c.position, c.velocity, dt, c.opts);
+    c.onGround = r.onGround;
+    if (c.onGround && c.velocity.y < 0) c.velocity.y = 0;
+    if (dt > 0 && r.hitWall) { // velocidade real, para as pernas não correrem contra a parede
+      const rx = (c.position.x - x) / dt, rz = (c.position.z - z) / dt;
+      if (rx * rx + rz * rz < vx * vx + vz * vz) { c.velocity.x = rx; c.velocity.z = rz; }
+    }
+    if (c.position.y < -8) respawnAt(c);
+  }
+
+  /** Tira a sobreposição dos corpos; a parte do jogador é resolvida também em player.js. */
+  function shove(c, x, z, dt) {
+    const l = Math.hypot(x, z); if (l < 1e-5 || dt <= 0) return;
+    const m = Math.min(l, 0.12);
+    push.set(x / l * m / dt, 0, z / l * m / dt);
+    const y = c.velocity.y, og = c.opts.wasOnGround; c.opts.wasOnGround = c.onGround;
+    world.moveBody(c.position, push, dt, c.opts);
+    c.opts.wasOnGround = og; c.velocity.y = y;
+  }
+  function separate(dt) {
+    const nk = 1 - Math.exp(-9 * dt);
+    for (let i = 0; i < list.length; i++) { // encostou: o bot cede devagar, com começo e fim suaves
+      const a = list[i]; if (!a.alive) continue;
+      const x = a.position.x - playerBody.position.x, z = a.position.z - playerBody.position.z, d = Math.hypot(x, z);
+      const touch = d > 1e-3 && d < CC.radius + playerBody.radius + 0.05 && Math.abs(a.position.y - playerBody.position.y) < 1.5;
+      a.nudgeX += ((touch ? x / d * 1.4 : 0) - a.nudgeX) * nk; a.nudgeZ += ((touch ? z / d * 1.4 : 0) - a.nudgeZ) * nk;
+      if (a.nudgeX * a.nudgeX + a.nudgeZ * a.nudgeZ > 1e-3) shove(a, a.nudgeX * dt, a.nudgeZ * dt, dt);
+    }
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < list.length; i++) {
+      const a = list[i]; if (!a.alive) continue;
+      for (let j = i + 1; j <= list.length; j++) {
+        const isP = j === list.length, b = isP ? null : list[j], o = isP ? playerBody : b.body;
+        if (!o.active || (!isP && !b.alive)) continue;
+        if (a.position.y >= o.position.y + o.height || o.position.y >= a.position.y + a.body.height) continue;
+        let dx = a.position.x - o.position.x, dz = a.position.z - o.position.z; const d = Math.hypot(dx, dz), min = CC.radius + o.radius;
+        if (d >= min) continue;
+        const gap = min - d + 0.001;
+        if (d < 1e-3) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); } else { dx /= d; dz /= d; }
+        if (isP) { // empurrão leve: cede no máximo ~2,2 m/s
+          if (pass === 0) { const g = Math.min(gap, 2.2 * dt); shove(a, dx * g, dz * g, dt); const vn = a.velocity.x * dx + a.velocity.z * dz; if (vn < 0) { a.velocity.x -= dx * vn; a.velocity.z -= dz * vn; } }
+        } else {
+          shove(a, dx * gap * 0.5, dz * gap * 0.5, dt); shove(b, -dx * gap * 0.5, -dz * gap * 0.5, dt);
+          const vn = (a.velocity.x - b.velocity.x) * dx + (a.velocity.z - b.velocity.z) * dz;
+          if (vn < 0) { a.velocity.x -= dx * vn * 0.5; a.velocity.z -= dz * vn * 0.5; b.velocity.x += dx * vn * 0.5; b.velocity.z += dz * vn * 0.5; }
+        }
+      }
+    }
+  }
+
+  // ---------- Vida ----------
+  const free = (p, self) => {
+    if (Math.hypot(p.x - playerBody.position.x, p.z - playerBody.position.z) < 1.5 && Math.abs(p.y - playerBody.position.y) < 2.2) return false;
+    for (const o of list) if (o !== self && o.alive && Math.hypot(p.x - o.position.x, p.z - o.position.z) < 0.8 && Math.abs(p.y - o.position.y) < 1.9) return false;
+    return true;
+  };
+  function respawnAt(c) {
+    const p = push; p.copy(c.home);
+    let ok = free(p, c);
+    for (let i = 0; i < 8 && !ok; i++) { // alguém em cima do ponto: nasce ao lado, no mesmo piso
+      const a = i * Math.PI / 4; p.set(c.home.x + Math.cos(a) * 1.9, c.home.y, c.home.z + Math.sin(a) * 1.9);
+      gOut.y = NaN; ground(p.x, p.y, p.z, gOut);
+      if (!(Math.abs(gOut.y - c.home.y) < 0.05) || !free(p, c) || !world.canStand(p, CC.radius, CC.height)) continue;
+      from.set(c.home.x, c.home.y + 0.6, c.home.z); dir.set(Math.cos(a), 0, Math.sin(a));
+      ok = !world.raycast(from, dir, 1.9 + CC.radius, rayOut);
+    }
+    if (!ok) return false;
+    place(c, dir.copy(p), false);
+    evRespawn.character = c; bus.emit('respawn', evRespawn);
+    return true;
+  }
+
+  const evHit = { character: null, part: '', damage: 0, killed: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
+  const evDeath = { character: null, position: new THREE.Vector3() }, evRespawn = { character: null };
+
+  function damage(c, amount, { part = 'torso', point, direction, distance = 0 } = {}) {
+    if (!c.alive || !(amount > 0)) return false;
+    c.health = Math.max(0, c.health - amount);
+    if (c.health < 1e-6) c.health = 0;
+    const killed = c.health === 0;
+    if (direction) evHit.direction.copy(direction); else evHit.direction.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+    if (point) evHit.point.copy(point); else evHit.point.copy(c.position).setY(c.position.y + 1.2);
+    evHit.character = c; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance;
+    let dx = evHit.direction.x, dz = evHit.direction.z; const l = Math.hypot(dx, dz);
+    if (l < 0.05) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
+    if (killed) {
+      c.alive = false; c.state = 'dead'; c.time = 0; c.body.active = false; c.jumpWait = 0; c.drive.crouch = false;
+      fallDirection(c, dx, dz);
+      c.rig.die(dir.x, dir.z, c.yaw);
+    } else c.rig.flinch(part, dx, dz, c.yaw, amount / 45);
+    bus.emit('hit', evHit);
+    if (killed) { evDeath.character = c; evDeath.position.copy(c.position); bus.emit('death', evDeath); }
+    return killed;
+  }
+  /** Cai na direção do tiro; correndo, o embalo ajuda. Se houver parede, escolhe o lado livre mais próximo. */
+  const TRY = [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI];
+  function fallDirection(c, dx, dz) {
+    dx += c.velocity.x * 0.14; dz += c.velocity.z * 0.14;
+    const base = Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : c.yaw;
+    from.set(c.position.x, c.position.y + 0.45, c.position.z);
+    let far = -1, bestA = base;
+    for (const t of TRY) {
+      dir.set(Math.sin(base + t), 0, Math.cos(base + t));
+      const need = 1.75 + Math.max(0, (c.velocity.x * dir.x + c.velocity.z * dir.z) / 7); // corpo deitado + embalo
+      const d = (world.raycast(from, dir, need, rayOut) ? rayOut.distance : need) / need;
+      if (d > far + 0.03) { far = d; bestA = base + t; }
+      if (far >= 1) break;
+    }
+    dir.set(Math.sin(bestA), 0, Math.cos(bestA));
+  }
+
+  const out0 = { distance: 0, normal: new THREE.Vector3(), bone: -1 };
+  function raycast(origin, direction, maxDist, out) {
+    let best = maxDist, found = null;
+    const dl = direction.lengthSq() || 1;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (!c.alive) continue;
+      const x = c.position.x - origin.x, y = c.position.y + 0.9 - origin.y, z = c.position.z - origin.z; // esfera larga que contém qualquer pose
+      const t = Math.max(0, (x * direction.x + y * direction.y + z * direction.z) / dl), ex = x - direction.x * t, ey = y - direction.y * t, ez = z - direction.z * t;
+      if (ex * ex + ey * ey + ez * ez > 1.7) continue;
+      if (c.rig.raycast(origin.x, origin.y, origin.z, direction.x, direction.y, direction.z, best, probe)) {
+        best = probe.distance; found = c; out0.distance = best; out0.bone = probe.bone; out0.normal.copy(probe.normal);
+      }
+    }
+    if (!found) return false;
+    out.character = found; out.part = BONE_PART[out0.bone]; out.distance = best;
+    (out.point ??= new THREE.Vector3()).copy(direction).multiplyScalar(best).add(origin);
+    (out.normal ??= new THREE.Vector3()).copy(out0.normal);
+    return true;
+  }
+
+  // ---------- Quadro ----------
+  function animate(c, dt) {
+    const rig = c.rig;
+    if (c.alive) {
+      c.spawnAge += dt;
+      if (c.spawnAge < POP) { const u = c.spawnAge / POP - 1; rig.scale = 0.15 + 0.85 * (1 + 2.4 * u * u * u + 1.4 * u * u); } else rig.scale = 1;
+    } else if (c.time > CC.corpseTime - SHRINK) { const u = clamp((CC.corpseTime - c.time) / SHRINK, 0, 1); rig.scale = Math.max(u * u * (3 - 2 * u), 0.001); }
+    c.drive.yaw = c.yaw; c.drive.onGround = c.onGround;
+    rig.update(dt, c.drive);
+  }
+  function shadows() {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i], r = c.rig, s = r.root.visible ? r.scale : 0;
+      gOut.y = c.position.y; gOut.nx = gOut.nz = 0; 
+      const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), px = c.position.x + cy * r.pelvis.x + sy * r.pelvis.z, pz = c.position.z - sy * r.pelvis.x + cy * r.pelvis.z;
+      from.set(px, c.position.y + 0.5, pz);
+      if (s > 0 && world.raycast(from, down, 5, rayOut)) { gOut.y = rayOut.point.y; bn.copy(rayOut.normal); } else bn.set(0, 1, 0);
+      const h = Math.max(0, c.position.y - gOut.y), near = 1 - 0.45 * Math.min(1, h / 1.5), lie = c.alive ? 0 : clamp(c.time / 0.7, 0, 1);
+      bq.setFromUnitVectors(upV, bn.y > 0.3 ? bn : upV);
+      by.setFromAxisAngle(upV, c.yaw + Math.atan2(r.fallDir.x, r.fallDir.z) * (c.alive ? 0 : 1));
+      bp.set(px, gOut.y + 0.012, pz); bs.set((0.4 + 0.02 * lie) * near * s, 1, (0.4 + 0.5 * lie) * near * s);
+      blob.setMatrixAt(i, bm.compose(bp, bq.multiply(by), bs));
+    }
+    blob.instanceMatrix.needsUpdate = true;
+  }
+
+  function update(dt) {
+    dt = Math.min(Math.max(dt, 0), 0.1);
+    playerBody.height = CONFIG.player.standHeight + (CROUCH_HEIGHT - CONFIG.player.standHeight) * (player.state.crouch || 0);
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (c.alive) { think(c, dt); move(c, dt); continue; }
+      c.time += dt;
+      if (c.state === 'dead') {
+        const k = Math.exp(-7 * dt); c.velocity.x *= k; c.velocity.z *= k; // embalo do corpo
+        move(c, dt);
+        if (c.time < 1.2) { // parede no caminho da queda: o corpo recua aos poucos em vez de atravessar
+          const f = c.rig.fallDir, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
+          dir.set(cy * f.x + sy * f.z, 0, -sy * f.x + cy * f.z); from.set(c.position.x, c.position.y + 0.3, c.position.z);
+          if (world.raycast(from, dir, 1.6, rayOut)) { const back = (rayOut.distance - 1.6) * (1 - Math.exp(-9 * dt)); shove(c, dir.x * back, dir.z * back, dt); }
+        }
+        if (c.time >= CC.corpseTime) { c.state = 'gone'; c.rig.root.visible = false; }
+      } else if (c.time >= CC.respawn) respawnAt(c);
+    }
+    separate(dt);
+    for (let i = 0; i < list.length; i++) if (list[i].rig.root.visible) animate(list[i], dt);
+    shadows();
+  }
+
+  function reset() { for (const c of list) place(c, c.home, true); shadows(); }
+  function setQuality(q) { for (const c of list) c.rig.outline.visible = q.outlines !== false; }
+
+  spots.forEach(make);
+  blob.count = list.length;
+  shadows();
+  return { list, bodies, raycast, damage, update, reset, setQuality };
+}

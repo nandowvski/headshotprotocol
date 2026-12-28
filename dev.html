@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Headshot Protocol</title>
+<meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ffd62e' stroke='%2324123a' stroke-width='4'/%3E%3Cpath d='M16 6v20M6 16h20' stroke='%2324123a' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+</head>
+<body data-mode="menu">
+<canvas id="game" tabindex="-1"></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div id="scope"><i></i><i></i></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <svg id="marker" viewBox="-20 -20 40 40"><path d="M-15-15-7-7M15-15 7-7M-15 15-7 7M15 15 7 7"/></svg>
+  <div id="pops"></div>
+  <div id="hint"></div>
+  <div id="bigName"></div>
+  <div id="life"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong></div>
+  <div id="ammo"><span id="wname"></span><p><strong id="mag"></strong> / <span id="reserve"></span></p></div>
+</div>
+<div id="fps"></div>
+
+<main id="menu" class="panel">
+  <h1>Headshot Protocol <span>beta</span></h1>
+  <button id="play" class="main" type="button">Jogar</button>
+  <p class="notice" role="alert" hidden></p>
+  <ul class="keys">
+    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Andar</li>
+    <li><kbd>Shift</kbd> Correr</li>
+    <li><kbd>Ctrl</kbd> ou <kbd>C</kbd> Agachar</li>
+    <li><kbd>Espaço</kbd> Pular</li>
+    <li><kbd>Clique</kbd> Atirar ou golpe rápido</li>
+    <li><kbd>Botão direito</kbd> Mirar ou golpe forte</li>
+    <li><kbd>R</kbd> Recarregar</li>
+    <li><kbd>1</kbd> Rifle <kbd>2</kbd> Pistola <kbd>3</kbd> Faca <kbd>4</kbd> Sniper</li>
+    <li><kbd>Q</kbd> Trocar o modelo da arma na mão</li>
+    <li><kbd>Esc</kbd> Pausar e ajustar</li>
+  </ul>
+</main>
+
+<section id="pause" class="panel" aria-label="Pausa">
+  <h2>Pausa</h2>
+  <button id="resume" class="main" type="button">Continuar</button>
+  <p class="notice" role="alert" hidden></p>
+  <div class="row"><button id="restart" type="button">Reiniciar</button><button id="exit" type="button">Sair para a tela inicial</button></div>
+  <label for="sens">Sensibilidade do mouse <output id="sensOut"></output></label>
+  <input id="sens" type="range" min="0.1" max="5" step="0.1">
+  <label for="fov">Campo de visão <output id="fovOut"></output></label>
+  <input id="fov" type="range" min="70" max="110" step="1">
+  <label for="volume">Volume <output id="volumeOut"></output></label>
+  <input id="volume" type="range" min="0" max="1" step="0.05">
+  <fieldset><legend>Qualidade</legend>
+    <label><input type="radio" name="quality" value="baixo"><span>Baixo</span></label>
+    <label><input type="radio" name="quality" value="medio"><span>Médio</span></label>
+    <label><input type="radio" name="quality" value="alto"><span>Alto</span></label>
+  </fieldset>
+  <label class="check" for="fpsToggle"><input id="fpsToggle" type="checkbox"> Mostrar contador de FPS</label>
+</section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
