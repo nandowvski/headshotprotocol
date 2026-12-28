@@ -68,7 +68,7 @@ roundStart{round}, roundLive, plantStart{who,site}, plantStop, planted{who,site,
 Planta: /mnt/project-files/plantas/a-fabrica.png (abra a imagem). Nome "A Fábrica". Coordenadas: x = px*0,078, z = py*0,078, centradas em 0; ajuste a escala se precisar.
 - Fábrica com muitas caixas, encomendas e empilhadeiras em todos os locais. Tem subníveis e um nível superior.
 - Duto liga a Base CT à Garagem (dá para passar agachado). Depois da Garagem vem o Depósito, ligado a outro depósito que fica no Bomb A.
-- A ligação TR → Bomb A se chama **Corredor**. A ligação para o Bomb B é o **Galinheiro**: monte de caixas/gaiolas com galinhas dentro. Depois o Bomb B.
+- A ligação TR → Bomb A se chama **Corredor**. A ligação para o Bomb B é o **Corredor B**, livre. O **Galinheiro** (gaiolas com galinhas) é a sala que a planta chama de Checkers, entre o Squeaky e o Bomb B (Nando, 28/12 11:08).
 - **Céu** no Bomb B: plataforma alta com escada que dá para subir.
 - Meio: ninguém nasce vendo o outro time; vários obstáculos obrigam a andar para se ver. **Nenhuma linha de visão entre os spawns TR e CT, nem da saída imediata de um para a do outro.**
 - Tamanho: pouco mais da metade de um mapa de CS. Não pode ser grande: uns 10 a 13 s de corrida de cada base até um bomb.
