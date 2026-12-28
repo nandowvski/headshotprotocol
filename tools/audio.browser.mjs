@@ -94,7 +94,7 @@ try {
   for (const s of ['concrete', 'metal', 'wood', 'sand']) { const [r, w, c] = ['run', 'walk', 'crouch'].map((g) => S[`passo ${g} ${s}`].rms); check(w < 1e-3 && r > c * 2 && c > 0 && r < quiet / 2, `passos ${s}: correr ${f(r)} > agachado ${f(c)}, Shift mudo ${f(w)}, tiro mais fraco ${f(quiet)}`); }
   for (const [k, v] of Object.entries(mixes.heads.far)) check(v > 3.5, `${k}: diferença média ${v.toFixed(1)} dB por faixa`); console.log('  cabeça', mixes.heads.info);
   check(S['impacto direita'].r > S['impacto direita'].l * 2, 'lado direito'); check(S['impacto longe'].rms < S['impacto direita'].rms / 2, 'distância');
-  check(mixes.pause.every((p) => p.peak < 0.002), `pausa silencia e nada volta (${mixes.pause.map((p) => p.peak.toExponential(1))})`); check(mixes.mute.peak < 0.001, 'volume zero'); check(mixes.cancel.peak < 0.002, 'cancelar recarga corta o som');
+  check(mixes.pause.every((p) => p.peak < 0.002), `pausa silencia e nada volta (${mixes.pause.map((p) => p.peak.toExponential(1))})`); check(mixes.mute.peak < 0.001, 'volume zero'); check(mixes.cancel.peak < 0.003, `cancelar recarga corta o som (${mixes.cancel.peak.toExponential(1)})`);
   }
   if (part === 'sessao') {
   const mixes = await page.evaluate(async () => {

@@ -35,7 +35,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   const v1 = new THREE.Vector3(), dir = new THREE.Vector3(), eye = new THREE.Vector3(), aim = new THREE.Vector3(), camPos = new THREE.Vector3(), camRot = new THREE.Euler(0, 0, 0, 'YXZ');
   let camYaw = 0, camPitch = 0;
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
-  const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position }, evKill = { killer: null, victim: null, weapon: '', head: false, assist: null };
+  const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position }, evKill = { killer: null, victim: null, weapon: '', head: false, part: '', how: 0, blast: false, assist: null };
   const evShot = { character: null, weapon: '', origin: new THREE.Vector3(), direction: dir, end: new THREE.Vector3(), hit: null, normal: ray.normal, surface: '', moving: false };
 
   const hosting = () => !!server;
@@ -150,7 +150,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   function heal() {
     const me = rows.get(self.id);
     if (playing && me && state.phase !== 'freeze') {
-      if (!me.in || !me.alive) { if (player.state.alive) { player.damage(9999, { by: null }); gone(null, '', false); } } else if (player.state.alive) player.state.health = me.hp;
+      if (!me.in || !me.alive) { if (player.state.alive) { player.damage(9999, { by: null }); gone(null, ''); } } else if (player.state.alive) player.state.health = me.hp;
     }
     for (const [id, c] of chars) {
       const r = rows.get(id); if (!r || !c.alive) continue;
@@ -297,14 +297,14 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
 
   function onHurt(m) {
     const v = who(m.v), by = m.by === null ? null : who(m.by), d = num(m.d, 0, 1000), hp = num(m.hp, 0, 100), gun = weapon(m.w) ? m.w : '', part = str(m.p, 8) ?? 'torso'; if (!v || d === null || hp === null) return;
-    const n = v1.set(...(vec(m.dir, 1.01) ?? [0, 0, 0])).clone(), dead = m.x === 1, blast = num(m.bl, 0, 100) ?? 0;
+    const n = v1.set(...(vec(m.dir, 1.01) ?? [0, 0, 0])).clone(), dead = m.x === 1, blast = num(m.bl, 0, 100) ?? 0, way = { part, how: num(m.h, 0, 7) ?? 0, blast: blast > 0 || gun === 'c4', assist: who(m.as) };
     const p = by === 'player' ? pending.get(m.n) : null; if (p) pending.delete(m.n);
     if (v === 'player') {
       if (!player.state.alive) return;
       state.vest = num(m.vs, 0, 100) ?? 0;
       if (d > 0) { player.state.health = dead ? d : hp + d; player.damage(d, { by, part, weapon: gun, helmet: state.helmet, direction: n.lengthSq() ? n : undefined }); }
       player.state.health = hp;
-      if (dead) gone(by, gun, part === 'head');
+      if (dead) gone(by, gun, way);
       return;
     }
     if (!v.alive) return;
@@ -312,13 +312,13 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     // Já mostrado na hora do tiro: agora só o corpo. Se a morte veio de surpresa (outro também acertou), o aviso de morte sai agora.
     if (d > 0 || dead) characters.damage(v, Math.max(d, 0.01), { sure: true, health: dead ? 0 : hp, by, part, weapon: gun, direction: n.lengthSq() ? n : undefined, blast: blast > 0, distance: blast, quiet: !!p && (!dead || p.dead) });
     for (const q of pending.values()) if (q.c === v && v.alive) v.health = Math.max(0.01, v.health - q.d);
-    if (dead) { if (state.watching === v) deadFor = 0; tell(by, v, gun, part === 'head', who(m.as)); }
+    if (dead) { if (state.watching === v) deadFor = 0; tell(by, v, gun, way); }
   }
-  function tell(killer, victim, gun, head, assist = null) { evKill.killer = killer; evKill.victim = victim; evKill.weapon = gun; evKill.head = head; evKill.assist = assist; bus.emit('kill', evKill); }
+  function tell(killer, victim, gun, way = {}) { evKill.killer = killer; evKill.victim = victim; evKill.weapon = gun; evKill.part = way.part ?? ''; evKill.head = way.part === 'head'; evKill.how = way.how ?? 0; evKill.blast = !!way.blast; evKill.assist = way.assist ?? null; bus.emit('kill', evKill); }
   /** Eu morri. */
-  function gone(by, gun, head) {
+  function gone(by, gun, way) {
     stopAction(); weapons.die(); weapons.setRules({ locked: true, buy: false }); strip(); state.canBuy = false; state.hint = null; deadFor = 0; camFixed = false; want = '';
-    tell(by, 'player', gun, head);
+    tell(by, 'player', gun, way);
   }
 
   // ---------- O que eu faço ----------
@@ -328,7 +328,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     const n = ++hitN, a = armored(info.weapon, info.part, amount, c), dead = c.health > 0.01 && c.health - a.damage <= 0;
     c.vest = a.vest; c.health = Math.max(0.01, c.health - a.damage); // 0.01: morrer, só com o servidor
     pending.set(n, { c, d: a.damage, t: clock, dead });
-    up({ k: 'hit', n, s: shotN, v: c.id, w: info.weapon, a: Math.round(amount), p: info.part, d: r3(info.distance ?? 0) });
+    up({ k: 'hit', n, s: shotN, v: c.id, w: info.weapon, a: Math.round(amount), p: info.part, d: r3(info.distance ?? 0), ...(info.how ? { h: info.how } : {}) });
     characters.announce(c, a.damage, info, dead);
     return dead;
   }

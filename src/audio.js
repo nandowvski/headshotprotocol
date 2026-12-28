@@ -21,7 +21,8 @@ const EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1
 const SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 }; // passo de quem usa Shift ou Ctrl, ouvido por outros: metros e volume
 const STEP_GAIN = { run: 0.42, walk: 0, crouch: 0.06 }; // andar com Shift é silencioso
 const PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
-const STREAK_GAIN = [0.45, 0.6, 0.55, 0.52, 0.72];
+const STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48]; // embaixo da voz do narrador
+const VOICE_GAIN = 0.95;
 const AIR = 0.045; // vento do ambiente: quase imperceptível, só para o silêncio não ser digital
 const SILENT = { unlock() {}, setVolume() {}, update() {}, stats: () => ({ state: 'none', ready: 0, voices: 0 }) };
 
@@ -363,6 +364,16 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     const n = Math.min(5, Math.floor(count));
     fadeTag('streak', 0.04);
     play(`streak.${n}`, { group: 'feedback', priority: PRIORITY.feedback, gain: STREAK_GAIN[n - 1], delay: 0.19, tag: 'streak', wobble: 0.01 });
+  });
+  on('soundAllowed', () => { if (context) return; boot(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }); // o navegador liberou a música sozinho: os botões já soam no primeiro passar do mouse
+  // Narrador: a fala nova corta a que está no ar, menos o First Blood, que termina antes.
+  let speech = { first: false, end: 0 };
+  on('voice', ({ name }) => {
+    if (!ctx) return;
+    const t = ctx.currentTime, hold = speech.first && speech.end > t, delay = hold ? Math.max(0.24, speech.end - t) : 0.24;
+    if (hold) for (const v of voices) { if (v.tag === 'voz' && v.start > t) fade(v, 0.01); } else fadeTag('voz', 0.03);
+    play(`voz.${name}`, { group: 'feedback', priority: PRIORITY.shot, gain: VOICE_GAIN, delay, tag: 'voz', wobble: 0 });
+    if (name === 'first' || !hold) speech = { first: name === 'first', end: t + delay + (bank.get(`voz.${name}`)?.buffers[0]?.duration ?? 0) - 0.4 };
   });
   on('death', ({ position }) => playAt('death', position, { gain: 0.8, near: 7, delay: 0.62 }));
   on('respawn', ({ position, character }) => playAt('respawn', position || character?.position, { gain: 0.45 }));

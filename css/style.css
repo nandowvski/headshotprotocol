@@ -150,7 +150,7 @@ body[data-game=destruicao] :is(#match,#map,#hurt){display:flex}body[data-game=de
 #banner strong{font:800 46px/1 var(--big);color:#fff;white-space:nowrap}#banner.win{border-color:var(--blue)}#banner.lose,#banner.plant{border-color:var(--red)}
 body[data-game=destruicao] #headshot{top:30%}
 #feed{position:absolute;right:10px;top:40px;list-style:none;margin:0;padding:0;gap:4px;justify-items:end;font-size:15px}
-#feed li{display:flex;align-items:center;gap:8px;padding:4px 10px;background:rgb(21 23 26/.72);border-radius:4px}#feed li.me{background:rgb(21 23 26/.94);box-shadow:inset 0 0 0 1px var(--mute)}#feed span{color:var(--paper);font-size:14px}#feed svg{display:none;width:18px;fill:#fff}#feed .head svg{display:block}
+#feed li{display:flex;align-items:center;gap:8px;padding:4px 10px;background:rgb(21 23 26/.72);border-radius:4px}#feed li.me{background:rgb(21 23 26/.94);box-shadow:inset 0 0 0 1px var(--mute)}#feed span{color:var(--paper);font-size:14px}#feed svg{display:none;height:19px;fill:var(--paper)}#feed svg+svg{margin-left:-2px}#feed :is(.head .i-skull,.chest .i-body,.arm .i-body,.leg .i-body,.ground .i-ground,.air .i-air,.wall .i-wall,.noscope .i-noscope){display:block}#feed .i-skull{fill:var(--red)}#feed .i-body path,#feed .i-body circle{opacity:.38}#feed :is(.chest .c,.arm .a,.leg .l){opacity:1!important;fill:#ffb02e}#feed .i-ground{opacity:.5}#feed .cut{fill:var(--red)}
 #feed .ally{color:#8cc0ff}#feed .enemy{color:#ff8375}
 #work{position:absolute;left:50%;top:36%;transform:translateX(-50%);width:320px;flex-direction:column;gap:7px;padding:10px 14px 13px;background:rgb(21 23 26/.82);border-radius:4px}#work p{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-weight:700}#work strong{font:800 26px/1 var(--big);color:#fff;font-variant-numeric:tabular-nums}
 #work div{height:10px;border-radius:2px;background:#3a3e43;overflow:hidden}#work i{display:block;height:100%;background:var(--red);transform:scaleX(0);transform-origin:left}
@@ -235,3 +235,8 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 #lens b{position:absolute;left:calc(50% - 2px);top:calc(50% - 2px);width:4px;height:4px;border-radius:50%;background:#ff3b28;box-shadow:0 0 0 1px rgb(0 0 0/.6)}
 #hud.dead #lens{display:none}body:has(#buy:not([hidden])) :is(#life,#ammo,#cash,#map,#match,#c4),#hud.covered #cash{visibility:hidden}#scoreTables.train :is(th,td):nth-child(5),#scoreTables.train tr :nth-child(3){display:none}
 #chatLog .tr b{color:#ffb22e}#chatLog .ct b{color:#8cc0ff}#backRoom{background:var(--red);border-color:var(--red);color:#fff}
+
+.mapSet{display:flex;gap:16px;align-items:center}.mapSet>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}.mapSet label{display:flex;justify-content:space-between}.mapSet .check{justify-content:flex-start;gap:10px;align-items:center;line-height:1.2}.mapSet .check input{flex:none}
+#mapDemo{flex:none;width:128px;height:128px;background:rgb(21 23 26/.9);border-radius:4px;box-shadow:0 0 0 1px rgb(230 228 220/.25)}
+#enter{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgb(21 23 26/.95);cursor:pointer;text-align:center}#enter[hidden]{display:none}
+#enter strong{font:800 clamp(44px,8vw,104px)/1 var(--big);color:#fff}#enter span{font-size:22px;color:var(--paper)}

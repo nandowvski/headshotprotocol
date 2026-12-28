@@ -2,7 +2,7 @@
 // Só sabem o que viram, ouviram ou um aliado avisou; a mira tem atraso, erro e recuo de gente.
 import * as THREE from 'three';
 import { CONFIG as GAME } from './config.js';
-import { friendly, shotDamage } from './ballistics.js';
+import { HOW, friendly, shotDamage } from './ballistics.js';
 import { shield } from './economy.js';
 import { createNav } from './nav.js';
 
@@ -391,8 +391,8 @@ export function createBots({ world, characters, player, match, bus }) {
     const a = Math.random() * TAU, r = spread * Math.sqrt(Math.random()), yaw = b.yaw + b.kickY + Math.cos(a) * r, pitch = b.pitch + b.kick + Math.sin(a) * r, cp = Math.cos(pitch);
     b.kick += cfg.recoil * CONFIG.recoil * (1 - CONFIG.control); b.kickY += rnd(-1, 1) * cfg.recoil * CONFIG.recoil * 0.5;
     eyeOf(u0, eye); dir.set(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
-    let limit = 200, left = moving ? GAME.moving.factor : 1, hit = null, body = null, part = '';
-    if (world.raycast(eye, dir, limit, hitW)) { if (hitW.surface === 'glass') { left *= GAME.pierce.keep.glass; if (world.raycast(eye, dir, limit, hitW, true)) { hit = 'world'; limit = hitW.distance; } } else { hit = 'world'; limit = hitW.distance; } }
+    let limit = 200, left = moving ? GAME.moving.factor : 1, hit = null, body = null, part = '', through = false;
+    if (world.raycast(eye, dir, limit, hitW)) { if (hitW.surface === 'glass') { through = true; left *= GAME.pierce.keep.glass; if (world.raycast(eye, dir, limit, hitW, true)) { hit = 'world'; limit = hitW.distance; } } else { hit = 'world'; limit = hitW.distance; } }
     if (characters.raycast(eye, dir, limit, hitC, c)) { hit = 'character'; body = hitC.character; part = hitC.part; limit = hitC.distance; }
     if (me.alive) { const t = hitPlayer(limit); if (t < limit) { hit = 'player'; body = null; part = playerPart; limit = t; } }
     end.copy(eye).addScaledVector(dir, limit);
@@ -403,7 +403,7 @@ export function createBots({ world, characters, player, match, bus }) {
     if (hit === 'character' || hit === 'player') {
       const k = cfg.headAlways && part === 'head' ? left / (moving ? GAME.moving.factor : 1) : left, side = hit === 'player' ? me.side : body.side;
       const amount = friendly(side === c.side ? 'ally' : 'enemy', shotDamage(cfg, part, limit, k));
-      info.by = c; info.part = part; info.point = end; info.distance = limit; info.weapon = c.weapon; info.moving = moving;
+      info.by = c; info.part = part; info.point = end; info.distance = limit; info.weapon = c.weapon; info.moving = moving; info.how = (c.onGround ? 0 : HOW.air) | (through ? HOW.wall : 0);
       if (hit === 'player') player.damage?.(amount, info); else characters.damage(body, shield(c.weapon, part, amount, body), info); // o colete do jogador sai em player.damage
     }
   }

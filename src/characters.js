@@ -332,7 +332,7 @@ export function createCharacters({ scene, world, player, bus }) {
   function setXray(on) { xray = !!on; for (const c of list) c.rig.setXray(xray); }
 
   const evHit = { character: null, by: 'player', part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, helmet: false };
-  const evDeath = { character: null, by: 'player', part: '', weapon: undefined, position: new THREE.Vector3() }, evRespawn = { character: null };
+  const evDeath = { character: null, by: 'player', part: '', weapon: undefined, how: 0, blast: false, position: new THREE.Vector3() }, evRespawn = { character: null };
 
   /** Granada de luz. Repetir vale o maior tempo restante; morte e reinício limpam. */
   function blind(c, seconds) {
@@ -385,7 +385,7 @@ export function createCharacters({ scene, world, player, bus }) {
       c.velocity.x += dx * 2.2 * k; c.velocity.z += dz * 2.2 * k; // meio passo para trás
     } else c.rig.flinch(part, dx, dz, c.yaw, amount / 45);
     if (!info.quiet) bus.emit('hit', evHit);
-    if (killed) { evDeath.character = c; evDeath.by = by; evDeath.part = part; evDeath.weapon = weapon; evDeath.position.copy(c.position); bus.emit('death', evDeath); }
+    if (killed) { evDeath.character = c; evDeath.by = by; evDeath.part = part; evDeath.weapon = weapon; evDeath.how = info.how ?? 0; evDeath.blast = !!blast; evDeath.position.copy(c.position); bus.emit('death', evDeath); }
     return killed;
   }
   /** Cai na direção do tiro; correndo, o embalo ajuda. Se houver parede, escolhe o lado livre mais próximo. */

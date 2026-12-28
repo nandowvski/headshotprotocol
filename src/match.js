@@ -39,7 +39,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const hurt = { by: null, part: 'torso', weapon: 'c4', blast: true, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
   const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position };
-  const evKill = { killer: null, victim: null, weapon: '', head: false };
+  const evKill = { killer: null, victim: null, weapon: '', head: false, part: '', how: 0, blast: false };
 
   // ---------- Quem é quem ----------
   const isPlayer = (who) => who === 'player';
@@ -409,7 +409,8 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   }
   bus.on('hit', (e) => note(e.character, e.by === undefined ? 'player' : e.by, e.damage));
   bus.on('playerHurt', (e) => note('player', e.by, e.amount));
-  function credit(killer, victim, weapon, head) {
+  function credit(killer, victim, e) {
+    const weapon = e.weapon, head = e.part === 'head';
     if (killer && killer !== victim) {
       const foe = sideOf(killer) !== sideOf(victim), tally = (who, key) => { const t = isPlayer(who) ? state.me : who; t[key] = (t[key] || 0) + 1; };
       if (foe) {
@@ -417,7 +418,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
         for (const [who, amount] of dealt.get(victim) ?? []) if (who !== killer && amount >= M.assist && sideOf(who) === sideOf(killer)) tally(who, 'assists');
       } else if (weapon !== 'c4') earn(killer, M.money.teamKill);
     }
-    evKill.killer = killer ?? null; evKill.victim = victim; evKill.weapon = weapon ?? ''; evKill.head = head;
+    evKill.killer = killer ?? null; evKill.victim = victim; evKill.weapon = weapon ?? ''; evKill.head = head; evKill.part = e.part; evKill.how = e.how; evKill.blast = e.blast;
     bus.emit('kill', evKill);
   }
   bus.on('death', (e) => {
@@ -428,7 +429,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     spot.copy(c.position); spot.y += 1.05;
     if (c.weapon) drops.spawn(c.weapon, spot, push);
     if (bomb.state === 'carried' && bomb.carrier === c) { push.x *= -1; drops.spawn('c4', spot, push); }
-    credit(e.by === undefined ? 'player' : e.by, c, e.weapon, e.part === 'head');
+    credit(e.by === undefined ? 'player' : e.by, c, e);
     if ((e.by === undefined || e.by === 'player') && c.team === 'ally' && e.weapon !== 'c4') betray();
     count();
   });
@@ -439,7 +440,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     weapons.setRules({ locked: true, buy: false });
     strip(state); state.me.deaths++; state.canBuy = false; state.hint = null;
     deadFor = 0; camFixed = false;
-    credit(e.by, 'player', e.weapon, e.part === 'head');
+    credit(e.by, 'player', e);
     count();
   });
 

@@ -68,7 +68,7 @@ test('preparação, compra e preços: vale a economia da casa', () => {
 test('acerto: colete, arma que tem, cadência, aliado e alvo morto', () => {
   const g = game(2, 1); g.buy('c0', 'vest'); g.live(); g.pose('t0', 0, 0); g.pose('t1', 0, 3); g.pose('c0', 5, 0);
   g.hit('t0', 'c0', 'ak47', 35); assert.equal(g.P('c0').hp, 100, 'não tem AK'); assert.equal(g.inbox.t0.at(-1).k, 'no');
-  g.hit('t0', 'c0', 'glock', 20); const a = armored('glock', 'torso', 20, { vest: 100 }); assert.equal(g.P('c0').hp, 100 - a.damage); assert.equal(g.P('c0').vest, a.vest);
+  g.hit('t0', 'c0', 'glock', 20, 'torso', { h: 3 }); assert.equal(g.last('hurt').h, 3, 'no ar e varado chega a todos'); const a = armored('glock', 'torso', 20, { vest: 100 }); assert.equal(g.P('c0').hp, 100 - a.damage); assert.equal(g.P('c0').vest, a.vest);
   const m = g.last('hurt'); assert.equal(m.d, a.damage); assert.ok(m.dir[0] > 0.9, 'direção de quem atirou para quem levou');
   g.hit('t0', 'c0', 'glock', 900, 'leg'); assert.ok(m.hp - g.P('c0').hp <= 12, 'dano nunca passa do que a arma dá');
   const hp = g.P('c0').hp; for (let i = 0; i < 40; i++) g.hit('t1', 'c0', 'glock', 1, 'leg'); assert.ok(hp - g.P('c0').hp <= 6, 'cadência impossível é barrada');

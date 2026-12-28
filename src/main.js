@@ -64,6 +64,13 @@ const match = {
 };
 const audio = createAudio({ bus, camera, world, characters });
 const music = createMusic({ bus });
+// Navegador que segura o som até o primeiro clique: uma tela de entrada pede esse clique antes do menu, e a música já começa ali.
+bus.on('soundBlocked', () => {
+  const enter = document.getElementById('enter'); if (enter.dataset.done || mode !== 'menu') return;
+  enter.dataset.done = '1'; enter.hidden = false;
+  const go = (e) => { if (e.type === 'keydown') { if (e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); } enter.hidden = true; removeEventListener('keydown', go, true); };
+  enter.addEventListener('click', go); addEventListener('keydown', go, true);
+});
 const hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
 const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c), openGear: () => hud.showScreen('gear'), onRestart: restart, onExit: exit });
 hud.setMatch(match, world, characters, player);

@@ -3,6 +3,8 @@ import { CONFIG } from './config.js';
 import * as THREE from 'three';
 
 export const MAX_RANGE = 200;
+/** Como foi o tiro que matou, somados: no ar, varando parede, sniper sem luneta. É o que a lista de mortes mostra. */
+export const HOW = { air: 1, wall: 2, noscope: 4 };
 
 /** Resultado reaproveitável de um tiro. */
 export function createShot() {

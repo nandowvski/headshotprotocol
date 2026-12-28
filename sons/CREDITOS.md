@@ -5,14 +5,19 @@ Os arquivos foram recortados, misturados e equalizados por `tools/sons/montar.py
 
 ## Música do menu
 
-- Heartfelt Battle (Loopable, fantasy, strings/piano/horn), de request: https://opengameart.org/content/heartfelt-battle-loopable-fantasy-stringspianohorn
-- Laments of the War, de Cethiel: https://opengameart.org/content/laments-of-the-war
-- Fall of Nightmares [Epic, Orchestral], de nene: https://opengameart.org/content/fall-of-nightmares-epic-orchestral
+- Fantasy Orchestral Theme [emotional piano][loop] (Joth vs Extenz): https://opengameart.org/content/fantasy-orchestral-theme-emotional-piano-loop-joth-vs-extenz
+- Fantasy: Lament for a Warrior's Soul, de RandomMind: https://opengameart.org/content/fantasy-lament-for-a-warriors-soul
+
+## Narrador
+
+Voz feita por computador com o Piper (https://github.com/rhasspy/piper) e o modelo "John", treinado só com gravações de domínio público do LibriVox. Falas em `tools/sons/voz/`, geradas por `tools/sons/vozes.py`.
 
 ## Efeitos
 
 - The Free Firearm Sound Library e Medieval Sound Effects, de Ben Jaszczak, Brian Nelson, Kevin Heras e Matthew Nanney
 - Impact Sounds e Interface Sounds, de Kenney: https://kenney.nl
+- 150 Combat Sound Effects, de untamedpixels: https://opengameart.org/content/150-combat-sound-effects
+- Hollywood-style pistol silencer sound effect: https://opengameart.org/content/hollywood-style-pistol-silencer-sound-effect
 - flash bang sound, de teeeece: https://opengameart.org/content/flash-bang-sound
 - 100 CC0 metal and wood SFX, de rubberduck: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
 - 100 CC0 SFX, de rubberduck: https://opengameart.org/content/100-cc0-sfx
@@ -45,4 +50,3 @@ Os arquivos foram recortados, misturados e equalizados por `tools/sons/montar.py
 - Handgun Reload Sound Effect, de zer0_sol: https://opengameart.org/content/handgun-reload-sound-effect
 - rumble fx, de cinameng: https://opengameart.org/content/rumble-fx
 - Shotgun Reload Sound effects, de zer0_sol: https://opengameart.org/content/shotgun-reload-sound-effects
-- Silencers - By EmoPreben, de EmoPreben: https://opengameart.org/content/silencers-by-emopreben

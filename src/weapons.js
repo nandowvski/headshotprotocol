@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { EXTRAS } from './economy.js';
-import { BALLISTICS, MAX_RANGE, createShot, friendly, pierced, shotDamage } from './ballistics.js';
+import { BALLISTICS, HOW, MAX_RANGE, createShot, friendly, pierced, shotDamage } from './ballistics.js';
 
 const DEG = Math.PI / 180;
 const KITS = Object.keys(CONFIG.slots); // slots que se compra
@@ -122,7 +122,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   const evOne = { weapon: '' }, evThrow = { weapon: '', kind: '' }, evSwing = { weapon: '', heavy: false };
   const evImpact = { point: null, normal: null, surface: '' };
   const evKnife = { weapon: '', heavy: false, target: '', point: null, normal: null, surface: '' };
-  const hitInfo = { by: 'player', weapon: '', part: '', point: null, direction: shot.direction, distance: 0, walls: 0, moving: false };
+  const hitInfo = { by: 'player', weapon: '', part: '', point: null, direction: shot.direction, distance: 0, walls: 0, moving: false, how: 0 };
 
   function reloadEvent(phase) { evReload.weapon = state.id; evReload.phase = phase; bus.emit('reload', evReload); }
   function boltEvent(phase) { evBolt.weapon = state.id; evBolt.phase = phase; bus.emit('bolt', evBolt); }
@@ -410,6 +410,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
 
   function hurt(body, amount, walls = 0, moving = false) {
     hitInfo.weapon = state.id; hitInfo.walls = walls; hitInfo.moving = moving;
+    hitInfo.how = (player.state.onGround ? 0 : HOW.air) | (walls ? HOW.wall : 0) | (cfg.category === 'sniper' && !state.scoped ? HOW.noscope : 0);
     amount = friendly(body.character.team, amount);
     if (rules.shield) amount = rules.shield(state.id, body.part, amount, body.character);
     hitInfo.part = body.part; hitInfo.point = body.point; hitInfo.distance = body.distance;

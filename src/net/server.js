@@ -195,6 +195,7 @@ export function createServer({ world, send, random = Math.random }) {
     if (o) { dir.copy(v.pos).sub(o); if (!info.from) dir.y = 0; if (dir.lengthSq() > 1e-6) dir.normalize(); else dir.set(0, 0, 0); } else dir.set(0, 0, 0);
     const m = { k: 'hurt', v: v.id, by: by?.id ?? null, d: a.damage, hp: r2(v.hp), vs: v.vest, w: gun, p: part, dir: [r2(dir.x), r2(dir.y), r2(dir.z)] };
     if (info.n) m.n = info.n;
+    if (info.how) m.h = info.how | 0;
     if (info.blast) m.bl = r2(info.blast);
     if (v.hp === 0) { m.x = 1; const q = die(v, by, gun); if (q) m.as = q.id; }
     shout(m); touch();
@@ -242,7 +243,7 @@ export function createServer({ world, send, random = Math.random }) {
     let a = num(m.a, 0, 1000); if (!a) return no();
     a = Math.min(Math.round(a), v.side === p.side ? Math.min(Math.round(top * CONFIG.ally.factor), CONFIG.ally.max) : top);
     if (a < 1) return no();
-    hurt(v, p, a, part, m.w, { n });
+    hurt(v, p, a, part, m.w, { n, how: num(m.h, 0, 7) });
   }
 
   const sees = (x, y, z) => { dir.set(x - eye.x, y - eye.y, z - eye.z); const l = dir.length(); return l < 0.05 || !world.raycast(eye, dir.multiplyScalar(1 / l), l - 0.05, ray, true); };

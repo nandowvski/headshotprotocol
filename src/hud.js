@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { ACTIONS, DEFAULTS, allowed, assign, cleanKeys, keyName } from './keys.js';
 import { cash } from './info.js';
-import { createMinimap } from './minimap.js';
+import { createMapDemo, createMinimap } from './minimap.js';
+import { HOW } from './ballistics.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'headshot-protocol-settings';
@@ -13,7 +14,7 @@ const SIDES = { tr: 'TR', ct: 'CT' };
 const mine = (h) => h.by === undefined || h.by === 'player'; // null: a C4
 
 export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }) {
-  const settings = { mapZoom: 1, side: 'tr', level: 'medio', ...CONFIG.settings };
+  const settings = { mapZoom: 1, mapTurn: true, side: 'tr', level: 'medio', ...CONFIG.settings };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* sem armazenamento */ }
   if (!document.querySelector(`input[name=crossColor][value="${settings.crossColor}"]`)) settings.crossColor = CONFIG.settings.crossColor;
   if (!['cruz', 'ambos', 'ponto'].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
@@ -28,11 +29,11 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   if (!['facil', 'medio', 'dificil', 'tryhard'].includes(settings.level)) settings.level = 'medio';
   settings.keys = cleanKeys(settings.keys);
   const label = (a) => keyName(settings.keys[a] ?? LATER[a] ?? '');
-  const minimap = createMinimap($('map'));
+  const minimap = createMinimap($('map')), mapDemo = createMapDemo($('mapDemo'));
   const shown = new Map(); // último valor escrito em cada elemento
   let gap = -1; // abertura da mira já aplicada
   const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume'), music: $('music'), mapZoom: $('mapZoom'), crossW: $('crossW'), crossH: $('crossH'), crossThick: $('crossThick'), crossGap: $('crossGap') };
-  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle'), scopeRifle: $('scopeRifle'), crossEdge: $('crossEdge') };
+  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle'), scopeRifle: $('scopeRifle'), crossEdge: $('crossEdge'), mapTurn: $('mapTurn') };
   const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => (v > 0 ? `${Math.round(v * 100)}%` : 'desligada'), mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) { fields[k].value = settings[k]; $(`${k}Out`).textContent = show[k](Number(settings[k])); }
@@ -42,7 +43,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
     document.querySelector(`input[name=level][value=${settings.level}]`).checked = true;
-    minimap.setZoom(Number(settings.mapZoom));
+    for (const m of [minimap, mapDemo]) m.setView(Number(settings.mapZoom), settings.mapTurn);
     gap = -1; paintKeys();
     for (const k in checks) checks[k].checked = settings[k];
     $('fps').hidden = !settings.fps;
@@ -148,7 +149,14 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     if ($('skulls').childElementCount > 5) $('skulls').firstElementChild.remove();
     text('killCount', kills); flag('kills', 'any', true); flag('kills', 'dim', false);
     bus.emit('streak', { count: kills });
+    chain = chainAge < 10 ? chain + 1 : 1; chainAge = 0; // no treino não há rodada: a contagem da voz recomeça depois de 10 s sem abater
+    if (!blooded) firstBlood(); else if (head) say('headshot', 2); else { const n = document.body.dataset.game === 'destruicao' ? kills : chain; if (n > 1) say(String(Math.min(n, 9)), 1); }
   }
+
+  // ---------- Narrador: First Blood ganha de tudo; depois Headshot; depois a contagem (nona em diante: Monster Kill) ----------
+  let blooded = false, chain = 0, chainAge = 99, rank = 0; // rank: a fala mais forte deste quadro, para uma bala que mata dois
+  function say(name, force) { if (force < rank) return; rank = force; bus.emit('voice', { name }); }
+  function firstBlood() { blooded = true; say('first', 3); }
 
   // ---------- Clarão da flashbang ----------
   let white = 0, whiteFor = 0, whiteMax = 0;
@@ -177,7 +185,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       banner('round', s.overtime ? `Desempate, rodada ${s.round}` : s.pistol ? `Rodada ${s.round}, só de pistola` : `Rodada ${s.round}`, now + (s.side === 'tr' ? 'plante a C4 no bomb A ou B.' : 'defenda os bombs A e B.'), 4);
     }
     const when = (name, fn) => bus.on(name, (e) => { if (match?.active) fn(e); });
-    when('roundStart', () => { clearKills(); wipe(); orders(); swapped = false; });
+    when('roundStart', () => { clearKills(); blooded = false; wipe(); orders(); swapped = false; });
     when('sideSwap', () => { if (bannerIs === 'round' && bannerT > 0) { swapped = true; orders(); swapped = false; } else swapped = true; });
     when('roundLive', (e) => banner('live', 'Valendo!', e?.penalty ? `Você matou um aliado: ${e.penalty} segundos parado.` : match.state.side === 'tr' ? 'A rodada começou. Leve a C4 até um bomb.' : 'A rodada começou. Vá para a sua posição.', 3));
     when('teamKill', (e) => banner('lose', 'Você matou um aliado', `Na próxima rodada você começa ${e.time} segundos parado.`, 4));
@@ -189,18 +197,20 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     });
 
     // Lista de mortes: cinco linhas fixas, a mais velha dá lugar à nova.
+    const PLACE = { head: 'head', arm: 'arm', leg: 'leg', thigh: 'leg' };
     const feed = Array.from({ length: 5 }, () => {
       const li = document.createElement('li'), a = document.createElement('b'), gun = document.createElement('span'), b = document.createElement('b');
-      const skull = $('skull').content.firstElementChild.cloneNode(true); // SVG não tem hidden: a classe da linha mostra
-      li.hidden = true; li.append(a, gun, skull, b); $('feed').append(li); return { li, a, gun, b, t: 0 };
+      li.hidden = true; li.append(a, gun, $('way').content.cloneNode(true), b); /* os ícones estão sempre lá: a classe da linha mostra os que valem */ $('feed').append(li); return { li, a, gun, b, t: 0 };
     });
     when('kill', (e) => {
       const r = feed.shift(); feed.push(r); r.t = 6;
       const solo = !e.killer || e.killer === e.victim;
       r.a.textContent = solo ? '' : called(e.killer); r.a.className = team(e.killer); r.b.textContent = called(e.victim); r.b.className = team(e.victim);
       r.gun.textContent = gunName(e.weapon);
-      r.li.className = `${e.head ? 'head' : ''} ${e.killer === 'player' || e.victim === 'player' ? 'me' : ''}`;
+      const shot = !solo && !e.blast && !!CONFIG.weapons[e.weapon], how = shot ? e.how : 0;
+      r.li.className = `${shot ? `${PLACE[e.part] ?? 'chest'} ${how & HOW.air ? 'air' : 'ground'}` : ''} ${how & HOW.wall ? 'wall' : ''} ${how & HOW.noscope ? 'noscope' : ''} ${e.killer === 'player' || e.victim === 'player' ? 'me' : ''}`;
       r.li.hidden = false; $('feed').append(r.li);
+      if (!blooded && !solo && team(e.killer) !== team(e.victim)) firstBlood(); // de qualquer jogador: todos ouvem
     });
 
     // De onde veio o tiro: arcos em volta da mira que giram junto com a câmera.
@@ -328,13 +338,13 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       if (mode === 'playing') document.activeElement?.blur();
       else if (mode === 'paused') $('resume').focus({ preventScroll: true });
     },
-    reset() { for (const p of pops) { p.t = 0; p.el.style.opacity = 0; } markT = warnT = white = 0; clearKills(); lastId = ''; $('headshot').classList.remove('go'); $('white').style.opacity = 0; game.reset(); },
+    reset() { for (const p of pops) { p.t = 0; p.el.style.opacity = 0; } markT = warnT = white = 0; clearKills(); blooded = false; chainAge = 99; lastId = ''; $('headshot').classList.remove('go'); $('white').style.opacity = 0; game.reset(); },
     /** Destruição: liga o HUD da partida. Só aparece enquanto match.active. */
     setMatch(match, world, characters, player) { game.set(match, world, characters, player); },
     update(dt, w, pl) {
       if (w.id !== lastId) { lastId = w.id; nameT = 1.6; text('wname', w.name ?? ''); text('bigName', w.name ?? ''); }
       nameT -= dt; markT -= dt;
-      heads = downs = 0; killAge += dt; warnT -= dt;
+      heads = downs = rank = 0; killAge += dt; chainAge += dt; warnT -= dt;
       if (killAge > 5) flag('kills', 'dim', true);
       if (white > 0) {
         white = Math.max(0, white - dt);
@@ -370,6 +380,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     },
     // Contador: quadros por segundo e quanto o jogo gasta por quadro (o navegador trava o FPS no Hz do monitor).
     frame(now, ms) {
+      mapDemo.update(now);
       frames++; busy += ms;
       if (now - since < 500) return;
       if (settings.fps) text('fps', `${Math.round(frames * 1000 / (now - since))} FPS · ${(busy / frames).toFixed(1).replace('.', ',')} ms`);

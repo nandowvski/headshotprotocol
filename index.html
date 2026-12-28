@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="af92362ae44e">
+<meta name="versao" content="0feaa86be9e4">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -161,7 +161,7 @@ body[data-game=destruicao] :is(#match,#map,#hurt){display:flex}body[data-game=de
 #banner strong{font:800 46px/1 var(--big);color:#fff;white-space:nowrap}#banner.win{border-color:var(--blue)}#banner.lose,#banner.plant{border-color:var(--red)}
 body[data-game=destruicao] #headshot{top:30%}
 #feed{position:absolute;right:10px;top:40px;list-style:none;margin:0;padding:0;gap:4px;justify-items:end;font-size:15px}
-#feed li{display:flex;align-items:center;gap:8px;padding:4px 10px;background:rgb(21 23 26/.72);border-radius:4px}#feed li.me{background:rgb(21 23 26/.94);box-shadow:inset 0 0 0 1px var(--mute)}#feed span{color:var(--paper);font-size:14px}#feed svg{display:none;width:18px;fill:#fff}#feed .head svg{display:block}
+#feed li{display:flex;align-items:center;gap:8px;padding:4px 10px;background:rgb(21 23 26/.72);border-radius:4px}#feed li.me{background:rgb(21 23 26/.94);box-shadow:inset 0 0 0 1px var(--mute)}#feed span{color:var(--paper);font-size:14px}#feed svg{display:none;height:19px;fill:var(--paper)}#feed svg+svg{margin-left:-2px}#feed :is(.head .i-skull,.chest .i-body,.arm .i-body,.leg .i-body,.ground .i-ground,.air .i-air,.wall .i-wall,.noscope .i-noscope){display:block}#feed .i-skull{fill:var(--red)}#feed .i-body path,#feed .i-body circle{opacity:.38}#feed :is(.chest .c,.arm .a,.leg .l){opacity:1!important;fill:#ffb02e}#feed .i-ground{opacity:.5}#feed .cut{fill:var(--red)}
 #feed .ally{color:#8cc0ff}#feed .enemy{color:#ff8375}
 #work{position:absolute;left:50%;top:36%;transform:translateX(-50%);width:320px;flex-direction:column;gap:7px;padding:10px 14px 13px;background:rgb(21 23 26/.82);border-radius:4px}#work p{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-weight:700}#work strong{font:800 26px/1 var(--big);color:#fff;font-variant-numeric:tabular-nums}
 #work div{height:10px;border-radius:2px;background:#3a3e43;overflow:hidden}#work i{display:block;height:100%;background:var(--red);transform:scaleX(0);transform-origin:left}
@@ -246,10 +246,16 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 #lens b{position:absolute;left:calc(50% - 2px);top:calc(50% - 2px);width:4px;height:4px;border-radius:50%;background:#ff3b28;box-shadow:0 0 0 1px rgb(0 0 0/.6)}
 #hud.dead #lens{display:none}body:has(#buy:not([hidden])) :is(#life,#ammo,#cash,#map,#match,#c4),#hud.covered #cash{visibility:hidden}#scoreTables.train :is(th,td):nth-child(5),#scoreTables.train tr :nth-child(3){display:none}
 #chatLog .tr b{color:#ffb22e}#chatLog .ct b{color:#8cc0ff}#backRoom{background:var(--red);border-color:var(--red);color:#fff}
+
+.mapSet{display:flex;gap:16px;align-items:center}.mapSet>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}.mapSet label{display:flex;justify-content:space-between}.mapSet .check{justify-content:flex-start;gap:10px;align-items:center;line-height:1.2}.mapSet .check input{flex:none}
+#mapDemo{flex:none;width:128px;height:128px;background:rgb(21 23 26/.9);border-radius:4px;box-shadow:0 0 0 1px rgb(230 228 220/.25)}
+#enter{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgb(21 23 26/.95);cursor:pointer;text-align:center}#enter[hidden]{display:none}
+#enter strong{font:800 clamp(44px,8vw,104px)/1 var(--big);color:#fff}#enter span{font-size:22px;color:var(--paper)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
 <body data-mode="menu" data-screen="home" data-gate="wait">
+<div id="enter" hidden><strong>Headshot Protocol</strong><span>Clique ou aperte uma tecla para entrar</span></div>
 <canvas id="game" tabindex="-1"></canvas>
 
 <div id="hud" aria-hidden="true">
@@ -279,6 +285,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
   <div id="ammo"><span id="wname"></span><p><strong id="mag"></strong> / <span id="reserve"></span></p></div>
 </div>
 <svg class="defs" aria-hidden="true"><symbol id="skullShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.5C6.6 1.5 2.5 5.3 2.5 10.4c0 3.1 1.5 5.4 3.7 6.9v2.9c0 .8.6 1.4 1.4 1.4h1.2v-2.3h1.5v2.3h3.4v-2.3h1.5v2.3h1.2c.8 0 1.4-.6 1.4-1.4v-2.9c2.2-1.5 3.7-3.8 3.7-6.9 0-5.1-4.1-8.9-9.5-8.9zM8 9.2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm8 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm-4 4.6 1.5 3h-3z"/></symbol><symbol id="bombShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 7h2.5v12H3zm3.7 0h2.6v12H6.7zm8 0h2.6v12h-2.6zm3.8 0H21v12h-2.5zM10.3 8h3.4v3h-3.4zm0 4.500h3.4v5.5h-3.4zM12 7V5.5q0-3 3.500-3H18V4h-2.5q-2 0-2 1.500V7z"/></symbol><symbol id="vestShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 2.500c0 2.800 2 4.500 5 4.500s5-1.700 5-4.500l2.500 1v5.500l2 2V20L18 21.500H6L2.500 20v-9l2-2V3.500zM6 12v3.200h12V12z"/></symbol><symbol id="helmetShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3C6.500 3 3 7 3 12.500V17h4.500l1-3H21v-1.500C21 7 17.500 3 12 3zM4 18.500h4.500q1 3 5 3h1.500V23h-1.500q-5 0-6-3H4z"/></symbol><symbol id="kitShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7.200 2 6 6.500l4 5.300-1 2C6.500 13 4 14.500 4 17.500S6 22 8 22s3.700-1.700 4-4.800l.500-1.200.5 1.200c.3 3.100 2 4.800 4 4.800s4-1.500 4-4.500-2.500-4.500-5-3.700l-1-2 4-5.300L17.800 2l-5.300 7.300zM8 16a1.700 1.700 0 1 0 0 3.500A1.700 1.700 0 0 0 8 16zm9 0a1.700 1.700 0 1 0 0 3.500 1.700 1.700 0 0 0 0-3.500z"/></symbol></svg>
+<template id="way"><svg class="i-body" viewBox="0 0 16 24"><circle class="h" cx="8" cy="3" r="2.6"/><path class="c" d="M4.700 6.500h6.600l-.6 7.500H5.300z"/><path class="a" d="M3.800 6.700 1 13.500l1.600.7 2.500-5zm8.400 0 2.800 6.800-1.600.7-2.500-5z"/><path class="l" d="M5.200 14.800h2.500L7 23.500H4.600zm3.100 0h2.500l.6 8.700H9z"/></svg><svg class="i-skull" viewBox="0 0 24 24"><use href="#skullShape"/></svg><svg class="i-ground" viewBox="0 0 24 24"><path d="M6 4h6.500v7l6.500 2.500c1.500.6 2 1.500 2 3V18H6zM3 20h18v2H3z"/></svg><svg class="i-air" viewBox="0 0 24 24"><path d="M3 1h5v5l5 2c1.200.5 1.500 1.200 1.500 2.500V12H3zM18.500 2 23 8h-3v9h-3V8h-3zM4 15h3v3H4zm5 0h3v3H9zM2 20.500h20v2H2z"/></svg><svg class="i-wall" viewBox="0 0 24 24"><path d="M8 1h4v4H8zm5 0h4v4h-4zM8 6h9v3H8zm0 9h9v3H8zm0 4h4v4H8zm5 0h4v4h-4zM1 10.700h16V8l6 4-6 4v-2.700H1z"/></svg><svg class="i-noscope" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2.200a6.800 6.800 0 1 1 0 13.600 6.800 6.800 0 0 1 0-13.600zM11 7h2v4h4v2h-4v4h-2v-4H7v-2h4z"/><path class="cut" d="M2.300 3.900 3.900 2.300 21.700 20.100 20.100 21.700z"/></svg></template>
 <template id="skull"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg></template>
 
 <div id="chat"><ul id="chatLog"></ul><form id="chatForm" hidden><label for="chatText" id="chatTo">Todos</label><input id="chatText" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Escreva e aperte Enter"></form></div>
@@ -309,8 +316,11 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
   <input id="volume" type="range" min="0" max="1" step="0.05">
   <label for="music">Música do menu <output id="musicOut"></output></label>
   <input id="music" type="range" min="0" max="1" step="0.05">
-  <label for="mapZoom">Zoom do minimapa <output id="mapZoomOut"></output></label>
-  <input id="mapZoom" type="range" min="0.5" max="2" step="0.1">
+  <div class="mapSet"><div>
+    <label for="mapZoom">Zoom do minimapa <output id="mapZoomOut"></output></label>
+    <input id="mapZoom" type="range" min="0.5" max="2" step="0.1">
+    <label class="check" for="mapTurn"><input id="mapTurn" type="checkbox"> Minimapa gira com você (desligado: fica parado)</label>
+  </div><canvas id="mapDemo" aria-hidden="true"></canvas></div>
   <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
   <label for="crossW">Largura da mira (horizontal) <output id="crossWOut"></output></label>
   <input id="crossW" type="range" min="0" max="30" step="1">
@@ -4137,7 +4147,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
   const evStep = { position: state.position, surface: "concrete", gait: "walk", foot: "L" };
   const evJump = { position: state.position, surface: "concrete" };
   const evLand = { position: state.position, surface: "concrete", impact: 0 };
-  const evHurt = { amount: 0, health: 0, direction: new THREE3.Vector3(), by: null, part: "", weapon: "", helmet: false }, evDeath = { by: null, part: "", weapon: "", helmet: false };
+  const evHurt = { amount: 0, health: 0, direction: new THREE3.Vector3(), by: null, part: "", weapon: "", helmet: false }, evDeath = { by: null, part: "", weapon: "", helmet: false, how: 0, blast: false };
   const still = { x: 0, y: 0 };
   let frozen = false, fallen = 0, home2 = null;
   let bodies = [], surface = "concrete";
@@ -4401,7 +4411,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     place2();
   }
   let gear = null;
-  function damage(amount, { by = null, part = "torso", direction, weapon: weapon2 = "", helmet = gear?.helmet } = {}) {
+  function damage(amount, { by = null, part = "torso", direction, weapon: weapon2 = "", helmet = gear?.helmet, how = 0, blast = false } = {}) {
     if (!state.alive || !(amount > 0)) return false;
     evHurt.helmet = evDeath.helmet = part === "head" && !!helmet;
     amount = shield(weapon2, part, amount, gear);
@@ -4425,6 +4435,8 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     evDeath.by = by;
     evDeath.part = part;
     evDeath.weapon = weapon2;
+    evDeath.how = how;
+    evDeath.blast = !!blast;
     bus2.emit("playerDeath", evDeath);
     return true;
   }
@@ -6628,7 +6640,7 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
     for (const c of list2) c.rig.setXray(xray);
   }
   const evHit = { character: null, by: "player", part: "", damage: 0, killed: false, blast: false, weapon: void 0, walls: 0, moving: false, point: new THREE5.Vector3(), direction: new THREE5.Vector3(), distance: 0, helmet: false };
-  const evDeath = { character: null, by: "player", part: "", weapon: void 0, position: new THREE5.Vector3() }, evRespawn = { character: null };
+  const evDeath = { character: null, by: "player", part: "", weapon: void 0, how: 0, blast: false, position: new THREE5.Vector3() }, evRespawn = { character: null };
   function blind(c, seconds) {
     if (!c || !c.alive || !(seconds > 0)) return;
     c.blindTime = Math.max(c.blindTime, seconds);
@@ -6715,6 +6727,8 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
       evDeath.by = by2;
       evDeath.part = part;
       evDeath.weapon = weapon2;
+      evDeath.how = info.how ?? 0;
+      evDeath.blast = !!blast;
       evDeath.position.copy(c.position);
       bus2.emit("death", evDeath);
     }
@@ -8196,6 +8210,7 @@ import * as THREE12 from "three";
 // src/ballistics.js
 import * as THREE7 from "three";
 var MAX_RANGE = 200;
+var HOW = { air: 1, wall: 2, noscope: 4 };
 function createShot() {
   const v = () => new THREE7.Vector3();
   return {
@@ -10071,7 +10086,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   const evOne = { weapon: "" }, evThrow = { weapon: "", kind: "" }, evSwing = { weapon: "", heavy: false };
   const evImpact = { point: null, normal: null, surface: "" };
   const evKnife = { weapon: "", heavy: false, target: "", point: null, normal: null, surface: "" };
-  const hitInfo = { by: "player", weapon: "", part: "", point: null, direction: shot.direction, distance: 0, walls: 0, moving: false };
+  const hitInfo = { by: "player", weapon: "", part: "", point: null, direction: shot.direction, distance: 0, walls: 0, moving: false, how: 0 };
   function reloadEvent(phase) {
     evReload.weapon = state.id;
     evReload.phase = phase;
@@ -10418,6 +10433,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     hitInfo.weapon = state.id;
     hitInfo.walls = walls;
     hitInfo.moving = moving2;
+    hitInfo.how = (player2.state.onGround ? 0 : HOW.air) | (walls ? HOW.wall : 0) | (cfg.category === "sniper" && !state.scoped ? HOW.noscope : 0);
     amount = friendly(body3.character.team, amount);
     if (rules.shield) amount = rules.shield(state.id, body3.part, amount, body3.character);
     hitInfo.part = body3.part;
@@ -14483,7 +14499,7 @@ function* synthesize(store, skip = null) {
 
 // src/gravacoes.js
 var SHEETS = ["sons/efeitos.mp3", "sons/cauda.mp3"];
-var STAMP = "6101cd7fa9";
+var STAMP = "027fc62bda";
 var CLICK = 0.1;
 var SCALE = 0.8;
 var TAKES = {
@@ -14509,229 +14525,239 @@ var TAKES = {
   "tail.scout": [1, [[17.7275, 2.325]]],
   "shot.glock": [0, [[18.67, 0.3], [19.04, 0.3], [19.41, 0.3]]],
   "tail.glock": [1, [[20.1225, 1.5175]]],
-  "shot.usp": [0, [[19.78, 0.28], [20.13, 0.28], [20.48, 0.28]]],
-  "tail.usp": [1, [[21.71, 1.28]]],
-  "shot.fiveseven": [0, [[20.83, 0.29], [21.19, 0.29], [21.55, 0.29]]],
-  "tail.fiveseven": [1, [[23.06, 1.5175]]],
-  "shot.r9": [0, [[21.91, 0.3], [22.28, 0.3], [22.65, 0.3]]],
-  "tail.r9": [1, [[24.6475, 1.565]]],
-  "shot.deagle": [0, [[23.02, 0.62], [23.71, 0.62], [24.4, 0.62]]],
-  "tail.deagle": [1, [[26.2825, 2.04]]],
-  "shot.python": [0, [[25.09, 0.62], [25.78, 0.62], [26.47, 0.62]]],
-  "tail.python": [1, [[28.3925, 2.0875]]],
-  "ak47.start": [0, [[27.16, 0.36]]],
-  "ak47.magout": [0, [[27.59, 0.38]]],
-  "ak47.magin": [0, [[28.04, 0.38]]],
-  "ak47.bolt": [0, [[28.49, 0.46]]],
-  "ak47.end": [0, [[29.02, 0.34]]],
-  "m4.start": [0, [[29.43, 0.36]]],
-  "m4.magout": [0, [[29.86, 0.38]]],
-  "m4.magin": [0, [[30.31, 0.38]]],
-  "m4.bolt": [0, [[30.76, 0.46]]],
-  "m4.end": [0, [[31.29, 0.34]]],
-  "parafal.start": [0, [[31.7, 0.36]]],
-  "parafal.magout": [0, [[32.13, 0.38]]],
-  "parafal.magin": [0, [[32.58, 0.38]]],
-  "parafal.bolt": [0, [[33.03, 0.46]]],
-  "parafal.end": [0, [[33.56, 0.34]]],
-  "awp.start": [0, [[33.97, 0.36]]],
-  "awp.magout": [0, [[34.4, 0.38]]],
-  "awp.magin": [0, [[34.85, 0.38]]],
-  "awp.bolt": [0, [[35.3, 0.46]]],
-  "awp.end": [0, [[35.83, 0.34]]],
-  "galil.start": [0, [[36.24, 0.36]]],
-  "galil.magout": [0, [[36.67, 0.38]]],
-  "galil.magin": [0, [[37.12, 0.38]]],
-  "galil.bolt": [0, [[37.57, 0.46]]],
-  "galil.end": [0, [[38.1, 0.34]]],
-  "sg553.start": [0, [[38.51, 0.36]]],
-  "sg553.magout": [0, [[38.94, 0.38]]],
-  "sg553.magin": [0, [[39.39, 0.38]]],
-  "sg553.bolt": [0, [[39.84, 0.46]]],
-  "sg553.end": [0, [[40.37, 0.34]]],
-  "aug.start": [0, [[40.78, 0.36]]],
-  "aug.magout": [0, [[41.21, 0.38]]],
-  "aug.magin": [0, [[41.66, 0.38]]],
-  "aug.bolt": [0, [[42.11, 0.46]]],
-  "aug.end": [0, [[42.64, 0.34]]],
-  "mac10.start": [0, [[43.05, 0.36]]],
-  "mac10.magout": [0, [[43.48, 0.38]]],
-  "mac10.magin": [0, [[43.93, 0.38]]],
-  "mac10.bolt": [0, [[44.38, 0.46]]],
-  "mac10.end": [0, [[44.91, 0.34]]],
-  "mp8.start": [0, [[45.32, 0.36]]],
-  "mp8.magout": [0, [[45.75, 0.38]]],
-  "mp8.magin": [0, [[46.2, 0.38]]],
-  "mp8.bolt": [0, [[46.65, 0.46]]],
-  "mp8.end": [0, [[47.18, 0.34]]],
-  "scout.start": [0, [[47.59, 0.36]]],
-  "scout.magout": [0, [[48.02, 0.38]]],
-  "scout.magin": [0, [[48.47, 0.38]]],
-  "scout.bolt": [0, [[48.92, 0.46]]],
-  "scout.end": [0, [[49.45, 0.34]]],
-  "glock.start": [0, [[49.86, 0.36]]],
-  "glock.magout": [0, [[50.29, 0.38]]],
-  "glock.magin": [0, [[50.74, 0.38]]],
-  "glock.bolt": [0, [[51.19, 0.46]]],
-  "glock.end": [0, [[51.72, 0.34]]],
-  "usp.start": [0, [[52.13, 0.36]]],
-  "usp.magout": [0, [[52.56, 0.38]]],
-  "usp.magin": [0, [[53.01, 0.38]]],
-  "usp.bolt": [0, [[53.46, 0.46]]],
-  "usp.end": [0, [[53.99, 0.34]]],
-  "fiveseven.start": [0, [[54.4, 0.36]]],
-  "fiveseven.magout": [0, [[54.83, 0.38]]],
-  "fiveseven.magin": [0, [[55.28, 0.38]]],
-  "fiveseven.bolt": [0, [[55.73, 0.46]]],
-  "fiveseven.end": [0, [[56.26, 0.34]]],
-  "r9.start": [0, [[56.67, 0.36]]],
-  "r9.magout": [0, [[57.1, 0.38]]],
-  "r9.magin": [0, [[57.55, 0.38]]],
-  "r9.bolt": [0, [[58, 0.46]]],
-  "r9.end": [0, [[58.53, 0.34]]],
-  "deagle.start": [0, [[58.94, 0.36]]],
-  "deagle.magout": [0, [[59.37, 0.38]]],
-  "deagle.magin": [0, [[59.82, 0.38]]],
-  "deagle.bolt": [0, [[60.27, 0.46]]],
-  "deagle.end": [0, [[60.8, 0.34]]],
-  "python.start": [0, [[61.21, 0.36]]],
-  "python.magout": [0, [[61.64, 0.72]]],
-  "python.magin": [0, [[62.43, 0.38]]],
-  "python.bolt": [0, [[62.88, 0.46]]],
-  "python.end": [0, [[63.41, 0.34]]],
-  "awp.open": [0, [[63.82, 0.42], [64.31, 0.42]]],
-  "awp.close": [0, [[64.8, 0.42], [65.29, 0.42]]],
-  "scout.open": [0, [[65.78, 0.42], [66.27, 0.42]]],
-  "scout.close": [0, [[66.76, 0.42], [67.25, 0.42]]],
-  "dry": [0, [[67.74, 0.13], [67.94, 0.13], [68.14, 0.13]]],
-  "casing": [0, [[68.34, 0.52], [68.93, 0.52], [69.52, 0.52], [70.11, 0.52], [70.7, 0.52]]],
-  "equip.rifle": [0, [[71.29, 0.48], [71.84, 0.48], [72.39, 0.48]]],
-  "equip.pistol": [0, [[72.94, 0.38], [73.39, 0.38], [73.84, 0.38]]],
-  "equip.python": [0, [[74.29, 0.42], [74.78, 0.42]]],
-  "equip.sniper": [0, [[75.27, 0.64], [75.98, 0.64]]],
-  "equip.smg": [0, [[76.69, 0.42], [77.18, 0.42]]],
-  "ads.in": [0, [[77.67, 0.22], [77.96, 0.22], [78.25, 0.22]]],
-  "ads.out": [0, [[78.54, 0.2], [78.81, 0.2]]],
-  "scope.in": [0, [[79.08, 0.3], [79.45, 0.3]]],
-  "scope.out": [0, [[79.82, 0.24], [80.13, 0.24]]],
-  "drop": [0, [[80.44, 0.36], [80.87, 0.36], [81.3, 0.36]]],
-  "pick": [0, [[81.73, 0.42], [82.22, 0.42], [82.71, 0.42]]],
-  "fall.heavy": [0, [[83.2, 0.7], [83.97, 0.7], [84.74, 0.7]]],
-  "fall.rifle": [0, [[85.51, 0.7], [86.28, 0.7], [87.05, 0.7]]],
-  "fall.smg": [0, [[87.82, 0.7], [88.59, 0.7], [89.36, 0.7]]],
-  "fall.light": [0, [[90.13, 0.7], [90.9, 0.7], [91.67, 0.7]]],
-  "fall.bomb": [0, [[92.44, 0.7], [93.21, 0.7], [93.98, 0.7]]],
-  "step.concrete.L": [0, [[94.75, 0.3], [95.12, 0.3], [95.49, 0.3], [95.86, 0.3]]],
-  "step.concrete.R": [0, [[96.23, 0.3], [96.6, 0.3], [96.97, 0.3], [97.34, 0.3]]],
-  "jump.concrete": [0, [[97.71, 0.32], [98.1, 0.32], [98.49, 0.32]]],
-  "land.concrete": [0, [[98.88, 0.46], [99.41, 0.46], [99.94, 0.46]]],
-  "step.wood.L": [0, [[100.47, 0.3], [100.84, 0.3], [101.21, 0.3], [101.58, 0.3]]],
-  "step.wood.R": [0, [[101.95, 0.3], [102.32, 0.3], [102.69, 0.3], [103.06, 0.3]]],
-  "jump.wood": [0, [[103.43, 0.32], [103.82, 0.32], [104.21, 0.32]]],
-  "land.wood": [0, [[104.6, 0.46], [105.13, 0.46], [105.66, 0.46]]],
-  "step.metal.L": [0, [[106.19, 0.3], [106.56, 0.3], [106.93, 0.3], [107.3, 0.3]]],
-  "step.metal.R": [0, [[107.67, 0.3], [108.04, 0.3], [108.41, 0.3], [108.78, 0.3]]],
-  "jump.metal": [0, [[109.15, 0.32], [109.54, 0.32], [109.93, 0.32]]],
-  "land.metal": [0, [[110.32, 0.46], [110.85, 0.46], [111.38, 0.46]]],
-  "step.sand.L": [0, [[111.91, 0.3], [112.28, 0.3], [112.65, 0.3], [113.02, 0.3]]],
-  "step.sand.R": [0, [[113.39, 0.3], [113.76, 0.3], [114.13, 0.3], [114.5, 0.3]]],
-  "jump.sand": [0, [[114.87, 0.32], [115.26, 0.32], [115.65, 0.32]]],
-  "land.sand": [0, [[116.04, 0.46], [116.57, 0.46], [117.1, 0.46]]],
-  "impact.concrete": [0, [[117.63, 0.48], [118.18, 0.48], [118.73, 0.48], [119.28, 0.48]]],
-  "bounce.concrete": [0, [[119.83, 0.4], [120.3, 0.4], [120.77, 0.4], [121.24, 0.4]]],
-  "knife.concrete": [0, [[121.71, 0.42], [122.2, 0.42], [122.69, 0.42]]],
-  "impact.metal": [0, [[123.18, 0.48], [123.73, 0.48], [124.28, 0.48], [124.83, 0.48]]],
-  "bounce.metal": [0, [[125.38, 0.6], [126.05, 0.6], [126.72, 0.6], [127.39, 0.6]]],
-  "knife.metal": [0, [[128.06, 0.42], [128.55, 0.42], [129.04, 0.42]]],
-  "impact.wood": [0, [[129.53, 0.48], [130.08, 0.48], [130.63, 0.48], [131.18, 0.48]]],
-  "bounce.wood": [0, [[131.73, 0.4], [132.2, 0.4], [132.67, 0.4], [133.14, 0.4]]],
-  "knife.wood": [0, [[133.61, 0.42], [134.1, 0.42], [134.59, 0.42]]],
-  "impact.sand": [0, [[135.08, 0.48], [135.63, 0.48], [136.18, 0.48], [136.73, 0.48]]],
-  "bounce.sand": [0, [[137.28, 0.4], [137.75, 0.4], [138.22, 0.4], [138.69, 0.4]]],
-  "knife.sand": [0, [[139.16, 0.42], [139.65, 0.42], [140.14, 0.42]]],
-  "impact.glass": [0, [[140.63, 0.48], [141.18, 0.48], [141.73, 0.48], [142.28, 0.48]]],
-  "bounce.glass": [0, [[142.83, 0.4], [143.3, 0.4], [143.77, 0.4], [144.24, 0.4]]],
-  "knife.glass": [0, [[144.71, 0.42], [145.2, 0.42], [145.69, 0.42]]],
-  "stab": [0, [[146.18, 0.34], [146.59, 0.34], [147, 0.34], [147.41, 0.34]]],
-  "stab.heavy": [0, [[147.82, 0.46], [148.35, 0.46], [148.88, 0.46]]],
-  "swing.quick": [0, [[149.41, 0.42], [149.9, 0.42], [150.39, 0.42]]],
-  "swing.heavy": [0, [[150.88, 0.76], [151.71, 0.76], [152.54, 0.76]]],
-  "throw": [0, [[153.37, 0.46], [153.9, 0.46], [154.43, 0.46]]],
-  "pin": [0, [[154.96, 0.56], [155.59, 0.56], [156.22, 0.56]]],
-  "equip.he": [0, [[156.85, 0.4], [157.32, 0.4]]],
-  "equip.flash": [0, [[157.79, 0.4], [158.26, 0.4]]],
-  "equip.m9": [0, [[158.73, 0.52], [159.32, 0.52]]],
-  "equip.karambit": [0, [[159.91, 0.9], [160.88, 0.9]]],
-  "equip.butterfly": [0, [[161.85, 1.12], [163.04, 1.12]]],
-  "hit": [0, [[164.23, 0.17], [164.47, 0.17], [164.71, 0.17], [164.95, 0.17]]],
-  "cabeca.capacete": [1, [[30.55, 0.72], [31.34, 0.72], [32.13, 0.72]]],
-  "cabeca.pele": [1, [[32.92, 0.56], [33.55, 0.56], [34.18, 0.56]]],
-  "cabeca.capacete.morte": [1, [[34.81, 1.35], [36.23, 1.35], [37.65, 1.35]]],
-  "cabeca.pele.morte": [1, [[39.07, 0.95], [40.09, 0.95], [41.11, 0.95]]],
-  "kill": [0, [[165.19, 0.52], [165.78, 0.52]]],
-  "streak.1": [1, [[42.13, 0.82]]],
-  "streak.2": [1, [[43.02, 0.94]]],
-  "streak.3": [1, [[44.03, 1.06]]],
-  "streak.4": [1, [[45.16, 1.18]]],
-  "streak.5": [1, [[46.41, 1.3]]],
-  "death": [0, [[166.37, 0.85], [167.29, 0.85], [168.21, 0.85]]],
-  "hurt": [0, [[169.13, 0.42], [169.62, 0.42], [170.11, 0.42], [170.6, 0.42]]],
-  "hurt.head": [0, [[171.09, 0.56], [171.72, 0.56], [172.35, 0.56]]],
-  "hurt.capacete": [1, [[47.78, 0.76], [48.61, 0.76], [49.44, 0.76]]],
-  "die": [1, [[50.27, 2.1], [52.44, 2.1]]],
-  "boom.body": [0, [[172.98, 1.7], [174.75, 1.7], [176.52, 1.7]]],
-  "boom.crack": [0, [[178.29, 0.52], [178.88, 0.52], [179.47, 0.52]]],
-  "boom.tail": [1, [[54.61, 3.2]]],
-  "flash.crack": [0, [[180.06, 0.48], [180.61, 0.48], [181.16, 0.48]]],
-  "flash.tail": [1, [[57.88, 1.5]]],
-  "c4.body": [0, [[181.71, 3]]],
-  "c4.tail": [1, [[59.45, 4.2]]],
-  "c4.debris": [1, [[63.72, 3.4]]],
-  "c4.plant": [0, [[184.78, 4.05]]],
-  "c4.armed": [1, [[67.19, 1.5]]],
-  "c4.beep": [1, [[68.76, 0.62]]],
-  "c4.defuse": [0, [[188.9, 8.05]]],
-  "c4.defuse.kit": [0, [[197.02, 4.05]]],
-  "c4.cut": [1, [[69.45, 1.7]]],
-  "round.start": [1, [[71.22, 2.6]]],
-  "round.live": [1, [[73.89, 1.7]]],
-  "win": [1, [[75.66, 4.2]]],
-  "lose": [1, [[79.93, 4.2]]],
-  "alert.plant": [1, [[84.2, 2.7]]],
-  "alert.end": [1, [[86.97, 2.1]]],
-  "menu.jogar.passa": [1, [[89.14, 0.26]]],
-  "menu.jogar.clica": [1, [[89.47, 1.1]]],
-  "menu.modo.passa": [1, [[90.64, 0.22]]],
-  "menu.modo.clica": [1, [[90.93, 0.7]]],
-  "menu.config.passa": [1, [[91.7, 0.16]]],
-  "menu.config.clica": [1, [[91.93, 0.42]]],
-  "menu.amigos.passa": [1, [[92.42, 0.28]]],
-  "menu.amigos.clica": [1, [[92.77, 0.62]]],
-  "menu.voltar.passa": [1, [[93.46, 0.18]]],
-  "menu.voltar.clica": [1, [[93.71, 0.38]]],
-  "menu.confirmar.passa": [1, [[94.16, 0.22]]],
-  "menu.confirmar.clica": [1, [[94.45, 0.8]]],
-  "menu.pronto.passa": [1, [[95.32, 0.2]]],
-  "menu.pronto.clica": [1, [[95.59, 0.8]]],
-  "menu.sair.passa": [1, [[96.46, 0.2]]],
-  "menu.sair.clica": [1, [[96.73, 0.6]]],
-  "menu.aba.passa": [1, [[97.4, 0.16]]],
-  "menu.aba.clica": [1, [[97.63, 0.26]]],
-  "menu.arma.passa": [1, [[97.96, 0.22]]],
-  "menu.arma.clica": [1, [[98.25, 0.42]]],
-  "menu.opcao.passa": [1, [[98.74, 0.12]]],
-  "menu.opcao.clica": [1, [[98.93, 0.2]]],
-  "menu.geral.passa": [1, [[99.2, 0.14]]],
-  "menu.geral.clica": [1, [[99.41, 0.26]]],
-  "uiStart": [1, [[99.74, 1.5]]],
-  "uiResume": [0, [[201.14, 0.42]]],
-  "uiPause": [0, [[201.63, 0.42]]],
-  "uiMenu": [0, [[202.12, 0.6]]],
-  "uiTick": [0, [[202.79, 0.09]]],
-  "uiOpen": [0, [[202.95, 0.26]]],
-  "uiClose": [0, [[203.28, 0.24]]],
-  "denied": [0, [[203.59, 0.22], [203.88, 0.22]]],
-  "buy": [0, [[204.17, 0.64], [204.88, 0.64]]]
+  "shot.fiveseven": [0, [[19.78, 0.29], [20.14, 0.29], [20.5, 0.29]]],
+  "tail.fiveseven": [1, [[21.71, 1.5175]]],
+  "shot.r9": [0, [[20.86, 0.3], [21.23, 0.3], [21.6, 0.3]]],
+  "tail.r9": [1, [[23.2975, 1.565]]],
+  "shot.deagle": [0, [[21.97, 0.62], [22.66, 0.62], [23.35, 0.62]]],
+  "tail.deagle": [1, [[24.9325, 2.04]]],
+  "shot.python": [0, [[24.04, 0.62], [24.73, 0.62], [25.42, 0.62]]],
+  "tail.python": [1, [[27.0425, 2.0875]]],
+  "shot.usp": [0, [[26.11, 0.21], [26.39, 0.21], [26.67, 0.21]]],
+  "tail.usp": [1, [[29.2, 0.8]]],
+  "ak47.start": [0, [[26.95, 0.36]]],
+  "ak47.magout": [0, [[27.38, 0.38]]],
+  "ak47.magin": [0, [[27.83, 0.38]]],
+  "ak47.bolt": [0, [[28.28, 0.46]]],
+  "ak47.end": [0, [[28.81, 0.34]]],
+  "m4.start": [0, [[29.22, 0.36]]],
+  "m4.magout": [0, [[29.65, 0.38]]],
+  "m4.magin": [0, [[30.1, 0.38]]],
+  "m4.bolt": [0, [[30.55, 0.46]]],
+  "m4.end": [0, [[31.08, 0.34]]],
+  "parafal.start": [0, [[31.49, 0.36]]],
+  "parafal.magout": [0, [[31.92, 0.38]]],
+  "parafal.magin": [0, [[32.37, 0.38]]],
+  "parafal.bolt": [0, [[32.82, 0.46]]],
+  "parafal.end": [0, [[33.35, 0.34]]],
+  "awp.start": [0, [[33.76, 0.36]]],
+  "awp.magout": [0, [[34.19, 0.38]]],
+  "awp.magin": [0, [[34.64, 0.38]]],
+  "awp.bolt": [0, [[35.09, 0.46]]],
+  "awp.end": [0, [[35.62, 0.34]]],
+  "galil.start": [0, [[36.03, 0.36]]],
+  "galil.magout": [0, [[36.46, 0.38]]],
+  "galil.magin": [0, [[36.91, 0.38]]],
+  "galil.bolt": [0, [[37.36, 0.46]]],
+  "galil.end": [0, [[37.89, 0.34]]],
+  "sg553.start": [0, [[38.3, 0.36]]],
+  "sg553.magout": [0, [[38.73, 0.38]]],
+  "sg553.magin": [0, [[39.18, 0.38]]],
+  "sg553.bolt": [0, [[39.63, 0.46]]],
+  "sg553.end": [0, [[40.16, 0.34]]],
+  "aug.start": [0, [[40.57, 0.36]]],
+  "aug.magout": [0, [[41, 0.38]]],
+  "aug.magin": [0, [[41.45, 0.38]]],
+  "aug.bolt": [0, [[41.9, 0.46]]],
+  "aug.end": [0, [[42.43, 0.34]]],
+  "mac10.start": [0, [[42.84, 0.36]]],
+  "mac10.magout": [0, [[43.27, 0.38]]],
+  "mac10.magin": [0, [[43.72, 0.38]]],
+  "mac10.bolt": [0, [[44.17, 0.46]]],
+  "mac10.end": [0, [[44.7, 0.34]]],
+  "mp8.start": [0, [[45.11, 0.36]]],
+  "mp8.magout": [0, [[45.54, 0.38]]],
+  "mp8.magin": [0, [[45.99, 0.38]]],
+  "mp8.bolt": [0, [[46.44, 0.46]]],
+  "mp8.end": [0, [[46.97, 0.34]]],
+  "scout.start": [0, [[47.38, 0.36]]],
+  "scout.magout": [0, [[47.81, 0.38]]],
+  "scout.magin": [0, [[48.26, 0.38]]],
+  "scout.bolt": [0, [[48.71, 0.46]]],
+  "scout.end": [0, [[49.24, 0.34]]],
+  "glock.start": [0, [[49.65, 0.36]]],
+  "glock.magout": [0, [[50.08, 0.38]]],
+  "glock.magin": [0, [[50.53, 0.38]]],
+  "glock.bolt": [0, [[50.98, 0.46]]],
+  "glock.end": [0, [[51.51, 0.34]]],
+  "usp.start": [0, [[51.92, 0.36]]],
+  "usp.magout": [0, [[52.35, 0.38]]],
+  "usp.magin": [0, [[52.8, 0.38]]],
+  "usp.bolt": [0, [[53.25, 0.46]]],
+  "usp.end": [0, [[53.78, 0.34]]],
+  "fiveseven.start": [0, [[54.19, 0.36]]],
+  "fiveseven.magout": [0, [[54.62, 0.38]]],
+  "fiveseven.magin": [0, [[55.07, 0.38]]],
+  "fiveseven.bolt": [0, [[55.52, 0.46]]],
+  "fiveseven.end": [0, [[56.05, 0.34]]],
+  "r9.start": [0, [[56.46, 0.36]]],
+  "r9.magout": [0, [[56.89, 0.38]]],
+  "r9.magin": [0, [[57.34, 0.38]]],
+  "r9.bolt": [0, [[57.79, 0.46]]],
+  "r9.end": [0, [[58.32, 0.34]]],
+  "deagle.start": [0, [[58.73, 0.36]]],
+  "deagle.magout": [0, [[59.16, 0.38]]],
+  "deagle.magin": [0, [[59.61, 0.38]]],
+  "deagle.bolt": [0, [[60.06, 0.46]]],
+  "deagle.end": [0, [[60.59, 0.34]]],
+  "python.start": [0, [[61, 0.36]]],
+  "python.magout": [0, [[61.43, 0.72]]],
+  "python.magin": [0, [[62.22, 0.38]]],
+  "python.bolt": [0, [[62.67, 0.46]]],
+  "python.end": [0, [[63.2, 0.34]]],
+  "awp.open": [0, [[63.61, 0.42], [64.1, 0.42]]],
+  "awp.close": [0, [[64.59, 0.42], [65.08, 0.42]]],
+  "scout.open": [0, [[65.57, 0.42], [66.06, 0.42]]],
+  "scout.close": [0, [[66.55, 0.42], [67.04, 0.42]]],
+  "dry": [0, [[67.53, 0.13], [67.73, 0.13], [67.93, 0.13]]],
+  "casing": [0, [[68.13, 0.52], [68.72, 0.52], [69.31, 0.52], [69.9, 0.52], [70.49, 0.52]]],
+  "equip.rifle": [0, [[71.08, 0.46], [71.61, 0.46], [72.14, 0.46]]],
+  "equip.pistol": [0, [[72.67, 0.34], [73.08, 0.34], [73.49, 0.34]]],
+  "equip.python": [0, [[73.9, 0.4], [74.37, 0.4]]],
+  "equip.sniper": [0, [[74.84, 0.64], [75.55, 0.64]]],
+  "equip.smg": [0, [[76.26, 0.4], [76.73, 0.4]]],
+  "ads.in": [0, [[77.2, 0.22], [77.49, 0.22], [77.78, 0.22]]],
+  "ads.out": [0, [[78.07, 0.2], [78.34, 0.2]]],
+  "scope.in": [0, [[78.61, 0.3], [78.98, 0.3]]],
+  "scope.out": [0, [[79.35, 0.24], [79.66, 0.24]]],
+  "drop": [0, [[79.97, 0.36], [80.4, 0.36], [80.83, 0.36]]],
+  "pick": [0, [[81.26, 0.42], [81.75, 0.42], [82.24, 0.42]]],
+  "fall.heavy": [0, [[82.73, 0.7], [83.5, 0.7], [84.27, 0.7]]],
+  "fall.rifle": [0, [[85.04, 0.7], [85.81, 0.7], [86.58, 0.7]]],
+  "fall.smg": [0, [[87.35, 0.7], [88.12, 0.7], [88.89, 0.7]]],
+  "fall.light": [0, [[89.66, 0.7], [90.43, 0.7], [91.2, 0.7]]],
+  "fall.bomb": [0, [[91.97, 0.7], [92.74, 0.7], [93.51, 0.7]]],
+  "step.concrete.L": [0, [[94.28, 0.3], [94.65, 0.3], [95.02, 0.3], [95.39, 0.3]]],
+  "step.concrete.R": [0, [[95.76, 0.3], [96.13, 0.3], [96.5, 0.3], [96.87, 0.3]]],
+  "jump.concrete": [0, [[97.24, 0.32], [97.63, 0.32], [98.02, 0.32]]],
+  "land.concrete": [0, [[98.41, 0.46], [98.94, 0.46], [99.47, 0.46]]],
+  "step.wood.L": [0, [[100, 0.3], [100.37, 0.3], [100.74, 0.3], [101.11, 0.3]]],
+  "step.wood.R": [0, [[101.48, 0.3], [101.85, 0.3], [102.22, 0.3], [102.59, 0.3]]],
+  "jump.wood": [0, [[102.96, 0.32], [103.35, 0.32], [103.74, 0.32]]],
+  "land.wood": [0, [[104.13, 0.46], [104.66, 0.46], [105.19, 0.46]]],
+  "step.metal.L": [0, [[105.72, 0.3], [106.09, 0.3], [106.46, 0.3], [106.83, 0.3]]],
+  "step.metal.R": [0, [[107.2, 0.3], [107.57, 0.3], [107.94, 0.3], [108.31, 0.3]]],
+  "jump.metal": [0, [[108.68, 0.32], [109.07, 0.32], [109.46, 0.32]]],
+  "land.metal": [0, [[109.85, 0.46], [110.38, 0.46], [110.91, 0.46]]],
+  "step.sand.L": [0, [[111.44, 0.3], [111.81, 0.3], [112.18, 0.3], [112.55, 0.3]]],
+  "step.sand.R": [0, [[112.92, 0.3], [113.29, 0.3], [113.66, 0.3], [114.03, 0.3]]],
+  "jump.sand": [0, [[114.4, 0.32], [114.79, 0.32], [115.18, 0.32]]],
+  "land.sand": [0, [[115.57, 0.46], [116.1, 0.46], [116.63, 0.46]]],
+  "impact.concrete": [0, [[117.16, 0.48], [117.71, 0.48], [118.26, 0.48], [118.81, 0.48]]],
+  "bounce.concrete": [0, [[119.36, 0.4], [119.83, 0.4], [120.3, 0.4], [120.77, 0.4]]],
+  "knife.concrete": [0, [[121.24, 0.42], [121.73, 0.42], [122.22, 0.42]]],
+  "impact.metal": [0, [[122.71, 0.48], [123.26, 0.48], [123.81, 0.48], [124.36, 0.48]]],
+  "bounce.metal": [0, [[124.91, 0.6], [125.58, 0.6], [126.25, 0.6], [126.92, 0.6]]],
+  "knife.metal": [0, [[127.59, 0.42], [128.08, 0.42], [128.57, 0.42]]],
+  "impact.wood": [0, [[129.06, 0.48], [129.61, 0.48], [130.16, 0.48], [130.71, 0.48]]],
+  "bounce.wood": [0, [[131.26, 0.4], [131.73, 0.4], [132.2, 0.4], [132.67, 0.4]]],
+  "knife.wood": [0, [[133.14, 0.42], [133.63, 0.42], [134.12, 0.42]]],
+  "impact.sand": [0, [[134.61, 0.48], [135.16, 0.48], [135.71, 0.48], [136.26, 0.48]]],
+  "bounce.sand": [0, [[136.81, 0.4], [137.28, 0.4], [137.75, 0.4], [138.22, 0.4]]],
+  "knife.sand": [0, [[138.69, 0.42], [139.18, 0.42], [139.67, 0.42]]],
+  "impact.glass": [0, [[140.16, 0.48], [140.71, 0.48], [141.26, 0.48], [141.81, 0.48]]],
+  "bounce.glass": [0, [[142.36, 0.4], [142.83, 0.4], [143.3, 0.4], [143.77, 0.4]]],
+  "knife.glass": [0, [[144.24, 0.42], [144.73, 0.42], [145.22, 0.42]]],
+  "stab": [0, [[145.71, 0.34], [146.12, 0.34], [146.53, 0.34], [146.94, 0.34]]],
+  "stab.heavy": [0, [[147.35, 0.46], [147.88, 0.46], [148.41, 0.46]]],
+  "swing.quick": [0, [[148.94, 0.34], [149.35, 0.34], [149.76, 0.34]]],
+  "swing.heavy": [0, [[150.17, 0.62], [150.86, 0.62], [151.55, 0.62]]],
+  "throw": [0, [[152.24, 0.46], [152.77, 0.46], [153.3, 0.46]]],
+  "pin": [0, [[153.83, 0.56], [154.46, 0.56], [155.09, 0.56]]],
+  "equip.he": [0, [[155.72, 0.4], [156.19, 0.4]]],
+  "equip.flash": [0, [[156.66, 0.4], [157.13, 0.4]]],
+  "equip.m9": [0, [[157.6, 0.52], [158.19, 0.52]]],
+  "equip.karambit": [0, [[158.78, 0.9], [159.75, 0.9]]],
+  "equip.butterfly": [0, [[160.72, 1.12], [161.91, 1.12]]],
+  "hit": [0, [[163.1, 0.17], [163.34, 0.17], [163.58, 0.17], [163.82, 0.17]]],
+  "cabeca.capacete": [1, [[30.07, 0.72], [30.86, 0.72], [31.65, 0.72]]],
+  "cabeca.pele": [1, [[32.44, 0.56], [33.07, 0.56], [33.7, 0.56]]],
+  "cabeca.capacete.morte": [1, [[34.33, 1.35], [35.75, 1.35], [37.17, 1.35]]],
+  "cabeca.pele.morte": [1, [[38.59, 0.95], [39.61, 0.95], [40.63, 0.95]]],
+  "kill": [0, [[164.06, 0.52], [164.65, 0.52]]],
+  "streak.1": [1, [[41.65, 0.82]]],
+  "streak.2": [1, [[42.54, 0.94]]],
+  "streak.3": [1, [[43.55, 1.06]]],
+  "streak.4": [1, [[44.68, 1.18]]],
+  "streak.5": [1, [[45.93, 1.3]]],
+  "death": [0, [[165.24, 0.85], [166.16, 0.85], [167.08, 0.85]]],
+  "hurt": [0, [[168, 0.42], [168.49, 0.42], [168.98, 0.42], [169.47, 0.42]]],
+  "hurt.head": [0, [[169.96, 0.56], [170.59, 0.56], [171.22, 0.56]]],
+  "hurt.capacete": [1, [[47.3, 0.76], [48.13, 0.76], [48.96, 0.76]]],
+  "die": [1, [[49.79, 2.1], [51.96, 2.1]]],
+  "boom.body": [0, [[171.85, 1.7], [173.62, 1.7], [175.39, 1.7]]],
+  "boom.crack": [0, [[177.16, 0.62], [177.85, 0.62], [178.54, 0.62]]],
+  "boom.tail": [1, [[54.13, 3.2]]],
+  "flash.crack": [0, [[179.23, 0.48], [179.78, 0.48], [180.33, 0.48]]],
+  "flash.tail": [1, [[57.4, 1.5]]],
+  "c4.body": [0, [[180.88, 3]]],
+  "c4.tail": [1, [[58.97, 4.2]]],
+  "c4.debris": [1, [[63.24, 3.4]]],
+  "c4.plant": [0, [[183.95, 4.05]]],
+  "c4.armed": [1, [[66.71, 1.5]]],
+  "c4.beep": [1, [[68.28, 0.62]]],
+  "c4.defuse": [0, [[188.07, 8.05]]],
+  "c4.defuse.kit": [0, [[196.19, 4.05]]],
+  "c4.cut": [1, [[68.97, 1.7]]],
+  "round.start": [1, [[70.74, 2.6]]],
+  "round.live": [1, [[73.41, 1.7]]],
+  "win": [1, [[75.18, 4.2]]],
+  "lose": [1, [[79.45, 4.2]]],
+  "alert.plant": [1, [[83.72, 2.7]]],
+  "alert.end": [1, [[86.49, 2.1]]],
+  "menu.jogar.passa": [1, [[88.66, 0.26]]],
+  "menu.jogar.clica": [1, [[88.99, 1.1]]],
+  "menu.modo.passa": [1, [[90.16, 0.22]]],
+  "menu.modo.clica": [1, [[90.45, 0.7]]],
+  "menu.config.passa": [1, [[91.22, 0.16]]],
+  "menu.config.clica": [1, [[91.45, 0.42]]],
+  "menu.amigos.passa": [1, [[91.94, 0.28]]],
+  "menu.amigos.clica": [1, [[92.29, 0.62]]],
+  "menu.voltar.passa": [1, [[92.98, 0.18]]],
+  "menu.voltar.clica": [1, [[93.23, 0.38]]],
+  "menu.confirmar.passa": [1, [[93.68, 0.22]]],
+  "menu.confirmar.clica": [1, [[93.97, 0.8]]],
+  "menu.pronto.passa": [1, [[94.84, 0.2]]],
+  "menu.pronto.clica": [1, [[95.11, 0.8]]],
+  "menu.sair.passa": [1, [[95.98, 0.2]]],
+  "menu.sair.clica": [1, [[96.25, 0.6]]],
+  "menu.aba.passa": [1, [[96.92, 0.18]]],
+  "menu.aba.clica": [1, [[97.17, 0.26]]],
+  "menu.arma.passa": [1, [[97.5, 0.11]]],
+  "menu.arma.clica": [1, [[97.68, 0.42]]],
+  "menu.opcao.passa": [1, [[98.17, 0.12]]],
+  "menu.opcao.clica": [1, [[98.36, 0.2]]],
+  "menu.geral.passa": [1, [[98.63, 0.14]]],
+  "menu.geral.clica": [1, [[98.84, 0.26]]],
+  "uiStart": [1, [[99.17, 1.5]]],
+  "uiResume": [0, [[200.31, 0.42]]],
+  "uiPause": [0, [[200.8, 0.42]]],
+  "uiMenu": [0, [[201.29, 0.6]]],
+  "uiTick": [0, [[201.96, 0.09]]],
+  "uiOpen": [0, [[202.12, 0.26]]],
+  "uiClose": [0, [[202.45, 0.24]]],
+  "denied": [0, [[202.76, 0.22], [203.05, 0.22]]],
+  "buy": [0, [[203.34, 0.64], [204.05, 0.64]]],
+  "voz.headshot": [0, [[204.76, 1.309]]],
+  "voz.first": [0, [[206.139, 1.90171]]],
+  "voz.2": [0, [[208.11071, 1.52956]]],
+  "voz.3": [0, [[209.71027, 1.38712]]],
+  "voz.4": [0, [[211.1674, 1.45777]]],
+  "voz.5": [0, [[212.69517, 1.5514]]],
+  "voz.6": [0, [[214.31656, 1.87192]]],
+  "voz.7": [0, [[216.25848, 1.81106]]],
+  "voz.8": [0, [[218.13954, 1.73652]]],
+  "voz.9": [0, [[219.94606, 1.96773]]]
 };
 
 // src/samples.js
@@ -14786,8 +14812,8 @@ var KINDS = [
   ["#toFriends, #roomFriends, #friends button, #callList button", "amigos"],
   [".go, #copyCode, button[type=submit]", "confirmar"],
   ["#toOptions, #keysReset, #keyList button", "config"],
-  [".tabs button, [data-side], [data-slot]", "aba"],
-  ["#kitMenu button, .gear button, #shopCols button", "arma"],
+  [".tabs button, [data-side]", "aba"],
+  ["[data-slot], [data-id], #kitMenu button, .gear button, #shopCols button", "arma"],
   ["input[type=range], input[type=checkbox], input[type=radio], select", "opcao"],
   ["button, summary, a[href]", "geral"]
 ];
@@ -14802,6 +14828,7 @@ function soundOf(el3) {
   const kind = KINDS.find(([q]) => el3.matches(q))?.[1];
   if (!kind) return null;
   const key3 = el3.type === "radio" ? [...document.getElementsByName(el3.name)].indexOf(el3) : [...(el3.closest("li")?.parentElement ?? el3.parentElement).children].indexOf(el3.closest("li") ?? el3);
+  if (kind === "arma") return { kind, rate: 1 };
   return { kind, rate: 2 ** (NOTES[Math.max(0, key3) % NOTES.length] / 12) };
 }
 function listenButtons(play2, unlock) {
@@ -14861,7 +14888,8 @@ var EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1.0
 var SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 };
 var STEP_GAIN = { run: 0.42, walk: 0, crouch: 0.06 };
 var PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
-var STREAK_GAIN = [0.45, 0.6, 0.55, 0.52, 0.72];
+var STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48];
+var VOICE_GAIN = 0.95;
 var AIR = 0.045;
 var SILENT = { unlock() {
 }, setVolume() {
@@ -15334,6 +15362,23 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     fadeTag("streak", 0.04);
     play2(`streak.${n2}`, { group: "feedback", priority: PRIORITY.feedback, gain: STREAK_GAIN[n2 - 1], delay: 0.19, tag: "streak", wobble: 0.01 });
   });
+  on("soundAllowed", () => {
+    if (context) return;
+    boot();
+    if (ctx && ctx.state !== "running") ctx.resume().catch(() => {
+    });
+  });
+  let speech = { first: false, end: 0 };
+  on("voice", ({ name }) => {
+    if (!ctx) return;
+    const t = ctx.currentTime, hold = speech.first && speech.end > t, delay = hold ? Math.max(0.24, speech.end - t) : 0.24;
+    if (hold) for (const v of voices) {
+      if (v.tag === "voz" && v.start > t) fade(v, 0.01);
+    }
+    else fadeTag("voz", 0.03);
+    play2(`voz.${name}`, { group: "feedback", priority: PRIORITY.shot, gain: VOICE_GAIN, delay, tag: "voz", wobble: 0 });
+    if (name === "first" || !hold) speech = { first: name === "first", end: t + delay + (bank.get(`voz.${name}`)?.buffers[0]?.duration ?? 0) - 0.4 };
+  });
   on("death", ({ position }) => playAt("death", position, { gain: 0.8, near: 7, delay: 0.62 }));
   on("respawn", ({ position, character }) => playAt("respawn", position || character?.position, { gain: 0.45 }));
   on("pin", ({ weapon: weapon2 }) => play2("pin", { gain: 0.85, rate: weapon2 === "flash" ? 1.08 : 1, tag: "handling", wobble: 0.02 }));
@@ -15591,10 +15636,10 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
 }
 
 // src/music.js
-var TRACKS = ["sons/musica-1.mp3", "sons/musica-2.mp3", "sons/musica-3.mp3"];
+var TRACKS = ["sons/calma-1.mp3", "sons/calma-2.mp3"];
 var PAUSE = 2.5;
 function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } = {}) {
-  let el3 = null, track = 0, level = 0, gain = 0, target = 0, wanted = true, allowed2 = false, timer = 0, last2 = 0, wait2 = 0;
+  let el3 = null, track = 0, level = 0, gain = 0, target = 0, wanted = true, allowed2 = true, timer = 0, last2 = 0, wait2 = 0;
   const audible = () => allowed2 && wanted && level > 0 && !document.hidden;
   function load() {
     el3 = new Player();
@@ -15626,8 +15671,11 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
       if (!el3) load();
       if (el3.paused) {
         const mine2 = el3;
-        mine2.play()?.catch?.((e) => {
-          if (e?.name === "NotAllowedError") allowed2 = false;
+        mine2.play()?.then?.(() => bus2.emit("soundAllowed", {}), (e) => {
+          if (e?.name === "NotAllowedError" && allowed2) {
+            allowed2 = false;
+            bus2.emit("soundBlocked", {});
+          }
         });
       }
     }
@@ -15659,7 +15707,7 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
       const v = (Math.min(1, Math.max(0, all)) * Math.min(1, Math.max(0, music2))) ** 1.5;
       if (v === level) return;
       level = v;
-      if (allowed2) run();
+      run();
     },
     state: () => ({ playing: !!el3 && !el3.paused, volume: el3 ? el3.volume : 0, track, target })
   };
@@ -15999,10 +16047,95 @@ var ENEMY = "#ff3b30";
 var C42 = "#ffb02e";
 var INK = "#15171a";
 var PAPER = "#e6e4dc";
+function paintPlan(plan, info, k, dpr) {
+  const p = plan.getContext("2d"), floor = info?.plan?.floor ?? [], solids2 = info?.plan?.solids ?? [];
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const poly of floor) for (const q of poly) {
+    x0 = Math.min(x0, q[0]);
+    x1 = Math.max(x1, q[0]);
+    z0 = Math.min(z0, q[1]);
+    z1 = Math.max(z1, q[1]);
+  }
+  if (!(x1 > x0)) {
+    plan.width = plan.height = 1;
+    return [0, 0];
+  }
+  const left = x0 - 1, top2 = z0 - 1;
+  const each = (list2, paint) => {
+    for (const poly of list2) {
+      p.beginPath();
+      poly.forEach((q, i) => i ? p.lineTo((q[0] - left) * k, (q[1] - top2) * k) : p.moveTo((q[0] - left) * k, (q[1] - top2) * k));
+      p.closePath();
+      paint();
+    }
+  };
+  plan.width = Math.ceil((x1 - x0 + 2) * k);
+  plan.height = Math.ceil((z1 - z0 + 2) * k);
+  p.lineJoin = "round";
+  p.strokeStyle = "#c9c8c0";
+  p.lineWidth = 3 * dpr;
+  each(floor, () => p.stroke());
+  p.fillStyle = "#565c62";
+  each(floor, () => p.fill());
+  p.fillStyle = "rgb(210 59 42/.5)";
+  if (info.sites) {
+    for (const s in info.sites) if (info.sites[s].poly) each([info.sites[s].poly], () => p.fill());
+  }
+  p.fillStyle = "#2b2f33";
+  each(solids2, () => p.fill());
+  return [left, top2];
+}
+function arrow(g, dpr, x, y, angle, r, color) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  g.beginPath();
+  g.moveTo(0, -r);
+  g.lineTo(r * 0.78, r * 0.8);
+  g.lineTo(0, r * 0.42);
+  g.lineTo(-r * 0.78, r * 0.8);
+  g.closePath();
+  g.lineWidth = 2.5 * dpr;
+  g.strokeStyle = INK;
+  g.stroke();
+  g.fillStyle = color;
+  g.fill();
+  g.restore();
+}
+function createMapDemo(canvas2) {
+  const g = canvas2.getContext("2d"), plan = document.createElement("canvas"), dpr = Math.min(devicePixelRatio || 1, 2), w = canvas2.width = canvas2.height = Math.round(128 * dpr);
+  let info = null, zoom = 1, turning = true, k = 1, at = [0, 0], dirty = true, next = 0;
+  return {
+    setView(z, turn2) {
+      if (z !== zoom) dirty = true;
+      zoom = z;
+      turning = turn2;
+      next = 0;
+    },
+    update(now3) {
+      if (now3 < next || !canvas2.offsetParent) return;
+      next = now3 + RATE3 * 900;
+      if (!info) info = buildFabrica().info;
+      if (dirty) {
+        dirty = false;
+        k = w / SPAN * zoom;
+        at = paintPlan(plan, info, k, dpr);
+      }
+      const yaw = Math.sin(now3 * 7e-4) * 0.9, turn2 = turning ? yaw : 0, low = w * (turning ? 0.58 : 0.5), room = info.sites.B;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, w);
+      g.translate(w / 2, low);
+      g.rotate(turn2);
+      g.drawImage(plan, (at[0] - room.x) * k, (at[1] - room.z) * k);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      arrow(g, dpr, w / 2, low, turn2 - yaw, 7 * dpr, "#fff");
+    }
+  };
+}
 function createMinimap(canvas2) {
-  const g = canvas2.getContext("2d"), plan = document.createElement("canvas"), p = plan.getContext("2d");
+  const g = canvas2.getContext("2d"), plan = document.createElement("canvas");
   let match2 = null, world2 = null, characters2 = null, player2 = null;
-  let zoom = 1, size = 0, dpr = 1, k = 1, wait2 = 0, dirty = true, drawn2 = null;
+  let zoom = 1, turning = true, size = 0, dpr = 1, k = 1, wait2 = 0, dirty = true, drawn2 = null;
   let left = 0, top2 = 0;
   let ox = 0, oz = 0, cos = 1, sin = 0, px = 0, py = 0, mid = 0, low = 0;
   function resize2() {
@@ -16013,51 +16146,11 @@ function createMinimap(canvas2) {
     dirty = true;
     wait2 = 0;
   }
-  function trace(list2) {
-    p.beginPath();
-    for (const poly of list2) {
-      poly.forEach((q, i) => i ? p.lineTo((q[0] - left) * k, (q[1] - top2) * k) : p.moveTo((q[0] - left) * k, (q[1] - top2) * k));
-      p.closePath();
-    }
-  }
-  function each(list2, paint) {
-    for (const poly of list2) {
-      trace([poly]);
-      paint();
-    }
-  }
   function build3() {
     dirty = false;
     drawn2 = world2.info;
     k = size * dpr / SPAN * zoom;
-    const info = world2.info, floor = info?.plan?.floor ?? [], solids2 = info?.plan?.solids ?? [];
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    for (const poly of floor) for (const q of poly) {
-      x0 = Math.min(x0, q[0]);
-      x1 = Math.max(x1, q[0]);
-      z0 = Math.min(z0, q[1]);
-      z1 = Math.max(z1, q[1]);
-    }
-    if (!(x1 > x0)) {
-      plan.width = plan.height = 1;
-      return;
-    }
-    left = x0 - 1;
-    top2 = z0 - 1;
-    plan.width = Math.ceil((x1 - x0 + 2) * k);
-    plan.height = Math.ceil((z1 - z0 + 2) * k);
-    p.lineJoin = "round";
-    p.strokeStyle = "#c9c8c0";
-    p.lineWidth = 3 * dpr;
-    each(floor, () => p.stroke());
-    p.fillStyle = "#565c62";
-    each(floor, () => p.fill());
-    p.fillStyle = "rgb(210 59 42/.5)";
-    if (info.sites) {
-      for (const s in info.sites) if (info.sites[s].poly) each([info.sites[s].poly], () => p.fill());
-    }
-    p.fillStyle = "#2b2f33";
-    each(solids2, () => p.fill());
+    [left, top2] = paintPlan(plan, world2.info, k, dpr);
   }
   function place2(x, z, hold) {
     const dx = (x - ox) * k, dz = (z - oz) * k, m = EDGE3 * dpr, w = canvas2.width;
@@ -16071,23 +16164,6 @@ function createMinimap(canvas2) {
       py = low + vy * t;
     }
     return false;
-  }
-  function arrow(x, y, angle, r, color) {
-    g.save();
-    g.translate(x, y);
-    g.rotate(angle);
-    g.beginPath();
-    g.moveTo(0, -r);
-    g.lineTo(r * 0.78, r * 0.8);
-    g.lineTo(0, r * 0.42);
-    g.lineTo(-r * 0.78, r * 0.8);
-    g.closePath();
-    g.lineWidth = 2.5 * dpr;
-    g.strokeStyle = INK;
-    g.stroke();
-    g.fillStyle = color;
-    g.fill();
-    g.restore();
   }
   function dot3(r, color) {
     g.beginPath();
@@ -16108,18 +16184,18 @@ function createMinimap(canvas2) {
   }
   function draw() {
     const s = match2.state, who = s.watching, w = canvas2.width, info = world2.info, bomb = s.bomb;
-    const at = who ? who.position : player2.state.position, yaw = who ? who.yaw : player2.state.yaw;
+    const at = who ? who.position : player2.state.position, yaw = who ? who.yaw : player2.state.yaw, turn2 = turning ? yaw : 0;
     ox = at.x;
     oz = at.z;
-    cos = Math.cos(yaw);
-    sin = Math.sin(yaw);
+    cos = Math.cos(turn2);
+    sin = Math.sin(turn2);
     mid = w / 2;
-    low = w * 0.58;
+    low = w * (turning ? 0.58 : 0.5);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, w, w);
     g.save();
     g.translate(mid, low);
-    g.rotate(yaw);
+    g.rotate(turn2);
     g.translate((left - ox) * k, (top2 - oz) * k);
     g.drawImage(plan, 0, 0);
     g.restore();
@@ -16164,7 +16240,7 @@ function createMinimap(canvas2) {
         if (inside) dot3(4.5, ENEMY);
         continue;
       }
-      if (inside) arrow(px, py, yaw - c.yaw, 7 * dpr, ALLY);
+      if (inside) arrow(g, dpr, px, py, turn2 - c.yaw, 7 * dpr, ALLY);
       else dot3(3, ALLY);
       if (bomb.carrier === c) {
         px += 7 * dpr;
@@ -16177,7 +16253,7 @@ function createMinimap(canvas2) {
       dot3(bomb.state === "planted" ? 7 : 5.5, bomb.state === "planted" ? ENEMY : C42);
       if (bomb.state === "planted") word("C4", 11, "#fff");
     }
-    arrow(mid, low, 0, 9 * dpr, who ? ALLY : "#fff");
+    arrow(g, dpr, mid, low, turn2 - yaw, 9 * dpr, who ? ALLY : "#fff");
   }
   addEventListener("resize", resize2);
   resize2();
@@ -16189,11 +16265,10 @@ function createMinimap(canvas2) {
       player2 = pl;
       dirty = true;
     },
-    setZoom(z) {
-      if (z !== zoom) {
-        zoom = z;
-        dirty = true;
-      }
+    setView(z, turn2) {
+      if (z !== zoom) dirty = true;
+      zoom = z;
+      turning = turn2;
     },
     /** Redesenha no máximo 30 vezes por segundo. */
     update(dt) {
@@ -16213,7 +16288,7 @@ var LATER = { use: "KeyE", drop: "KeyG" };
 var SIDES = { tr: "TR", ct: "CT" };
 var mine = (h) => h.by === void 0 || h.by === "player";
 function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSettings }) {
-  const settings = { mapZoom: 1, side: "tr", level: "medio", ...CONFIG.settings };
+  const settings = { mapZoom: 1, mapTurn: true, side: "tr", level: "medio", ...CONFIG.settings };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(KEY2)) || {});
   } catch {
@@ -16233,11 +16308,11 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   if (!["facil", "medio", "dificil", "tryhard"].includes(settings.level)) settings.level = "medio";
   settings.keys = cleanKeys(settings.keys);
   const label2 = (a) => keyName(settings.keys[a] ?? LATER[a] ?? "");
-  const minimap = createMinimap($("map"));
+  const minimap = createMinimap($("map")), mapDemo = createMapDemo($("mapDemo"));
   const shown = /* @__PURE__ */ new Map();
   let gap = -1;
   const fields = { sens: $("sens"), fov: $("fov"), volume: $("volume"), music: $("music"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
-  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), scopeRifle: $("scopeRifle"), crossEdge: $("crossEdge") };
+  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), scopeRifle: $("scopeRifle"), crossEdge: $("crossEdge"), mapTurn: $("mapTurn") };
   const show = { sens: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligada", mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) {
@@ -16263,7 +16338,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
     document.querySelector(`input[name=level][value=${settings.level}]`).checked = true;
-    minimap.setZoom(Number(settings.mapZoom));
+    for (const m of [minimap, mapDemo]) m.setView(Number(settings.mapZoom), settings.mapTurn);
     gap = -1;
     paintKeys();
     for (const k in checks) checks[k].checked = settings[k];
@@ -16453,6 +16528,24 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     flag("kills", "any", true);
     flag("kills", "dim", false);
     bus2.emit("streak", { count: kills });
+    chain = chainAge < 10 ? chain + 1 : 1;
+    chainAge = 0;
+    if (!blooded) firstBlood();
+    else if (head2) say2("headshot", 2);
+    else {
+      const n2 = document.body.dataset.game === "destruicao" ? kills : chain;
+      if (n2 > 1) say2(String(Math.min(n2, 9)), 1);
+    }
+  }
+  let blooded = false, chain = 0, chainAge = 99, rank = 0;
+  function say2(name, force) {
+    if (force < rank) return;
+    rank = force;
+    bus2.emit("voice", { name });
+  }
+  function firstBlood() {
+    blooded = true;
+    say2("first", 3);
   }
   let white = 0, whiteFor = 0, whiteMax = 0;
   bus2.on("flash", ({ blind, time }) => {
@@ -16499,6 +16592,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     });
     when("roundStart", () => {
       clearKills();
+      blooded = false;
       wipe();
       orders();
       swapped = false;
@@ -16518,11 +16612,11 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       const why = { kills: won ? "O time inimigo caiu." : "Seu time caiu.", bomb: "A C4 explodiu.", defuse: "A C4 foi desarmada.", time: "O tempo acabou." }[e.reason] ?? "";
       banner(won ? "win" : "lose", won ? "Rodada vencida" : "Rodada perdida", why, 99);
     });
+    const PLACE = { head: "head", arm: "arm", leg: "leg", thigh: "leg" };
     const feed = Array.from({ length: 5 }, () => {
       const li = document.createElement("li"), a = document.createElement("b"), gun2 = document.createElement("span"), b = document.createElement("b");
-      const skull = $("skull").content.firstElementChild.cloneNode(true);
       li.hidden = true;
-      li.append(a, gun2, skull, b);
+      li.append(a, gun2, $("way").content.cloneNode(true), b);
       $("feed").append(li);
       return { li, a, gun: gun2, b, t: 0 };
     });
@@ -16536,9 +16630,11 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       r.b.textContent = called(e.victim);
       r.b.className = team(e.victim);
       r.gun.textContent = gunName(e.weapon);
-      r.li.className = `${e.head ? "head" : ""} ${e.killer === "player" || e.victim === "player" ? "me" : ""}`;
+      const shot = !solo && !e.blast && !!CONFIG.weapons[e.weapon], how = shot ? e.how : 0;
+      r.li.className = `${shot ? `${PLACE[e.part] ?? "chest"} ${how & HOW.air ? "air" : "ground"}` : ""} ${how & HOW.wall ? "wall" : ""} ${how & HOW.noscope ? "noscope" : ""} ${e.killer === "player" || e.victim === "player" ? "me" : ""}`;
       r.li.hidden = false;
       $("feed").append(r.li);
+      if (!blooded && !solo && team(e.killer) !== team(e.victim)) firstBlood();
     });
     const arcs = Array.from({ length: 4 }, () => {
       const el3 = document.createElement("i");
@@ -16801,6 +16897,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
       markT = warnT = white = 0;
       clearKills();
+      blooded = false;
+      chainAge = 99;
       lastId = "";
       $("headshot").classList.remove("go");
       $("white").style.opacity = 0;
@@ -16819,8 +16917,9 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
       nameT -= dt;
       markT -= dt;
-      heads = downs = 0;
+      heads = downs = rank = 0;
       killAge += dt;
+      chainAge += dt;
       warnT -= dt;
       if (killAge > 5) flag("kills", "dim", true);
       if (white > 0) {
@@ -16866,6 +16965,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     },
     // Contador: quadros por segundo e quanto o jogo gasta por quadro (o navegador trava o FPS no Hz do monitor).
     frame(now3, ms) {
+      mapDemo.update(now3);
       frames++;
       busy += ms;
       if (now3 - since < 500) return;
@@ -17712,7 +17812,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
   const ray = { distance: 0, point: new THREE24.Vector3(), normal: new THREE24.Vector3(), surface: "" };
   const hurt = { by: null, part: "torso", weapon: "c4", blast: true, point: new THREE24.Vector3(), direction: new THREE24.Vector3(), distance: 0 };
   const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position };
-  const evKill = { killer: null, victim: null, weapon: "", head: false };
+  const evKill = { killer: null, victim: null, weapon: "", head: false, part: "", how: 0, blast: false };
   const isPlayer = (who) => who === "player";
   const alive = (who) => isPlayer(who) ? player2.state.alive : !!who?.alive;
   const sideOf = (who) => isPlayer(who) ? state.side : who.side;
@@ -18162,7 +18262,8 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
   }
   bus2.on("hit", (e) => note(e.character, e.by === void 0 ? "player" : e.by, e.damage));
   bus2.on("playerHurt", (e) => note("player", e.by, e.amount));
-  function credit(killer, victim, weapon2, head2) {
+  function credit(killer, victim, e) {
+    const weapon2 = e.weapon, head2 = e.part === "head";
     if (killer && killer !== victim) {
       const foe = sideOf(killer) !== sideOf(victim), tally = (who, key3) => {
         const t = isPlayer(who) ? state.me : who;
@@ -18178,6 +18279,9 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     evKill.victim = victim;
     evKill.weapon = weapon2 ?? "";
     evKill.head = head2;
+    evKill.part = e.part;
+    evKill.how = e.how;
+    evKill.blast = e.blast;
     bus2.emit("kill", evKill);
   }
   bus2.on("death", (e) => {
@@ -18192,7 +18296,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
       push.x *= -1;
       drops3.spawn("c4", spot, push);
     }
-    credit(e.by === void 0 ? "player" : e.by, c, e.weapon, e.part === "head");
+    credit(e.by === void 0 ? "player" : e.by, c, e);
     if ((e.by === void 0 || e.by === "player") && c.team === "ally" && e.weapon !== "c4") betray();
     count();
   });
@@ -18207,7 +18311,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     state.hint = null;
     deadFor = 0;
     camFixed = false;
-    credit(e.by, "player", e.weapon, e.part === "head");
+    credit(e.by, "player", e);
     count();
   });
   function watchNext(step2 = 1) {
@@ -19535,9 +19639,10 @@ function createBots({ world: world2, characters: characters2, player: player2, m
     b.kickY += rnd(-1, 1) * cfg.recoil * CONFIG2.recoil * 0.5;
     eyeOf(u0, eye);
     dir.set(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
-    let limit = 200, left = moving ? CONFIG.moving.factor : 1, hit = null, body3 = null, part = "";
+    let limit = 200, left = moving ? CONFIG.moving.factor : 1, hit = null, body3 = null, part = "", through = false;
     if (world2.raycast(eye, dir, limit, hitW)) {
       if (hitW.surface === "glass") {
+        through = true;
         left *= CONFIG.pierce.keep.glass;
         if (world2.raycast(eye, dir, limit, hitW, true)) {
           hit = "world";
@@ -19586,6 +19691,7 @@ function createBots({ world: world2, characters: characters2, player: player2, m
       info.distance = limit;
       info.weapon = c.weapon;
       info.moving = moving;
+      info.how = (c.onGround ? 0 : HOW.air) | (through ? HOW.wall : 0);
       if (hit === "player") player2.damage?.(amount, info);
       else characters2.damage(body3, shield(c.weapon, part, amount, body3), info);
     }
@@ -20461,6 +20567,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     } else dir.set(0, 0, 0);
     const m = { k: "hurt", v: v.id, by: by?.id ?? null, d: a.damage, hp: r2(v.hp), vs: v.vest, w: gun2, p: part, dir: [r2(dir.x), r2(dir.y), r2(dir.z)] };
     if (info.n) m.n = info.n;
+    if (info.how) m.h = info.how | 0;
     if (info.blast) m.bl = r2(info.blast);
     if (v.hp === 0) {
       m.x = 1;
@@ -20551,7 +20658,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     if (!a) return no();
     a = Math.min(Math.round(a), v.side === p.side ? Math.min(Math.round(top2 * CONFIG.ally.factor), CONFIG.ally.max) : top2);
     if (a < 1) return no();
-    hurt(v, p, a, part, m.w, { n: n2 });
+    hurt(v, p, a, part, m.w, { n: n2, how: num(m.h, 0, 7) });
   }
   const sees = (x, y, z) => {
     dir.set(x - eye.x, y - eye.y, z - eye.z);
@@ -21010,7 +21117,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   const v1 = new THREE27.Vector3(), dir = new THREE27.Vector3(), eye = new THREE27.Vector3(), aim = new THREE27.Vector3(), camPos = new THREE27.Vector3(), camRot = new THREE27.Euler(0, 0, 0, "YXZ");
   let camYaw = 0, camPitch = 0;
   const ray = { distance: 0, point: new THREE27.Vector3(), normal: new THREE27.Vector3(), surface: "" };
-  const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position }, evKill = { killer: null, victim: null, weapon: "", head: false, assist: null };
+  const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position }, evKill = { killer: null, victim: null, weapon: "", head: false, part: "", how: 0, blast: false, assist: null };
   const evShot = { character: null, weapon: "", origin: new THREE27.Vector3(), direction: dir, end: new THREE27.Vector3(), hit: null, normal: ray.normal, surface: "", moving: false };
   const hosting = () => !!server;
   const who = (id) => id && id === self2?.id ? "player" : chars.get(id) ?? null;
@@ -21268,7 +21375,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       if (!me.in || !me.alive) {
         if (player2.state.alive) {
           player2.damage(9999, { by: null });
-          gone(null, "", false);
+          gone(null, "");
         }
       } else if (player2.state.alive) player2.state.health = me.hp;
     }
@@ -21613,7 +21720,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   function onHurt(m) {
     const v = who(m.v), by = m.by === null ? null : who(m.by), d = num(m.d, 0, 1e3), hp = num(m.hp, 0, 100), gun2 = weapon(m.w) ? m.w : "", part = str(m.p, 8) ?? "torso";
     if (!v || d === null || hp === null) return;
-    const n2 = v1.set(...vec(m.dir, 1.01) ?? [0, 0, 0]).clone(), dead = m.x === 1, blast = num(m.bl, 0, 100) ?? 0;
+    const n2 = v1.set(...vec(m.dir, 1.01) ?? [0, 0, 0]).clone(), dead = m.x === 1, blast = num(m.bl, 0, 100) ?? 0, way = { part, how: num(m.h, 0, 7) ?? 0, blast: blast > 0 || gun2 === "c4", assist: who(m.as) };
     const p = by === "player" ? pending.get(m.n) : null;
     if (p) pending.delete(m.n);
     if (v === "player") {
@@ -21624,7 +21731,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
         player2.damage(d, { by, part, weapon: gun2, helmet: state.helmet, direction: n2.lengthSq() ? n2 : void 0 });
       }
       player2.state.health = hp;
-      if (dead) gone(by, gun2, part === "head");
+      if (dead) gone(by, gun2, way);
       return;
     }
     if (!v.alive) return;
@@ -21633,18 +21740,21 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     for (const q of pending.values()) if (q.c === v && v.alive) v.health = Math.max(0.01, v.health - q.d);
     if (dead) {
       if (state.watching === v) deadFor = 0;
-      tell(by, v, gun2, part === "head", who(m.as));
+      tell(by, v, gun2, way);
     }
   }
-  function tell(killer, victim, gun2, head2, assist = null) {
+  function tell(killer, victim, gun2, way = {}) {
     evKill.killer = killer;
     evKill.victim = victim;
     evKill.weapon = gun2;
-    evKill.head = head2;
-    evKill.assist = assist;
+    evKill.part = way.part ?? "";
+    evKill.head = way.part === "head";
+    evKill.how = way.how ?? 0;
+    evKill.blast = !!way.blast;
+    evKill.assist = way.assist ?? null;
     bus2.emit("kill", evKill);
   }
-  function gone(by, gun2, head2) {
+  function gone(by, gun2, way) {
     stopAction();
     weapons2.die();
     weapons2.setRules({ locked: true, buy: false });
@@ -21654,7 +21764,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     deadFor = 0;
     camFixed = false;
     want = "";
-    tell(by, "player", gun2, head2);
+    tell(by, "player", gun2, way);
   }
   function strike(c, amount, info) {
     if (!playing2 || !welcomed || !fighting() && state.phase !== "over") return false;
@@ -21662,7 +21772,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     c.vest = a.vest;
     c.health = Math.max(0.01, c.health - a.damage);
     pending.set(n2, { c, d: a.damage, t: clock, dead });
-    up2({ k: "hit", n: n2, s: shotN, v: c.id, w: info.weapon, a: Math.round(amount), p: info.part, d: r3(info.distance ?? 0) });
+    up2({ k: "hit", n: n2, s: shotN, v: c.id, w: info.weapon, a: Math.round(amount), p: info.part, d: r3(info.distance ?? 0), ...info.how ? { h: info.how } : {} });
     characters2.announce(c, a.damage, info, dead);
     return dead;
   }
@@ -45175,6 +45285,23 @@ var match = {
 };
 var audio = createAudio({ bus, camera, world, characters });
 var music = createMusic({ bus });
+bus.on("soundBlocked", () => {
+  const enter = document.getElementById("enter");
+  if (enter.dataset.done || mode !== "menu") return;
+  enter.dataset.done = "1";
+  enter.hidden = false;
+  const go2 = (e) => {
+    if (e.type === "keydown") {
+      if (e.key === "Escape" || e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    enter.hidden = true;
+    removeEventListener("keydown", go2, true);
+  };
+  enter.addEventListener("click", go2);
+  addEventListener("keydown", go2, true);
+});
 var hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
 var overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view2.drawIcon(renderer, id, c), openGear: () => hud.showScreen("gear"), onRestart: restart, onExit: exit });
 hud.setMatch(match, world, characters, player);

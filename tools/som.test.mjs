@@ -5,8 +5,7 @@ const ok = (c, n) => { console.log(c ? 'ok   ' : 'FALHA', n); if (!c) process.ex
 const audio = () => page.evaluate(() => __game.audio.stats()), music = () => page.evaluate(() => __game.music.state());
 const until = (fn, arg, ms = 15000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
 ok(await until(() => window.__game?.audio.stats().supply === 'gravado'), 'gravações carregadas'); await until(() => { const s = __game.audio.stats(); return s.ready === s.total; });
-ok(!(await music()).playing, 'nada toca antes do primeiro clique');
-await page.mouse.click(700, 760); ok(await until(() => __game.music.state().playing && __game.music.state().volume > 0.2), `música toca depois do primeiro clique (${JSON.stringify(await music())})`);
+ok(await until(() => __game.music.state().playing && __game.music.state().volume > 0.2) && await page.isHidden('#enter'), `música toca sozinha na primeira tela (${JSON.stringify(await music())})`);
 // cada botão
 const heard = {}; const hear = async (q) => { await page.mouse.move(690, 762); await page.waitForTimeout(60); await page.hover(q); await page.waitForTimeout(60); heard[q] = (await audio()).heard; };
 for (const q of ['#toModes', '#toOptions', '#toFriends']) await hear(q);
