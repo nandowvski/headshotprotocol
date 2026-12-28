@@ -1,22 +1,25 @@
-// Som do jogo: ouve o barramento, escolhe o som, a posição e o volume. A síntese fica em sounds.js.
+// Som do jogo: ouve o barramento, escolhe o som, a posição e o volume. As gravações vêm de samples.js; a síntese (sounds.js)
+// faz o vento e o eco, e assume tudo se as gravações não chegarem.
 import { CONFIG } from './config.js';
 import { SOUNDS, RATE, synthesize } from './sounds.js';
+import { TAKES, loadTakes } from './samples.js';
+import { listenButtons } from './botoes.js';
 
 const MAX_VOICES = 26; // vozes audíveis ao mesmo tempo; as que sobram terminam o sumiço das roubadas
 const CHANNELS = 48, RESERVE = 14; // canais guardados para os tiros do próprio jogador e os avisos
 const PRIORITY = { casing: 0, step: 1, normal: 2, bot: 2.5, shot: 3, feedback: 4 };
 const SHOT = { // volume do disparo seco e da cauda
   ak47: [0.8, 0.5], m4: [0.82, 0.46], parafal: [0.88, 0.58], r9: [0.8, 0.46], deagle: [1, 0.66], python: [0.88, 0.64], awp: [1.1, 1.1],
-  galil: [0.82, 0.5], sg553: [0.84, 0.5], aug: [0.8, 0.46], mac10: [0.72, 0.4], mp8: [0.7, 0.38], scout: [0.98, 0.85], glock: [0.76, 0.42], usp: [0.42, 0.13], fiveseven: [0.78, 0.44], // usp: silenciador
+  galil: [0.82, 0.5], sg553: [0.84, 0.5], aug: [0.8, 0.46], mac10: [0.72, 0.4], mp8: [0.7, 0.38], scout: [0.98, 0.85], glock: [0.76, 0.42], usp: [0.54, 0.2], fiveseven: [0.78, 0.44], // usp: silenciador
 };
 // Tiro na cabeça: a cauda destas armas dá passagem ao som do acerto (quanto do tiro fica) e volta logo depois.
-const YIELD = { ak47: 0.6, parafal: 0.3, deagle: 0.4, python: 0.4, awp: 0.2, galil: 0.55, sg553: 0.6, scout: 0.3 };
+const YIELD = { ak47: 0.6, parafal: 0.3, deagle: 0.4, python: 0.4, awp: 0.2, m4: 0.6, aug: 0.6, r9: 0.55, fiveseven: 0.6, galil: 0.55, sg553: 0.6, scout: 0.3 };
 const HUSH = { usp: 0.45 }; // com silenciador o tiro dos outros some bem mais cedo (fração do alcance)
 const FALL = { c4: 'bomb', ak47: 'heavy', m4: 'heavy', parafal: 'heavy', awp: 'heavy', galil: 'heavy', sg553: 'rifle', aug: 'rifle', scout: 'rifle', mac10: 'smg', mp8: 'smg' }; // o resto é leve
 const FALL_RATE = { awp: 0.88, deagle: 0.88, python: 0.88, galil: 1.06, sg553: 1.05, aug: 0.95, scout: 0.9, mac10: 0.92, mp8: 1.12, glock: 1.06, usp: 0.95, fiveseven: 1.14 };
 const EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1.05, aug: 1.14, mac10: 0.92, mp8: 1.1, scout: 1.16, glock: 1.05, usp: 0.94, fiveseven: 1.12 };
 const SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 }; // passo de quem usa Shift ou Ctrl, ouvido por outros: metros e volume
-const STEP_GAIN = { run: 0.3, walk: 0, crouch: 0.055 }; // andar com Shift é silencioso
+const STEP_GAIN = { run: 0.42, walk: 0, crouch: 0.06 }; // andar com Shift é silencioso
 const PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
 const STREAK_GAIN = [0.45, 0.6, 0.55, 0.52, 0.72];
 const AIR = 0.045; // vento do ambiente: quase imperceptível, só para o silêncio não ser digital
@@ -55,25 +58,34 @@ function buildMaster(ctx) {
 }
 
 let shared = null; // testes: os sons prontos servem a todos os contextos da página
+/** Testes: deixa as gravações prontas antes do primeiro createAudio. */
+export async function preload(base) { const got = new Map(); await loadTakes((name, buffers) => got.set(name, buffers), { base, hurry: true }); shared = got; synthInto(shared); return shared; }
+function synthInto(map) {
+  for (const _ of synthesize((name, v, channels) => { const list = map.get(name) || []; map.set(name, list); list.push(toBuffer(channels)); }, (name) => !!TAKES[name] && map.has(name)));
+}
+function toBuffer(channels) {
+  const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: RATE });
+  channels.forEach((data, c) => buffer.copyToChannel(data, c));
+  return buffer;
+}
 
 // `world` (opcional) abafa atrás de parede os sons do Destruição; o treino fica como sempre foi.
 // `context` só é usado pelos testes (OfflineAudioContext), que ligam o ambiente só quando querem medi-lo.
 // `characters` (opcional): os bots da IA andam sem avisar; é daqui que saem os passos deles.
-export function createAudio({ bus, camera, world = null, characters = null, context = null, ambience = !context }) {
+export function createAudio({ bus, camera, world = null, characters = null, context = null, ambience = !context, base = '' }) {
   const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (typeof AudioBuffer !== 'function' || (!Context && !context)) return SILENT;
 
   // ---------- Preparação dos sons em fatias pequenas ----------
   const bank = new Map(); // nome -> { buffers, last }
-  for (const s of SOUNDS) bank.set(s.name, { buffers: (context && shared?.get(s.name)) || [], last: -1 });
-  let ready = context && shared ? SOUNDS.length : 0;
+  for (const name of new Set([...SOUNDS.map((s) => s.name), ...Object.keys(TAKES)])) bank.set(name, { buffers: (context && shared?.get(name)) || [], last: -1 });
+  const has = (name) => !!bank.get(name)?.buffers.length;
+  let supply = 'esperando'; // gravado | sintese
   const maker = synthesize((name, v, channels) => {
-    const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: RATE });
-    channels.forEach((data, c) => buffer.copyToChannel(data, c));
-    bank.get(name).buffers.push(buffer);
-    ready++;
+    if (supply === 'gravado' && TAKES[name]) return;
+    bank.get(name).buffers.push(toBuffer(channels));
     if (name === 'space') setEcho(); else if (name === 'air') startAir();
-  });
+  }, (name) => !!TAKES[name] && supply !== 'sintese');
   const prepare = (budget) => {
     const end = performance.now() + budget;
     try { do { if (maker.next().done) return true; } while (performance.now() < end); } catch (e) { console.warn('Áudio: falha ao preparar os sons', e); return true; }
@@ -82,7 +94,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
 
   // ---------- Contexto e canais ----------
   let ctx = null, master = null, level = 0.7, playing = false;
-  const voices = [];
+  const voices = []; let heard = ''; // último som tocado (testes)
   const live = () => ctx && (ctx.state === 'running' || context);
   function boot() {
     if (ctx) return;
@@ -99,8 +111,13 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
       setEcho();
     } catch (e) { console.warn('Áudio indisponível', e); ctx = null; voices.length = 0; }
   }
-  const work = () => { if (!prepare(document.hidden ? 40 : playing ? 3 : 5)) setTimeout(work, 6); };
-  if (context) { if (!shared) { prepare(Infinity); shared = new Map([...bank].map(([name, s]) => [name, s.buffers])); } } else setTimeout(work, 60);
+  let working = false;
+  const work = () => { if (working) return; working = true; more(); };
+  const more = () => { if (!prepare(document.hidden ? 40 : playing ? 3 : 5)) setTimeout(more, 6); };
+  if (context) { if (!shared) { supply = 'sintese'; prepare(Infinity); shared = new Map([...bank].map(([name, s]) => [name, s.buffers])); } } else {
+    const got = new Map(), late = setTimeout(() => { supply = 'sintese'; work(); }, 9000); // internet lenta: a síntese toca até as gravações chegarem
+    loadTakes((name, buffers) => got.set(name, buffers), { base }).then(() => { supply = 'gravado'; for (const [name, buffers] of got) bank.get(name).buffers = buffers; }, (e) => { console.warn('Áudio: sem as gravações, usando a síntese', e); supply = 'sintese'; }).finally(() => { clearTimeout(late); work(); });
+  }
   // O convolver exige a taxa do contexto; numa resposta de ruído, tocar as amostras um pouco mais devagar não muda nada.
   function setEcho() {
     const from = bank.get('space').buffers[0];
@@ -166,7 +183,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     if (count > 1 && pick === sound.last) pick = (pick + 1) % count;
     const voice = claim(priority);
     if (!voice) return;
-    sound.last = pick;
+    sound.last = pick; heard = name;
     const source = ctx.createBufferSource(), t = ctx.currentTime + delay;
     source.buffer = sound.buffers[pick];
     source.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * wobble);
@@ -320,16 +337,21 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     }
     playAt(`impact.${known(surface)}`, point, { gain: 0.45, near: 6, delay: 0.012, wobble: 0.07 });
   }
-  on('hit', ({ part, killed, by }) => {
-    if (!mine(by)) return; // acerto dos outros não é retorno para o jogador
+  on('hit', ({ part, killed, by, helmet, point }) => {
+    if (!mine(by)) { // acerto dos outros não é retorno para o jogador, mas a pancada na cabeça se ouve de perto
+      if (part === 'head' && point) playAt(`cabeca.${helmet ? 'capacete' : 'pele'}${killed ? '.morte' : ''}`, point, { gain: 0.4, near: 5, air: 0.12 });
+      return;
+    }
     const o = { group: 'feedback', priority: PRIORITY.feedback };
     if (part === 'head') { if (ctx && Math.abs(ctx.currentTime - headAt) < 0.03) return; if (ctx) { headAt = ctx.currentTime; if (headAt - shotAt < 0.02) giveWay(); } } // duas cabeças com uma bala: um som só, o streak marca a segunda
-    if (part === 'head') play('ding', { ...o, gain: 1.012, delay: 0.03, wobble: 0.008 });
+    // Quatro sons: capacete é metal, sem capacete é osso; se matou, mais fundo e mais longo.
+    const crown = `cabeca.${helmet ? 'capacete' : 'pele'}${killed ? '.morte' : ''}`, clear = has(crown);
+    if (part === 'head') play(clear ? crown : 'ding', { ...o, gain: clear ? 1.12 : 1.012, delay: 0.02, wobble: 0.008 });
     else if (!ctx || Math.abs(ctx.currentTime - hitAt) > 0.03) { // uma explosão acerta vários no mesmo instante: um tique só
       if (ctx) hitAt = ctx.currentTime;
       play('hit', { ...o, gain: part === 'arm' || part === 'leg' ? 0.62 : 0.75, rate: part === 'arm' || part === 'leg' ? 1.15 : 1, delay: 0.015 });
     }
-    if (killed && (!ctx || Math.abs(ctx.currentTime - killAt) > 0.03)) {
+    if (killed && !(part === 'head' && clear) && (!ctx || Math.abs(ctx.currentTime - killAt) > 0.03)) {
       if (ctx) killAt = ctx.currentTime;
       play(part === 'head' ? 'kill.head' : 'kill', { ...o, gain: part === 'head' ? 0.7 : 0.6, delay: 0.085, wobble: 0.01 }); // na cabeça, um baque mais fundo
     }
@@ -434,12 +456,12 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   on('roundEnd', ({ won }) => { fadeTag('alert', 0.05); alert('alert.end', 0.42, Math.max(0.02, blastAt + 1.2 - now())); verdict(won, false); });
   on('matchEnd', ({ won }) => verdict(won, true));
   // Levar tiro: soco grave, do lado de onde a bala veio.
-  on('playerHurt', ({ amount = 20, part, direction }) => {
+  on('playerHurt', ({ amount = 20, part, direction, helmet }) => {
     if (!live() || (hurtAt >= 0 && now() - hurtAt < 0.03)) return;
     hurtAt = now();
     const e = camera.matrixWorld.elements, long = direction ? Math.hypot(direction.x, direction.y, direction.z) : 0;
     const side = long > 0 ? -(direction.x * e[0] + direction.y * e[1] + direction.z * e[2]) / long : 0, head = part === 'head';
-    play(head ? 'hurt.head' : 'hurt', { group: 'feedback', priority: PRIORITY.feedback, pan: side * 0.6 || 0, gain: head ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
+    play(head ? (helmet && has('hurt.capacete') ? 'hurt.capacete' : 'hurt.head') : 'hurt', { group: 'feedback', priority: PRIORITY.feedback, pan: side * 0.6 || 0, gain: head ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
   });
   on('playerDeath', () => { fadeTag('handling', 0.02); fadeTag('plant', 0.02); fadeTag('defuse', 0.02); play('die', { group: 'feedback', priority: PRIORITY.feedback, gain: 1.15, delay: 0.03 }); });
 
@@ -449,7 +471,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     if (!position || Math.hypot(position.x - e[12], position.z - e[14]) <= 1.5) return play(name, o);
     if (!arena()) return playAt(name, position, o);
     const d = Math.hypot(position.x - e[12], position.y - e[13], position.z - e[14]); // no Destruição o passo dos outros é informação: mais alto, e perto ganha de um impacto qualquer
-    if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.6, near: 6, priority: d < 14 ? PRIORITY.normal : o.priority });
+    if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.9, near: 7.5, priority: d < 14 ? PRIORITY.normal : o.priority });
   };
   function step(position, surface, gait, foot) {
     const f = foot === 'R' ? 'R' : 'L';
@@ -514,6 +536,9 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     } else { open(false); play(kind === 'pause' ? 'uiPause' : 'uiMenu', { group: 'ui', gain: 0.8, wobble: 0 }); }
   });
 
+  // Cada tipo de botão tem o som dele; botões vizinhos do mesmo tipo soam em notas diferentes.
+  const buttons = context ? null : listenButtons((name, rate) => play(name, { group: 'ui', gain: 0.9, rate, wobble: 0, tag: 'button' }), () => { boot(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
+  on('button', ({ el, click }) => buttons?.touch(el, click)); // loja e fim de partida: o mouse está preso e o cursor é do jogo
   if (context) boot();
   let tick = -1;
   return {
@@ -531,6 +556,6 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
       if (!playing && ctx.currentTime - tick > 0.11) { tick = ctx.currentTime; play('uiTick', { group: 'ui', wobble: 0 }); } // amostra do volume na pausa
     },
     update(dt) { if (characters && playing && live() && arena()) walkers(dt); },
-    stats: () => ({ state: ctx ? ctx.state : 'locked', ready, playing, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 }),
+    stats: () => ({ state: ctx ? ctx.state : 'locked', ready: [...bank.values()].filter((s) => s.buffers.length).length, total: bank.size, supply, heard, playing, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 }),
   };
 }

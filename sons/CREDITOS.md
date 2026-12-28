@@ -1,0 +1,48 @@
+# Créditos dos sons
+
+Todas as gravações são CC0 1.0 (domínio público): uso livre, sem custo e sem obrigação de crédito. Ficam aqui em agradecimento.
+Os arquivos foram recortados, misturados e equalizados por `tools/sons/montar.py`; parte do som é síntese própria (`src/sounds.js`).
+
+## Música do menu
+
+- Heartfelt Battle (Loopable, fantasy, strings/piano/horn), de request: https://opengameart.org/content/heartfelt-battle-loopable-fantasy-stringspianohorn
+- Laments of the War, de Cethiel: https://opengameart.org/content/laments-of-the-war
+- Fall of Nightmares [Epic, Orchestral], de nene: https://opengameart.org/content/fall-of-nightmares-epic-orchestral
+
+## Efeitos
+
+- The Free Firearm Sound Library e Medieval Sound Effects, de Ben Jaszczak, Brian Nelson, Kevin Heras e Matthew Nanney
+- Impact Sounds e Interface Sounds, de Kenney: https://kenney.nl
+- flash bang sound, de teeeece: https://opengameart.org/content/flash-bang-sound
+- 100 CC0 metal and wood SFX, de rubberduck: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- 100 CC0 SFX, de rubberduck: https://opengameart.org/content/100-cc0-sfx
+- Door Lock Sounds, de Cough-E: https://opengameart.org/content/door-lock-sounds
+- SFX - Circuit breaker, de CleytonKauffman: https://opengameart.org/content/sfx-circuit-breaker
+- 33 metal clang sounds from cast iron pans, de bart: https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans
+- 5 Hit Sounds + Dying, de TinyWorlds: https://opengameart.org/content/5-hit-sounds-dying
+- Chunky Explosion, de Joth: https://opengameart.org/content/chunky-explosion
+- Different steps on wood, stone, leaves, gravel and mud, de TinyWorlds: https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+- Explosion somewhere far, de pauliuw: https://opengameart.org/content/explosion-somewhere-far
+- Footsteps Leather, Cloth, Armor, de HaelDB: https://opengameart.org/content/footsteps-leather-cloth-armor
+- Heartbeat sounds, de bart: https://opengameart.org/content/heartbeat-sounds
+- Muffled Distant Explosion, de NenadSimic: https://opengameart.org/content/muffled-distant-explosion
+- 40 wet towel club/pound/hit/attack sounds, de qubodup: https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds
+- 5 break, crunch impacts, de qubodup: https://opengameart.org/content/5-break-crunch-impacts
+- 8 wet squish, slurp impacts, de qubodup: https://opengameart.org/content/8-wet-squish-slurp-impacts
+- Squish Sounds Effects, de EZduzziteh: https://opengameart.org/content/squish-sounds-effects
+- Basic Sound Effects, de n4: https://opengameart.org/content/basic-sound-effects
+- Deep Bone Crack/Break SFX, de Zane Little Music: https://opengameart.org/content/deep-bone-crackbreak-sfx
+- Fleshy Bone Break/Snap SFX, de Zane Little Music: https://opengameart.org/content/fleshy-bone-breaksnap-sfx
+- Mechanical Explosion, de Spring Spring: https://opengameart.org/content/mechanical-explosion
+- 2 Gun Reloads, de StarNinjas: https://opengameart.org/content/2-gun-reloads
+- Cannon fire, de Thimras: https://opengameart.org/content/cannon-fire
+- Cave In, de StarNinjas: https://opengameart.org/content/cave-in
+- Explosion, de Kutejnikov: https://opengameart.org/content/explosion-8
+- Explosions, de EZduzziteh: https://opengameart.org/content/explosions-4
+- Fabric Rustling, de Iochi Glaucus: https://opengameart.org/content/fabric-rustling
+- Gun Reload Sound Effects, de BMacZero: https://opengameart.org/content/gun-reload-sound-effects
+- Gun reload sounds, de SpringySpringo: https://opengameart.org/content/gun-reload-sounds
+- Handgun Reload Sound Effect, de zer0_sol: https://opengameart.org/content/handgun-reload-sound-effect
+- rumble fx, de cinameng: https://opengameart.org/content/rumble-fx
+- Shotgun Reload Sound effects, de zer0_sol: https://opengameart.org/content/shotgun-reload-sound-effects
+- Silencers - By EmoPreben, de EmoPreben: https://opengameart.org/content/silencers-by-emopreben

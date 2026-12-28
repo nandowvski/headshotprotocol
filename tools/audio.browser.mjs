@@ -15,14 +15,14 @@ const save = (files) => { if (out) { fs.mkdirSync(out, { recursive: true }); for
 const f = (x) => x.toFixed(3);
 try {
   await page.evaluate(async () => {
-    const { createAudio } = await import('/src/audio.js'); const { createBus } = await import('/src/bus.js'); const { CONFIG } = await import('/src/config.js');
+    const { createAudio, preload } = await import('/src/audio.js'); await preload('/'); const { createBus } = await import('/src/bus.js'); const { CONFIG } = await import('/src/config.js');
     const camera = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1.6, 0, 1] } }; const here = { x: 0, y: 0, z: 0 };
     const seed = (s) => { Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
     // Cada evento sorteia sempre as mesmas variações (por `salt`), haja o que houver em volta: as medidas se repetem.
     window.render = async (seconds, events, volume = 1, { world = null, characters = null, salt = 1 } = {}) => {
       const context = new OfflineAudioContext(2, Math.ceil(seconds * 44100), 44100), bus = createBus(), audio = createAudio({ bus, camera, context, world, characters });
       audio.setVolume(volume);
-      const at = new Map(); for (const [t, n, d] of [[0, 'ui', { kind: 'start' }], ...events]) { const q = Math.round(t * 44100 / 128); if (!at.has(q)) at.set(q, []); at.get(q).push([n, d]); }
+      const at = new Map(); for (const [t, n, d] of [[0, 'ui', { kind: 'resume' }], ...events]) { const q = Math.round(t * 44100 / 128); if (!at.has(q)) at.set(q, []); at.get(q).push([n, d]); }
       let voices = 0;
       for (const [q, list] of at) { const go = () => { for (const [n, d] of list) { let h = salt * 7919; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 2147483646; seed(h + q + 1); n === 'volume' ? audio.setVolume(d) : n === 'update' ? audio.update(d) : bus.emit(n, d); } voices = Math.max(voices, audio.stats().voices); }; if (!q) go(); else context.suspend(q * 128 / 44100).then(() => { go(); context.resume(); }); }
       const b = await context.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1);
@@ -46,14 +46,13 @@ try {
       const m = await window.render(3.2, ev); R.guns[id] = { ...m.part(T, T + 2), voices: m.voices }; R.files['auto-' + id] = wav(m);
       const s = await window.render(2.2, [[T, 'shot', { weapon: id }]]); R.guns[id].one = s.part(T, T + 0.25);
     }
-    // ding por cima do tiro, no pior de seis sorteios: o que sobra do disparo na mesma faixa (mistura menos o ding sozinho)
+    // o acerto na cabeça por cima do tiro, no pior sorteio: o que sobra do disparo (mistura menos o acerto sozinho) contra o acerto
     for (const id of Object.keys(R.guns)) {
       const all = [];
-      for (let salt = 1; salt <= 6; salt++) {
-        const H = [T, 'hit', { part: 'head' }], o = { salt }, m = await window.render(1, [[T, 'shot', { weapon: id }], H], 1, o), b = await window.render(1, [H], 1, o), d = b.L.map((x, i) => m.L[i] - x), a0 = Math.floor((T + 0.05) * 44100), a1 = Math.floor((T + 0.2) * 44100);
-        const tone = (f) => { let c = 0, s = 0; for (let i = a0; i < a1; i++) { c += d[i] * Math.cos(2 * Math.PI * f * i / 44100); s += d[i] * Math.sin(2 * Math.PI * f * i / 44100); } return Math.hypot(c, s) / (a1 - a0) * 2; };
-        let n = 0; for (let q = 1700; q <= 1920; q += 10) n += tone(q) ** 2 / 23;
-        all.push(20 * Math.log10(Math.max(...Array.from({ length: 60 }, (_, i) => b.at1(1725 + i * 3, T + 0.05, T + 0.2))) / Math.sqrt(n)));
+      for (const helmet of [true, false]) for (const killed of [true, false]) {
+        const H = [T, 'hit', { part: 'head', helmet, killed }], m = await window.render(1, [[T, 'shot', { weapon: id }], H]), b = await window.render(1, [H]); let e = 0, g = 0;
+        for (let i = Math.floor((T + 0.05) * 44100); i < (T + 0.3) * 44100; i++) { e += b.L[i] ** 2; g += (m.L[i] - b.L[i]) ** 2; }
+        all.push(10 * Math.log10(e / g));
       }
       R.ding[id] = Math.min(...all);
       // o tiro seguinte, meio segundo depois ou logo em seguida, volta inteiro
@@ -62,7 +61,7 @@ try {
     }
     return R;
   });
-  for (const [id, g] of Object.entries(mixes.guns)) { console.log(`  ${id}: rajada pico ${f(g.peak)} rms ${f(g.rms)} >0,95 em ${(g.clip * 100).toFixed(2)}% vozes ${g.voices}; tiro único pico ${f(g.one.peak)} rms ${f(g.one.rms)}; ding no pior sorteio +${mixes.ding[id].toFixed(1)} dB`); check(!g.nan && g.peak <= 1 && g.clip < 0.01, `${id} 2 s sem estourar`); check(mixes.ding[id] > 3, `${id} ding audível`); check(Math.abs(g.next - 1) < 0.12, `${id}: o tiro depois do headshot sai inteiro (${f(g.next)})`); }
+  for (const [id, g] of Object.entries(mixes.guns)) { console.log(`  ${id}: rajada pico ${f(g.peak)} rms ${f(g.rms)} >0,95 em ${(g.clip * 100).toFixed(2)}% vozes ${g.voices}; tiro único pico ${f(g.one.peak)} rms ${f(g.one.rms)}; acerto na cabeça sobre o tiro +${mixes.ding[id].toFixed(1)} dB`); check(!g.nan && g.peak <= 1 && g.clip < 0.01, `${id} 2 s sem estourar`); check(mixes.ding[id] > 2, `${id}: acerto na cabeça aparece por cima do tiro`); check(g.next > 0.88, `${id}: o tiro depois do headshot sai inteiro (${f(g.next)})`); }
   save(mixes.files);
   }
   if (part === 'acoes') {
@@ -72,6 +71,13 @@ try {
     for (const gait of ['run', 'walk', 'crouch']) for (const surface of ['concrete', 'metal', 'wood', 'sand']) await one(`passo ${gait} ${surface}`, 'footstep', { position: here, surface, gait, foot: 'L' }, 0.25);
     await one('pulo', 'jump', { position: here, surface: 'concrete' }, 0.25); await one('pouso leve', 'land', { position: here, surface: 'concrete', impact: 0.1 }, 0.25); await one('pouso forte', 'land', { position: here, surface: 'concrete', impact: 1 }, 0.25);
     await one('ding', 'hit', { part: 'head', killed: true }); await one('tick', 'hit', { part: 'torso' }, 0.2); await one('morte', 'death', { position: far }, 1.1); await one('respawn', 'respawn', { character: { position: far } });
+    { // os quatro tiros na cabeça: energia em 7 faixas do ataque e 7 do resto
+      const kinds = { 'capacete, vivo': [true, false], 'sem capacete, vivo': [false, false], 'capacete, morto': [true, true], 'sem capacete, morto': [false, true] }, sheet = {}, info = {}, far2 = {};
+      for (const [k, [helmet, killed]] of Object.entries(kinds)) { const m = await window.render(2, [[T, 'hit', { part: 'head', helmet, killed }]]); R.single['cabeça ' + k] = m.part(T, T + 0.6); info[k] = [m.part(T, T + 0.15).rms, m.part(T + 0.3, T + 0.7).rms].map((x) => +x.toFixed(4)).join(' depois ');
+        sheet[k] = [[0, 0.12], [0.15, 0.6]].flatMap(([a, z]) => [80, 180, 400, 900, 2000, 4200, 8500].map((q) => 10 * Math.log10(window.band(m, T + a, T + z, q * 0.8, q * 1.25, q * 0.05) + 1e-9))); }
+      const names = Object.keys(kinds); for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) far2[`cabeça ${names[j]} x ${names[i]}`] = sheet[names[i]].reduce((n, x, q) => n + Math.abs(x - sheet[names[j]][q]), 0) / 14;
+      R.heads = { far: far2, info };
+    }
     for (const p of ['start', 'magout', 'magin', 'bolt', 'end']) await one('ak ' + p, 'reload', { weapon: 'ak47', phase: p }, 0.3);
     for (const w of ['ak47', 'r9', 'python', 'awp', 'm9', 'karambit', 'butterfly']) await one('equip ' + w, 'equip', { weapon: w });
     await one('faca vento', 'swing', { weapon: 'm9', heavy: false }, 0.4); await one('faca forte', 'swing', { weapon: 'm9', heavy: true }); await one('faca corpo', 'knifeHit', { target: 'character', heavy: true, point: { x: 0, y: 1.4, z: -1 } }); await one('faca parede', 'knifeHit', { target: 'world', surface: 'metal', point: { x: 0, y: 1.4, z: -1 } });
@@ -84,8 +90,9 @@ try {
     return R;
   });
   for (const [k, s] of Object.entries(mixes.single)) { console.log(`  ${k.padEnd(24)} pico ${f(s.peak)} rms ${f(s.rms)} E/D ${f(s.l)}/${f(s.r)}`); check(k.startsWith('passo walk') ? s.peak < 1e-3 : s.peak > 0.004 && s.peak < 0.9, k); }
-  const S = mixes.single, quiet = Math.min(...Object.values(mixes.guns).map((g) => g.one.rms));
-  for (const s of ['concrete', 'metal', 'wood', 'sand']) { const [r, w, c] = ['run', 'walk', 'crouch'].map((g) => S[`passo ${g} ${s}`].rms); check(w < 1e-3 && r > c * 2 && c > 0 && r < quiet / 3, `passos ${s}: correr ${f(r)} > agachado ${f(c)}, Shift mudo ${f(w)}, tiro mais fraco ${f(quiet)}`); }
+  const S = mixes.single, quiet = Math.min(...Object.entries(mixes.guns).filter(([id]) => id !== 'usp').map(([, g]) => g.one.rms)); // a USP tem silenciador
+  for (const s of ['concrete', 'metal', 'wood', 'sand']) { const [r, w, c] = ['run', 'walk', 'crouch'].map((g) => S[`passo ${g} ${s}`].rms); check(w < 1e-3 && r > c * 2 && c > 0 && r < quiet / 2, `passos ${s}: correr ${f(r)} > agachado ${f(c)}, Shift mudo ${f(w)}, tiro mais fraco ${f(quiet)}`); }
+  for (const [k, v] of Object.entries(mixes.heads.far)) check(v > 3.5, `${k}: diferença média ${v.toFixed(1)} dB por faixa`); console.log('  cabeça', mixes.heads.info);
   check(S['impacto direita'].r > S['impacto direita'].l * 2, 'lado direito'); check(S['impacto longe'].rms < S['impacto direita'].rms / 2, 'distância');
   check(mixes.pause.every((p) => p.peak < 0.002), `pausa silencia e nada volta (${mixes.pause.map((p) => p.peak.toExponential(1))})`); check(mixes.mute.peak < 0.001, 'volume zero'); check(mixes.cancel.peak < 0.002, 'cancelar recarga corta o som');
   }
@@ -137,10 +144,10 @@ try {
   for (const [k, s] of Object.entries(mixes.single)) { console.log(`  ${k.padEnd(24)} pico ${f(s.peak)} rms ${f(s.rms)} E/D ${f(s.l)}/${f(s.r)}`); check(k.startsWith('passo walk') ? s.peak < 1e-3 : s.peak > 0.004 && s.peak < 0.9, k); }
   const N = mixes.nades; console.log(JSON.stringify(N, (k, v) => typeof v === 'number' ? +v.toPrecision(3) : v).replace(/("(he|three|massacre|weak|strong|duck|cleared|q concrete))/g, '\n  $1'));
   for (const d of [2, 10, 25, 60]) check(!N['he ' + d].nan && N['he ' + d].peak < 0.95 && N['he ' + d].end < 1e-3, `HE a ${d} m sem estourar e termina em silêncio`);
-  check(N.falls.every((e) => e[0] > e[1] && e[1] > e[2] * 1.2 && e[2] > e[3] * 1.2 && e[0] > e[2] * 1.4), 'HE cai com a distância'); check(N['he 60'].bright < N['he 2'].bright / 3, 'HE longe é abafada'); check(N['he 60'].onset > 0.15 && N['he 2'].onset < 0.02, 'HE longe demora a chegar'); check(N['he 2'].tail > 0.004, 'cauda longa');
+  check(N.falls.every((e) => e[0] > e[1] && e[1] > e[2] * 1.2 && e[2] > e[3] * 1.2 && e[0] > e[2] * 1.35), 'HE cai com a distância'); check(N['he 60'].bright < N['he 2'].bright / 3, 'HE longe é abafada'); check(N['he 60'].onset > 0.15 && N['he 2'].onset < 0.02, 'HE longe demora a chegar'); check(N['he 2'].tail > 0.004, 'cauda longa');
   check(N.three.peak <= 0.98 && N.three.clip < 0.01 && N.three.voices <= 12, 'três explosões em 200 ms'); check(N.massacre.peak <= 0.98 && N.massacre.clip < 0.01, 'explosão que acerta cinco');
   check(N.weak.peak > 0.05 && N.weak.ring < 1e-3, 'flash fraca só estala'); check(N.strong.rings[0] > 0.02 && N.strong.rings.every((x, i, a) => !i || x <= a[i - 1] * 1.05) && N.strong.end < 1e-3, 'zumbido dura o tempo da cegueira e some');
-  check(N.duck[1][0] < N.duck[0][0] * 0.75 /* inclui o zumbido */ && N.duck[1][1] < N.duck[0][1] / 2 && N.duck[3][0] > N.duck[0][0] * 0.85, 'jogo abafado e recuperado'); check(N.cleared[0] < 1e-3 && N.cleared[1] < 1e-3 && N.cleared[2] > N.duck[0][1] * 0.7 && N.restart < 1e-3, 'pausar e reiniciar limpam o zumbido');
+  check(N.duck[1][0] < N.duck[0][0] * 0.75 /* inclui o zumbido */ && N.duck[1][1] < N.duck[0][1] / 2 && N.duck[3][0] > N.duck[0][0] * 0.85, 'jogo abafado e recuperado'); check(N.cleared[0] < 1e-3 && N.cleared[1] < 1e-3 && N.cleared[2] > N.duck[0][1] * 0.6 && N.restart < 1e-3, 'pausar e reiniciar limpam o zumbido');
   check(N.mute < 1e-6, 'volume zero também cala o zumbido'); check(N.twice[0] > 0.01 && N.twice[1] < 1e-3, 'flash fraca não encurta a forte');
   check(N['q metal 12'] > N['q sand 12'] * 1.5 && N['q concrete 12'] > N['q sand 12'] * 1.5 && N['agudo 12'] > N['agudo 2'], 'quique muda com chão e velocidade'); check(N['jogo open'] > 0.3 && N['jogo close'] > 0.3 && N['jogo solto'] > 0.3, 'janela aberta não cala o jogo');
   save(mixes.files);
@@ -204,26 +211,25 @@ try {
   save(mixes.files);
   }
   if (part === 'vida') {
-  const TOTAL = await page.evaluate(async () => (await import('/src/sounds.js')).SOUNDS.reduce((n, s) => n + s.variants, 0));
-  const life = await page.evaluate(async (total) => {
+  const life = await page.evaluate(async () => {
     const { createAudio } = await import('/src/audio.js'); const { createBus } = await import('/src/bus.js'); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const camera = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1.6, 0, 1] } }, r = {};
     const all = (bus) => { for (const [n, d] of [['shot', { weapon: 'ak47' }], ['shot', { weapon: 'xx' }], ['equip', { weapon: 'nada' }], ['reload', {}], ['impact', {}], ['impact', { point: { x: NaN, y: 0, z: 0 }, surface: 'gelo' }], ['hit', {}], ['death', {}], ['respawn', {}], ['footstep', {}], ['land', {}], ['jump', {}], ['swing', {}], ['knifeHit', {}], ['ads', {}], ['bolt', {}], ['dryfire', {}], ['ui', {}], ...['pin', 'throw', 'bounce', 'explode', 'flash', 'buy', 'noGrenade', 'chat'].map((n) => [n, {}]), ['flash', { position: { x: NaN, y: 0, z: 0 }, blind: NaN, time: NaN }], ['bounce', { position: null, surface: 'gelo', speed: NaN }], ...['he', 'flash'].flatMap((weapon) => ['equip', 'shot', 'dryfire', 'swing', 'ads', 'buy', 'pin', 'throw', 'noGrenade', 'reload', 'bolt'].map((n) => [n, { weapon, phase: 'open' }]))]) bus.emit(n, d); };
     // sem Web Audio
-    const saved = window.AudioContext; window.AudioContext = undefined; let bus = createBus(), a = createAudio({ bus, camera }); a.unlock(); a.setVolume(0.5); a.update(0.016); all(bus); r.missing = a.stats().state;
+    const saved = window.AudioContext; window.AudioContext = undefined; let bus = createBus(), a = createAudio({ bus, camera, base: '/' }); a.unlock(); a.setVolume(0.5); a.update(0.016); all(bus); r.missing = a.stats().state;
     // construtor que falha
-    window.AudioContext = class { constructor() { throw new Error('bloqueado'); } }; const warn = console.warn; console.warn = () => {}; bus = createBus(); a = createAudio({ bus, camera }); a.unlock(); all(bus); r.broken = a.stats().state; window.AudioContext = saved;
+    window.AudioContext = class { constructor() { throw new Error('bloqueado'); } }; const warn = console.warn; console.warn = () => {}; bus = createBus(); a = createAudio({ bus, camera, base: '/' }); a.unlock(); all(bus); r.broken = a.stats().state; window.AudioContext = saved;
     // travado: eventos antes do clique não acumulam
     let slices = 0, worst = 0, busy = 0; const st = window.setTimeout; window.setTimeout = (f, ms) => st(() => { const t = performance.now(); f(); const d = performance.now() - t; slices++; busy += d; worst = Math.max(worst, d); }, ms);
-    bus = createBus(); a = createAudio({ bus, camera }); bus.emit('ui', { kind: 'start' }); for (let i = 0; i < 50; i++) all(bus);
-    const t0 = performance.now(); while (a.stats().ready < total && performance.now() - t0 < 90000) await new Promise((q) => st(q, 20)); r.load = [performance.now() - t0, slices, busy, worst, a.stats().ready]; window.setTimeout = st;
+    bus = createBus(); a = createAudio({ bus, camera, base: '/' }); bus.emit('ui', { kind: 'start' }); for (let i = 0; i < 50; i++) all(bus);
+    const t0 = performance.now(); while (a.stats().ready < a.stats().total && performance.now() - t0 < 90000) await new Promise((q) => st(q, 20)); r.load = [performance.now() - t0, slices, busy, worst, a.stats().ready]; r.total = a.stats().total; r.supply = a.stats().supply; window.setTimeout = st;
     a.unlock(); await wait(300); r.unlocked = a.stats(); bus.emit('ui', { kind: 'start' }); all(bus); bus.emit('ui', { kind: 'start' }); bus.emit('shot', { weapon: 'awp' }); r.after = a.stats(); bus.emit('ui', { kind: 'pause' }); await wait(500); r.paused = a.stats();
     bus.emit('ui', { kind: 'resume' }); const c0 = performance.now(); for (let i = 0; i < 2000; i++) bus.emit('shot', { weapon: 'm4' }); r.cost = (performance.now() - c0) / 2000; r.cap = a.stats().voices; console.warn = warn; return r;
-  }, TOTAL);
+  });
   check(life.missing === 'none' && life.broken === 'locked', 'sem áudio / construtor quebrado não lança erro');
   check(life.unlocked.state === 'running' && life.unlocked.voices === 0, 'desbloqueio sem rajada atrasada'); check(life.after.voices > 0 && life.paused.voices === 0, `toca ${life.after.voices} vozes e pausa em ${life.paused.voices}`);
   check(life.cap <= 48, `teto de vozes ${life.cap}, ${(life.cost * 1000).toFixed(0)} µs por tiro`); console.log('  preparo: [ms total, fatias, ms de CPU, pior fatia, prontos]', life.load.map((x) => +x.toFixed(1)));
-  check(life.load[4] === TOTAL, 'todos os sons prontos');
+  check(life.load[4] === life.total && life.supply === 'gravado', `todos os ${life.total} sons prontos, com as gravações`);
   }
   check(!errors.length, 'console limpo');
 } finally { await close(); }

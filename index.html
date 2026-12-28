@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="73c2759c1e56">
+<meta name="versao" content="af92362ae44e">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -305,8 +305,10 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
   <input id="sens" type="range" min="0.1" max="5" step="0.1">
   <label for="fov">Campo de visão <output id="fovOut"></output></label>
   <input id="fov" type="range" min="70" max="110" step="1">
-  <label for="volume">Volume <output id="volumeOut"></output></label>
+  <label for="volume">Volume geral <output id="volumeOut"></output></label>
   <input id="volume" type="range" min="0" max="1" step="0.05">
+  <label for="music">Música do menu <output id="musicOut"></output></label>
+  <input id="music" type="range" min="0" max="1" step="0.05">
   <label for="mapZoom">Zoom do minimapa <output id="mapZoomOut"></output></label>
   <input id="mapZoom" type="range" min="0.5" max="2" step="0.1">
   <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
@@ -579,7 +581,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, volume: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, volume: 0.7, music: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
@@ -3919,10 +3921,10 @@ function buildBackdrop(sunDir) {
   return m;
 }
 function buildTrees() {
-  const N = 192, KINDS2 = 4, W3 = N * KINDS2, d = new Uint8Array(W3 * N * 4), c = new THREE2.Color(), dark = new THREE2.Color(3095330), light = new THREE2.Color(9280085), haze = new THREE2.Color(PALETTE.horizon), srgb = [0, 0, 0];
+  const N = 192, KINDS3 = 4, W3 = N * KINDS3, d = new Uint8Array(W3 * N * 4), c = new THREE2.Color(), dark = new THREE2.Color(3095330), light = new THREE2.Color(9280085), haze = new THREE2.Color(PALETTE.horizon), srgb = [0, 0, 0];
   let s = 0;
   const rand2 = () => hash(++s, 5, 9);
-  for (let k = 0; k < KINDS2; k++) {
+  for (let k = 0; k < KINDS3; k++) {
     const tufts = Array.from({ length: 26 }, (_, i) => {
       const a = rand2() * 6.283, l = Math.sqrt(rand2()) * 0.3;
       return [0.5 + Math.cos(a) * l * (1 + 0.1 * k), 0.6 + Math.sin(a) * l * 0.85, 0.075 + rand2() * 0.075, i / 26];
@@ -3954,9 +3956,9 @@ function buildTrees() {
   const pos = [], uv = [], idx = [];
   for (const [cx, cz, count] of [[50, 1, 5], [48, 24, 5], [47, -25, 5], [18, -46, 6], [-17, -44, 6], [-40, -34, 5], [4, 44, 6], [30, 42, 5], [-38, 38, 4], [-46, 6, 5]]) for (let q = 0; q < count; q++) {
     const along = (q - (count - 1) / 2) * 3.4 + (rand2() - 0.5) * 2, l0 = Math.hypot(cx, cz), deep = 1 + (rand2() - 0.5) * 0.14;
-    const x = cx * deep - cz / l0 * along, z = cz * deep + cx / l0 * along, l = Math.hypot(x, z), h = 7.5 + rand2() * 3.2, w = h * 0.5, ux = -z / l * w, uz = x / l * w, k = Math.floor(rand2() * KINDS2), n2 = pos.length / 3;
+    const x = cx * deep - cz / l0 * along, z = cz * deep + cx / l0 * along, l = Math.hypot(x, z), h = 7.5 + rand2() * 3.2, w = h * 0.5, ux = -z / l * w, uz = x / l * w, k = Math.floor(rand2() * KINDS3), n2 = pos.length / 3;
     pos.push(x - ux, -0.4, z - uz, x + ux, -0.4, z + uz, x + ux, h, z + uz, x - ux, h, z - uz);
-    uv.push(k / KINDS2, 0, (k + 1) / KINDS2, 0, (k + 1) / KINDS2, 1, k / KINDS2, 1);
+    uv.push(k / KINDS3, 0, (k + 1) / KINDS3, 0, (k + 1) / KINDS3, 1, k / KINDS3, 1);
     idx.push(n2, n2 + 1, n2 + 2, n2, n2 + 2, n2 + 3);
   }
   const g = new THREE2.BufferGeometry();
@@ -14463,7 +14465,7 @@ add("equip.smg", 0.36, 3, function* (t) {
 for (const [id, f, size, low, hits] of [["rifle", 1150, 1.25, 100, 4], ["smg", 1350, 1.1, 120, 4]]) add(`fall.${id}`, 0.54, 2, tumble(f, size, low, hits));
 var EARLY = new Set(["glock", "usp"].flatMap((id) => [`shot.${id}`, `tail.${id}`]));
 var SOUNDS = list;
-function* synthesize(store) {
+function* synthesize(store, skip = null) {
   let seed = 7;
   const queue = list.map((s) => {
     const job = { s, seed };
@@ -14471,12 +14473,359 @@ function* synthesize(store) {
     return job;
   }), at = list.findIndex((s) => s.name === "tail.python") + 1;
   const early = queue.filter((j) => EARLY.has(j.s.name));
-  for (const { s, seed: seed2 } of [...queue.slice(0, at), ...early, ...queue.slice(at).filter((j) => !early.includes(j))]) for (let v = 0; v < s.variants; v++) {
+  for (const { s, seed: seed2 } of [...queue.slice(0, at), ...early, ...queue.slice(at).filter((j) => !early.includes(j))]) for (let v = 0; v < s.variants && !skip?.(s.name); v++) {
     store(s.name, v, yield* s.make(new Tape(s.seconds, s.channels, seed2 + v), v));
     yield;
   }
   lab = null;
   dry = {};
+}
+
+// src/gravacoes.js
+var SHEETS = ["sons/efeitos.mp3", "sons/cauda.mp3"];
+var STAMP = "6101cd7fa9";
+var CLICK = 0.1;
+var SCALE = 0.8;
+var TAKES = {
+  "shot.ak47": [0, [[0.4, 0.52], [0.99, 0.52], [1.58, 0.52]]],
+  "tail.ak47": [1, [[0.4, 1.85]]],
+  "shot.m4": [0, [[2.17, 0.42], [2.66, 0.42], [3.15, 0.42]]],
+  "tail.m4": [1, [[2.32, 1.7075]]],
+  "shot.parafal": [0, [[3.64, 0.64], [4.35, 0.64], [5.06, 0.64]]],
+  "tail.parafal": [1, [[4.0975, 2.04]]],
+  "shot.awp": [0, [[5.77, 1.1], [6.94, 1.1], [8.11, 1.1]]],
+  "tail.awp": [1, [[6.2075, 2.705]]],
+  "shot.galil": [0, [[9.28, 0.46], [9.81, 0.46], [10.34, 0.46]]],
+  "tail.galil": [1, [[8.9825, 1.8025]]],
+  "shot.sg553": [0, [[10.87, 0.47], [11.41, 0.47], [11.95, 0.47]]],
+  "tail.sg553": [1, [[10.855, 1.85]]],
+  "shot.aug": [0, [[12.49, 0.4], [12.96, 0.4], [13.43, 0.4]]],
+  "tail.aug": [1, [[12.775, 1.66]]],
+  "shot.mac10": [0, [[13.9, 0.3], [14.27, 0.3], [14.64, 0.3]]],
+  "tail.mac10": [1, [[14.505, 1.565]]],
+  "shot.mp8": [0, [[15.01, 0.28], [15.36, 0.28], [15.71, 0.28]]],
+  "tail.mp8": [1, [[16.14, 1.5175]]],
+  "shot.scout": [0, [[16.06, 0.8], [16.93, 0.8], [17.8, 0.8]]],
+  "tail.scout": [1, [[17.7275, 2.325]]],
+  "shot.glock": [0, [[18.67, 0.3], [19.04, 0.3], [19.41, 0.3]]],
+  "tail.glock": [1, [[20.1225, 1.5175]]],
+  "shot.usp": [0, [[19.78, 0.28], [20.13, 0.28], [20.48, 0.28]]],
+  "tail.usp": [1, [[21.71, 1.28]]],
+  "shot.fiveseven": [0, [[20.83, 0.29], [21.19, 0.29], [21.55, 0.29]]],
+  "tail.fiveseven": [1, [[23.06, 1.5175]]],
+  "shot.r9": [0, [[21.91, 0.3], [22.28, 0.3], [22.65, 0.3]]],
+  "tail.r9": [1, [[24.6475, 1.565]]],
+  "shot.deagle": [0, [[23.02, 0.62], [23.71, 0.62], [24.4, 0.62]]],
+  "tail.deagle": [1, [[26.2825, 2.04]]],
+  "shot.python": [0, [[25.09, 0.62], [25.78, 0.62], [26.47, 0.62]]],
+  "tail.python": [1, [[28.3925, 2.0875]]],
+  "ak47.start": [0, [[27.16, 0.36]]],
+  "ak47.magout": [0, [[27.59, 0.38]]],
+  "ak47.magin": [0, [[28.04, 0.38]]],
+  "ak47.bolt": [0, [[28.49, 0.46]]],
+  "ak47.end": [0, [[29.02, 0.34]]],
+  "m4.start": [0, [[29.43, 0.36]]],
+  "m4.magout": [0, [[29.86, 0.38]]],
+  "m4.magin": [0, [[30.31, 0.38]]],
+  "m4.bolt": [0, [[30.76, 0.46]]],
+  "m4.end": [0, [[31.29, 0.34]]],
+  "parafal.start": [0, [[31.7, 0.36]]],
+  "parafal.magout": [0, [[32.13, 0.38]]],
+  "parafal.magin": [0, [[32.58, 0.38]]],
+  "parafal.bolt": [0, [[33.03, 0.46]]],
+  "parafal.end": [0, [[33.56, 0.34]]],
+  "awp.start": [0, [[33.97, 0.36]]],
+  "awp.magout": [0, [[34.4, 0.38]]],
+  "awp.magin": [0, [[34.85, 0.38]]],
+  "awp.bolt": [0, [[35.3, 0.46]]],
+  "awp.end": [0, [[35.83, 0.34]]],
+  "galil.start": [0, [[36.24, 0.36]]],
+  "galil.magout": [0, [[36.67, 0.38]]],
+  "galil.magin": [0, [[37.12, 0.38]]],
+  "galil.bolt": [0, [[37.57, 0.46]]],
+  "galil.end": [0, [[38.1, 0.34]]],
+  "sg553.start": [0, [[38.51, 0.36]]],
+  "sg553.magout": [0, [[38.94, 0.38]]],
+  "sg553.magin": [0, [[39.39, 0.38]]],
+  "sg553.bolt": [0, [[39.84, 0.46]]],
+  "sg553.end": [0, [[40.37, 0.34]]],
+  "aug.start": [0, [[40.78, 0.36]]],
+  "aug.magout": [0, [[41.21, 0.38]]],
+  "aug.magin": [0, [[41.66, 0.38]]],
+  "aug.bolt": [0, [[42.11, 0.46]]],
+  "aug.end": [0, [[42.64, 0.34]]],
+  "mac10.start": [0, [[43.05, 0.36]]],
+  "mac10.magout": [0, [[43.48, 0.38]]],
+  "mac10.magin": [0, [[43.93, 0.38]]],
+  "mac10.bolt": [0, [[44.38, 0.46]]],
+  "mac10.end": [0, [[44.91, 0.34]]],
+  "mp8.start": [0, [[45.32, 0.36]]],
+  "mp8.magout": [0, [[45.75, 0.38]]],
+  "mp8.magin": [0, [[46.2, 0.38]]],
+  "mp8.bolt": [0, [[46.65, 0.46]]],
+  "mp8.end": [0, [[47.18, 0.34]]],
+  "scout.start": [0, [[47.59, 0.36]]],
+  "scout.magout": [0, [[48.02, 0.38]]],
+  "scout.magin": [0, [[48.47, 0.38]]],
+  "scout.bolt": [0, [[48.92, 0.46]]],
+  "scout.end": [0, [[49.45, 0.34]]],
+  "glock.start": [0, [[49.86, 0.36]]],
+  "glock.magout": [0, [[50.29, 0.38]]],
+  "glock.magin": [0, [[50.74, 0.38]]],
+  "glock.bolt": [0, [[51.19, 0.46]]],
+  "glock.end": [0, [[51.72, 0.34]]],
+  "usp.start": [0, [[52.13, 0.36]]],
+  "usp.magout": [0, [[52.56, 0.38]]],
+  "usp.magin": [0, [[53.01, 0.38]]],
+  "usp.bolt": [0, [[53.46, 0.46]]],
+  "usp.end": [0, [[53.99, 0.34]]],
+  "fiveseven.start": [0, [[54.4, 0.36]]],
+  "fiveseven.magout": [0, [[54.83, 0.38]]],
+  "fiveseven.magin": [0, [[55.28, 0.38]]],
+  "fiveseven.bolt": [0, [[55.73, 0.46]]],
+  "fiveseven.end": [0, [[56.26, 0.34]]],
+  "r9.start": [0, [[56.67, 0.36]]],
+  "r9.magout": [0, [[57.1, 0.38]]],
+  "r9.magin": [0, [[57.55, 0.38]]],
+  "r9.bolt": [0, [[58, 0.46]]],
+  "r9.end": [0, [[58.53, 0.34]]],
+  "deagle.start": [0, [[58.94, 0.36]]],
+  "deagle.magout": [0, [[59.37, 0.38]]],
+  "deagle.magin": [0, [[59.82, 0.38]]],
+  "deagle.bolt": [0, [[60.27, 0.46]]],
+  "deagle.end": [0, [[60.8, 0.34]]],
+  "python.start": [0, [[61.21, 0.36]]],
+  "python.magout": [0, [[61.64, 0.72]]],
+  "python.magin": [0, [[62.43, 0.38]]],
+  "python.bolt": [0, [[62.88, 0.46]]],
+  "python.end": [0, [[63.41, 0.34]]],
+  "awp.open": [0, [[63.82, 0.42], [64.31, 0.42]]],
+  "awp.close": [0, [[64.8, 0.42], [65.29, 0.42]]],
+  "scout.open": [0, [[65.78, 0.42], [66.27, 0.42]]],
+  "scout.close": [0, [[66.76, 0.42], [67.25, 0.42]]],
+  "dry": [0, [[67.74, 0.13], [67.94, 0.13], [68.14, 0.13]]],
+  "casing": [0, [[68.34, 0.52], [68.93, 0.52], [69.52, 0.52], [70.11, 0.52], [70.7, 0.52]]],
+  "equip.rifle": [0, [[71.29, 0.48], [71.84, 0.48], [72.39, 0.48]]],
+  "equip.pistol": [0, [[72.94, 0.38], [73.39, 0.38], [73.84, 0.38]]],
+  "equip.python": [0, [[74.29, 0.42], [74.78, 0.42]]],
+  "equip.sniper": [0, [[75.27, 0.64], [75.98, 0.64]]],
+  "equip.smg": [0, [[76.69, 0.42], [77.18, 0.42]]],
+  "ads.in": [0, [[77.67, 0.22], [77.96, 0.22], [78.25, 0.22]]],
+  "ads.out": [0, [[78.54, 0.2], [78.81, 0.2]]],
+  "scope.in": [0, [[79.08, 0.3], [79.45, 0.3]]],
+  "scope.out": [0, [[79.82, 0.24], [80.13, 0.24]]],
+  "drop": [0, [[80.44, 0.36], [80.87, 0.36], [81.3, 0.36]]],
+  "pick": [0, [[81.73, 0.42], [82.22, 0.42], [82.71, 0.42]]],
+  "fall.heavy": [0, [[83.2, 0.7], [83.97, 0.7], [84.74, 0.7]]],
+  "fall.rifle": [0, [[85.51, 0.7], [86.28, 0.7], [87.05, 0.7]]],
+  "fall.smg": [0, [[87.82, 0.7], [88.59, 0.7], [89.36, 0.7]]],
+  "fall.light": [0, [[90.13, 0.7], [90.9, 0.7], [91.67, 0.7]]],
+  "fall.bomb": [0, [[92.44, 0.7], [93.21, 0.7], [93.98, 0.7]]],
+  "step.concrete.L": [0, [[94.75, 0.3], [95.12, 0.3], [95.49, 0.3], [95.86, 0.3]]],
+  "step.concrete.R": [0, [[96.23, 0.3], [96.6, 0.3], [96.97, 0.3], [97.34, 0.3]]],
+  "jump.concrete": [0, [[97.71, 0.32], [98.1, 0.32], [98.49, 0.32]]],
+  "land.concrete": [0, [[98.88, 0.46], [99.41, 0.46], [99.94, 0.46]]],
+  "step.wood.L": [0, [[100.47, 0.3], [100.84, 0.3], [101.21, 0.3], [101.58, 0.3]]],
+  "step.wood.R": [0, [[101.95, 0.3], [102.32, 0.3], [102.69, 0.3], [103.06, 0.3]]],
+  "jump.wood": [0, [[103.43, 0.32], [103.82, 0.32], [104.21, 0.32]]],
+  "land.wood": [0, [[104.6, 0.46], [105.13, 0.46], [105.66, 0.46]]],
+  "step.metal.L": [0, [[106.19, 0.3], [106.56, 0.3], [106.93, 0.3], [107.3, 0.3]]],
+  "step.metal.R": [0, [[107.67, 0.3], [108.04, 0.3], [108.41, 0.3], [108.78, 0.3]]],
+  "jump.metal": [0, [[109.15, 0.32], [109.54, 0.32], [109.93, 0.32]]],
+  "land.metal": [0, [[110.32, 0.46], [110.85, 0.46], [111.38, 0.46]]],
+  "step.sand.L": [0, [[111.91, 0.3], [112.28, 0.3], [112.65, 0.3], [113.02, 0.3]]],
+  "step.sand.R": [0, [[113.39, 0.3], [113.76, 0.3], [114.13, 0.3], [114.5, 0.3]]],
+  "jump.sand": [0, [[114.87, 0.32], [115.26, 0.32], [115.65, 0.32]]],
+  "land.sand": [0, [[116.04, 0.46], [116.57, 0.46], [117.1, 0.46]]],
+  "impact.concrete": [0, [[117.63, 0.48], [118.18, 0.48], [118.73, 0.48], [119.28, 0.48]]],
+  "bounce.concrete": [0, [[119.83, 0.4], [120.3, 0.4], [120.77, 0.4], [121.24, 0.4]]],
+  "knife.concrete": [0, [[121.71, 0.42], [122.2, 0.42], [122.69, 0.42]]],
+  "impact.metal": [0, [[123.18, 0.48], [123.73, 0.48], [124.28, 0.48], [124.83, 0.48]]],
+  "bounce.metal": [0, [[125.38, 0.6], [126.05, 0.6], [126.72, 0.6], [127.39, 0.6]]],
+  "knife.metal": [0, [[128.06, 0.42], [128.55, 0.42], [129.04, 0.42]]],
+  "impact.wood": [0, [[129.53, 0.48], [130.08, 0.48], [130.63, 0.48], [131.18, 0.48]]],
+  "bounce.wood": [0, [[131.73, 0.4], [132.2, 0.4], [132.67, 0.4], [133.14, 0.4]]],
+  "knife.wood": [0, [[133.61, 0.42], [134.1, 0.42], [134.59, 0.42]]],
+  "impact.sand": [0, [[135.08, 0.48], [135.63, 0.48], [136.18, 0.48], [136.73, 0.48]]],
+  "bounce.sand": [0, [[137.28, 0.4], [137.75, 0.4], [138.22, 0.4], [138.69, 0.4]]],
+  "knife.sand": [0, [[139.16, 0.42], [139.65, 0.42], [140.14, 0.42]]],
+  "impact.glass": [0, [[140.63, 0.48], [141.18, 0.48], [141.73, 0.48], [142.28, 0.48]]],
+  "bounce.glass": [0, [[142.83, 0.4], [143.3, 0.4], [143.77, 0.4], [144.24, 0.4]]],
+  "knife.glass": [0, [[144.71, 0.42], [145.2, 0.42], [145.69, 0.42]]],
+  "stab": [0, [[146.18, 0.34], [146.59, 0.34], [147, 0.34], [147.41, 0.34]]],
+  "stab.heavy": [0, [[147.82, 0.46], [148.35, 0.46], [148.88, 0.46]]],
+  "swing.quick": [0, [[149.41, 0.42], [149.9, 0.42], [150.39, 0.42]]],
+  "swing.heavy": [0, [[150.88, 0.76], [151.71, 0.76], [152.54, 0.76]]],
+  "throw": [0, [[153.37, 0.46], [153.9, 0.46], [154.43, 0.46]]],
+  "pin": [0, [[154.96, 0.56], [155.59, 0.56], [156.22, 0.56]]],
+  "equip.he": [0, [[156.85, 0.4], [157.32, 0.4]]],
+  "equip.flash": [0, [[157.79, 0.4], [158.26, 0.4]]],
+  "equip.m9": [0, [[158.73, 0.52], [159.32, 0.52]]],
+  "equip.karambit": [0, [[159.91, 0.9], [160.88, 0.9]]],
+  "equip.butterfly": [0, [[161.85, 1.12], [163.04, 1.12]]],
+  "hit": [0, [[164.23, 0.17], [164.47, 0.17], [164.71, 0.17], [164.95, 0.17]]],
+  "cabeca.capacete": [1, [[30.55, 0.72], [31.34, 0.72], [32.13, 0.72]]],
+  "cabeca.pele": [1, [[32.92, 0.56], [33.55, 0.56], [34.18, 0.56]]],
+  "cabeca.capacete.morte": [1, [[34.81, 1.35], [36.23, 1.35], [37.65, 1.35]]],
+  "cabeca.pele.morte": [1, [[39.07, 0.95], [40.09, 0.95], [41.11, 0.95]]],
+  "kill": [0, [[165.19, 0.52], [165.78, 0.52]]],
+  "streak.1": [1, [[42.13, 0.82]]],
+  "streak.2": [1, [[43.02, 0.94]]],
+  "streak.3": [1, [[44.03, 1.06]]],
+  "streak.4": [1, [[45.16, 1.18]]],
+  "streak.5": [1, [[46.41, 1.3]]],
+  "death": [0, [[166.37, 0.85], [167.29, 0.85], [168.21, 0.85]]],
+  "hurt": [0, [[169.13, 0.42], [169.62, 0.42], [170.11, 0.42], [170.6, 0.42]]],
+  "hurt.head": [0, [[171.09, 0.56], [171.72, 0.56], [172.35, 0.56]]],
+  "hurt.capacete": [1, [[47.78, 0.76], [48.61, 0.76], [49.44, 0.76]]],
+  "die": [1, [[50.27, 2.1], [52.44, 2.1]]],
+  "boom.body": [0, [[172.98, 1.7], [174.75, 1.7], [176.52, 1.7]]],
+  "boom.crack": [0, [[178.29, 0.52], [178.88, 0.52], [179.47, 0.52]]],
+  "boom.tail": [1, [[54.61, 3.2]]],
+  "flash.crack": [0, [[180.06, 0.48], [180.61, 0.48], [181.16, 0.48]]],
+  "flash.tail": [1, [[57.88, 1.5]]],
+  "c4.body": [0, [[181.71, 3]]],
+  "c4.tail": [1, [[59.45, 4.2]]],
+  "c4.debris": [1, [[63.72, 3.4]]],
+  "c4.plant": [0, [[184.78, 4.05]]],
+  "c4.armed": [1, [[67.19, 1.5]]],
+  "c4.beep": [1, [[68.76, 0.62]]],
+  "c4.defuse": [0, [[188.9, 8.05]]],
+  "c4.defuse.kit": [0, [[197.02, 4.05]]],
+  "c4.cut": [1, [[69.45, 1.7]]],
+  "round.start": [1, [[71.22, 2.6]]],
+  "round.live": [1, [[73.89, 1.7]]],
+  "win": [1, [[75.66, 4.2]]],
+  "lose": [1, [[79.93, 4.2]]],
+  "alert.plant": [1, [[84.2, 2.7]]],
+  "alert.end": [1, [[86.97, 2.1]]],
+  "menu.jogar.passa": [1, [[89.14, 0.26]]],
+  "menu.jogar.clica": [1, [[89.47, 1.1]]],
+  "menu.modo.passa": [1, [[90.64, 0.22]]],
+  "menu.modo.clica": [1, [[90.93, 0.7]]],
+  "menu.config.passa": [1, [[91.7, 0.16]]],
+  "menu.config.clica": [1, [[91.93, 0.42]]],
+  "menu.amigos.passa": [1, [[92.42, 0.28]]],
+  "menu.amigos.clica": [1, [[92.77, 0.62]]],
+  "menu.voltar.passa": [1, [[93.46, 0.18]]],
+  "menu.voltar.clica": [1, [[93.71, 0.38]]],
+  "menu.confirmar.passa": [1, [[94.16, 0.22]]],
+  "menu.confirmar.clica": [1, [[94.45, 0.8]]],
+  "menu.pronto.passa": [1, [[95.32, 0.2]]],
+  "menu.pronto.clica": [1, [[95.59, 0.8]]],
+  "menu.sair.passa": [1, [[96.46, 0.2]]],
+  "menu.sair.clica": [1, [[96.73, 0.6]]],
+  "menu.aba.passa": [1, [[97.4, 0.16]]],
+  "menu.aba.clica": [1, [[97.63, 0.26]]],
+  "menu.arma.passa": [1, [[97.96, 0.22]]],
+  "menu.arma.clica": [1, [[98.25, 0.42]]],
+  "menu.opcao.passa": [1, [[98.74, 0.12]]],
+  "menu.opcao.clica": [1, [[98.93, 0.2]]],
+  "menu.geral.passa": [1, [[99.2, 0.14]]],
+  "menu.geral.clica": [1, [[99.41, 0.26]]],
+  "uiStart": [1, [[99.74, 1.5]]],
+  "uiResume": [0, [[201.14, 0.42]]],
+  "uiPause": [0, [[201.63, 0.42]]],
+  "uiMenu": [0, [[202.12, 0.6]]],
+  "uiTick": [0, [[202.79, 0.09]]],
+  "uiOpen": [0, [[202.95, 0.26]]],
+  "uiClose": [0, [[203.28, 0.24]]],
+  "denied": [0, [[203.59, 0.22], [203.88, 0.22]]],
+  "buy": [0, [[204.17, 0.64], [204.88, 0.64]]]
+};
+
+// src/samples.js
+var RATE2 = 48e3;
+async function loadTakes(store, { base: base3 = "", hurry = false } = {}) {
+  const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  await Promise.all(SHEETS.map(async (url, sheet) => {
+    const answer = await fetch(`${base3}${url}?v=${STAMP}`);
+    if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+    const data = await answer.arrayBuffer(), whole = await new Promise((ok, no) => {
+      const p = new Offline(sheet + 1, 1, RATE2).decodeAudioData(data, ok, no);
+      p?.catch?.(no);
+    });
+    const first = whole.getChannelData(0), end = Math.min(first.length, RATE2 * 0.35);
+    let top2 = 0, shift = 0;
+    for (let i = 0; i < end; i++) top2 = Math.max(top2, Math.abs(first[i]));
+    if (top2 < 0.1) throw new Error(`${url}: sem referência`);
+    while (Math.abs(first[shift]) < top2 * 0.5) shift++;
+    shift = shift / RATE2 - CLICK;
+    let budget = performance.now() + 4;
+    for (const [name, [of, cuts]] of Object.entries(TAKES)) {
+      if (of !== sheet) continue;
+      store(name, cuts.map(([at, long]) => {
+        const from = Math.round((at + shift) * RATE2), n2 = Math.min(Math.round(long * RATE2), whole.length - from), out = new AudioBuffer({ length: n2, numberOfChannels: sheet + 1, sampleRate: RATE2 });
+        for (let c = 0; c <= sheet; c++) {
+          const to = out.getChannelData(c);
+          to.set(whole.getChannelData(c).subarray(from, from + n2));
+          for (let i = 0; i < n2; i++) to[i] /= SCALE;
+          for (let i = 0; i < 24; i++) {
+            to[i] *= i / 24;
+            to[n2 - 1 - i] *= i / 24;
+          }
+        }
+        return out;
+      }));
+      if (!hurry && performance.now() > budget) {
+        await new Promise((go2) => setTimeout(go2, 4));
+        budget = performance.now() + 4;
+      }
+    }
+  }));
+}
+
+// src/botoes.js
+var KINDS = [
+  // o primeiro que combinar vale
+  ["#toModes, #playBomb, #startRoom, #again, #resume, #restart", "jogar"],
+  [".mode", "modo"],
+  ["#ready", "pronto"],
+  ["#exit, #leave, #leaveRoom, #backRoom, #offlineGo", "sair"],
+  ["[data-back], #friendsBack, #newsNo", "voltar"],
+  ["#toFriends, #roomFriends, #friends button, #callList button", "amigos"],
+  [".go, #copyCode, button[type=submit]", "confirmar"],
+  ["#toOptions, #keysReset, #keyList button", "config"],
+  [".tabs button, [data-side], [data-slot]", "aba"],
+  ["#kitMenu button, .gear button, #shopCols button", "arma"],
+  ["input[type=range], input[type=checkbox], input[type=radio], select", "opcao"],
+  ["button, summary, a[href]", "geral"]
+];
+var TARGET = "button, a[href], summary, select, label, input[type=range], input[type=checkbox], input[type=radio]";
+var NOTES = [0, 2, 4, 7, 9, -3, -5];
+function soundOf(el3) {
+  if (el3.tagName === "LABEL") {
+    el3 = el3.control;
+    if (!el3 || !/^(checkbox|radio)$/.test(el3.type)) return null;
+  }
+  if (el3.disabled) return null;
+  const kind = KINDS.find(([q]) => el3.matches(q))?.[1];
+  if (!kind) return null;
+  const key3 = el3.type === "radio" ? [...document.getElementsByName(el3.name)].indexOf(el3) : [...(el3.closest("li")?.parentElement ?? el3.parentElement).children].indexOf(el3.closest("li") ?? el3);
+  return { kind, rate: 2 ** (NOTES[Math.max(0, key3) % NOTES.length] / 12) };
+}
+function listenButtons(play2, unlock) {
+  let over = null, at = 0;
+  function touch(el3, click) {
+    const s = el3 && soundOf(el3);
+    if (!s) return;
+    if (!click && performance.now() - at < 35) return;
+    at = performance.now();
+    play2(`menu.${s.kind}.${click ? "clica" : "passa"}`, s.rate);
+  }
+  addEventListener("pointerdown", unlock, { capture: true, passive: true });
+  addEventListener("keydown", unlock, { capture: true, passive: true });
+  document.addEventListener("pointerover", (e) => {
+    const el3 = e.target.closest?.(TARGET) ?? null;
+    if (el3 === over) return;
+    over = el3;
+    if (el3 && e.pointerType !== "touch") touch(el3, false);
+  }, { passive: true });
+  document.addEventListener("click", (e) => {
+    const el3 = e.target.closest?.(TARGET);
+    if (el3 && el3.tagName !== "LABEL" && el3.type !== "range") touch(el3, true);
+  }, { capture: true, passive: true });
+  return { touch };
 }
 
 // src/audio.js
@@ -14500,17 +14849,17 @@ var SHOT = {
   mp8: [0.7, 0.38],
   scout: [0.98, 0.85],
   glock: [0.76, 0.42],
-  usp: [0.42, 0.13],
+  usp: [0.54, 0.2],
   fiveseven: [0.78, 0.44]
   // usp: silenciador
 };
-var YIELD = { ak47: 0.6, parafal: 0.3, deagle: 0.4, python: 0.4, awp: 0.2, galil: 0.55, sg553: 0.6, scout: 0.3 };
+var YIELD = { ak47: 0.6, parafal: 0.3, deagle: 0.4, python: 0.4, awp: 0.2, m4: 0.6, aug: 0.6, r9: 0.55, fiveseven: 0.6, galil: 0.55, sg553: 0.6, scout: 0.3 };
 var HUSH = { usp: 0.45 };
 var FALL = { c4: "bomb", ak47: "heavy", m4: "heavy", parafal: "heavy", awp: "heavy", galil: "heavy", sg553: "rifle", aug: "rifle", scout: "rifle", mac10: "smg", mp8: "smg" };
 var FALL_RATE = { awp: 0.88, deagle: 0.88, python: 0.88, galil: 1.06, sg553: 1.05, aug: 0.95, scout: 0.9, mac10: 0.92, mp8: 1.12, glock: 1.06, usp: 0.95, fiveseven: 1.14 };
 var EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1.05, aug: 1.14, mac10: 0.92, mp8: 1.1, scout: 1.16, glock: 1.05, usp: 0.94, fiveseven: 1.12 };
 var SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 };
-var STEP_GAIN = { run: 0.3, walk: 0, crouch: 0.055 };
+var STEP_GAIN = { run: 0.42, walk: 0, crouch: 0.06 };
 var PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
 var STREAK_GAIN = [0.45, 0.6, 0.55, 0.52, 0.72];
 var AIR = 0.045;
@@ -14573,20 +14922,24 @@ function buildMaster(ctx) {
   return { world: world2, guns: guns2, own: own2, bots: bots3, feedback, ui, volume, muffle, duck, ring: ring2, echo, back, air };
 }
 var shared3 = null;
-function createAudio({ bus: bus2, camera: camera2, world: world2 = null, characters: characters2 = null, context = null, ambience = !context }) {
+function toBuffer(channels) {
+  const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: RATE });
+  channels.forEach((data, c) => buffer.copyToChannel(data, c));
+  return buffer;
+}
+function createAudio({ bus: bus2, camera: camera2, world: world2 = null, characters: characters2 = null, context = null, ambience = !context, base: base3 = "" }) {
   const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (typeof AudioBuffer !== "function" || !Context && !context) return SILENT;
   const bank = /* @__PURE__ */ new Map();
-  for (const s of SOUNDS) bank.set(s.name, { buffers: context && shared3?.get(s.name) || [], last: -1 });
-  let ready = context && shared3 ? SOUNDS.length : 0;
+  for (const name of /* @__PURE__ */ new Set([...SOUNDS.map((s) => s.name), ...Object.keys(TAKES)])) bank.set(name, { buffers: context && shared3?.get(name) || [], last: -1 });
+  const has = (name) => !!bank.get(name)?.buffers.length;
+  let supply = "esperando";
   const maker = synthesize((name, v, channels) => {
-    const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: RATE });
-    channels.forEach((data, c) => buffer.copyToChannel(data, c));
-    bank.get(name).buffers.push(buffer);
-    ready++;
+    if (supply === "gravado" && TAKES[name]) return;
+    bank.get(name).buffers.push(toBuffer(channels));
     if (name === "space") setEcho();
     else if (name === "air") startAir();
-  });
+  }, (name) => !!TAKES[name] && supply !== "sintese");
   const prepare = (budget) => {
     const end = performance.now() + budget;
     try {
@@ -14601,6 +14954,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   };
   let ctx = null, master = null, level = 0.7, playing2 = false;
   const voices = [];
+  let heard = "";
   const live = () => ctx && (ctx.state === "running" || context);
   function boot() {
     if (ctx) return;
@@ -14624,15 +14978,37 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
       voices.length = 0;
     }
   }
+  let working = false;
   const work = () => {
-    if (!prepare(document.hidden ? 40 : playing2 ? 3 : 5)) setTimeout(work, 6);
+    if (working) return;
+    working = true;
+    more();
+  };
+  const more = () => {
+    if (!prepare(document.hidden ? 40 : playing2 ? 3 : 5)) setTimeout(more, 6);
   };
   if (context) {
     if (!shared3) {
+      supply = "sintese";
       prepare(Infinity);
       shared3 = new Map([...bank].map(([name, s]) => [name, s.buffers]));
     }
-  } else setTimeout(work, 60);
+  } else {
+    const got = /* @__PURE__ */ new Map(), late = setTimeout(() => {
+      supply = "sintese";
+      work();
+    }, 9e3);
+    loadTakes((name, buffers) => got.set(name, buffers), { base: base3 }).then(() => {
+      supply = "gravado";
+      for (const [name, buffers] of got) bank.get(name).buffers = buffers;
+    }, (e) => {
+      console.warn("Áudio: sem as gravações, usando a síntese", e);
+      supply = "sintese";
+    }).finally(() => {
+      clearTimeout(late);
+      work();
+    });
+  }
   function setEcho() {
     const from = bank.get("space").buffers[0];
     if (!ctx || !from || master.echo.buffer) return;
@@ -14723,6 +15099,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     const voice = claim(priority);
     if (!voice) return;
     sound.last = pick2;
+    heard = name;
     const source = ctx.createBufferSource(), t = ctx.currentTime + delay;
     source.buffer = sound.buffers[pick2];
     source.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * wobble);
@@ -14927,8 +15304,11 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     }
     playAt(`impact.${known(surface)}`, point2, { gain: 0.45, near: 6, delay: 0.012, wobble: 0.07 });
   }
-  on("hit", ({ part, killed, by }) => {
-    if (!mine2(by)) return;
+  on("hit", ({ part, killed, by, helmet, point: point2 }) => {
+    if (!mine2(by)) {
+      if (part === "head" && point2) playAt(`cabeca.${helmet ? "capacete" : "pele"}${killed ? ".morte" : ""}`, point2, { gain: 0.4, near: 5, air: 0.12 });
+      return;
+    }
     const o = { group: "feedback", priority: PRIORITY.feedback };
     if (part === "head") {
       if (ctx && Math.abs(ctx.currentTime - headAt) < 0.03) return;
@@ -14937,12 +15317,13 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
         if (headAt - shotAt < 0.02) giveWay();
       }
     }
-    if (part === "head") play2("ding", { ...o, gain: 1.012, delay: 0.03, wobble: 8e-3 });
+    const crown = `cabeca.${helmet ? "capacete" : "pele"}${killed ? ".morte" : ""}`, clear = has(crown);
+    if (part === "head") play2(clear ? crown : "ding", { ...o, gain: clear ? 1.12 : 1.012, delay: 0.02, wobble: 8e-3 });
     else if (!ctx || Math.abs(ctx.currentTime - hitAt) > 0.03) {
       if (ctx) hitAt = ctx.currentTime;
       play2("hit", { ...o, gain: part === "arm" || part === "leg" ? 0.62 : 0.75, rate: part === "arm" || part === "leg" ? 1.15 : 1, delay: 0.015 });
     }
-    if (killed && (!ctx || Math.abs(ctx.currentTime - killAt) > 0.03)) {
+    if (killed && !(part === "head" && clear) && (!ctx || Math.abs(ctx.currentTime - killAt) > 0.03)) {
       if (ctx) killAt = ctx.currentTime;
       play2(part === "head" ? "kill.head" : "kill", { ...o, gain: part === "head" ? 0.7 : 0.6, delay: 0.085, wobble: 0.01 });
     }
@@ -15068,12 +15449,12 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     verdict(won, false);
   });
   on("matchEnd", ({ won }) => verdict(won, true));
-  on("playerHurt", ({ amount = 20, part, direction }) => {
+  on("playerHurt", ({ amount = 20, part, direction, helmet }) => {
     if (!live() || hurtAt2 >= 0 && now3() - hurtAt2 < 0.03) return;
     hurtAt2 = now3();
     const e = camera2.matrixWorld.elements, long = direction ? Math.hypot(direction.x, direction.y, direction.z) : 0;
     const side4 = long > 0 ? -(direction.x * e[0] + direction.y * e[1] + direction.z * e[2]) / long : 0, head2 = part === "head";
-    play2(head2 ? "hurt.head" : "hurt", { group: "feedback", priority: PRIORITY.feedback, pan: side4 * 0.6 || 0, gain: head2 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
+    play2(head2 ? helmet && has("hurt.capacete") ? "hurt.capacete" : "hurt.head" : "hurt", { group: "feedback", priority: PRIORITY.feedback, pan: side4 * 0.6 || 0, gain: head2 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
   });
   on("playerDeath", () => {
     fadeTag("handling", 0.02);
@@ -15086,7 +15467,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     if (!position || Math.hypot(position.x - e[12], position.z - e[14]) <= 1.5) return play2(name, o);
     if (!arena()) return playAt(name, position, o);
     const d = Math.hypot(position.x - e[12], position.y - e[13], position.z - e[14]);
-    if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.6, near: 6, priority: d < 14 ? PRIORITY.normal : o.priority });
+    if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.9, near: 7.5, priority: d < 14 ? PRIORITY.normal : o.priority });
   };
   function step2(position, surface, gait, foot) {
     const f = foot === "R" ? "R" : "L";
@@ -15176,6 +15557,12 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
       play2(kind === "pause" ? "uiPause" : "uiMenu", { group: "ui", gain: 0.8, wobble: 0 });
     }
   });
+  const buttons = context ? null : listenButtons((name, rate) => play2(name, { group: "ui", gain: 0.9, rate, wobble: 0, tag: "button" }), () => {
+    boot();
+    if (ctx && ctx.state !== "running") ctx.resume().catch(() => {
+    });
+  });
+  on("button", ({ el: el3, click }) => buttons?.touch(el3, click));
   if (context) boot();
   let tick = -1;
   return {
@@ -15199,7 +15586,82 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     update(dt) {
       if (characters2 && playing2 && live() && arena()) walkers(dt);
     },
-    stats: () => ({ state: ctx ? ctx.state : "locked", ready, playing: playing2, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 })
+    stats: () => ({ state: ctx ? ctx.state : "locked", ready: [...bank.values()].filter((s) => s.buffers.length).length, total: bank.size, supply, heard, playing: playing2, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 })
+  };
+}
+
+// src/music.js
+var TRACKS = ["sons/musica-1.mp3", "sons/musica-2.mp3", "sons/musica-3.mp3"];
+var PAUSE = 2.5;
+function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } = {}) {
+  let el3 = null, track = 0, level = 0, gain = 0, target = 0, wanted = true, allowed2 = false, timer = 0, last2 = 0, wait2 = 0;
+  const audible = () => allowed2 && wanted && level > 0 && !document.hidden;
+  function load() {
+    el3 = new Player();
+    el3.preload = "auto";
+    el3.volume = 0;
+    el3.src = base3 + TRACKS[track];
+    el3.addEventListener("ended", () => {
+      track = (track + 1) % TRACKS.length;
+      el3 = null;
+      wait2 = performance.now() + PAUSE * 1e3;
+      run();
+    });
+    el3.addEventListener("error", () => {
+      el3 = null;
+      allowed2 = false;
+    });
+  }
+  function run() {
+    if (!timer) {
+      last2 = performance.now();
+      timer = setInterval(tick, 50);
+    }
+  }
+  function tick() {
+    const now3 = performance.now(), dt = Math.min(0.2, (now3 - last2) / 1e3);
+    last2 = now3;
+    target = audible() ? level : 0;
+    if (target > 0 && now3 >= wait2) {
+      if (!el3) load();
+      if (el3.paused) {
+        const mine2 = el3;
+        mine2.play()?.catch?.((e) => {
+          if (e?.name === "NotAllowedError") allowed2 = false;
+        });
+      }
+    }
+    const speed = target > gain ? 0.5 : wanted ? 2 : 1.1;
+    gain = target > gain ? Math.min(target, gain + speed * dt) : Math.max(target, gain - speed * dt);
+    if (el3) el3.volume = Math.min(1, gain);
+    if (gain === target && !(target > 0 && !el3)) {
+      if (!target && el3 && !el3.paused) el3.pause();
+      clearInterval(timer);
+      timer = 0;
+    }
+  }
+  const wake = () => {
+    if (allowed2) return;
+    allowed2 = true;
+    run();
+  };
+  for (const n2 of ["pointerdown", "keydown"]) addEventListener(n2, wake, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", run);
+  bus2.on("ui", ({ kind }) => {
+    if (kind === "start" || kind === "resume") wanted = false;
+    else if (kind === "menu") wanted = true;
+    else return;
+    run();
+  });
+  return {
+    /** geral e musica de 0 a 1, como nas configurações. */
+    setVolume(all, music2) {
+      const v = (Math.min(1, Math.max(0, all)) * Math.min(1, Math.max(0, music2))) ** 1.5;
+      if (v === level) return;
+      level = v;
+      if (allowed2) run();
+    },
+    state: () => ({ playing: !!el3 && !el3.paused, volume: el3 ? el3.volume : 0, track, target })
   };
 }
 
@@ -15219,7 +15681,7 @@ var EXTRA_NAMES = { vest: "Colete", helmet: "Colete e capacete", kit: "Kit de de
 var itemName = (id) => EXTRA_NAMES[id] ?? CONFIG.weapons[id].name;
 var M2 = CONFIG.modes.destruicao;
 var HEALTH = CONFIG.character.health;
-var KINDS = { rifle: "Rifle", sniper: "Sniper", smg: "Submetralhadora", pistol: "Pistola", knife: "Faca", grenade: "Granada" };
+var KINDS2 = { rifle: "Rifle", sniper: "Sniper", smg: "Submetralhadora", pistol: "Pistola", knife: "Faca", grenade: "Granada" };
 var guns = Object.values(CONFIG.weapons).filter((w) => w.kind === "gun");
 var top = (key3) => Math.max(...guns.map((w) => w[key3]));
 var weightOf = (w) => CONFIG.weight[w.weight ?? w.category];
@@ -15288,7 +15750,7 @@ function createInfo(root) {
       return;
     }
     const only = w.side ? ` · só ${w.side.toUpperCase()}` : "";
-    kind.textContent = KINDS[w.category] + (w.kind === "gun" ? ` · ${w.auto ? "automática" : w.boltTime ? "ferrolho, um tiro por vez" : "um tiro por clique"}${w.light ? " · luneta leve" : ""}${only}` : "");
+    kind.textContent = KINDS2[w.category] + (w.kind === "gun" ? ` · ${w.auto ? "automática" : w.boltTime ? "ferrolho, um tiro por vez" : "um tiro por clique"}${w.light ? " · luneta leve" : ""}${only}` : "");
     if (w.kind === "gun") {
       table2(["Sem colete", "Com colete"], PARTS.map(([label2, part]) => {
         const d = shotDamage(w, part, 0, 1);
@@ -15529,7 +15991,7 @@ function createFilm() {
 
 // src/minimap.js
 var SPAN = 46;
-var RATE2 = 1 / 30;
+var RATE3 = 1 / 30;
 var EDGE3 = 11;
 var TAU3 = Math.PI * 2;
 var ALLY = "#4d9dff";
@@ -15736,7 +16198,7 @@ function createMinimap(canvas2) {
     /** Redesenha no máximo 30 vezes por segundo. */
     update(dt) {
       if ((wait2 -= dt) > 0) return;
-      wait2 = Math.max(wait2 + RATE2, 0);
+      wait2 = Math.max(wait2 + RATE3, 0);
       if (dirty || drawn2 !== world2.info) build3();
       draw();
     }
@@ -15774,9 +16236,9 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   const minimap = createMinimap($("map"));
   const shown = /* @__PURE__ */ new Map();
   let gap = -1;
-  const fields = { sens: $("sens"), fov: $("fov"), volume: $("volume"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
+  const fields = { sens: $("sens"), fov: $("fov"), volume: $("volume"), music: $("music"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
   const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), scopeRifle: $("scopeRifle"), crossEdge: $("crossEdge") };
-  const show = { sens: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
+  const show = { sens: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligada", mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) {
       fields[k].value = settings[k];
@@ -16676,6 +17138,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     b?.classList.add("hover");
     hovered = b;
     if (shown === "buy" && b) shop.preview(b);
+    if (b) bus2.emit("button", { el: b, click: false });
   }
   function openBuy() {
     if (!canBuy()) {
@@ -16730,7 +17193,10 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   bus2.on("uiClick", () => {
     const at = document.elementFromPoint(pointer.x, pointer.y);
     if (shown === "buy") shop.act(at);
-    else if (shown === "end" && at?.closest("#end button")) choose(at.closest("button").id);
+    else if (shown === "end" && at?.closest("#end button")) {
+      bus2.emit("button", { el: at.closest("button"), click: true });
+      choose(at.closest("button").id);
+    }
   });
   bus2.on("uiDigit", ({ n: n2 }) => {
     if (shown === "buy") shop.digit(n2);
@@ -16896,7 +17362,7 @@ import * as THREE23 from "three";
 // src/view/world.js
 import * as THREE22 from "three";
 var DEFS2 = { ...MODELS4, ...MODELS, ...MODELS5 };
-var SCALE = 1.12;
+var SCALE2 = 1.12;
 var cache2 = {};
 var rest = { action: "idle", progress: 0, shotAge: 9, ads: 0, mag: 1, throwKind: "long" };
 function worldItem(id) {
@@ -16935,7 +17401,7 @@ function worldItem(id) {
   g.setAttribute("position", new THREE22.Float32BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE22.Float32BufferAttribute(nor, 3));
   g.setAttribute("color", new THREE22.Float32BufferAttribute(col2, 3));
-  g.rotateZ(Math.PI / 2).scale(SCALE, SCALE, SCALE);
+  g.rotateZ(Math.PI / 2).scale(SCALE2, SCALE2, SCALE2);
   g.computeBoundingBox();
   const b = g.boundingBox;
   g.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2);
@@ -44708,6 +45174,7 @@ var match = {
   defuseTime: (who) => current.defuseTime(who)
 };
 var audio = createAudio({ bus, camera, world, characters });
+var music = createMusic({ bus });
 var hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
 var overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view2.drawIcon(renderer, id, c), openGear: () => hud.showScreen("gear"), onRestart: restart, onExit: exit });
 hud.setMatch(match, world, characters, player);
@@ -44963,6 +45430,7 @@ function applySettings(s) {
   weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);
   player.setFov(s.fov);
   audio.setVolume(s.volume);
+  music.setVolume(s.volume, s.music);
   if (quality !== s.quality) {
     quality = s.quality;
     const q = CONFIG.quality[quality];
@@ -45052,7 +45520,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { THREE: THREE29, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops: drops2, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { music, THREE: THREE29, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops: drops2, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);

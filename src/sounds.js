@@ -750,11 +750,12 @@ const EARLY = new Set(['glock', 'usp'].flatMap((id) => [`shot.${id}`, `tail.${id
 export const SOUNDS = list;
 
 // Gera tudo, uma camada por `next()`. A cada som pronto, chama store(nome, variação, canais).
-export function* synthesize(store) {
+/** `skip(nome)`: o que já existe gravado e não precisa ser feito. */
+export function* synthesize(store, skip = null) {
   let seed = 7;
   const queue = list.map((s) => { const job = { s, seed }; seed += s.variants; return job; }), at = list.findIndex((s) => s.name === 'tail.python') + 1;
   const early = queue.filter((j) => EARLY.has(j.s.name));
-  for (const { s, seed } of [...queue.slice(0, at), ...early, ...queue.slice(at).filter((j) => !early.includes(j))]) for (let v = 0; v < s.variants; v++) {
+  for (const { s, seed } of [...queue.slice(0, at), ...early, ...queue.slice(at).filter((j) => !early.includes(j))]) for (let v = 0; v < s.variants && !skip?.(s.name); v++) {
     store(s.name, v, yield* s.make(new Tape(s.seconds, s.channels, seed + v), v));
     yield;
   }

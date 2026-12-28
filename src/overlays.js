@@ -144,6 +144,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     if (b === hovered) return;
     hovered?.classList.remove('hover'); b?.classList.add('hover'); hovered = b;
     if (shown === 'buy' && b) shop.preview(b);
+    if (b) bus.emit('button', { el: b, click: false });
   }
   function openBuy() {
     if (!canBuy()) { bus.emit('noBuy', { reason: alive('player') ? 'time' : 'dead', id: '' }); return; }
@@ -179,7 +180,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   bus.on('uiClick', () => {
     const at = document.elementFromPoint(pointer.x, pointer.y);
     if (shown === 'buy') shop.act(at);
-    else if (shown === 'end' && at?.closest('#end button')) choose(at.closest('button').id);
+    else if (shown === 'end' && at?.closest('#end button')) { bus.emit('button', { el: at.closest('button'), click: true }); choose(at.closest('button').id); }
   });
   bus.on('uiDigit', ({ n }) => { if (shown === 'buy') shop.digit(n); });
 

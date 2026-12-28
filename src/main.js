@@ -10,6 +10,7 @@ import { createGrenades } from './grenades.js';
 import { createWeapons } from './weapons.js';
 import { createView } from './view/rig.js';
 import { createAudio } from './audio.js';
+import { createMusic } from './music.js';
 import { createHud } from './hud.js';
 import { createOverlays } from './overlays.js';
 import { createDrops } from './drops.js';
@@ -62,6 +63,7 @@ const match = {
   stop: () => current.stop(), update: (dt) => current.update(dt), hold: (who, kind) => current.hold(who, kind), buy: (id) => current.buy(id), buyKit: () => current.buyKit(), defuseTime: (who) => current.defuseTime(who),
 };
 const audio = createAudio({ bus, camera, world, characters });
+const music = createMusic({ bus });
 const hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
 const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c), openGear: () => hud.showScreen('gear'), onRestart: restart, onExit: exit });
 hud.setMatch(match, world, characters, player);
@@ -208,7 +210,7 @@ function applySettings(s) {
   weapons.setAutoReload(s.autoReload);
   weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);
   player.setFov(s.fov);
-  audio.setVolume(s.volume);
+  audio.setVolume(s.volume); music.setVolume(s.volume, s.music);
   if (quality !== s.quality) {
     quality = s.quality;
     const q = CONFIG.quality[quality];
@@ -287,6 +289,6 @@ resize();
 hud.setMode('menu');
 overlays.start();
 if (testing) {
-  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { music, THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);
