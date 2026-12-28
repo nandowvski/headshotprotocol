@@ -42,7 +42,7 @@ const view = createView({ viewScene, viewCamera, camera, player, weapons, bus })
 effects.setMuzzleSource(view.muzzleWorld);
 const audio = createAudio({ bus, camera });
 const hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
-const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c) });
+const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c), openGear: () => hud.showScreen('gear') });
 
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;

@@ -5,7 +5,7 @@ const shot = async (n) => { await page.evaluate(() => __game.render()); await pa
 await page.waitForTimeout(400);
 await page.evaluate(() => { for (let i = 0; i < 60; i++) __game.step(1 / 60); });
 await shot('game-menu');
-await page.click('#play');
+await page.click('#toModes'); await page.click('#play');
 await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 8000 }).catch(() => console.log('mode', 'não entrou'));
 await page.evaluate(() => {
   const g = window.__game;

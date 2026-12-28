@@ -233,7 +233,7 @@ export function createCharacters({ scene, world, player, bus }) {
     return true;
   }
 
-  const evHit = { character: null, part: '', damage: 0, killed: false, blast: false, weapon: undefined, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
+  const evHit = { character: null, part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
   const evDeath = { character: null, position: new THREE.Vector3() }, evRespawn = { character: null };
 
   /** Granada de luz. Repetir vale o maior tempo restante; morte e reinício limpam. */
@@ -242,14 +242,14 @@ export function createCharacters({ scene, world, player, bus }) {
     c.blindTime = Math.max(c.blindTime, seconds);
   }
 
-  function damage(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon } = {}) {
+  function damage(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false } = {}) {
     if (!c.alive || !(amount > 0)) return false;
     c.health = Math.max(0, c.health - amount);
     if (c.health < 1e-6) c.health = 0;
     const killed = c.health === 0;
     if (direction) evHit.direction.copy(direction); else evHit.direction.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     if (point) evHit.point.copy(point); else evHit.point.copy(c.position).setY(c.position.y + 1.2);
-    evHit.character = c; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon;
+    evHit.character = c; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon; evHit.walls = walls; evHit.moving = moving;
     let dx = evHit.direction.x, dz = evHit.direction.z; const l = Math.hypot(dx, dz);
     if (l < 0.05) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
     if (killed) {

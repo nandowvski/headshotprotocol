@@ -153,7 +153,7 @@ windows([33.5, 4.9, -11.5], '-x', -5.5, 4.6); windows([35, 4.4, 13], '-x', -4, 3
 
 export const capTop = SKY;
 export const spawn = { x: -23, y: 0, z: 0, yaw: -Math.PI / 2 };
-export const menuCamera = { position: [-26.6, 4.6, 7.5], target: [-10, 0.6, -3.2] };
+export const menuCamera = { position: [-19.6, 1.5, 4.9], target: [-14.6, 1.25, 7.0] };
 // Parados: inimigo a 12 m, inimigo a 45 m da linha de tiro, aliado a 10 m ao lado. Móveis: circuitos fechados.
 export const bots = [
   { team: 'enemy', x: -11.6, z: -4.4, yaw: Math.PI / 2 },
@@ -165,5 +165,9 @@ export const bots = [
   { team: 'enemy', x: -2, z: -4.8, yaw: Math.PI / 2 },
   { team: 'enemy', x: 13, z: 9, yaw: -Math.PI / 2, route: [{ x: 13, z: 9, gait: 'run' }, { x: 20.5, z: 9, gait: 'walk' }, { x: 20.5, z: -11, gait: 'run' }, { x: 13, z: -11, gait: 'crouch' }] },
   { team: 'ally', x: -20, z: -8, yaw: -Math.PI / 2 },
+  // Para varar tiro: dois atrás do contêiner e um atrás da parede perto da rampa.
+  { team: 'enemy', x: 15.8, z: -19, yaw: Math.PI },
+  { team: 'enemy', x: 18.3, z: -19, yaw: Math.PI },
+  { team: 'enemy', x: -1.9, z: 12.25, yaw: Math.PI / 2 },
   { team: 'ally', x: -12, z: 18, yaw: -Math.PI / 2, route: [{ x: -12, z: 18, gait: 'run' }, { x: 0, z: 18, gait: 'run' }, { x: 0, z: 15.4, gait: 'walk' }, { x: -12, z: 15.4, gait: 'walk' }] },
 ];

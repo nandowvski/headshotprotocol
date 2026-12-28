@@ -8,7 +8,7 @@ import { MODELS as PISTOLS } from './pistols.js';
 import { MODELS as KNIVES } from './knives.js';
 import { MODELS as GRENADES } from './grenades.js';
 import { addMarks } from './marks.js';
-import { Spring, clamp, clamp01, lerp, smooth, VIEW_MATERIALS, makeViewMaterial, makeEnvironment, mergePieces, turn } from './util.js';
+import { key, Spring, clamp, clamp01, lerp, smooth, VIEW_MATERIALS, makeViewMaterial, makeEnvironment, mergePieces, turn } from './util.js';
 
 const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES, ...GRENADES };
 const BLEND = 0.17; // s para desfazer a diferença quando uma ação é interrompida
@@ -30,6 +30,13 @@ class Tracked { // um nó animado: guarda o que foi mostrado e o erro que ainda 
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qi = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
 const KEYS = ['px', 'py', 'pz', 'rx', 'ry', 'rz'];
+// Inspeção: mostra um lado, depois o outro, e volta. [t, x,y,z, arfagem,guinada,rolagem]
+const LOOK = {
+  rifle: [[0, 0, 0, 0, 0, 0, 0], [0.2, -0.07, 0.03, -0.03, 0.28, -0.75, 0.5], [0.46, -0.08, 0.035, -0.03, 0.34, -0.85, 0.42], [0.62, -0.1, 0.045, -0.06, 0.3, 0.8, -0.55], [0.84, -0.09, 0.05, -0.06, 0.24, 0.9, -0.65], [1, 0, 0, 0, 0, 0, 0]],
+  pistol: [[0, 0, 0, 0, 0, 0, 0], [0.2, -0.06, 0.05, 0.0, 0.35, -0.9, 0.3], [0.46, -0.07, 0.055, 0.0, 0.4, -1.05, 0.2], [0.62, -0.09, 0.05, -0.02, 0.3, 0.9, -0.5], [0.84, -0.09, 0.055, -0.02, 0.25, 1.05, -0.6], [1, 0, 0, 0, 0, 0, 0]],
+  grenade: [[0, 0, 0, 0, 0, 0, 0], [0.22, -0.06, 0.04, 0, 0.1, -0.8, 0.2], [0.55, -0.06, 0.045, 0, 0.2, 0.9, -0.2], [0.8, -0.05, 0.04, 0, 0.5, 0.4, 0.3], [1, 0, 0, 0, 0, 0, 0]],
+};
+LOOK.sniper = LOOK.rifle;
 const zero = () => ({ px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 });
 
 export function createView({ viewScene, viewCamera, camera, player, weapons, bus }) {
@@ -173,12 +180,13 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     for (let i = 0; i < 6; i++) o[KEYS[i]] = 0;
     for (const n of m.nodes) { n.o.position.copy(n.bp); n.o.quaternion.copy(n.bq); } // pose sem mistura: a função pode deixar um nó como estava
     m.def.pose(m, state, o);
+    if (state.action === 'inspect' && CONFIG.weapons[m.id].kind !== 'knife') for (let i = 0; i < 6; i++) o[KEYS[i]] += key(LOOK[CONFIG.weapons[m.id].category] ?? LOOK.rifle, state.progress, i + 1);
     for (const n of m.nodes) { n.bp.copy(n.o.position); n.bq.copy(n.o.quaternion); }
     // Na granada pino, armada, arremesso e novo saque já emendam um no outro: misturar aí só atrasaria o gesto.
     const flows = m.def.freeze && state.throwKind === m.throwKind && (m.action === 'hold' ? state.action === 'throw'
       : (m.action === 'pull' && (state.action === 'hold' || state.action === 'throw') && (1 - m.progress) * CONFIG.weapons[m.id].pull <= dt + 0.002)
       || (m.action === 'throw' && state.action === 'equip' && (1 - m.progress) * CONFIG.weapons[m.id].throwTime <= dt + 0.002));
-    const cut = !m.fresh && !flows && (state.action !== m.action || state.progress < m.progress - 1e-4 || (m.def.freeze && state.throwKind !== m.throwKind && state.action !== 'idle' && state.action !== 'equip'));
+    const cut = !m.fresh && !flows && !(state.action === 'inspect' && m.action === 'inspect') && (state.action !== m.action || state.progress < m.progress - 1e-4 || (m.def.freeze && state.throwKind !== m.throwKind && state.action !== 'idle' && state.action !== 'equip'));
     m.action = state.action; m.progress = state.progress; m.throwKind = state.throwKind;
     if (m.fresh) { m.t = 1; m.fresh = false; }
     else if (cut) {
@@ -399,6 +407,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     for (const o of viewScene.children) if (!o.isLight && !o.children.includes(holder) && o !== holder) o.visible = false;
     for (const k in models) models[k].root.visible = k === id;
     holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0); m.root.position.set(0, 0, 0); m.root.rotation.set(0, 0, 0);
+    m.def.pose(m, rest, zero()); // peças no lugar (pente encaixado), mesmo que a arma nunca tenha sido sacada ou esteja recarregando
     sun.position.set(-0.55, 0.75, -0.2);
     holder.updateMatrixWorld(true);
     box.makeEmpty();

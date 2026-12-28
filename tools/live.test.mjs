@@ -5,7 +5,7 @@ const ok = (c, n) => { console.log(c ? 'ok   ' : 'FALHA', n); if (!c) process.ex
 const mode = () => page.evaluate(() => document.body.dataset.mode);
 await page.waitForTimeout(1500);
 ok(await mode() === 'menu', 'tela inicial');
-await page.click('#play');
+await page.click('#toModes'); await page.click('#play');
 await page.waitForFunction(() => document.body.dataset.mode === 'playing', null, { timeout: 8000 }).catch(() => {});
 ok(await mode() === 'playing' && await page.evaluate(() => document.pointerLockElement?.id === 'game' && !!document.fullscreenElement), 'mouse capturado e tela cheia');
 await page.keyboard.down('KeyW'); await page.mouse.move(500, 300); await page.mouse.move(700, 280, { steps: 5 }); await page.waitForTimeout(700);

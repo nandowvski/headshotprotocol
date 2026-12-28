@@ -2,7 +2,7 @@
 export const ACTIONS = {
   forward: ['Frente', 'KeyW', 'ArrowUp'], back: ['Trás', 'KeyS', 'ArrowDown'], left: ['Esquerda', 'KeyA', 'ArrowLeft'], right: ['Direita', 'KeyD', 'ArrowRight'],
   jump: ['Pular', 'Space'], crouch: ['Agachar', 'ControlLeft', 'ControlRight', 'KeyC'], walk: ['Andar sem barulho', 'ShiftLeft', 'ShiftRight'],
-  fire: ['Atirar', 'Mouse0'], alt: ['Mirar / golpe forte', 'Mouse2'], reload: ['Recarregar', 'KeyR'],
+  fire: ['Atirar', 'Mouse0'], alt: ['Mirar / golpe forte', 'Mouse2'], reload: ['Recarregar', 'KeyR'], inspect: ['Inspecionar a arma', 'KeyF'],
   slot1: ['Arma principal', 'Digit1', 'Numpad1'], slot2: ['Pistola', 'Digit2', 'Numpad2'], slot3: ['Faca', 'Digit3', 'Numpad3'],
   slot4: ['Granada explosiva', 'Digit4', 'Numpad4'], slot5: ['Flashbang', 'Digit5', 'Numpad5'], last: ['Arma anterior', 'KeyQ'],
   buy: ['Comprar armas', 'KeyB'], score: ['Placar', 'Tab'], chatTeam: ['Chat da equipe', 'KeyY'], chatAll: ['Chat geral', 'KeyT'],
@@ -13,6 +13,9 @@ export const DEFAULTS = Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) 
 export function cleanKeys(saved) {
   const keys = { ...DEFAULTS };
   for (const a in keys) if (allowed(saved?.[a])) keys[a] = saved[a];
+  // Ação nova cuja tecla padrão a pessoa já usa em outra coisa: vai para uma tecla livre, sem mexer no que ela escolheu.
+  const used = () => Object.values(keys);
+  for (const a in keys) if (saved && !(a in saved) && used().filter((k) => k === keys[a]).length > 1) keys[a] = [...'GHJKLZXVNMUIOP'].map((c) => `Key${c}`).find((k) => !used().includes(k)) ?? keys[a];
   return new Set(Object.values(keys)).size === Object.keys(keys).length ? keys : { ...DEFAULTS };
 }
 /** Esc sempre pausa, e as teclas do sistema e do navegador não podem virar controle. */

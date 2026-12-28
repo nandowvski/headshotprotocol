@@ -2,7 +2,7 @@
 // Passo fixo: a mesma jogada cai no mesmo lugar em qualquer FPS.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { friendly } from './ballistics.js';
+import { blastDamage, flashStrength, friendly } from './ballistics.js';
 import { worldModel } from './view/grenades.js';
 
 const STEP = 1 / 120, RADIUS = 0.06, GRAVITY = 15, MAX = 6;
@@ -103,22 +103,13 @@ export function createGrenades({ scene, camera, world, characters, player, effec
       let seen = 0;
       for (const h of HEIGHTS) if (sees(eye, p.x, p.y + h, p.z)) seen++;
       if (!seen) continue;
-      const k = 1 - (d / cfg.radius) ** 2;
-      const amount = friendly(c.team, Math.round(cfg.damage * k * k * (seen === HEIGHTS.length ? 1 : 0.7)));
+      const amount = friendly(c.team, Math.round(blastDamage(cfg, d) * (seen === HEIGHTS.length ? 1 : 0.7)));
       if (amount < 1) continue;
       hit.point.set(p.x, p.y + 1.1, p.z);
       hit.direction.copy(hit.point).sub(eye).normalize();
       hit.distance = d;
       characters.damage(c, amount, hit);
     }
-  }
-
-  /** 0 a 1: distância e para onde a pessoa está olhando. De costas ainda pega um pouco. */
-  function strength(distance, facing) {
-    const cfg = CONFIG.weapons.flash;
-    const far = Math.min(Math.max((1 - distance / cfg.radius) * 1.5, 0), 1);
-    const t = Math.min(Math.max((facing + 0.25) / 0.85, 0), 1);
-    return far * (0.18 + 0.82 * t * t * (3 - 2 * t));
   }
 
   function dazzle(g) {
@@ -129,7 +120,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     if (sees(eye, cam.x, cam.y, cam.z)) {
       look.set(0, 0, -1).applyQuaternion(camera.quaternion);
       to.copy(eye).sub(cam); const d = to.length();
-      blind = strength(d, d > 0.01 ? look.dot(to) / d : 1);
+      blind = flashStrength(d, d > 0.01 ? look.dot(to) / d : 1);
     }
     evFlash.position.copy(g.pos); evFlash.blind = blind; evFlash.time = blind * cfg.blind;
     bus.emit('flash', evFlash);
@@ -139,7 +130,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
       if (!sees(eye, p.x, p.y + 1.6, p.z)) continue;
       const dx = eye.x - p.x, dz = eye.z - p.z, d = Math.hypot(dx, eye.y - p.y - 1.6, dz), flat = Math.hypot(dx, dz);
       const facing = flat > 0.01 ? (-Math.sin(c.yaw) * dx - Math.cos(c.yaw) * dz) / flat : 1;
-      const k = strength(d, facing);
+      const k = flashStrength(d, facing);
       if (k > 0.1) characters.blind(c, k * cfg.blind);
     }
   }

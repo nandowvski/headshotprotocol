@@ -79,11 +79,11 @@ ok(RATES.every((f) => { const g = make([box(-3, 0, -9, 3, 1.5, -5)]); hold(g, 'f
 { // fatores de velocidade
   const sp = (fn) => { const g = make([]); hold(g, 'forward'); fn(g); g.run(1, 120); return g.s; }, W = CONFIG.weight.rifle.walk;
   ok(near(sp((g) => hold(g, 'crouch')).speed, W * 0.65, 0.01), 'agachado'); ok(near(sp((g) => { hold(g, 'sprint'); g.player.setAds(1, 0.7, false); }).speed, W * 0.85, 0.01), 'mirando não corre'); ok(near(sp((g) => g.player.setAds(1, 0.25, true)).speed, W * 0.65, 0.01), 'luneta');
-  const b = sp((g) => { drop(g, 'forward'); hold(g, 'back', 'sprint'); }); ok(near(b.speed, 5.9, 0.01) && b.running, 'corre para trás também');
-  const g = make([]); hold(g, 'forward', 'right', 'sprint'); g.run(1, 60); ok(near(g.s.speed, 5.9, 0.01), 'diagonal não é mais rápida');
+  const b = sp((g) => { drop(g, 'forward'); hold(g, 'back', 'sprint'); }); ok(near(b.speed, CONFIG.weight.rifle.run, 0.01) && b.running, 'corre para trás também');
+  const g = make([]); hold(g, 'forward', 'right', 'sprint'); g.run(1, 60); ok(near(g.s.speed, CONFIG.weight.rifle.run, 0.01), 'diagonal não é mais rápida');
 }
 { // trocar de peso não dá tranco; inversão rápida
-  const g = make([], 'knife'); hold(g, 'forward', 'sprint'); g.run(1, 240); g.player.setCategory('sniper'); let last = g.s.speed, a = 0; g.run(0.8, 240, () => { a = Math.max(a, Math.abs(g.s.speed - last) * 240); last = g.s.speed; }); ok(near(g.s.speed, 4.9, 0.02) && a < 20, 'faca -> sniper correndo', `desacel. máx ${a.toFixed(1)} m/s²`);
+  const g = make([], 'knife'); hold(g, 'forward', 'sprint'); g.run(1, 240); g.player.setCategory('sniper'); let last = g.s.speed, a = 0; g.run(0.8, 240, () => { a = Math.max(a, Math.abs(g.s.speed - last) * 240); last = g.s.speed; }); ok(near(g.s.speed, CONFIG.weight.sniper.run, 0.02) && a < 20, 'faca -> sniper correndo', `desacel. máx ${a.toFixed(1)} m/s²`);
   for (const cat of Object.keys(CONFIG.weight)) { const q = make([], cat); hold(q, 'right'); q.run(1, 240); drop(q, 'right'); hold(q, 'left'); let t = 0; q.run(1, 240, (x) => { if (!t && q.s.velocity.x < -0.9 * CONFIG.weight[cat].walk) t = x; }); ok(t < CONFIG.weight[cat].accel * 1.4, `inverte ${cat}`, `${t.toFixed(3)}s`); }
 }
 { // agachar e teto baixo
@@ -95,7 +95,7 @@ ok(RATES.every((f) => { const g = make([box(-3, 0, -9, 3, 1.5, -5)]); hold(g, 'f
   const w = make([box(-2, 0, -20, 20, 3, -3)]); hold(w, 'forward', 'sprint', 'right'); w.run(0.8, 60); ok(w.s.velocity.x > 3 && Math.abs(w.s.velocity.z) < 0.6, 'desliza na parede', `vx=${w.s.velocity.x.toFixed(2)}`);
 }
 { // embalo, sem ganho por pulo, coiote, buffer
-  const g = make([]); hold(g, 'forward', 'sprint'); g.run(1, 144); hold(g, 'jump'); g.step(1 / 144); drop(g, 'jump', 'forward', 'sprint'); g.run(0.4, 144); ok(near(g.s.speed, 5.9, 0.01), 'embalo no ar', g.s.speed.toFixed(2));
+  const g = make([]); hold(g, 'forward', 'sprint'); g.run(1, 144); hold(g, 'jump'); g.step(1 / 144); drop(g, 'jump', 'forward', 'sprint'); g.run(0.4, 144); ok(near(g.s.speed, CONFIG.weight.rifle.air, 0.02), 'embalo no ar', g.s.speed.toFixed(2));
   const b = make([]); hold(b, 'forward', 'sprint'); let hi = 0; b.run(12, 144, (t) => { if (b.s.onGround) { hold(b, 'jump'); } else drop(b, 'jump'); const l = Math.floor(t * 3) % 2; hold(b, l ? 'left' : 'right'); drop(b, l ? 'right' : 'left'); b.input.simulateLook(l ? -6 : 6, 0); hi = Math.max(hi, b.s.speed); }); ok(hi <= 5.901 && b.log.filter((l) => l.e === 'jump').length > 12, 'pular em série não acelera', `máx ${hi.toFixed(3)}`);
   const edge = (late, f) => { const c = make([box(-2, 0, -2, 2, 2, 2)]); c.s.position.y = 2; hold(c, 'forward'); let left = -1; for (let i = 0; i < 3 * f; i++) { if (left < 0 && c.s.position.y < 2 - 1e-6 && !c.s.onGround) left = 0; if (left >= 0) { left += 1 / f; if (left >= late) { hold(c, 'jump'); } } c.step(1 / f); } return c.log.some((l) => l.e === 'jump' && l.position.y > 0.5); };
   ok(RATES.every((f) => edge(0.05, f)) && RATES.every((f) => !edge(0.16, f)), 'tolerância na beirada');

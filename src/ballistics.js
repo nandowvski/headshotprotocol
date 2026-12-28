@@ -29,7 +29,21 @@ function hitscan(env, shot, maxDist = MAX_RANGE) {
 // aponte CONFIG.weapons[id].ballistics para ela. weapons.js só conhece este registro.
 export const BALLISTICS = { hitscan };
 
-/** Dano final. Cabeça é sempre fatal; a distância só reduz tronco e membros. Arredonda uma única vez. */
+/** Parte do dano que sobra ao varar um obstáculo deste material. */
+export const pierced = (cfg, surface) => (CONFIG.pierce.keep[surface] ?? CONFIG.pierce.keep.concrete) ** (CONFIG.pierce.power[cfg.category] ?? 1);
+/** Dano de um tiro enfraquecido por parede ou por movimento (left = parte que sobrou). Aí, na cabeça, vale o maior entre cabeça e tronco: é o que deixa a AWP matar através do metal. */
+export const shotDamage = (cfg, part, distance, left) => (left === 1 ? gunDamage(cfg, part, distance) : Math.max(1, Math.round((part === 'head' ? Math.max(cfg.head, cfg.torso) : gunDamage(cfg, part, distance)) * left)));
+/** Dano da explosão a uma distância (m) do centro: cheio no meio, zero na borda. */
+export const blastDamage = (cfg, distance) => (distance >= cfg.radius ? 0 : cfg.damage * (1 - (distance / cfg.radius) ** 2) ** 2);
+
+/** Clarão, de 0 a 1: distância e para onde a pessoa está olhando (1 = para a granada). De costas ainda pega um pouco. */
+export function flashStrength(distance, facing) {
+  const far = Math.min(Math.max((1 - distance / CONFIG.weapons.flash.radius) * 1.5, 0), 1);
+  const t = Math.min(Math.max((facing + 0.25) / 0.85, 0), 1);
+  return far * (0.18 + 0.82 * t * t * (3 - 2 * t));
+}
+
+/** Dano final. Na cabeça não importa a distância; a distância só reduz tronco e membros. Arredonda uma única vez. */
 /** Fogo amigo: o aliado leva só uma parte, com teto por golpe. */
 export const friendly = (team, amount) => (team === 'ally' ? Math.min(Math.round(amount * CONFIG.ally.factor), CONFIG.ally.max) : amount);
 export function gunDamage(cfg, part, distance) {

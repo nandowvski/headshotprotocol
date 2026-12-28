@@ -2,7 +2,7 @@
 import { open } from './browser.mjs';
 const { page, errors, close } = await open({ page: 'index.html' });
 await page.waitForTimeout(300);
-await page.click('#play');
+await page.click('#toModes'); await page.click('#play');
 await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 8000 });
 const out = await page.evaluate(() => {
   window.__game.weapons.setScopeToggle(false); // aqui a mira é sempre segurada
@@ -45,9 +45,9 @@ const out = await page.evaluate(() => {
       ok(hits.length === 1, `${id} ${part}: ${hits.length} acertos`); if (!h) continue;
       if (w.kind === 'gun') {
         ok(h.part === part, `${id}: mirou ${part}, acertou ${h.part}`);
-        const want = part === 'head' ? 100 : part === 'torso' ? w.torso : w.limb;
+        const want = part === 'head' ? w.head : part === 'torso' ? w.torso : w.limb;
         ok(h.damage === want, `${id} ${part}: ${h.damage} != ${want}`);
-        if (part === 'head') ok(h.killed, `${id} cabeça não matou`);
+        if (part === 'head') ok(h.killed === (id !== 'r9'), `${id} cabeça`);
         if (id === 'awp' && part !== 'head') ok(h.killed === (part === 'torso'), `awp ${part}`);
       } else ok(h.damage === 40, `${id} rápido ${h.damage}`);
     }
@@ -69,7 +69,7 @@ const out = await page.evaluate(() => {
     V.set(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch)); const wo = {};
     if (g.world.raycast(g.camera.position, V, 30, wo) && wo.distance < 4) { g.input.simulate('alt', false); continue; }
     tries++; hits.length = 0; tap('fire'); g.input.simulate('alt', false); run(0.1);
-    if (hits[0]?.part === 'head' && (b.team === 'ally' ? hits[0].damage === 50 && !hits[0].killed : hits[0].killed)) mk++; else log.push(['errou andando', hits.map((h) => h.part)]);
+    if (hits[0]?.part === 'head' && (b.team === 'ally' ? hits[0].damage === 48 && !hits[0].killed : hits[0].damage === 95 && !hits[0].killed)) mk++; else log.push(['errou andando', hits.map((h) => h.part)]);
   }
   log.push(['cabeça em bot andando', `${mk}/${tries}`]); ok(tries > 5 && mk === tries, `andando ${mk}/${tries}`);
   // Uma bala, duas ou três cabeças coladas: todas morrem. Aliado na frente (não morre) segura a bala. Tiro no tronco não atravessa.
@@ -84,6 +84,19 @@ const out = await page.evaluate(() => {
     const two = lane([foes[0], foes[1], foes[2]], 'head'), blocked = lane([pal, foes[0]], 'head'), body = lane([foes[0], foes[1]], 'torso');
     log.push(['atravessar', JSON.stringify([two, blocked, body])]);
     ok(two.length >= 2 && two.every((x) => x[0] === 'head' && x[1]), 'bala não atravessou a cabeça'); ok(blocked.length === 1 && !blocked[0][1], 'aliado vivo não segurou'); ok(body.length === 1, 'tronco atravessou');
+  }
+  // Varar no jogo de verdade: contêiner e parede perto da rampa, com a mira por trás do obstáculo.
+  {
+    const wall = (i, id, x, z, part) => { g.weapons.reset(); fresh(); g.weapons.select(id); run(1.3); p.position.set(x, 0, z); g.input.simulate('alt', true); run(0.6); for (let t = 0; t < 3; t++) { p.position.set(x, 0, z); p.velocity.set(0, 0, 0); g.step(1 / 240); aim(bots[i], part); } hits.length = 0; g.input.simulate('fire', true); g.weapons.update(1e-4); g.input.simulate('fire', false); g.input.simulate('alt', false); const r = hits.map((h) => [Math.round(h.damage), h.killed]); run(1.4); return r; };
+    const got = [wall(9, 'ak47', 15.8, -8, 'torso'), wall(9, 'awp', 15.8, -8, 'head'), wall(11, 'ak47', -10, 12.25, 'torso'), wall(11, 'ak47', -10, 12.25, 'head'), wall(11, 'awp', -10, 12.25, 'head')];
+    log.push(['varar', JSON.stringify(got)]);
+    ok(got.every((r) => r.length === 1), 'tiro não varou'); ok([28, 18].includes(got[0][0]?.[0]) /* 18: o braço que segura a arma passou na frente */ && got[1][0]?.[1] === true && got[2][0]?.[0] === 16 && got[3][0]?.[0] === 45, 'dano varado');
+  }
+  // Aviso: Headshot na cabeça, Kill no resto do corpo, x2 quando uma granada pega dois
+  {
+    const say = (list) => { g.characters.reset(); g.step(1 / 60); const foes = bots.filter((b) => b.team === 'enemy'); list.forEach(([part, dmg, blast], i) => g.characters.damage(foes[i], dmg, { part, blast })); const e = document.getElementById('headshot'), r = [document.getElementById('headshotText').textContent, e.classList.contains('kill'), e.classList.contains('go')].join(); g.step(1 / 60); e.classList.remove('go'); return r; };
+    const said = [say([['torso', 100]]), say([['leg', 100]]), say([['head', 100]]), say([['head', 95]]), say([['torso', 100, true], ['torso', 100, true]]), say([['torso', 40]])];
+    log.push(['aviso', said.join(' | ')]); ok(said.join('|') === 'Kill,true,true|Kill,true,true|Headshot,false,true|Headshot,false,true|Kill x2,true,true|Kill x2,true,false', 'aviso de kill');
   }
   // Renascer
   fresh(); g.weapons.select('ak47'); run(1); stand(still, 4); run(0.2); aim(still, 'head'); g.input.simulate('alt', true); run(0.4); aim(still, 'head'); hits.length = 0; tap('fire'); g.input.simulate('alt', false);

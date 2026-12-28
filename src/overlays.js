@@ -1,6 +1,7 @@
 // Telas por cima do jogo: slots com inventário (tela inicial e compra no B), placar (Tab) e chat (Y e T).
 // Na compra o mouse continua preso ao jogo: o cursor é desenhado aqui, e nada precisa ser recapturado ao fechar.
 import { CONFIG } from './config.js';
+import { createInfo } from './info.js';
 
 const $ = (id) => document.getElementById(id);
 const SLOTS = Object.keys(CONFIG.slots);
@@ -16,7 +17,7 @@ function describe(id) {
 }
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function createOverlays({ bus, input, weapons, characters, settings, save, drawIcon }) {
+export function createOverlays({ bus, input, weapons, characters, settings, save, drawIcon, openGear }) {
   // ---------- Slots e inventário ----------
   const loadout = {};
   for (const s of SLOTS) loadout[s] = CONFIG.slots[s].includes(settings.loadout?.[s]) ? settings.loadout[s] : CONFIG.slots[s][0];
@@ -25,8 +26,9 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
 
   function createKit(root, onPick) {
     let slot = 'primary';
-    const list = el('div', 'slots'), bag = el('div', 'bag'), title = el('h3'), items = el('div', 'items');
-    bag.append(title, items); root.append(list, bag);
+    const list = el('div', 'slots'), bag = el('div', 'bag'), title = el('h3'), items = el('div', 'items'), sheet = el('aside', 'sheet'), chest = el('div', 'case');
+    bag.append(title, items); chest.append(bag, sheet); root.append(list, chest);
+    const info = createInfo(sheet);
     const icon = (id) => { const c = el('canvas'); c.width = 260; c.height = 104; c.dataset.icon = id; return c; };
     const slotEls = SLOTS.map((s, i) => {
       const b = el('button'); b.type = 'button'; b.dataset.slot = s;
@@ -47,6 +49,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
       }
       title.textContent = `Inventário: ${NAMES[slot].toLowerCase()}`;
       for (const id in itemEls) { const e = itemEls[id]; e.b.hidden = e.s !== slot; e.b.setAttribute('aria-pressed', loadout[e.s] === id); }
+      info.show(loadout[slot]);
     }
     function pickSlot(s) { slot = s; paint(); }
     function pickItem(id) { loadout[itemEls[id].s] = id; save(); weapons.setLoadout(loadout); onPick(id); }
@@ -59,12 +62,13 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
         if (b.dataset.slot) pickSlot(b.dataset.slot); else pickItem(b.dataset.id);
       },
       pickItem,
+      preview(b) { info.show(b?.dataset.id ?? loadout[slot]); }, // compra: passar o cursor mostra a ficha antes de escolher
       icons() { for (const c of items.querySelectorAll('canvas')) drawIcon(c.dataset.icon, c); },
     };
   }
   const menuKit = createKit($('kitMenu'), () => { menuKit.paint(); buyKit.paint(); });
   const buyKit = createKit($('kitBuy'), (id) => { weapons.buy(id); menuKit.paint(); buyKit.paint(); close(); });
-  $('kitMenu').addEventListener('click', (e) => menuKit.act(e.target));
+  $('kitMenu').addEventListener('click', (e) => { if (e.target.closest('[data-slot]')) openGear(); menuKit.act(e.target); });
 
   // ---------- Abrir e fechar ----------
   let shown = null; // null | 'buy' | 'chat'
@@ -78,6 +82,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     const b = document.elementFromPoint(pointer.x, pointer.y)?.closest('#buy button') ?? null;
     if (b === hovered) return;
     hovered?.classList.remove('hover'); b?.classList.add('hover'); hovered = b;
+    buyKit.preview(b);
   }
   function openBuy() {
     shown = 'buy'; digits = 0;

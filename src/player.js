@@ -114,8 +114,11 @@ export function createPlayer({ camera, world, input, bus }) {
     // O mouse vira a trajetória de leve, como quem gira o corpo no pulo.
     const most = P.airSteerMax * dt, a = clamp(turn * P.airSteer, -most, most);
     if (a !== 0) { const c = Math.cos(a), s = Math.sin(a); v.x = x0 * c + z0 * s; v.z = z0 * c - x0 * s; }
+    // Quem pula correndo perde um pouco de embalo, sem tranco, até a velocidade de voo.
+    const fast = Math.hypot(v.x, v.z);
+    if (fast > weight.air) { const k = (weight.air + (fast - weight.air) * Math.exp(-14 * dt)) / fast; v.x *= k; v.z *= k; }
     if (target > 0.01) {
-      const cap = Math.max(Math.hypot(x0, z0), target);
+      const cap = Math.max(Math.hypot(v.x, v.z), Math.min(target, weight.air));
       v.x += (tx / target) * P.airAccel * dt; v.z += (tz / target) * P.airAccel * dt;
       const s = Math.hypot(v.x, v.z);
       if (s > cap) { v.x *= cap / s; v.z *= cap / s; }

@@ -1,7 +1,7 @@
 // Lógica das armas: máquina de estados, munição, espalhamento, recuo, tiro, faca e arremesso de granada. Não cria nenhum modelo 3D.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { BALLISTICS, createShot, friendly, gunDamage } from './ballistics.js';
+import { BALLISTICS, MAX_RANGE, createShot, friendly, pierced, shotDamage } from './ballistics.js';
 
 const DEG = Math.PI / 180;
 const SLOTS = Object.keys(CONFIG.slots); // teclas 1 em diante e ordem da roda do mouse
@@ -62,6 +62,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     shotIndex: 0, // quantos tiros já saíram nesta rajada
     ads: 0, scoped: false, spread: 0,
     throwKind: 'long', infinite,
+    turn: 0, raise: 0, // inspeção: quantas voltas já deu nesta e o quanto a arma está erguida (0 a 1)
   };
   let cfg = null;
   let time = 0, duration = 0; // ação atual
@@ -70,15 +71,16 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   let autoReload = false, scopeToggle = false, scopeOn = false; // scopeToggle: um clique abre a luneta, outro fecha
   let dried = false, wantReload = false, struck = false;
   let aim = 0, aiming = false;
+  let again = false; // F apertado de novo durante a inspeção
   let heat = 0, moving = 0, airborne = 0;
 
   // Um objeto por evento, sempre reaproveitado (quem ouve copia o que precisar).
-  const evShot = { weapon: '', origin: shot.origin, direction: shot.direction, end: shot.end, hit: null };
+  const evShot = { weapon: '', origin: shot.origin, direction: shot.direction, end: shot.end, hit: null, moving: false };
   const evReload = { weapon: '', phase: '' }, evBolt = { weapon: '', phase: '' }, evAds = { weapon: '', active: false };
   const evOne = { weapon: '' }, evThrow = { weapon: '', kind: '' }, evSwing = { weapon: '', heavy: false };
   const evImpact = { point: null, normal: null, surface: '' };
   const evKnife = { weapon: '', heavy: false, target: '', point: null, normal: null, surface: '' };
-  const hitInfo = { part: '', point: null, direction: shot.direction, distance: 0 };
+  const hitInfo = { part: '', point: null, direction: shot.direction, distance: 0, walls: 0, moving: false };
 
   function reloadEvent(phase) { evReload.weapon = state.id; evReload.phase = phase; bus.emit('reload', evReload); }
   function boltEvent(phase) { evBolt.weapon = state.id; evBolt.phase = phase; bus.emit('bolt', evBolt); }
@@ -94,6 +96,18 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     duration = seconds; time = elapsed;
     state.progress = seconds > 0 ? clamp01(time / seconds) : 0;
   }
+  /** F: olha a arma. Segurando ou apertando de novo, emenda outra volta sem parar. */
+  function inspect(late = 0) {
+    begin('inspect', cfg.inspect, late);
+    again = false;
+    evOne.weapon = state.id; bus.emit('inspect', evOne);
+  }
+  function updateInspect(dt) {
+    const spinning = state.action === 'inspect';
+    if (input.pressed('inspect')) { if (state.action === 'idle') { state.turn = 0; inspect(); } else if (spinning) again = true; }
+    const up = state.action === 'inspect' && (state.progress < 0.72 || again || input.isDown('inspect'));
+    state.raise = clamp01(state.raise + (up ? dt : -dt) / 0.2);
+  }
   function finish() {
     const left = time - duration;
     state.action = 'idle'; state.progress = 0; time = 0;
@@ -108,7 +122,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     state.id = id; state.name = cfg.name; state.kind = cfg.kind; state.slot = slotOf[id]; state.category = cfg.category;
     state.mag = ammo[id].mag; state.reserve = ammo[id].reserve;
     state.action = 'idle'; state.progress = 0; state.shotAge = 99; state.shotIndex = 0;
-    state.ads = 0; state.scoped = false;
+    state.ads = 0; state.scoped = false; state.turn = 0; state.raise = 0; again = false;
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
     dried = wantReload = struck = scopeOn = false;
     chosen[state.slot] = id;
@@ -181,6 +195,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     }
     if (time >= duration) {
       const was = state.action;
+      if (was === 'inspect' && (again || input.isDown('inspect'))) { state.turn++; inspect(Math.min(time - duration, duration * 0.5)); return; }
       finish();
       if (was === 'reload') reloadEvent('end');
       else if (was === 'pull') { if (input.isDown(throwButton())) { state.action = 'hold'; state.progress = 1; } else release(); }
@@ -271,22 +286,10 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     state.shotAge = late;
     state.shotIndex++;
     readCamera();
-    let through = false; // a mesma bala continuando depois de uma cabeça
     for (let i = 0; i < cfg.pellets; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.tan(state.spread) * Math.sqrt(Math.random()); // uniforme no disco
-      if (!through) aimAt(Math.cos(a) * r, Math.sin(a) * r);
-      BALLISTICS[cfg.ballistics](env, shot);
-      if (i === 0 && !through) { evShot.weapon = id; evShot.hit = shot.hit; bus.emit('shot', evShot); }
-      if (shot.hit === 'world') {
-        evImpact.point = shot.world.point; evImpact.normal = shot.world.normal; evImpact.surface = shot.world.surface;
-        bus.emit('impact', evImpact);
-      } else if (shot.hit === 'character') {
-        const b = shot.body;
-        const killed = hurt(b, gunDamage(cfg, b.part, b.distance));
-        // Cabeça de quem morreu não segura a bala: ela segue e pega quem está atrás (morto já não conta na próxima busca).
-        if (killed && b.part === 'head') { i--; through = true; continue; }
-      }
-      through = false;
+      aimAt(Math.cos(a) * r, Math.sin(a) * r);
+      fly(id, i === 0);
     }
     // Coice depois do tiro: a bala sai exatamente onde a mira estava.
     const pattern = PATTERNS[id];
@@ -301,7 +304,41 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     if (cfg.boltTime) begin('bolt', cfg.boltTime, late);
   }
 
-  function hurt(body, amount) {
+  /** Uma bala até o fim: vara obstáculos perdendo dano e atravessa a cabeça de quem ela mata. */
+  function fly(id, first) {
+    const p = player.state;
+    evShot.moving = !p.onGround || p.speed > CONFIG.moving.speed;
+    const pace = evShot.moving ? CONFIG.moving.factor : 1; // em movimento, 25% menos dano
+    let left = 1, gone = 0, walls = 0; // dano que sobra, metros já percorridos até shot.origin, obstáculos varados
+    for (;;) {
+      BALLISTICS[cfg.ballistics](env, shot, MAX_RANGE - gone);
+      if (first) { evShot.weapon = id; evShot.hit = shot.hit; bus.emit('shot', evShot); first = false; }
+      if (shot.hit === 'character') {
+        const b = shot.body;
+        b.distance += gone;
+        const killed = hurt(b, shotDamage(cfg, b.part, b.distance, left * pace), walls, pace < 1);
+        // Cabeça de quem morreu não segura a bala: ela segue e pega quem está atrás (morto já não conta na próxima busca).
+        if (killed && b.part === 'head') continue;
+      } else if (shot.hit === 'world') {
+        const w = shot.world, at = w.distance, keep = pierced(cfg, w.surface);
+        mark(w);
+        // O chão segura; o resto a bala vara e sai do outro lado, enquanto estiver dentro do campo.
+        if (++walls <= CONFIG.pierce.max && world.exit(shot.origin, shot.direction, at, w)) {
+          left *= keep;
+          gone += w.distance;
+          mark(w);
+          shot.origin.copy(w.point);
+          if (gone < MAX_RANGE) continue;
+        }
+      }
+      break;
+    }
+    shot.origin.copy(camera.position);
+  }
+  function mark(w) { evImpact.point = w.point; evImpact.normal = w.normal; evImpact.surface = w.surface; bus.emit('impact', evImpact); }
+
+  function hurt(body, amount, walls = 0, moving = false) {
+    hitInfo.walls = walls; hitInfo.moving = moving;
     amount = friendly(body.character.team, amount);
     hitInfo.part = body.part; hitInfo.point = body.point; hitInfo.distance = body.distance;
     return characters.damage(body.character, amount, hitInfo);
@@ -373,9 +410,12 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     const buffer = state.kind === 'knife' ? KNIFE_BUFFER : CLICK_BUFFER;
     if (input.pressed('fire')) { click = buffer; held = 0; dried = false; }
     if (input.pressed('alt')) { altClick = buffer; altHeld = 0; }
-    if (autoReload && state.kind === 'gun' && state.mag <= 0 && state.reserve > 0 && state.action === 'idle' && cool <= 0) wantReload = true;
+    if (autoReload && state.kind === 'gun' && state.mag <= 0 && state.reserve > 0 && (state.action === 'idle' || state.action === 'inspect') && cool <= 0) wantReload = true;
     if (input.pressed('reload')) wantReload = state.action !== 'reload';
     if (wantReload && state.action === 'idle') tryReload(); // R durante o ferrolho ou a troca vale assim que terminar
+    // Atirar, mirar ou recarregar corta a inspeção na hora: ela nunca atrapalha o combate.
+    if (state.action === 'inspect' && (click > 0 || altClick > 0 || input.isDown('fire') || input.isDown('alt') || wantReload)) { state.action = 'idle'; state.progress = time = 0; if (wantReload) tryReload(); }
+    updateInspect(dt);
     updateAim(dt);
     updateSpread(dt);
     useTrigger();

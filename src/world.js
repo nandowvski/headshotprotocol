@@ -30,6 +30,7 @@ export function createWorld({ scene, renderer }) {
       if (b.ray) rayCells[k * GN + i].push(b);
     }
   }
+  const rayList = list.filter((b) => b.ray);
   const colliders = list.filter((b) => b.move && !b.axis).map((b) => ({ min: new THREE.Vector3(b.x0, b.y0, b.z0), max: new THREE.Vector3(b.x1, b.my1, b.z1), surface: b.surface }));
 
   let stamp = 0;
@@ -269,6 +270,46 @@ export function createWorld({ scene, renderer }) {
     return true;
   }
 
+  /**
+   * Saída de quem já entrou num obstáculo a `at` metros: junta as caixas encostadas (moldura, corpo, tampa) num volume só.
+   * false quando o que foi atingido é o chão ou quando a saída cai fora do campo. `surface` de out não muda.
+   */
+  const spans = [];
+  function exit(origin, dir, at, out) {
+    const o = [origin.x, origin.y, origin.z], d = [dir.x, dir.y, dir.z];
+    spans.length = 0;
+    for (const b of rayList) {
+      const lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1];
+      let a = -Infinity, z = Infinity, axis = 0, miss = false;
+      for (let i = 0; i < 3 && !miss; i++) {
+        if (d[i] === 0) { miss = o[i] < lo[i] || o[i] > hi[i]; continue; }
+        const inA = ((d[i] > 0 ? lo[i] : hi[i]) - o[i]) / d[i], outA = ((d[i] > 0 ? hi[i] : lo[i]) - o[i]) / d[i];
+        if (inA > a) a = inA;
+        if (outA < z) { z = outA; axis = i; }
+      }
+      if (!miss && b.axis) {
+        const isX = b.axis === 1, f0 = o[1] - (b.h0 + (isX ? o[0] - b.x0 : o[2] - b.z0) * b.slope), fd = d[1] - (isX ? d[0] : d[2]) * b.slope;
+        if (Math.abs(fd) < 1e-12) miss = f0 > 0;
+        else if (fd < 0) a = Math.max(a, -f0 / fd);
+        else if (-f0 / fd < z) { z = -f0 / fd; axis = 3; }
+      }
+      if (!miss && a <= z && z > at + 1e-6) spans.push({ a, z, axis, b });
+    }
+    spans.sort((p, q) => p.a - q.a);
+    let end = at, last = null;
+    for (const s of spans) {
+      if (s.a > end + 0.06) break; // vão de até 6 cm ainda é a mesma parede
+      if (s.z > end) { end = s.z; last = s; }
+    }
+    if (!last) return false;
+    const x = o[0] + d[0] * end, y = o[1] + d[1] * end, z = o[2] + d[2] * end;
+    if (y < 0.001 || x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ) return false;
+    out.distance = end; out.point.set(x, y, z);
+    if (last.axis === 3) out.normal.set(last.b.axis === 1 ? -last.b.slope : 0, 1, last.b.axis === 2 ? -last.b.slope : 0).normalize();
+    else out.normal.set(0, 0, 0).setComponent(last.axis, d[last.axis] > 0 ? 1 : -1);
+    return true;
+  }
+
   // ---------- Visual ----------
   const group = new THREE.Group();
   group.name = 'mundo';
@@ -371,7 +412,7 @@ export function createWorld({ scene, renderer }) {
   setQuality({ shadows: true, shadowSize: 1024 });
 
   return {
-    colliders, moveBody, canStand, raycast, setQuality, sun, group,
+    colliders, moveBody, canStand, raycast, exit, setQuality, sun, group,
     spawn: { position: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: SPAWN.yaw },
     bots: BOTS.map((b) => ({ team: b.team, position: new THREE.Vector3(b.x, 0, b.z), yaw: b.yaw, ...(b.route && { route: b.route }) })),
     menuCamera: { position: new THREE.Vector3(...MENU.position), target: new THREE.Vector3(...MENU.target) },

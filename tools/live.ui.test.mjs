@@ -4,7 +4,7 @@ await page.evaluate(()=>localStorage.setItem('headshot-protocol-settings','{"qua
 const S=new URL('../shots/n-', import.meta.url).pathname, ok=(c,n)=>{console.log(c?'ok   ':'FALHA',n);if(!c)process.exitCode=1;}, w=(t)=>page.waitForTimeout(t), name=()=>page.textContent('#wname');
 await w(1200);
 await page.click('#kitMenu [data-slot=knife]'); await page.click('#kitMenu [data-id=butterfly]'); await page.click('#kitMenu [data-slot=primary]'); await page.click('#kitMenu [data-id=m4]');
-await page.click('#play'); await page.waitForFunction(()=>document.body.dataset.mode==='playing',null,{timeout:9000});
+await page.click('#toModes'); await page.click('#play'); await page.waitForFunction(()=>document.body.dataset.mode==='playing',null,{timeout:9000});
 await w(600); ok(await name()==='M4','começa com a M4 escolhida: '+await name());
 await page.keyboard.press('Digit3'); await w(900); ok(await name()==='Butterfly','tecla 3: '+await name());
 await page.keyboard.press('Digit4'); await w(900); ok(await name()==='Granada explosiva','tecla 4: '+await name());

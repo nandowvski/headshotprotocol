@@ -81,7 +81,7 @@ const body = (x, y, z) => ({ p: V(x, y, z), v: V(), ground: true, h: 1.8 });
   check('bot 1 à vista do nascimento', see(eye, b1.position.clone().setY(1.6)) && see(eye, b1.position.clone().setY(0.2)), eye.distanceTo(b1.position).toFixed(1) + ' m');
   const far = V(FIRE_LINE, 1.66, b2.position.z), d1 = start.distanceTo(b1.position), d3 = start.distanceTo(b3.position), d2 = b2.position.x - FIRE_LINE;
   check('linha de 45 m da sniper', Math.abs(d2 - 45) < 0.01 && see(far, b2.position.clone().setY(1.6)) && see(far, b2.position.clone().setY(0.2)), `${d2} m`);
-  check('distâncias e times', Math.abs(d1 - 12) < 1 && Math.abs(d3 - 10) < 1 && see(eye, b3.position.clone().setY(1)) && world.bots.map((b) => b.team[0]).join('') === 'eeaeeaeeaa', `inimigo ${d1.toFixed(1)} m, aliado ${d3.toFixed(1)} m`);
+  check('distâncias e times', Math.abs(d1 - 12) < 1 && Math.abs(d3 - 10) < 1 && see(eye, b3.position.clone().setY(1)) && world.bots.map((b) => b.team[0]).join('') === 'eeaeeaeeaeeea', `inimigo ${d1.toFixed(1)} m, aliado ${d3.toFixed(1)} m`);
   let open = 0, n = 0; // campo aberto: do nascimento se vê quase todo o pátio
   for (let x = -27; x < 28; x++) for (let z = -19; z < 20; z++) { n++; if (see(eye, V(x, 1.2, z))) open++; }
   check('campo aberto', open / n > 0.9, `${(open / n * 100).toFixed(0)}% à vista do nascimento`);
@@ -91,6 +91,16 @@ const body = (x, y, z) => ({ p: V(x, y, z), v: V(), ground: true, h: 1.8 });
   const w = SPRAY; let spray = 0;
   for (let x = -2.4; x < 2.5; x += 0.2) for (let y = 0.3; y < 3.2; y += 0.2) { const o = {}, a = V(w.x, 1.66, w.z + 10), d = V(w.x + x, y, w.z).sub(a).normalize(); if (!world.raycast(a, d, 30, o) || Math.abs(o.point.z - w.z) > 1e-6) spray++; }
   check('parede de spray lisa e livre a 10 m', !spray);
+}
+{ // Varar: saída do outro lado, no volume certo
+  const go = (a, b) => { const o = {}, d = b.clone().sub(a).normalize(); if (!world.raycast(a, d, 200, o)) return null; const at = o.distance, r = world.exit(a, d, at, o); return r ? [at, o.distance, o.point.clone(), o.normal.clone()] : false; };
+  const [c1, c2, w1] = [9, 10, 11].map((i) => world.bots[i].position);
+  const c = go(V(c1.x, 1.6, -8), V(c1.x, 1.5, c1.z)); check('vara o contêiner inteiro e sai atrás', c && Math.abs(c[2].z + 18.4) < 0.06 && c[3].z === -1, c && c[2].toArray().map((v) => v.toFixed(2)).join());
+  const w = go(V(-10, 1.6, w1.z), V(w1.x, 1.5, w1.z)); check('vara a parede perto da rampa', w && Math.abs(w[2].x + 2.66) < 0.05 && w[3].x === 1, w && w[2].x.toFixed(2));
+  check('bots escondidos de quem está na frente', [[V(c1.x, 1.66, -8), c1], [V(c2.x, 1.66, -8), c2], [V(-10, 1.66, w1.z), w1]].every(([a, p]) => [0.2, 1, 1.7].every((y) => !!go(a, p.clone().setY(y)))));
+  check('chão e muro de fora seguram', go(V(0, 1.6, 0), V(3, 0, 0)) === false && go(V(-20, 1.6, 0), V(-40, 1.6, 0.1)) === false);
+  let bad = 0, hits = 0; for (let i = 0; i < 4000; i++) { const a = V((i * 7.13) % 50 - 25, 1.6, (i * 3.77) % 36 - 18), r = go(a, V((i * 5.31) % 60 - 30, (i * 0.61) % 3, (i * 9.17) % 44 - 22)); if (r) { hits++; if (!(r[1] > r[0]) || ![...r[2].toArray(), ...r[3].toArray()].every(Number.isFinite) || r[1] - r[0] > 13) bad++; } }
+  check('saídas sempre válidas', !bad && hits > 100, `${hits} varadas, ${bad} ruins`);
 }
 { // 4. Rotas dos bots
   for (const [i, b] of world.bots.entries()) {

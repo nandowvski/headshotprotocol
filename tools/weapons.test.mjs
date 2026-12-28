@@ -17,7 +17,8 @@ function rig(infinite) {
   const camera = new THREE.PerspectiveCamera(); camera.position.set(0, 1.66, 0); camera.rotation.order = 'YXZ';
   const target = { part: 'torso', dist: 10, on: false, behind: false, hp: 0, wall: 50, off: 0, damage: [] };
   const fill = (out, o, d, t) => { out.distance = t; out.point.copy(o).addScaledVector(d, t); out.normal.set(0, 0, 1); };
-  const world = { raycast(o, d, max, out) { if (target.wall > max) return false; fill(out, o, d, target.wall); out.surface = 'wood'; return true; } };
+  const world = { raycast(o, d, max, out) { if (target.wall > max) return false; fill(out, o, d, target.wall); out.surface = target.surface || 'wood'; return !target.passed; },
+    exit(o, d, at, out) { if (target.solid) return false; target.passed = true; fill(out, o, d, at + 0.4); return true; } };
   const who = target.who = { isBehind: () => target.behind };
   const characters = {
     raycast(o, d, max, out) { // alvo: disco de raio 0,2 à frente, deslocado por off
@@ -73,7 +74,7 @@ test('tabela de dano por arma, parte e distância', () => {
     g.tap('fire');
     const [d] = g.target.damage; assert.equal(g.target.damage.length, 1);
     const c = W[id], base = part === 'torso' ? c.torso : c.limb;
-    if (part === 'head') assert.ok(d >= 100, id);
+    if (part === 'head') assert.equal(d, id === 'r9' ? 95 : 100, id); // R9: 95, não mata com um tiro
     else {
       assert.ok(Number.isInteger(d));
       if (!c.falloff || dist <= c.falloff[0]) assert.equal(d, base);
@@ -85,10 +86,23 @@ test('tabela de dano por arma, parte e distância', () => {
   assert.ok(100 - gunDamage(W.awp, 'leg', 60) < 10 && 100 - gunDamage(W.awp, 'leg', 60) > 0);
 });
 
-test('parede na frente segura o tiro; o mais próximo vence', () => {
+test('parede na frente: a bala vara e segue; chão segura', () => {
   const g = rig(); g.take('awp');
   Object.assign(g.target, { on: true, wide: true, dist: 10, wall: 5 }); g.tap('fire');
-  assert.equal(g.target.damage.length, 0); assert.equal(g.count('impact'), 1);
+  assert.equal(g.target.damage.length, 1); assert.equal(g.count('impact'), 2);
+  // chão ou fora do campo: a bala morre ali
+  const h = rig(); h.take('awp'); Object.assign(h.target, { on: true, wide: true, dist: 10, wall: 5, solid: true }); h.tap('fire');
+  assert.equal(h.target.damage.length, 0); assert.equal(h.count('impact'), 1);
+});
+
+test('varar: metal tira pouco, concreto tira mais, em toda arma e parte do corpo', () => {
+  const rows = [];
+  for (const id of GUNS) for (const part of ['head', 'torso', 'leg']) {
+    const got = [null, 'metal', 'concrete'].map((surface) => { const g = rig(); g.take(id); Object.assign(g.target, { on: true, wide: true, dist: 4, part, surface, wall: surface ? 5 : 50 }); if (surface) g.target.wall = 2; g.tap('fire'); assert.equal(g.target.damage.length, 1); return g.target.damage[0]; });
+    assert.ok(got[1] < Math.max(got[0], id === 'awp' ? 121 : 0) && got[2] < got[1] && got[2] >= 1, `${id} ${part} ${got}`);
+    rows.push(`${id} ${part} ${got.join('/')}`);
+  }
+  return rows.join('  ');
 });
 
 test('faca: dano, costas, alcance, parede, leque', () => {
@@ -112,7 +126,7 @@ test('fogo amigo: aliado leva metade, no máximo 50; inimigo não muda', () => {
   for (const id of GUNS) for (const part of ['head', 'torso', 'arm', 'leg']) for (const dist of [2, 40, 100]) {
     const o = { part, dist }, full = gunDamage(W[id], part, dist), ally = one(id, o, 'ally');
     assert.equal(one(id, o, 'enemy'), full); assert.equal(one(id, o, undefined), full);
-    assert.equal(ally, half(full)); assert.ok(ally > 0 && ally <= 50); if (part === 'head') assert.equal(ally, 50);
+    assert.equal(ally, half(full)); assert.ok(ally > 0 && ally <= 50); if (part === 'head') assert.equal(ally, id === 'r9' ? 48 : 50);
   }
   for (const id of KNIVES) for (const key of ['fire', 'alt']) for (const behind of [false, true]) {
     const o = { dist: 1.2, behind }, full = (key === 'alt' ? 65 : 40) * (behind ? 2 : 1);
@@ -122,8 +136,8 @@ test('fogo amigo: aliado leva metade, no máximo 50; inimigo não muda', () => {
   for (const id of GUNS) {
     const g = rig(); g.take(id); g.target.who.team = 'ally'; Object.assign(g.target, { on: true, wide: true, part: 'head' });
     const hp = () => g.target.damage.reduce((h, d) => h - d, CONFIG.character.health);
-    g.tap('fire'); assert.equal(hp(), 50, id); g.run(2); g.tap('fire'); assert.equal(hp(), 0, id);
-    assert.ok(one(id, { part: 'head' }, 'enemy') >= CONFIG.character.health);
+    g.tap('fire'); assert.equal(hp(), id === 'r9' ? 52 : 50, id); g.run(2); g.tap('fire'); assert.ok(hp() <= 4, id);
+    assert.equal(one(id, { part: 'head' }, 'enemy') >= CONFIG.character.health, id !== 'r9');
   }
 });
 
@@ -262,6 +276,26 @@ test('luneta por clique: abre, fica, volta depois do ferrolho, fecha; troca e re
 test('treino: munição reserva e granadas infinitas, pente gasta', () => {
   for (const id of GUNS) { const g = rig(true); g.take(id); for (let k = 0; k < 12; k++) { g.tap('fire'); g.run(1.5); assert.equal(g.s.mag, W[id].mag - 1); g.tap('reload'); g.run(W[id].reload + 1.5); assert.equal(g.s.mag, W[id].mag); assert.equal(g.s.reserve, W[id].reserve); } }
   const g = rig(true); g.take('he'); for (let k = 0; k < 15; k++) { g.tap('fire'); g.run(1.6); assert.equal(g.s.id, 'he'); } assert.equal(g.thrown.length, 15);
+});
+
+test('em movimento: 25% menos dano; parado, dano cheio', () => {
+  for (const id of GUNS) for (const part of ['head', 'torso', 'leg']) {
+    const hit = (speed, onGround = true) => { const g = rig(); g.take(id); g.player.state.speed = speed; g.player.state.onGround = onGround; Object.assign(g.target, { on: true, wide: true, part }); g.tap('fire'); return g.target.damage[0]; };
+    const full = part === 'head' ? Math.max(W[id].head, W[id].torso) : gunDamage(W[id], part, 10);
+    assert.equal(hit(0), gunDamage(W[id], part, 10)); assert.equal(hit(0.5), hit(0));
+    for (const v of [[5], [2], [0, false]]) assert.equal(hit(...v), Math.round(full * 0.75), `${id} ${part}`);
+  }
+});
+
+test('inspecionar: uma vez, sem fim segurando ou apertando, e o tiro corta na hora', () => {
+  for (const id of ALL) {
+    const g = rig(); g.take(id); g.tap('inspect'); assert.equal(g.s.action, 'inspect', id); g.run(W[id].inspect + 0.1); assert.equal(g.s.action, 'idle', id);
+    g.down.add('inspect'); g.tap('inspect'); g.run(W[id].inspect * 5.5); assert.equal(g.s.action, 'inspect'); assert.equal(g.s.turn, 5, id); g.down.clear(); g.run(W[id].inspect); assert.equal(g.s.action, 'idle');
+    g.tap('inspect'); for (let k = 0; k < 6; k++) { g.run(W[id].inspect * 0.8); g.tap('inspect'); assert.equal(g.s.action, 'inspect', id); }
+    g.log.length = 0; g.tap('fire'); assert.notEqual(g.s.action, 'inspect'); if (W[id].kind === 'gun') assert.equal(g.count('shot'), 1, id); else if (W[id].kind === 'knife') assert.equal(g.count('swing'), 1);
+  }
+  const g = rig(); g.take('ak47'); g.tap('fire'); g.run(1); g.tap('inspect'); g.run(0.2); g.tap('reload'); assert.equal(g.s.action, 'reload');
+  g.take('karambit'); g.tap('inspect'); g.run(0.2); g.w.select('m4'); assert.equal(g.s.action, 'equip');
 });
 
 test('80 mil passos aleatórios sem quebrar invariantes', () => {

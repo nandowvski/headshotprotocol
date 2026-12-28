@@ -69,12 +69,17 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   addEventListener('mousedown', (e) => { swallow = !!waiting; take(e, `Mouse${e.button}`); }, true);
   for (const n of ['mouseup', 'click', 'auxclick', 'contextmenu']) addEventListener(n, (e) => { if (!swallow) return; e.preventDefault(); e.stopPropagation(); if (n === 'click' || n === 'auxclick') swallow = false; }, true);
   $('keysReset').addEventListener('click', () => { settings.keys = { ...DEFAULTS }; changed(); });
-  function showOptions(on) {
-    document.body.classList.toggle('options', on);
-    $('toOptions').setAttribute('aria-expanded', on);
-    $('toOptions').textContent = on ? 'Voltar ao equipamento' : 'Configurações e controles';
+  /** Telas do menu: home, gear (equipamento), modes (lobby) e options. */
+  function showScreen(name) {
+    const back = document.body.dataset.screen === 'modes' && name === 'home';
+    document.body.dataset.screen = name;
+    $('toOptions').setAttribute('aria-expanded', name === 'options');
+    if (name === 'modes') $('play').focus({ preventScroll: true }); else if (back) $('toModes').focus({ preventScroll: true });
   }
-  $('toOptions').addEventListener('click', () => showOptions(!document.body.classList.contains('options')));
+  $('toOptions').addEventListener('click', () => showScreen(document.body.dataset.screen === 'options' ? 'home' : 'options'));
+  $('toModes').addEventListener('click', () => showScreen('modes'));
+  for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => showScreen('home'));
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !waiting && document.body.dataset.mode === 'menu') showScreen('home'); });
   $('play').addEventListener('click', onPlay);
   $('resume').addEventListener('click', onPlay);
   $('restart').addEventListener('click', onRestart);
@@ -93,17 +98,20 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     const p = pops[nextPop++ % pops.length];
     p.t = 1.1;
     p.at.copy(h.point);
-    p.el.textContent = `${h.character.team === 'ally' ? 'Aliado: ' : ''}${h.blast ? 'Explosão' : PARTS[h.part]} — ${Math.round(h.damage)}`;
+    p.el.textContent = `${h.character.team === 'ally' ? 'Aliado: ' : ''}${h.blast ? 'Explosão' : PARTS[h.part]} — ${Math.round(h.damage)}${h.walls || h.moving ? ` (${[h.walls && 'varado', h.moving && 'em movimento'].filter(Boolean).join(', ')})` : ''}`;
     p.el.className = h.character.team === 'ally' ? 'ally' : h.part === 'head' ? 'head' : h.killed ? 'down' : '';
     $('marker').className.baseVal = p.el.className;
     markT = h.part === 'head' ? 0.42 : h.killed ? 0.28 : 0.15;
     if (h.character.team === 'ally') return;
-    if (h.part === 'head' && !h.blast) { heads++; $('headshotText').textContent = heads > 1 ? `Headshot x${heads}` : 'Headshot'; replay($('headshot')); }
+    if (h.part === 'head' && !h.blast) { heads++; $('headshotText').textContent = heads > 1 ? `Headshot x${heads}` : 'Headshot'; notice(true); }
+    else if (h.killed) { downs++; if (!heads) { $('headshotText').textContent = downs > 1 ? `Kill x${downs}` : 'Kill'; notice(false); } }
     if (h.killed) countKill(h.part === 'head' && !h.blast);
   });
 
   // ---------- Caveiras: uma por inimigo abatido, vermelha quando foi na cabeça ----------
   let heads = 0; // cabeças acertadas neste quadro: uma bala pode atravessar mais de uma
+  let downs = 0; // abatidos sem ser na cabeça neste quadro: a granada pega vários
+  function notice(head) { $('headshot').classList.toggle('kill', !head); replay($('headshot')); }
   let kills = 0, killAge = 99;
   function replay(el) { el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
   function countKill(head) {
@@ -124,21 +132,21 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
 
   let frames = 0, busy = 0, since = 0;
   return {
-    settings, save,
+    settings, save, showScreen,
     start() { changed(); },
     setNotice(t) { document.querySelectorAll('.notice').forEach((n) => { n.textContent = t; n.hidden = !t; }); },
     setMode(mode) {
       document.body.dataset.mode = mode;
-      waiting = null; showOptions(false); paintKeys();
+      waiting = null; showScreen('home'); paintKeys();
       if (mode !== 'playing') $(mode === 'paused' ? 'pause' : 'menu').append($('options'));
       if (mode === 'playing') document.activeElement?.blur();
-      else $(mode === 'paused' ? 'resume' : 'play').focus({ preventScroll: true });
+      else if (mode === 'paused') $('resume').focus({ preventScroll: true });
     },
     reset() { for (const p of pops) { p.t = 0; p.el.style.opacity = 0; } markT = warnT = white = kills = 0; lastId = ''; $('skulls').replaceChildren(); $('headshot').classList.remove('go'); flag('kills', 'any', false); text('killCount', 0); $('white').style.opacity = 0; },
     update(dt, w, pl) {
       if (w.id !== lastId) { lastId = w.id; nameT = 1.6; text('wname', w.name); text('bigName', w.name); }
       nameT -= dt; markT -= dt;
-      heads = 0; killAge += dt; warnT -= dt;
+      heads = downs = 0; killAge += dt; warnT -= dt;
       if (killAge > 5) flag('kills', 'dim', true);
       if (white > 0) {
         white = Math.max(0, white - dt);

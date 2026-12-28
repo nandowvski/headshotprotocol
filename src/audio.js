@@ -237,6 +237,10 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
     play(w.kind === 'knife' || w.kind === 'grenade' ? `equip.${id}` : id === 'python' ? 'equip.python' : `equip.${w.category}`,
       { gain: id === 'karambit' ? 1.7 : 1, tag: 'handling', rate: { m4: 1.1, parafal: 0.88, deagle: 0.85 }[id] || 1, wobble: 0.015 });
   };
+  on('inspect', ({ weapon }) => { // o mesmo som do saque, baixinho e no ritmo da volta
+    const w = CONFIG.weapons[weapon], own = w.kind !== 'gun';
+    play(own ? `equip.${weapon}` : weapon === 'python' ? 'equip.python' : `equip.${w.category}`, { gain: own ? 0.4 : 0.25, rate: own ? Math.min(Math.max(w.equip / w.inspect, 0.9), 1.25) : 0.9 });
+  });
   on('equip', ({ weapon }) => {
     if (!playing) { lastEquip = weapon; return; } // reinício acontece antes de o jogo abrir o som
     fadeTag('handling', 0.02); fadeTag('swing', 0.02);
@@ -264,7 +268,7 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
   on('hit', ({ part, killed }) => {
     const o = { group: 'feedback', priority: PRIORITY.feedback };
     if (part === 'head') { if (ctx && Math.abs(ctx.currentTime - headAt) < 0.03) return; if (ctx) headAt = ctx.currentTime; } // duas cabeças com uma bala: um som só, o streak marca a segunda
-    if (part === 'head') play('ding', { ...o, gain: 0.92, delay: 0.03, wobble: 0.008 });
+    if (part === 'head') play('ding', { ...o, gain: 1.012, delay: 0.03, wobble: 0.008 });
     else if (!ctx || Math.abs(ctx.currentTime - hitAt) > 0.03) { // uma explosão acerta vários no mesmo instante: um tique só
       if (ctx) hitAt = ctx.currentTime;
       play('hit', { ...o, gain: part === 'torso' ? 0.75 : 0.62, rate: part === 'torso' ? 1 : 1.15, delay: 0.015 });

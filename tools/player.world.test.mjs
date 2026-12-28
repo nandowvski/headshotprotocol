@@ -4,7 +4,7 @@ const { page, errors, close } = await open();
 let fails = 0; const ok = (c, n, i = '') => { if (!c) fails++; console.log(`${c ? 'ok  ' : 'FALHA'} ${n} ${i}`); };
 try {
   await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
-  await page.click('#play'); await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 6000 });
+  await page.click('#toModes'); await page.click('#play'); await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 6000 });
   const r = await page.evaluate(() => {
     const g = window.__game, { player, world, input, CONFIG } = g, s = player.state, out = {}, V = g.THREE.Vector3; player.setBodies([]);
     const step = (f) => { player.update(1 / f); input.endFrame(); }, all = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk'], off = () => all.forEach((a) => input.simulate(a, false));
@@ -19,6 +19,17 @@ try {
         for (let i = 0; i < 2.5 * f && !on; i++) { const gap = (cx - s.position.x) * dx + (cz - s.position.z) * dz - half; input.simulate('jump', gap < 1.5); step(f); const y = s.position.y, now = (cx - s.position.x) * dx + (cz - s.position.z) * dz - half; on = (s.onGround && y > top - 0.02) || (now < -0.4 && y >= top - 0.02); } if (on) good++; else bad.push([cx.toFixed(1), cz.toFixed(1), top.toFixed(2), dx, dz, f].join(',')); }
     }
     Object.assign(out, { crates: crates.length, tries, good, bad: bad.slice(0, 8) });
+    // De caixa em caixa (0,5 → 1,0 → 1,5 m): com um pulo por caixa sem parar, e parado no meio de cada uma
+    const z = 12.75, hop = {}, still = {}, mids = [[-20.45, 0.5], [-18.15, 1], [-15.65, 1.5]];
+    for (const cat of ['knife', 'pistol', 'rifle', 'sniper', 'grenade']) {
+      let good2 = 0, n2 = 0, good3 = 0, n3 = 0;
+      const chain = (f, gap) => { player.reset(); player.setCategory(cat); off(); s.position.set(-24.5, 0, z); s.yaw = -Math.PI / 2; for (let i = 0; i < f * 0.5; i++) step(f); input.simulate('forward', true); let best = 0, wait = false;
+        for (let i = 0; i < 4 * f; i++) { const y = s.position.y, first = y < 0.01 && -21 - s.position.x - 0.36 < gap; input.simulate('jump', s.onGround && !wait && (first || y > 0.4)); wait = s.onGround && !wait && (first || y > 0.4); step(f); if (s.onGround) { best = Math.max(best, s.position.y); if (y > 0.4 && s.position.y < 0.01) break; } if (best > 1.45) break; } return best > 1.45; };
+      for (const f of [60, 144]) for (let gap = 0.2; gap < 2; gap += 0.1) { n2++; if (chain(f, gap)) good2++; }
+      for (const f of [60, 144]) for (const k of [0, 1]) for (const from of [-0.3, 0, 0.3]) { n3++; player.reset(); player.setCategory(cat); off(); s.position.set(mids[k][0] + from, mids[k][1], z); s.yaw = -Math.PI / 2; for (let i = 0; i < f * 0.5; i++) step(f); input.simulate('forward', true); input.simulate('jump', true); for (let i = 0; i < f * 0.7; i++) step(f); if (s.position.y > mids[k + 1][1] - 0.01 && s.onGround) good3++; }
+      hop[cat] = `${good2}/${n2}`; still[cat] = `${good3}/${n3}`;
+    }
+    Object.assign(out, { hop, still });
     // passeio aleatório no mapa
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let broken = 0, jerk = 0, flick = 0, air = 0, prevG = true, reset = 0; player.reset(); off(); let py = g.camera.position.y; const spawn = world.spawn.position;
     for (let i = 0; i < 60000; i++) { const f = [30, 60, 144, 240][(i / 500 | 0) % 4]; if (rnd() < 0.03) input.simulate(all[rnd() * 7 | 0], rnd() < 0.6); if (rnd() < 0.02) input.simulate('forward', true); input.simulateLook((rnd() - 0.48) * 40, 0); const before = s.position.clone(); step(f); if (before.distanceTo(s.position) > 1) reset++; const p = s.position; if (!Number.isFinite(p.x + p.y + p.z) || p.y < -0.05 || !world.canStand(new V(p.x, p.y + 0.02, p.z), 0.33, 1.2)) broken++; jerk = Math.max(jerk, Math.abs(g.camera.position.y - py) * f); py = g.camera.position.y; if (prevG && !s.onGround && s.velocity.y <= 0) flick++; prevG = s.onGround; }

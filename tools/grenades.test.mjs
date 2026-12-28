@@ -1,7 +1,7 @@
 // Granadas no mapa de verdade: voo igual em qualquer FPS, dano, parede protege, aliado, clarão e contagem.
 import { open } from './browser.mjs';
 const { page, errors, close } = await open({ width: 640, height: 360 });
-await page.click('#play');
+await page.click('#toModes'); await page.click('#play');
 const out = await page.evaluate(async () => {
   const g = __game, { THREE } = g, V = (x, y, z) => new THREE.Vector3(x, y, z), res = [], ok = (c, n) => res.push(`${c ? 'ok   ' : 'FALHA'} ${n}`);
   for (let i = 0; i < 80 && g.mode !== 'playing'; i++) await new Promise((r) => setTimeout(r, 50));

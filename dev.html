@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
 </head>
-<body data-mode="menu">
+<body data-mode="menu" data-screen="home">
 <canvas id="game" tabindex="-1"></canvas>
 
 <div id="hud" aria-hidden="true">
@@ -92,13 +92,25 @@
 <svg id="cursor" viewBox="0 0 24 24" hidden><path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/></svg>
 <div id="fps"></div>
 
-<main id="menu" class="panel">
-  <h1>Headshot Protocol <span>beta</span></h1>
-  <button id="play" class="main" type="button">Jogar</button>
-  <p class="notice" role="alert" hidden></p>
-  <button id="toOptions" type="button" aria-expanded="false">Configurações e controles</button>
-  <section class="gear" aria-label="Seu equipamento"><h2>Seu equipamento</h2><div id="kitMenu" class="kit"></div></section>
-  <ul class="keys">
+<main id="menu">
+  <header class="brand"><h1>Headshot<br>Protocol</h1><span>beta</span></header>
+  <nav class="home" aria-label="Menu">
+    <button id="toModes" class="main" type="button">Jogar</button>
+    <button id="toOptions" class="second" type="button" aria-expanded="false">Configurações</button>
+    <p class="notice" role="alert" hidden></p>
+  </nav>
+  <section id="modes" aria-label="Escolha o modo de jogo">
+    <div class="top"><h2>Escolha o modo</h2><button type="button" data-back>Voltar</button></div>
+    <div class="modes">
+    <button id="play" type="button" class="mode"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="12"/><circle class="full" cx="32" cy="32" r="3.5"/><path d="M32 3v12M32 49v12M3 32h12M49 32h12"/></svg><strong>Treino</strong><span>Campo aberto com bots parados e andando. Munição e granadas infinitas.</span><em>Entrar</em></button>
+    <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v16a14 14 0 0 1-28 0zM18 12H8q0 14 11 15M46 12h10q0 14-11 15M32 38v10M20 56h24M24 56q1-8 8-8t8 8"/></svg><strong>Competitivo</strong><span>Partida em rodadas, um time contra o outro.</span><em>Em breve</em></button>
+    <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><use class="full" href="#skullShape" x="7" y="6" width="50" height="50"/></svg><strong>Deathmatch</strong><span>Todo mundo renasce na hora. Ganha quem abater mais.</span><em>Em breve</em></button>
+    <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="28" cy="38" r="19"/><path d="M41 24l6-6M44 15l6 6M50 14q6-8 9 0M18 38a10 10 0 0 1 10-10"/></svg><strong>Destruição</strong><span>Um time planta a bomba, o outro desarma.</span><em>Em breve</em></button>
+    <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 58V8M10 10h22l-5 8 5 8H10M54 58V8M54 32H32l5 8-5 8h22"/></svg><strong>Clã-fronto</strong><span>Seu clã contra outro clã.</span><em>Em breve</em></button>
+    </div>
+  </section>
+  <section class="gear" aria-label="Seu equipamento"><div id="kitMenu" class="kit"></div><button type="button" class="shut" data-back>Fechar equipamento</button></section>
+  <aside class="tips" aria-label="Comandos"><ul class="keys">
     <li><kbd data-key="forward"></kbd><kbd data-key="left"></kbd><kbd data-key="back"></kbd><kbd data-key="right"></kbd> Correr</li>
     <li><kbd data-key="walk"></kbd> Andar sem barulho</li>
     <li><kbd data-key="crouch"></kbd> Agachar: tiro exato na mira</li>
@@ -107,12 +119,12 @@
     <li><kbd data-key="alt"></kbd> Mirar, granada perto</li>
     <li><kbd data-key="reload"></kbd> Recarregar</li>
     <li><kbd data-key="slot1"></kbd><kbd data-key="slot2"></kbd><kbd data-key="slot3"></kbd><kbd data-key="slot4"></kbd><kbd data-key="slot5"></kbd> ou roda: trocar de slot</li>
+    <li><kbd data-key="inspect"></kbd> Inspecionar a arma, segure para girar sem parar</li>
     <li><kbd data-key="last"></kbd> Voltar para a arma anterior</li>
     <li><kbd data-key="buy"></kbd> Comprar armas <kbd data-key="score"></kbd> Placar</li>
     <li><kbd data-key="chatTeam"></kbd> Chat da equipe <kbd data-key="chatAll"></kbd> Chat geral</li>
     <li><kbd>Esc</kbd> Pausar e ajustar</li>
-  </ul>
-  <p class="teams"><span class="enemy">Contorno vermelho: inimigo</span><span class="ally">Contorno azul: aliado</span></p>
+  </ul><p class="teams"><span class="enemy">Contorno vermelho: inimigo</span><span class="ally">Contorno azul: aliado</span></p></aside>
 </main>
 
 <section id="pause" class="panel" aria-label="Pausa">
