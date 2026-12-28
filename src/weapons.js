@@ -251,6 +251,7 @@ export function createWeapons({ camera, world, characters, player, input, bus })
   }
 
   function hurt(body, amount) {
+    if (body.character.team === 'ally') amount = Math.min(Math.round(amount * CONFIG.ally.factor), CONFIG.ally.max);
     hitInfo.part = body.part; hitInfo.point = body.point; hitInfo.distance = body.distance;
     characters.damage(body.character, amount, hitInfo);
   }

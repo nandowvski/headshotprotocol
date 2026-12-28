@@ -74,7 +74,7 @@ try {
     // ---- custo
     still(); res.calls = {};
     for (const id of ids) { equip(id); renderer.info.reset(); renderer.render(viewScene, viewCamera); let t = 0; const m = view.models[id];
-      m.root.traverse((o) => { if (o.isMesh && o.name !== 'outline' && !(m.handR?.getObjectById(o.id)) && !(m.handL?.getObjectById(o.id))) t += o.geometry.attributes.position.count / 3; });
+      m.root.traverse((o) => { if (o.isMesh && !(m.handR?.getObjectById(o.id)) && !(m.handL?.getObjectById(o.id))) t += o.geometry.attributes.position.count / 3; });
       res.calls[id] = renderer.info.render.calls; res.tris[id] = [t, renderer.info.render.triangles]; }
     res.programs = renderer.info.programs.length;
     equip('ak47'); const t0 = performance.now(); for (let i = 0; i < 20000; i++) step(1 / 200); res.us = (performance.now() - t0) / 20000 * 1000;
@@ -92,7 +92,7 @@ try {
   ok(r.fps[0].every((x, i) => Math.abs(x - r.fps[2][i]) < 0.012), 'igual em 30 e 240 fps');
   ok(r.nan === 0 && !r.multi, `estresse 6000 passos: ${r.nan} NaN, armas visíveis juntas: ${r.multi ?? 'nunca'}`);
   ok(Object.values(r.calls).every((c) => c <= 22), 'desenhos ' + JSON.stringify(r.calls));
-  console.log('triângulos [arma, total com contorno e mãos]', JSON.stringify(r.tris), 'programas', r.programs, 'update µs', r.us.toFixed(1));
+  console.log('triângulos [arma, total com mãos]', JSON.stringify(r.tris), 'programas', r.programs, 'update µs', r.us.toFixed(1));
   ok(r.warm[0] === 0 && r.warm[1] === 0, `trocar de arma não envia nem compila nada (${r.warm})`);
   ok(errors.length === 0, 'sem erros no console');
 } finally { await close(); }

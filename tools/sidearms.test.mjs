@@ -19,7 +19,7 @@ try {
       const b = all[id].build(), m = { id, ...b };
       viewScene.add(m.root);
       let tris = 0, draws = 0; const hands = new Set(); for (const h of [m.handR, m.handL]) h?.traverse((o) => hands.add(o));
-      m.root.traverse((o) => { if (o.isMesh && !hands.has(o)) { draws++; if (o.name !== 'outline') tris += o.geometry.attributes.position.count / 3; } });
+      m.root.traverse((o) => { if (o.isMesh && !hands.has(o)) { draws++; tris += o.geometry.attributes.position.count / 3; } });
       R.tris[id] = [tris, draws];
       const L = probes(m), snap = (s) => { pose(m, s); return L.map((q) => q.o.localToWorld(q.p.clone())); };
       const idle = snap(st());
@@ -38,7 +38,7 @@ try {
         // topo da massa e da alça, projetados a 1080p
         const at0 = all[id].ads.p, f = 540 / Math.tan(25 * Math.PI / 180); let front = [0, -1, 0], rear = [0, -1, 0], zmin = 9, zmax = -9;
         snap(st());
-        const pts = []; m.root.traverse((o) => { if (!o.isMesh || o.name === 'outline' || hands.has(o) || o.parent === m.parts.mag) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) pts.push(o.localToWorld(new THREE.Vector3().fromBufferAttribute(p, i))); });
+        const pts = []; m.root.traverse((o) => { if (!o.isMesh || hands.has(o) || o.parent === m.parts.mag) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) pts.push(o.localToWorld(new THREE.Vector3().fromBufferAttribute(p, i))); });
         const top = Math.max(...pts.map((p) => p.y)), tops = pts.filter((p) => p.y > top - 1e-4);
         const fr = tops.filter((p) => p.z < -0.06), re = tops.filter((p) => p.z > -0.02);
         const px = (l) => { const x = (Math.min(...l.map((p) => p.x)) + Math.max(...l.map((p) => p.x))) / 2, y = Math.max(...l.map((p) => p.y)), z = l[0].z; return [(x + at0[0]) * f / -(z + at0[2]), (y + at0[1]) * f / -(z + at0[2])]; };
@@ -83,7 +83,7 @@ try {
     }
     return R;
   });
-  for (const id in r.tris) ok(r.tris[id][0] < 900, `${id}: ${r.tris[id][0]} triângulos, ${r.tris[id][1]} desenhos sem as mãos`);
+  for (const id in r.tris) ok(r.tris[id][0] <= 1300, `${id}: ${r.tris[id][0]} triângulos, ${r.tris[id][1]} desenhos sem as mãos`);
   for (const id in r.ads) { const a = r.ads[id]; ok(a.n[0] && a.n[1] && [...a.front, ...a.rear].every((x) => Math.abs(x) < 1), `${id}: mira a 1080p, massa ${a.front.map((x) => x.toFixed(2))} px, alça ${a.rear.map((x) => x.toFixed(2))} px`); }
   for (const id in r.rest) ok(r.rest[id] < 1e-6, `${id}: repouso no começo e no fim (${r.rest[id].toExponential(1)} m)`);
   for (const id in r.cont) ok(r.cont[id][0] < 0.045, `${id}: maior passo em 1/240 s = ${(r.cont[id][0] * 1000).toFixed(1)} mm em ${r.cont[id][1]} @${r.cont[id][2]}`);

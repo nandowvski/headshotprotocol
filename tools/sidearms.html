@@ -8,7 +8,7 @@ window.boot = async () => {
   const { createView } = await import('../src/view/rig.js');
   const P = await import('../src/view/pistols.js'), K = await import('../src/view/knives.js');
   const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
-  renderer.autoClear = false;
+  renderer.autoClear = false; renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const viewScene = new THREE.Scene(), viewCamera = new THREE.PerspectiveCamera(50, 16 / 9, 0.01, 6), camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 100);
   const state = { id: 'r9', mag: 5, action: 'idle', progress: 0, shotAge: 9, shotIndex: 0, ads: 0, scoped: false };
   const player = { state: { position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, crouch: 0, running: false, speed: 0, stride: 0 } };
@@ -29,7 +29,7 @@ window.boot = async () => {
       if (cam) { const g = view.models[f.id].root; view.holder.position.set(0, 0, 0); view.holder.rotation.set(0, 0, 0); view.holder.updateMatrixWorld(true); c2.position.set(...cam.p); c2.lookAt(...cam.t); if (cam.nohands) { view.models[f.id].handR.visible = view.models[f.id].handL.visible = false; } }
       const x = (i % cols) * w, y = (rows - 1 - Math.floor(i / cols)) * h;
       renderer.setViewport(x, y, w - 2, h - 2); renderer.setScissor(x, y, w - 2, h - 2);
-      renderer.setClearColor(0x9fd8d8); renderer.clear(); renderer.render(viewScene, c2);
+      renderer.setClearColor(0x8f9aa3); renderer.clear(); renderer.render(viewScene, c2);
       if (cam?.nohands) { view.models[f.id].handR.visible = true; view.models[f.id].handL.visible = !K.MODELS[f.id]; }
     });
   };

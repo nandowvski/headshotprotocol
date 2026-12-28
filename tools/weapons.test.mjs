@@ -18,7 +18,7 @@ function rig() {
   const target = { part: 'torso', dist: 10, on: false, behind: false, hp: 0, wall: 50, off: 0, damage: [] };
   const fill = (out, o, d, t) => { out.distance = t; out.point.copy(o).addScaledVector(d, t); out.normal.set(0, 0, 1); };
   const world = { raycast(o, d, max, out) { if (target.wall > max) return false; fill(out, o, d, target.wall); out.surface = 'wood'; return true; } };
-  const who = { isBehind: () => target.behind };
+  const who = target.who = { isBehind: () => target.behind };
   const characters = {
     raycast(o, d, max, out) { // alvo: disco de raio 0,2 à frente, deslocado por off
       if (!target.on || target.dist > max || d.z >= 0) return false;
@@ -102,6 +102,28 @@ test('faca: dano, costas, alcance, parede, leque', () => {
   assert.equal(hits({ dist: 1.75 }), 0); assert.equal(hits({ dist: 1.65 }), 1); assert.equal(hits({ wall: 1 }), 0);
   assert.equal(hits({ off: 0.35 }), 1); assert.equal(hits({ off: 0.7 }), 0);
   const g = rig(); g.take('m9'); Object.assign(g.target, { on: true, dist: 1.2 }); g.tap('fire'); g.tap('slot1'); g.run(1); assert.equal(g.target.damage.length, 0);
+});
+
+test('fogo amigo: aliado leva metade, no máximo 50; inimigo não muda', () => {
+  const max = CONFIG.ally.max, half = (d) => Math.min(Math.round(d / 2), 50);
+  assert.equal(max, 50); assert.equal(CONFIG.ally.factor, 0.5);
+  const one = (id, o, team, key = 'fire') => { const g = rig(); g.take(id); g.target.who.team = team; Object.assign(g.target, { on: true, wide: true, wall: 190 }, o); g.tap(key); g.run(1.2); assert.equal(g.target.damage.length, 1); return g.target.damage[0]; };
+  for (const id of GUNS) for (const part of ['head', 'torso', 'arm', 'leg']) for (const dist of [2, 40, 100]) {
+    const o = { part, dist }, full = gunDamage(W[id], part, dist), ally = one(id, o, 'ally');
+    assert.equal(one(id, o, 'enemy'), full); assert.equal(one(id, o, undefined), full);
+    assert.equal(ally, half(full)); assert.ok(ally > 0 && ally <= 50); if (part === 'head') assert.equal(ally, 50);
+  }
+  for (const id of KNIVES) for (const key of ['fire', 'alt']) for (const behind of [false, true]) {
+    const o = { dist: 1.2, behind }, full = (key === 'alt' ? 65 : 40) * (behind ? 2 : 1);
+    assert.equal(one(id, o, 'enemy', key), full); assert.equal(one(id, o, 'ally', key), half(full));
+  }
+  // dois tiros na cabeça: o primeiro deixa 50 de vida, o segundo derruba; no inimigo basta um
+  for (const id of GUNS) {
+    const g = rig(); g.take(id); g.target.who.team = 'ally'; Object.assign(g.target, { on: true, wide: true, part: 'head' });
+    const hp = () => g.target.damage.reduce((h, d) => h - d, CONFIG.character.health);
+    g.tap('fire'); assert.equal(hp(), 50, id); g.run(2); g.tap('fire'); assert.equal(hp(), 0, id);
+    assert.ok(one(id, { part: 'head' }, 'enemy') >= CONFIG.character.health);
+  }
 });
 
 test('recarga: fases, munição uma vez, bloqueios e cancelamento', () => {

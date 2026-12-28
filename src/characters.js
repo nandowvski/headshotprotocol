@@ -24,9 +24,12 @@ export function createCharacters({ scene, world, player, bus }) {
 
   // Sombra redonda barata: uma chamada de desenho para todos.
   const spots = world.bots || [];
-  const blobGeo = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
-  const blob = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x24123a, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, spots.length));
-  blob.frustumCulled = false; blob.raycast = () => {}; blob.name = 'sombras'; blob.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const blobGeo = new THREE.RingGeometry(0, 1.25, 20, 4).rotateX(-Math.PI / 2), bpos = blobGeo.attributes.position;
+  const fade = new Float32Array(bpos.count * 4).fill(1); // borda macia: alfa por vértice
+  for (let i = 0; i < bpos.count; i++) { const k = 1 - Math.hypot(bpos.getX(i), bpos.getZ(i)) / 1.25; fade[i * 4 + 3] = clamp(k * k * (3 - 2 * k) * 1.25, 0, 1); }
+  blobGeo.setAttribute('color', new THREE.BufferAttribute(fade, 4));
+  const blob = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x15171a, vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, spots.length));
+  blob.frustumCulled = false; blob.raycast = () => {}; blob.name = 'sombras'; blob.renderOrder = -2; blob.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(blob);
   const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), bp = new THREE.Vector3(), bs = new THREE.Vector3(), upV = new THREE.Vector3(0, 1, 0), bn = new THREE.Vector3(), by = new THREE.Quaternion();
   const gOut = { y: 0, nx: 0, nz: 0 };
@@ -34,10 +37,10 @@ export function createCharacters({ scene, world, player, bus }) {
   function make(spot, index) {
     const position = new THREE.Vector3(), velocity = new THREE.Vector3();
     const body = { position, velocity, radius: CC.radius, height: CC.height, active: true };
-    const rig = new Rig(index % 2);
+    const team = spot.team === 'ally' ? 'ally' : 'enemy', rig = new Rig(team);
     group.add(rig.root);
     const c = {
-      index, position, velocity, body, rig, yaw: 0, health: CC.health, alive: true, state: 'alive', time: 0, spawnAge: 9,
+      index, team, position, velocity, body, rig, yaw: 0, health: CC.health, alive: true, state: 'alive', time: 0, spawnAge: 9,
       home: new THREE.Vector3().copy(spot.position), homeYaw: spot.yaw || 0, route: spot.route?.length ? spot.route : null, waypoint: 0, gait: 'idle',
       drive: { position, velocity, yaw: 0, onGround: true, crouch: false, ground },
       opts: { radius: CC.radius, height: CC.height, stepHeight: CONFIG.player.stepHeight, wasOnGround: true },
@@ -325,7 +328,7 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   function reset() { for (const c of list) place(c, c.home, true); shadows(); }
-  function setQuality(q) { for (const c of list) c.rig.outline.visible = q.outlines !== false; }
+  function setQuality() {} // boneco e contorno de time são iguais em todas as qualidades
 
   spots.forEach(make);
   blob.count = list.length;

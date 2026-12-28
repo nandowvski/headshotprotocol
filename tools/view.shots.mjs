@@ -1,4 +1,4 @@
-// node tools/view.shots.mjs [hip] [ads] [reload] [bolt] [misc] [aspect] [side] : grava shots/view-*.png
+// node tools/view.shots.mjs [hip] [ads] [reload] [bolt] [misc] [aspect] [close] [side] : grava shots/view-*.png
 import fs from 'node:fs'; import { openView } from './view-open.mjs';
 const want = process.argv.slice(2), has = (k) => !want.length || want.includes(k);
 const only = want.filter((k) => ['ak47', 'm4', 'parafal', 'awp'].includes(k));
@@ -28,11 +28,19 @@ try {
     })); await save('misc');
   }
   if (has('aspect')) for (const [n, w, h] of [['43', 800, 600], ['219', 1260, 540]]) { await page.evaluate(([w, h, g]) => T.sheet(1, 1, w, h, () => T.equip(g)), [w, h, guns[0]]); await save('aspect-' + n); }
+  if (has('close')) { // modelo de perto, três quartos por cima, dos dois lados
+    await page.evaluate((g) => {
+      const { viewCamera: c } = T;
+      T.sheet(2, 4, 960, 420, (i) => { const id = g[i >> 1]; if (!id) return false; T.equip(id); T.view.holder.position.set(0, 0, 0); T.view.holder.rotation.set(0, 0, 0); T.viewScene.updateMatrixWorld();
+        const s = i % 2 ? 1 : -1; c.position.set(0.5 * s, 0.3, 0.12); c.lookAt(0, 0.05, -0.14); c.updateMatrixWorld(); });
+      c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
+    }, guns); await save('close');
+  }
   if (has('side')) { // vista lateral dos modelos
     await page.evaluate((g) => {
       const { viewCamera: c } = T;
-      T.sheet(2, 4, 800, 340, (i) => { const id = g[i >> 1]; if (!id) return false; T.equip(id); T.view.holder.position.set(0, 0, 0); T.view.holder.rotation.set(0, 0, 0); T.viewScene.updateMatrixWorld();
-        const s = i % 2 ? -1 : 1; c.position.set(1.25 * s, 0.35, -0.2); c.lookAt(0, 0.03, -0.2); c.updateMatrixWorld(); });
+      T.sheet(2, 4, 960, 400, (i) => { const id = g[i >> 1]; if (!id) return false; T.equip(id); T.view.holder.position.set(0, 0, 0); T.view.holder.rotation.set(0, 0, 0); T.viewScene.updateMatrixWorld();
+        const s = i % 2 ? -1 : 1; const h = T.view.models[id]; h.handR.visible = h.handL.visible = s > 0; c.position.set(1.02 * s, 0.24, -0.2); c.lookAt(0, 0.02, -0.2); c.updateMatrixWorld(); });
       c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
     }, guns); await save('side');
   }

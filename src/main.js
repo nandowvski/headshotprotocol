@@ -15,6 +15,8 @@ const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false; // sombras do cenário: desenhadas só quando algo muda
+renderer.toneMapping = THREE.ACESFilmicToneMapping; // cores de foto; o contorno de time usa toneMapped: false
+renderer.toneMappingExposure = 1;
 renderer.autoClear = false;
 renderer.info.autoReset = false;
 

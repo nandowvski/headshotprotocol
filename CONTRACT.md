@@ -60,8 +60,15 @@ impact {point,normal,surface}   hit [characters] {character,part,damage,killed,p
 releaseInput [input]   ui [main] {kind:'start'|'resume'|'pause'|'menu'}
 Event payload objects/vectors may be reused by the emitter: copy what you keep.
 
-## Look
-Light cartoon: flat saturated toon colours, ink outline on characters and guns (`outline()`), chunky readable shapes, clean flat walls. PALETTE in look.js. Bright, no dark corners.
+## Look (changed by the owner on 2026-12-28, wins over the older cartoon wording)
+Owner's words: "too cartoonish; a bit more realistic but not so much, STILL KEEP the cartoon graphics, just not as cartoonish. Guns, map and characters should be more detailed, more worked on. Must stay light."
+Target: STYLISED SEMI-REALISM, like Valorant / Overwatch props / Team Fortress 2 with modern soldiers: clean readable shapes with slightly simplified forms, natural proportions, believable materials (concrete, plaster, sand, wood,
+gunmetal, cloth) painted with soft gradients, bevel highlights and light wear, colours a little richer than real life, plenty of modelled detail on what the player looks at most (guns first). Not photoreal, not drab grey, and no longer a comic: NO ink
+outlines on map, guns, hands, effects; no toy proportions, no big eyes, no comic stars. PALETTE in look.js is the starting point; nudge saturation if it looks dull.
+ONLY characters have an outline and it means TEAM: enemy red, ally blue (TEAM in look.js), always on, in every quality level, toneMapped:false, clearly visible at 45 m but thin up close.
+look.js exports only PALETTE, TEAM, matte(color, opts) (Lambert). toon/inkMaterial/outline are gone. The renderer uses ACES filmic tone mapping at exposure 1: tune lights and colours for it (custom ShaderMaterials
+must include <tonemapping_fragment> before <colorspace_fragment> or set toneMapped false consciously).
+Teams: world.bots entries carry team:'enemy'|'ally'; characters expose character.team. Friendly fire rule is in CONFIG.ally and applied by weapons.js; characters.damage applies the amount it gets.
 
 ## Testing
 `tools/browser.mjs`: `const {page,errors,close}=await open()` opens the game with `?test`: no automatic loop; `window.__game` exposes everything:

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createWorld } from '../src/world.js';
 import { createBus } from '../src/bus.js';
-import { solids, BOUNDS, floors } from '../src/map.js';
+import { solids, BOUNDS, FIRE_LINE, SPRAY } from '../src/map.js';
 const SECONDS = +(process.argv[2] ?? 6000);
 const world = createWorld({ scene: new THREE.Scene(), renderer: null, bus: createBus() });
 let seed = 12345;
@@ -67,8 +67,9 @@ const body = (x, y, z) => ({ p: V(x, y, z), v: V(), ground: true, h: 1.8 });
     if (!!h !== got) { bad++; if (bad < 5) console.log('  difere', o, dir, h?.distance, out.distance); continue; }
     if (!h) continue;
     const gap = Math.abs(h.point.clone().sub(out.point).dot(out.normal));
-    worst = Math.max(worst, gap);
-    if (gap > 0.01) { bad++; if (bad < 5) console.log('  gap', o, dir, h.distance, out.distance); }
+    const outside = Math.abs(h.point.x) > 29.5 || Math.abs(h.point.z) > 21.5; // janelas dos galpões ficam 5 cm à frente
+    if (!outside) worst = Math.max(worst, gap);
+    if (gap > (outside ? 0.06 : 0.01)) { bad++; if (bad < 5) console.log('  gap', o, dir, h.distance, out.distance); }
     if (h.face.normal.dot(out.normal) < 0.999) normals++;
   }
   check('raycast igual ao visual', bad <= 1 && normals <= 1, `${n} raios, ${bad} diferentes, ${normals} normais, pior ${(worst * 1000).toFixed(1)} mm`);
@@ -76,10 +77,20 @@ const body = (x, y, z) => ({ p: V(x, y, z), v: V(), ground: true, h: 1.8 });
 { // 3. Linhas de visão
   const see = (a, b) => { const d = b.clone().sub(a), l = d.length(); return !world.raycast(a, d.normalize(), l, {}); };
   const eye = world.spawn.position.clone().setY(1.66);
-  const [b1, b2] = world.bots;
+  const [b1, b2, b3] = world.bots, start = world.spawn.position;
   check('bot 1 à vista do nascimento', see(eye, b1.position.clone().setY(1.6)) && see(eye, b1.position.clone().setY(0.2)), eye.distanceTo(b1.position).toFixed(1) + ' m');
-  const far = V(b2.position.x - 45, 1.66, b2.position.z);
-  check('linha de 45 m da sniper', see(far, b2.position.clone().setY(1.6)) && see(far, b2.position.clone().setY(0.2)), `de x=${far.x}`);
+  const far = V(FIRE_LINE, 1.66, b2.position.z), d1 = start.distanceTo(b1.position), d3 = start.distanceTo(b3.position), d2 = b2.position.x - FIRE_LINE;
+  check('linha de 45 m da sniper', Math.abs(d2 - 45) < 0.01 && see(far, b2.position.clone().setY(1.6)) && see(far, b2.position.clone().setY(0.2)), `${d2} m`);
+  check('distâncias e times', Math.abs(d1 - 12) < 1 && Math.abs(d3 - 10) < 1 && see(eye, b3.position.clone().setY(1)) && world.bots.map((b) => b.team[0]).join('') === 'eeaeea', `inimigo ${d1.toFixed(1)} m, aliado ${d3.toFixed(1)} m`);
+  let open = 0, n = 0; // campo aberto: do nascimento se vê quase todo o pátio
+  for (let x = -27; x < 28; x++) for (let z = -19; z < 20; z++) { n++; if (see(eye, V(x, 1.2, z))) open++; }
+  check('campo aberto', open / n > 0.9, `${(open / n * 100).toFixed(0)}% à vista do nascimento`);
+  let lane = 0;
+  for (let z = -2.6; z <= 2.6; z += 0.4) for (const y of [0.1, 1, 2]) if (!see(V(FIRE_LINE, y, z), V(FIRE_LINE + 45, y, z))) lane++;
+  check('pista de 45 m livre', !lane);
+  const w = SPRAY; let spray = 0;
+  for (let x = -2.4; x < 2.5; x += 0.2) for (let y = 0.3; y < 3.2; y += 0.2) { const o = {}, a = V(w.x, 1.66, w.z + 10), d = V(w.x + x, y, w.z).sub(a).normalize(); if (!world.raycast(a, d, 30, o) || Math.abs(o.point.z - w.z) > 1e-6) spray++; }
+  check('parede de spray lisa e livre a 10 m', !spray);
 }
 { // 4. Rotas dos bots
   for (const [i, b] of world.bots.entries()) {
@@ -124,7 +135,7 @@ const body = (x, y, z) => ({ p: V(x, y, z), v: V(), ground: true, h: 1.8 });
     return best;
   };
   const res = {};
-  for (const [name, x, z, h] of [['0.5', 6.1, -3.2, 0.5], ['1.0 meio', 2.5, 0, 1], ['1.0 base A', -26.3, -6.3, 1], ['1.0 base A2', -21, 6.5, 1], ['1.2', 2.2, 11.6, 1.2], ['1.5', 22.25, -4.85, 1.5]]) {
+  for (const [name, x, z, h] of [['0.5', -20.45, 12.75, 0.5], ['1.0', -18.15, 12.75, 1], ['1.5', -15.65, 12.75, 1.5]]) {
     let ok = 0, n = 0;
     for (const dt of [1 / 30, 1 / 60, 1 / 144, 1 / 240, 0.05]) for (let a = 0; a < 16; a++) for (const sp of [4.2, 5.9]) {
       const y = tryJump(x, z, h, dt, a / 16 * Math.PI * 2, sp);
@@ -134,30 +145,33 @@ const body = (x, y, z) => ({ p: V(x, y, z), v: V(), ground: true, h: 1.8 });
     res[name] = [ok, n];
   }
   console.log('      subidas', JSON.stringify(res));
-  check('caixas baixas sempre sobem', ['1.0 meio', '1.0 base A', '1.0 base A2'].every((k) => res[k][0] === res[k][1]));
+  check('caixas de 0,5 e 1,0 sempre sobem; a de 1,5 nunca a partir do chão', res['0.5'][1] > 50 && res['0.5'][0] === res['0.5'][1] && res['1.0'][1] > 50 && res['1.0'][0] === res['1.0'][1] && res['1.5'][1] > 20 && !res['1.5'][0]);
+  let up = 0; // da caixa de 1,0 m para a de 1,5 m, andando com o rifle
+  for (const dt of [1 / 30, 1 / 60, 1 / 240]) {
+    const c = body(-18.3, 1, 12.75);
+    for (let t = 0; t < 1.2; t += dt) tick(c, c.p.x < -15.7 ? 1 : 0, 0, 4.2, c.p.x > -17.75 && c.p.y > 0.9 && c.p.y < 1.01, dt);
+    if (Math.abs(c.p.y - 1.5) < 0.01 && c.ground) up++;
+  }
+  check('1,5 m se alcança pela caixa de 1,0 m', up === 3, `${up}/3`);
 }
 { // 6. Deslizar em parede com emendas e quinas; sem atravessar em velocidade absurda
   let min = 9, moved = 0;
   for (const dt of [1 / 30, 1 / 60, 1 / 240]) {
-    const c = body(-16, 0, -19.6);
-    c.p.set(-17, 0, 0); // muro norte do corredor: x de -18 a 18, parede em z=-5
-    c.p.set(14, 0, 12); // parede sul do prédio S3
+    const c = body(14, 0, -19.5); // muro norte, com acabamentos e emendas
     for (let t = 0; t < 0.6; t += dt) { tick(c, -0.7, -0.7, 5, false, dt); if (t > 0.3) min = Math.min(min, Math.abs(c.v.x)); }
     moved += 14 - c.p.x;
-    const q = body(-27, 0, 15); // muro oeste, emendas de caixas
-    void q;
   }
   check('desliza na parede sem perder velocidade', min > 3.4 && moved > 4.5, `min ${min.toFixed(2)} m/s`);
   let out = 0, pen = 0;
   for (let i = 0; i < 4000; i++) {
-    const c = body(-26, 0, 1); const a = rnd() * 6.283;
+    const c = body(-23, 0, 0); const a = rnd() * 6.283;
     for (let k = 0; k < 40; k++) { c.v.set(Math.cos(a) * 25, k % 7 ? c.v.y - 1 : 12, Math.sin(a + k * 0.01) * 25); opts.height = 1.8; opts.wasOnGround = false; world.moveBody(c.p, c.v, 0.05, opts); pen = Math.max(pen, penetration(c.p, 1.8)[0]); }
     if (Math.abs(c.p.x) > 28 - R + 1e-3 || Math.abs(c.p.z) > 20 - R + 1e-3 || c.p.y < -1e-6) out++;
   }
   check('25 m/s com dt 0,05 não atravessa', !out && pen < 0.01, `penetração máx ${(pen * 1000).toFixed(2)} mm`);
 }
 { // 7. Escada, rampas: altura contínua, sempre no chão
-  for (const [name, a, b, y1] of [['escada', [-10.5, -4.2], [0, -4.2], 2.4], ['rampa oeste', [-9.5, 18.8], [2, 18.8], 1], ['rampa leste', [9, 16.2], [0.5, 16.2], 1]]) for (const dt of [1 / 30, 1 / 60, 1 / 240]) for (const rev of [false, true]) {
+  for (const [name, a, b, y1] of [['rampa', [1.5, 15], [10, 15], 1], ['degraus', [16.5, 15], [10, 15], 1]]) for (const dt of [1 / 30, 1 / 60, 1 / 240]) for (const rev of [false, true]) {
     const [s, e] = rev ? [b, a] : [a, b], c = body(s[0], rev ? y1 : 0, s[1]), dir = Math.sign(e[0] - s[0]);
     let air = 0, ratio = 0, wall = 0;
     for (let t = 0; t < 4 && (e[0] - c.p.x) * dir > 0; t += dt) {
@@ -174,7 +188,7 @@ const heights = new Set();
   let time = 0, steps = 0, maxPen = 0, outside = 0, stuck = 0, maxY = 0, jitter = 0, worst = '';
   const visited = new Set(), t0 = Date.now();
   while (time < SECONDS) {
-    const c = body(-26, 0, 1); c.ground = true;
+    const c = body(-23, 0, 0); c.ground = true;
     const dt0 = [1 / 30, 1 / 60, 1 / 144, 1 / 240][Math.floor(rnd() * 4)];
     let a = rnd() * 6.283, sp = 5.9, jumpy = rnd(), next = 0, sx = c.p.x, sz = c.p.z, still = 0;
     for (let t = 0; t < 120; ) {
@@ -213,8 +227,8 @@ const heights = new Set();
     for (let k = 0; k < 30; k++) { tick(c, 0, 0, 0, false, 1 / 144); if (!c.ground) flick++; move = Math.max(move, c.p.distanceTo(q)); }
   }
   let push = 0;
-  for (const [x, z, wx, wz] of [[-27, 19, -1, 1], [27, -19, 1, -1], [-12, -5.5, -0.3, 0.9], [-19, 9, 0.9, 0.4], [0, 19, 0.3, 1]]) {
-    const c = body(x, x === 0 ? 1 : 0, z), n = Math.hypot(wx, wz);
+  for (const [x, z, wx, wz] of [[-27, 19, -1, 1], [27, -19, 1, -1], [13.4, -18.9, 0.9, 0.3], [-9, 12, 0.9, 0.4], [7, 12, 0.3, 1]]) {
+    const c = body(x, 0, z), n = Math.hypot(wx, wz);
     for (let k = 0; k < 240; k++) tick(c, wx / n, wz / n, 5.9, false, 1 / 60);
     const q = c.p.clone(), v = c.v.length(); for (let k = 0; k < 20; k++) { const o = c.p.clone(); tick(c, wx / n, wz / n, 5.9, false, 1 / 60); if (v < 0.5) push = Math.max(push, c.p.distanceTo(o)); }
     void q;
@@ -230,17 +244,13 @@ const heights = new Set();
     cells.push([...new Set(ys)].filter((y) => free(x, y, z)).slice(0, 16));
   }
   const edges = (i, k, l, back) => { const y = cells[k * NX + i][l], res = []; for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = k + dk; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue; cells[b * NX + a].forEach((y2, m) => { const rise = back ? y - y2 : y2 - y; if (rise <= 1.1) res.push([a, b, m]); }); } return res; };
-  const flood = (back) => { const i = Math.floor(2 / G), k = Math.floor(21 / G), seen = new Set([key(i, k, 0)]), q = [[i, k, 0]]; while (q.length) for (const e of edges(...q.pop(), back)) { const w = key(...e); if (!seen.has(w)) { seen.add(w); q.push(e); } } return seen; };
+  const flood = (back) => { const i = Math.floor(5 / G), k = Math.floor(20 / G), seen = new Set([key(i, k, 0)]), q = [[i, k, 0]]; while (q.length) for (const e of edges(...q.pop(), back)) { const w = key(...e); if (!seen.has(w)) { seen.add(w); q.push(e); } } return seen; };
   const go = flood(false), back = flood(true), traps = [...go].filter((w) => !back.has(w));
   const where = traps.slice(0, 6).map((w) => { const c = w >> 4; return [(BOUNDS.minX + (c % NX + 0.5) * G).toFixed(1), (BOUNDS.minZ + (Math.floor(c / NX) + 0.5) * G).toFixed(1), cells[c][w & 15]]; });
   const unreachable = cells.reduce((n, c, i) => n + (c.length && c[0] === 0 && !go.has(i * 16) ? 1 : 0), 0);
   check('nenhuma armadilha', !traps.length, `${go.size} pontos alcançáveis, ${traps.length} presos ${JSON.stringify(where)}, ${unreachable} pontos de chão isolados`);
 }
-{ // 11. Teto e coleta de lixo
-  const c = body(-7, 0, -14.5); let head = 0;
-  for (let k = 0; k < 120; k++) { tick(c, 0, 0, 0, true, 1 / 60); head = Math.max(head, c.p.y + 1.8); }
-  const u = body(0, 0, -4); let h2 = 0; for (let k = 0; k < 120; k++) { tick(u, 0, 0, 0, true, 1 / 60); h2 = Math.max(h2, u.p.y + 1.8); }
-  check('bate a cabeça no teto', head <= 3 + 1e-6 && h2 <= 2.2 + 1e-6, `${head.toFixed(2)} / ${h2.toFixed(2)}`);
+{ // 11. Coleta de lixo e orçamento
   if (globalThis.gc) {
     const out = { point: V(), normal: V() }, o = V(-20, 1.6, 0), d = V(0.9, -0.02, 0.2).normalize(), b = body(-20, 0, 0);
     for (let i = 0; i < 2e4; i++) { world.raycast(o, d, 90, out); tick(b, 0.7, 0.7, 5, false, 1 / 60); }
@@ -259,6 +269,5 @@ const heights = new Set();
   const g = world.group.children.reduce((n, m) => n + (m.geometry ? (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 : 0), 0);
   check('orçamento', g < 12000 && world.group.children.filter((m) => m.isMesh).length < 15, `${g} triângulos, ${world.group.children.filter((m) => m.isMesh).length} desenhos`);
 }
-void floors;
 console.log(fails ? `${fails} FALHAS` : 'tudo certo');
 process.exit(fails ? 1 : 0);

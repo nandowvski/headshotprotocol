@@ -1,27 +1,96 @@
 // Pistolas em primeira pessoa: R9, Desert Eagle e Python. Nos perfis, f = para a frente (-Z); metros; origem no punho.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { PALETTE } from '../look.js';
 import { buildHand } from './hands.js';
-import { piece, cyl, prism, mesh, point, key, place, smooth, clamp01, lerp } from './util.js';
+import { piece, cyl, prism, turn, mesh, point, key, place, smooth, lerp } from './util.js';
 
-/* ---------- peças ---------- */
-/** Bloco. Detalhes finos (chanfro < 0,9 mm) saem sem chanfro: 12 triângulos em vez de 28. */
-const slab = (f0, f1, y0, y1, w, color, x = 0, bevel = 0.002) => prism([[f0, y0], [f1, y0], [f1, y1], [f0, y1]], w, color, [x, 0, 0], undefined, bevel < 0.0009 ? 0 : bevel);
-const tube = (r, f0, f1, y, color, x = 0, seg = 10, r2 = r) => cyl(r, r2, f1 - f0, color, [x, y, -(f0 + f1) / 2], undefined, seg);
+/* ---------- formas (as facas também usam) ---------- */
+/** Normais ponderadas pela área: a face grande continua plana e o chanfro vira um brilho contínuo. */
+export function soft(p, limit = 0.5) {
+  const P = p.position, N = p.normal, n = p.count, at = new Map(), fx = [], out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 3) {
+    const o = i * 3, ax = P[o + 3] - P[o], ay = P[o + 4] - P[o + 1], az = P[o + 5] - P[o + 2], bx = P[o + 6] - P[o], by = P[o + 7] - P[o + 1], bz = P[o + 8] - P[o + 2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z) || 1e-12, f = [x / l, y / l, z / l, l];
+    for (let k = 0; k < 3; k++) {
+      const q = o + k * 3, id = `${Math.round(P[q] * 2e4)},${Math.round(P[q + 1] * 2e4)},${Math.round(P[q + 2] * 2e4)}`;
+      fx.push(id); (at.get(id) ?? at.set(id, []).get(id)).push(f);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const near = at.get(fx[i]), f = near[0], o = i * 3; let x = 0, y = 0, z = 0;
+    const own = at.get(fx[i]).find((g) => g[0] * N[o] + g[1] * N[o + 1] + g[2] * N[o + 2] > 0.999) ?? f;
+    for (const g of near) if (g[0] * own[0] + g[1] * own[1] + g[2] * own[2] > limit) { x += g[0] * g[3]; y += g[1] * g[3]; z += g[2] * g[3]; }
+    const l = Math.hypot(x, y, z) || 1; out[o] = x / l; out[o + 1] = y / l; out[o + 2] = z / l;
+  }
+  N.set(out);
+  return p;
+}
+/** Triângulos soltos [[x,y,z] x 3n] com normal de face. */
+export function facets(pts, color, finish) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
+  g.computeVertexNormals();
+  return piece(g, color, undefined, undefined, undefined, finish);
+}
+/** Polígono convexo fino nos dois lados (x e -x): ranhuras, frisos, marcas. sides: 1 só direita, -1 só esquerda, 0 as duas. */
+export function panel(pts, x, color, finish, sides = 0) {
+  let area = 0;
+  pts.forEach(([f, y], i) => { const [g, h] = pts[(i + 1) % pts.length]; area += f * h - g * y; });
+  const p = area > 0 ? pts : pts.slice().reverse(), t = [];
+  for (const s of sides ? [sides] : [1, -1]) for (let i = 1; i < p.length - 1; i++) {
+    const [a, b, c] = [p[0], p[i], p[i + 1]].map(([f, y]) => [x * s, y, -f]);
+    t.push(...(s > 0 ? [a, b, c] : [a, c, b]));
+  }
+  return facets(t, color, finish);
+}
+/** Riscos paralelos recortados num polígono convexo: zigrinado e textura do punho. */
+export function hatch(poly, x, angle, step, width, color, finish) {
+  const c = Math.cos(angle), s = Math.sin(angle), d = poly.map(([f, y]) => -f * s + y * c), out = [];
+  for (let k = Math.min(...d) + step * 0.6; k < Math.max(...d); k += step) {
+    const hit = [];
+    poly.forEach(([f, y], i) => { const j = (i + 1) % poly.length, a = d[i] - k, b = d[j] - k; if (a * b < 0) { const t = a / (a - b); hit.push([f + (poly[j][0] - f) * t, y + (poly[j][1] - y) * t]); } });
+    if (hit.length !== 2) continue;
+    const [[f0, y0], [f1, y1]] = hit, u = -s * width / 2, v = c * width / 2;
+    out.push(panel([[f0 - u, y0 - v], [f1 - u, y1 - v], [f1 + u, y1 + v], [f0 + u, y0 + v]], x, color, finish));
+  }
+  return out;
+}
+/** Tira de espessura constante ao longo de um caminho (guarda-mato). */
+export function band(path, th, w, color, finish) {
+  const inner = path.map((p, i) => {
+    const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [p[0] - (b[1] - a[1]) / l * th, p[1] + (b[0] - a[0]) / l * th];
+  });
+  return soft(prism([...path, ...inner.reverse()], w, color, undefined, undefined, 0, finish), 0.6);
+}
+export const block = (pts, w, color, finish, bevel = 0.002, pos) => soft(prism(pts, w, color, pos, undefined, bevel, finish));
+/** Bloco reto. Sem chanfro: 12 triângulos em vez de 28. */
+export const slab = (f0, f1, y0, y1, w, color, finish, x = 0, bevel = 0) => block([[f0, y0], [f1, y0], [f1, y1], [f0, y1]], w, color, finish, bevel, [x, 0, 0]);
+export const tube = (r, f0, f1, y, color, finish, x = 0, seg = 10, r2 = r) => cyl(r, r2, f1 - f0, color, [x, y, -(f0 + f1) / 2], undefined, seg, finish);
+/** Rebite, pino ou parafuso atravessado em X. */
+export const pin = (f, y, r, w, color, finish, x = 0, seg = 8) => cyl(r, r, w, color, [x, y, -f], [0, Math.PI / 2, 0], seg, finish);
+/** Cabeça de pino ou parafuso rente à superfície, nos dois lados. */
+export const disc = (f, y, r, x, color, finish, seg = 8) => panel(Array.from({ length: seg }, (_, i) => { const a = (i + 0.5) / seg * Math.PI * 2; return [f + Math.cos(a) * r, y + Math.sin(a) * r]; }), x, color, finish);
+/** Disco virado para o atirador. */
+const dot = (x, y, f, r, color, finish, seg = 6) => piece(new THREE.CircleGeometry(r, seg), color, [x, y, -f], undefined, undefined, finish);
 /** Seção [x,y] esticada de f0 a f1. */
-function section(pts, f0, f1, color, b = 0.002) {
+function section(pts, f0, f1, color, finish, b = 0.0015, limit = 0.8) {
   const s = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
   const g = new THREE.ExtrudeGeometry(s, { depth: f1 - f0 - 2 * b, steps: 1, bevelEnabled: b > 0, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: 1 });
   g.translate(0, 0, b - f1);
-  return piece(g, color);
+  return soft(piece(g, color, undefined, undefined, undefined, finish), limit);
 }
 const mirror = (half) => [...half, ...half.slice().reverse().map(([x, y]) => [-x, y])];
-const guard = (f0, f1, y0, y1, color, w = 0.011) => [ // guarda-mato em três barras
-  prism([[f0, y0], [f1 - 0.006, y0], [f1 + 0.002, y0 + 0.008], [f1 - 0.004, y0 + 0.009], [f1 - 0.009, y0 + 0.005], [f0, y0 + 0.005]], w, color, undefined, undefined, 0),
-  prism([[f1 - 0.004, y0 + 0.006], [f1 + 0.002, y0 + 0.006], [f1 + 0.001, y1], [f1 - 0.005, y1]], w, color, undefined, undefined, 0),
-];
-const trigger = (f, y, color) => prism([[f, y], [f + 0.006, y], [f + 0.005, y - 0.012], [f + 0.009, y - 0.02], [f + 0.004, y - 0.02], [f, y - 0.011]], 0.006, color, undefined, undefined, 0);
+const trigger = (f, y, color, finish) => block([[f - 0.001, y], [f + 0.006, y], [f + 0.0048, y - 0.009], [f + 0.0068, y - 0.017], [f + 0.0095, y - 0.0225], [f + 0.006, y - 0.0225], [f + 0.0018, y - 0.015], [f, y - 0.008]], 0.006, color, finish, 0);
+/** Ranhuras inclinadas do ferrolho: fundo escuro e aresta polida. */
+function serrations(f, n, step, y0, y1, x, lean, dark, light, finish) {
+  const p = [];
+  for (let i = 0; i < n; i++) {
+    const a = f + i * step, q = (o, w) => [[a + o, y0], [a + o + w, y0], [a + o + w + lean, y1], [a + o + lean, y1]];
+    p.push(panel(q(0, step * 0.5), x, dark, finish), panel(q(step * 0.5, step * 0.14), x, light, finish));
+  }
+  return p;
+}
 
 /* ---------- animação comum das automáticas ---------- */
 /** Recuo do ferrolho depois do tiro: 0 → 1 → 0; sem munição fica atrás. */
@@ -102,6 +171,9 @@ function hands(root, right, left) {
   return { handR, handL };
 }
 
+// Cores: aço claro, fosco e escuro; GROOVE é o fundo das ranhuras e EDGE a aresta gasta.
+const BLACK = 0x202225, GUN = 0x2c3035, POLY = 0x26292d, GROOVE = 0x0e0f11, EDGE = 0x565d66, STEEL = 0x92a5be, STEELD = 0x68727d, BRASS = 0xc39a45, DOT = 0xe9e6da;
+
 /* ---------- R9 ---------- */
 const R9 = {
   go: 0.032, back: 0.07, travel: 0.034, axis: [0, -0.985, 0.17],
@@ -109,43 +181,54 @@ const R9 = {
   magHand: [-0.004, -0.088, 0.016, 0.1, -0.5, 0.1], slideHand: [-0.008, 0.052, 0.046, 1.3, -0.3, 0.15],
 };
 function buildR9() {
-  const root = new THREE.Group(), slate = 0x5d6b82, dark = 0x2d323f, black = 0x1d2029;
+  const root = new THREE.Group(), grip = [[-0.033, 0.013], [0.012, 0.013], [0.002, -0.02], [-0.006, -0.057], [-0.041, -0.057]];
   const frame = [
-    prism([[-0.04, 0.046], [-0.044, 0.04], [-0.03, 0.028], [-0.044, -0.062], [-0.04, -0.068], [0.004, -0.068], [0.024, 0.02], [0.03, 0.028], [0.108, 0.029], [0.112, 0.034], [0.112, 0.046]], 0.027, slate),
-    slab(0.066, 0.106, 0.024, 0.03, 0.018, dark, 0, 0.001), // trilho
-    ...guard(0.02, 0.064, 0.0, 0.03, slate),
-    prism([[-0.031, 0.02], [0.014, 0.02], [0.0, -0.055], [-0.037, -0.055]], 0.0295, black, undefined, undefined, 0.0015), // talas
-    trigger(0.036, 0.03, black),
-    tube(0.0075, 0.06, 0.119, 0.0615, 0x8d99ab), // cano
-    slab(0.0, 0.026, 0.034, 0.039, 0.0305, black, 0, 0.001),
+    block([[-0.046, 0.0455], [-0.0525, 0.0405], [-0.047, 0.0345], [-0.0345, 0.026], [-0.0335, 0.012], [-0.041, -0.022], [-0.046, -0.055], [-0.046, -0.066], [-0.004, -0.068], [0.002, -0.045], [0.011, -0.012], [0.02, 0.014], [0.0225, 0.0235], [0.03, 0.0285], [0.107, 0.0295], [0.113, 0.034], [0.113, 0.0455]], 0.0245, POLY, 'polymer', 0.0025),
+    block([[-0.036, 0.019], [0.016, 0.019], [0.0035, -0.02], [-0.0035, -0.061], [-0.0475, -0.061], [-0.0425, -0.022]], 0.029, POLY, 'polymer', 0.0035), // talas
+    ...hatch(grip, 0.01458, 0.72, 0.0058, 0.0013, GROOVE, 'polymer'), ...hatch(grip, 0.0146, -0.72, 0.0058, 0.0013, GROOVE, 'polymer'),
+    band([[0.0185, 0.012], [0.0235, 0.002], [0.031, -0.0012], [0.053, -0.0015], [0.0615, 0.0025], [0.0645, 0.012], [0.0635, 0.03]], 0.0042, 0.0105, POLY, 'polymer'),
+    trigger(0.036, 0.031, BLACK, 'metal'),
+    slab(0.07, 0.107, 0.0255, 0.0305, 0.0185, POLY, 'polymer', 0, 0.001), // trilho
+    panel([[0.083, 0.0258], [0.087, 0.0258], [0.087, 0.03], [0.083, 0.03]], 0.0094, GROOVE, 'polymer'), panel([[0.094, 0.0258], [0.098, 0.0258], [0.098, 0.03], [0.094, 0.03]], 0.0094, GROOVE, 'polymer'),
+    // comandos: retém do ferrolho, desmontagem, botão do carregador e pinos
+    block([[-0.006, 0.037], [0.02, 0.0365], [0.022, 0.0405], [0.008, 0.0415], [-0.004, 0.0425]], 0.0036, STEELD, 'metal', 0.0006, [-0.0128, 0, 0]),
+    block([[0.046, 0.036], [0.056, 0.036], [0.056, 0.0415], [0.05, 0.0425]], 0.003, STEELD, 'metal', 0, [-0.0128, 0, 0]),
+    pin(0.0195, 0.021, 0.0036, 0.028, BLACK, 'metal'), disc(0.032, 0.034, 0.0016, 0.0124, STEELD, 'metal'), disc(-0.024, 0.031, 0.0016, 0.0124, STEELD, 'metal'),
+    tube(0.0068, 0.09, 0.119, 0.0618, STEEL, 'steel', 0, 12), tube(0.0046, 0.118, 0.1193, 0.0618, BLACK, 'rubber', 0, 8), tube(0.0036, 0.1, 0.1168, 0.051, STEELD, 'metal', 0, 6), // cano e guia
   ];
   const s = [
-    section(mirror([[0.0135, 0.0465], [0.0135, 0.068], [0.0095, 0.0755]]), -0.045, 0.116, dark),
-    slab(0.012, 0.04, 0.064, 0.0742, 0.0215, 0xc9a24a, 0.0035, 0.001), // janela de ejeção
-    slab(0.115, 0.1172, 0.054, 0.069, 0.014, black, 0, 0.0005),
+    section(mirror([[0.0128, 0.0462], [0.0128, 0.0665], [0.0108, 0.0722], [0.0072, 0.0755]]), -0.045, 0.116, GUN, 'metal'),
+    slab(0.012, 0.043, 0.0655, 0.0759, 0.0176, STEELD, 'steel', 0.0036, 0.001), // câmara na janela de ejeção
+    slab(0.0085, 0.0122, 0.0655, 0.0757, 0.0174, BLACK, 'rubber', 0.0038),
+    panel([[0.0085, 0.0625], [0.0435, 0.0625], [0.0435, 0.0662], [0.0085, 0.0662]], 0.01285, BLACK, 'rubber', 1),
+    slab(-0.0458, -0.0445, 0.0495, 0.0695, 0.0165, POLY, 'polymer', 0, 0.0005), dot(0, 0.0605, -0.0459, 0.0024, BLACK, 'rubber'), // tampa traseira e percussor
+    slab(0.1152, 0.1162, 0.0545, 0.0692, 0.0148, BLACK, 'rubber'),
+    panel([[-0.045, 0.0474], [0.1145, 0.0474], [0.1145, 0.0482], [-0.045, 0.0482]], 0.01285, EDGE, 'metal'),
+    ...serrations(-0.0405, 6, 0.0053, 0.05, 0.0655, 0.01285, 0.0025, GROOVE, EDGE, 'metal'), ...serrations(0.082, 4, 0.0053, 0.05, 0.0655, 0.01285, 0.0025, GROOVE, EDGE, 'metal'),
   ];
-  for (let i = 0; i < 5; i++) s.push(slab(-0.039 + i * 0.0065, -0.0363 + i * 0.0065, 0.049, 0.068, 0.0285, 0x4a5265, 0, 0.0004));
-  s.push(...irons(-0.036, 0.104, 0.0755, 0.0835, 0.021, black));
+  s.push(...irons(-0.036, 0.104, 0.0755, 0.0835, 0.0205, DOT));
   const slide = mesh(s);
   const mag = mesh([
-    prism([[-0.03, 0.02], [0.008, 0.02], [-0.004, -0.066], [-0.04, -0.066]], 0.018, 0x98a4b6, undefined, undefined, 0.001),
-    slab(-0.046, 0.007, -0.077, -0.068, 0.028, dark, 0, 0.0015),
-    slab(-0.024, 0.006, 0.02, 0.025, 0.009, 0xffc02e, 0, 0.001),
+    block([[-0.03, 0.02], [0.008, 0.02], [-0.004, -0.066], [-0.04, -0.066]], 0.018, STEELD, 'steel', 0.001),
+    block([[-0.05, -0.067], [0.0, -0.069], [0.0015, -0.076], [-0.05, -0.0755]], 0.0275, POLY, 'polymer', 0.002),
+    ...[0, 1, 2].map((i) => disc(-0.019 - i * 0.006, -0.01 - i * 0.017, 0.0022, 0.0091, BLACK, 'rubber')),
+    tube(0.0045, -0.024, 0.006, 0.0222, BRASS, 'brass', 0, 7),
   ]);
   root.add(mesh(frame), slide, mag);
-  const muzzle = point(0, 0.0615, -0.122), eject = point(0.016, 0.07, -0.026);
+  const muzzle = point(0, 0.0618, -0.122), eject = point(0.016, 0.07, -0.026);
   root.add(muzzle, eject);
   return { root, parts: { slide, mag }, ...hands(root, R9.right, R9.left), muzzle, eject };
 }
-/** Alça e massa: o topo das duas fica na altura y1, que é a linha de mira. */
-function irons(fr, ff, y0, y1, w, color, fy0 = y0) {
-  const t = (w - 0.0074) / 2;
+/** Alça e massa: o topo das duas fica na altura y1, que é a linha de mira. dots: cor dos três pontos (null = sem). */
+function irons(fr, ff, y0, y1, w, dots, fy0 = y0) {
+  const gap = 0.0074, t = (w - gap) / 2, wing = [[fr - 0.0045, y0 - 0.002], [fr + 0.006, y0 - 0.002], [fr + 0.002, y1], [fr - 0.0045, y1]], my = y1 - 0.0024;
   return [
-    slab(fr - 0.004, fr + 0.004, y0 - 0.002, y1, t, color, (w - t) / 2, 0.0005), slab(fr - 0.004, fr + 0.004, y0 - 0.002, y1, t, color, -(w - t) / 2, 0.0005),
-    slab(fr - 0.004, fr + 0.004, y0 - 0.002, y0 + 0.0022, w, color, 0, 0.0005),
-    slab(ff - 0.004, ff + 0.004, fy0 - 0.002, y1, 0.0034, color, 0, 0.0003),
-    slab(ff - 0.0046, ff - 0.0038, y1 - 0.0034, y1 - 0.0006, 0.0026, 0xfff3d6, 0, 0.0001),
-  ].map((q) => { q.ink.fill(0); return q; }); // sem contorno: nada pode engrossar a mira
+    block(wing, t, BLACK, 'metal', 0, [(w - t) / 2, 0, 0]), block(wing, t, BLACK, 'metal', 0, [-(w - t) / 2, 0, 0]),
+    slab(fr - 0.0045, fr + 0.005, y0 - 0.002, y0 + 0.0022, gap, BLACK, 'metal'),
+    ...(dots ? [dot(gap / 2 + 0.0026, my, fr - 0.0047, 0.0013, dots, 'polymer'), dot(-gap / 2 - 0.0026, my, fr - 0.0047, 0.0013, dots, 'polymer')] : []),
+    block([[ff - 0.005, fy0 - 0.002], [ff + 0.007, fy0 - 0.002], [ff + 0.002, y1], [ff - 0.004, y1]], 0.0034, BLACK, 'metal', 0),
+    ...(dots ? [dot(0, my, ff - 0.0053, 0.0013, dots, 'polymer')] : []),
+  ];
 }
 
 /* ---------- Desert Eagle ---------- */
@@ -155,36 +238,49 @@ const DE = {
   magHand: [-0.004, -0.092, 0.016, 0.1, -0.5, 0.1], slideHand: [-0.01, 0.062, 0.062, 1.3, -0.3, 0.15],
 };
 function buildDeagle() {
-  const root = new THREE.Group(), silver = 0xaab9cc, steel = 0x8493a9, black = 0x23262f;
+  const root = new THREE.Group(), grip = [[-0.036, 0.012], [0.014, 0.012], [0.005, -0.022], [-0.003, -0.059], [-0.044, -0.059], [-0.039, -0.022]], dark = 0x434a54, mid = 0x798aa1;
   const frame = [
-    prism([[-0.052, 0.05], [-0.058, 0.04], [-0.036, 0.027], [-0.048, -0.066], [-0.044, -0.073], [0.008, -0.073], [0.028, 0.018], [0.034, 0.026], [0.14, 0.028], [0.146, 0.036], [0.146, 0.05]], 0.031, steel),
-    prism([[-0.037, 0.022], [0.021, 0.022], [0.004, -0.064], [-0.044, -0.064]], 0.036, black, undefined, undefined, 0.003),
-    ...guard(0.024, 0.076, -0.004, 0.03, steel, 0.013),
-    trigger(0.042, 0.03, black),
-    // cano fixo, triangular, com trilho no topo
-    section(mirror([[0.0165, 0.066], [0.0165, 0.071], [0.0075, 0.0905]]), 0.0375, 0.196, silver),
-    section(mirror([[0.0145, 0.047], [0.0145, 0.066]]), 0.146, 0.192, silver),
-    tube(0.0088, 0.19, 0.1972, 0.0715, black, 0, 10),
-    tube(0.0085, -0.02, 0.055, 0.0705, 0x6d7a90),
-    slab(-0.043, -0.03, 0.057, 0.063, 0.038, black, 0, 0.001),
+    block([[-0.054, 0.0505], [-0.0605, 0.044], [-0.054, 0.037], [-0.04, 0.026], [-0.038, 0.012], [-0.045, -0.025], [-0.051, -0.062], [-0.05, -0.072], [0.002, -0.074], [0.008, -0.048], [0.017, -0.012], [0.026, 0.014], [0.029, 0.0235], [0.036, 0.028], [0.138, 0.0285], [0.1465, 0.036], [0.1465, 0.0505]], 0.029, mid, 'steel', 0.0025),
+    block([[-0.0415, 0.021], [0.021, 0.021], [0.0095, -0.02], [0.0015, -0.066], [-0.0535, -0.066], [-0.0475, -0.022]], 0.0355, BLACK, 'rubber', 0.0045),
+    ...hatch(grip, 0.01783, 0.75, 0.0068, 0.0015, 0x34363a, 'rubber'), ...hatch(grip, 0.01785, -0.75, 0.0068, 0.0015, 0x34363a, 'rubber'),
+    disc(-0.012, 0.0155, 0.003, 0.0179, STEELD, 'steel'), disc(-0.025, -0.0605, 0.003, 0.0179, STEELD, 'steel'),
+    band([[0.0245, 0.01], [0.0285, -0.0015], [0.037, -0.005], [0.071, -0.0055], [0.078, -0.007], [0.0785, 0.004], [0.075, 0.014], [0.0755, 0.03]], 0.0046, 0.0125, mid, 'steel'),
+    trigger(0.043, 0.031, dark, 'steel'),
+    // cano fixo: nariz triangular, fita com ranhuras
+    section(mirror([[0.0155, 0.0475], [0.0165, 0.052], [0.0165, 0.0705], [0.0078, 0.0885], [0.006, 0.0905]]), 0.1485, 0.196, STEEL, 'steel', 0.0022, 0.97),
+    section(mirror([[0.0162, 0.0665], [0.0162, 0.071], [0.0078, 0.0882], [0.006, 0.0902]]), 0.0385, 0.15, STEEL, 'steel', 0.0015, 0.97),
+    turn([[0.1961, 0.0098], [0.1968, 0.0092], [0.1968, 0.0066]], dark, [0, 0.0705, 0], undefined, 14, 'steel'), turn([[0.1964, 0.0067], [0.1964, 0]], BLACK, [0, 0.0705, 0], undefined, 12, 'rubber'),
+    turn([[-0.02, 0], [-0.02, 0.0085], [0.045, 0.0085]], dark, [0, 0.0705, 0], undefined, 8, 'steel'),
+    // cão, retém do ferrolho, trava de desmontagem e pinos
+    block([[-0.05, 0.043], [-0.044, 0.056], [-0.058, 0.07], [-0.0665, 0.0705], [-0.0665, 0.0665], [-0.06, 0.062], [-0.057, 0.044]], 0.0085, dark, 'steel', 0),
+    block([[0.0, 0.0395], [0.034, 0.039], [0.036, 0.0435], [0.012, 0.0455], [0.0, 0.0455]], 0.0036, dark, 'steel', 0.0006, [-0.0153, 0, 0]),
+    pin(0.066, 0.0395, 0.0048, 0.0318, dark, 'steel', 0, 10), pin(0.024, 0.0215, 0.0034, 0.0322, dark, 'steel'), disc(0.04, 0.036, 0.0016, 0.0146, dark, 'steel'),
+    panel([[0.082, 0.0352], [0.138, 0.0352], [0.14, 0.0365], [0.082, 0.0365]], 0.01455, dark, 'steel'),
   ];
-  for (let i = 0; i < 6; i++) frame.push(slab(0.066 + i * 0.017, 0.074 + i * 0.017, 0.089, 0.0932, 0.0125, steel, 0, 0.0008));
+  for (let i = 0; i < 9; i++) frame.push(slab(0.062 + i * 0.0125, 0.0695 + i * 0.0125, 0.0895, 0.0922, 0.0105, STEEL, 'steel'));
+  frame.push(slab(0.06, 0.17, 0.0898, 0.0906, 0.0098, dark, 'steel'));
   const s = [
-    section(mirror([[0.0175, 0.051], [0.0175, 0.071], [0.0085, 0.0915]]), -0.062, 0.036, silver),
-    section(mirror([[0.0175, 0.051], [0.0175, 0.066]]), 0.016, 0.146, silver),
-        tube(0.0095, 0.034, 0.0366, 0.0705, black),
+    section(mirror([[0.0172, 0.0512], [0.0172, 0.0725], [0.0088, 0.089], [0.0068, 0.0915]]), -0.062, 0.037, STEEL, 'steel', 0.0018, 0.97),
+    section(mirror([[0.0172, 0.0512], [0.0172, 0.0662]]), 0.034, 0.1475, STEEL, 'steel'),
+    panel([[-0.012, 0.0655], [0.0365, 0.0655], [0.0365, 0.0722], [-0.012, 0.0722]], 0.01725, BLACK, 'rubber', 1), // janela de ejeção
+    facets([[0.0174, 0.0724, 0.012], [0.0174, 0.0724, -0.0365], [0.0092, 0.0885, -0.0365], [0.0174, 0.0724, 0.012], [0.0092, 0.0885, -0.0365], [0.0092, 0.0885, 0.012]], dark, 'steel'),
+    // alavancas da trava nos dois lados e fundo com o rebaixo do cão
+    block([[-0.05, 0.0555], [-0.043, 0.054], [-0.034, 0.0565], [-0.024, 0.0555], [-0.024, 0.0595], [-0.036, 0.062], [-0.044, 0.064], [-0.05, 0.0615]], 0.0382, dark, 'steel', 0.0008),
+    slab(-0.0626, -0.061, 0.053, 0.0735, 0.0115, BLACK, 'rubber'),
+    panel([[-0.06, 0.0525], [0.146, 0.0525], [0.146, 0.0532], [-0.06, 0.0532]], 0.01725, dark, 'steel'),
+    ...serrations(-0.0585, 7, 0.0052, 0.0655, 0.0718, 0.01725, 0, dark, 0xe0e4e6, 'steel'),
   ];
-  for (let i = 0; i < 6; i++) s.push(slab(-0.056 + i * 0.0075, -0.0525 + i * 0.0075, 0.054, 0.0705, 0.0368, 0x7e8ba0, 0, 0.0004));
-  const ir = irons(-0.05, 0.184, 0.0915, 0.1, 0.022, black);
+  const ir = irons(-0.05, 0.184, 0.0915, 0.1, 0.022, null);
   s.push(...ir.slice(0, 3)); frame.push(...ir.slice(3));
   const slide = mesh(s);
   const mag = mesh([
-    prism([[-0.034, 0.02], [0.012, 0.02], [-0.001, -0.07], [-0.045, -0.07]], 0.02, 0x8d99ab, undefined, undefined, 0.001),
-    slab(-0.052, 0.012, -0.083, -0.073, 0.034, black, 0, 0.002),
-    slab(-0.028, 0.01, 0.02, 0.027, 0.0115, 0xffc02e, 0, 0.001),
+    block([[-0.034, 0.02], [0.012, 0.02], [-0.001, -0.07], [-0.045, -0.07]], 0.02, STEELD, 'steel', 0.001),
+    block([[-0.0555, -0.073], [0.006, -0.075], [0.0075, -0.083], [-0.0555, -0.0825]], 0.0325, BLACK, 'rubber', 0.002),
+    ...[0, 1, 2].map((i) => disc(-0.021 - i * 0.006, -0.01 - i * 0.018, 0.0026, 0.0101, BLACK, 'rubber')),
+    tube(0.0058, -0.028, 0.004, 0.0225, BRASS, 'brass', 0, 7), tube(0.003, 0.004, 0.012, 0.0225, 0xa8643c, 'brass', 0, 7, 0.0056),
   ]);
   root.add(mesh(frame), slide, mag);
-  const muzzle = point(0, 0.0715, -0.2), eject = point(0.018, 0.078, -0.028);
+  const muzzle = point(0, 0.0705, -0.2), eject = point(0.018, 0.078, -0.028);
   root.add(muzzle, eject);
   return { root, parts: { slide, mag }, ...hands(root, DE.right, DE.left), muzzle, eject };
 }
@@ -195,60 +291,67 @@ const PY = {
   pivot: [-0.004, 0.026], cyl: 0.0505, // dobradiça e centro do tambor
 };
 const CHAMBER = 0.0128, TURN = Math.PI / 3;
-function roundsMesh() { // seis cartuchos, base em f = 0
+function roundsMesh() { // seis cartuchos com aro e espoleta, base em f = 0
   const p = [];
   for (let i = 0; i < 6; i++) {
     const a = i * TURN + Math.PI / 2, x = Math.cos(a) * CHAMBER, y = Math.sin(a) * CHAMBER;
-    p.push(cyl(0.0044, 0.0054, 0.032, 0xffc02e, [x, y, -0.0145], undefined, 5));
+    p.push(turn([[0, 0], [0, 0.0056], [0.0305, 0.0046], [0.036, 0]], BRASS, [x, y, 0], undefined, 5, 'brass'), dot(x, y, -0.0002, 0.0019, 0x8d7a58, 'brass', 5));
   }
   return p;
 }
 function buildPython() {
-  const root = new THREE.Group(), blue = 0x3d5288, deep = 0x2c3a63, wood = 0xb4622f, light = 0xd9853f, black = 0x1b1e2b;
+  const root = new THREE.Group(), blue = 0x293039, deep = 0x161b22, shine = 0x73859d, wood = 0x573927, cut = 0x2c1a10;
   const f0 = 0.05, f1 = 0.19, by = 0.0633; // cano
+  const grip = [[-0.03, 0.006], [0.0, 0.006], [-0.004, -0.022], [-0.006, -0.05], [-0.042, -0.05], [-0.0325, -0.02]];
   const frame = [
-    prism([[-0.03, 0.036], [-0.026, 0.014], [0.03, 0.012], [0.05, 0.022], [0.052, 0.034], [0.006, 0.031], [0.003, 0.07], [-0.012, 0.074], [-0.022, 0.06]], 0.02, blue), // caixa e escudo
-    prism([[-0.014, 0.0715], [0.056, 0.0715], [0.056, 0.0785], [-0.008, 0.0785]], 0.015, blue, undefined, undefined, 0), // ponte
-    prism([[0.047, 0.022], [0.06, 0.03], [0.06, 0.0785], [0.047, 0.0785]], 0.019, blue),
-    ...guard(0.0, 0.05, -0.012, 0.02, blue),
-    trigger(0.017, 0.018, 0xc7d0de),
-    // coronha de madeira
-    prism([[-0.03, 0.034], [-0.036, 0.018], [-0.028, 0.0], [-0.044, -0.05], [-0.05, -0.072], [-0.004, -0.078], [0.006, -0.05], [0.004, -0.02], [0.016, 0.012], [0.0, 0.024]], 0.03, wood, undefined, undefined, 0.003),
-    cyl(0.005, 0.005, 0.0315, light, [0, -0.02, 0.012], [0, Math.PI / 2, 0], 6),
-    // cano, lastro inteiriço e fita ventilada
-    tube(0.0105, f0 + 0.008, f1, by, blue, 0, 9),
-    section(mirror([[0.0055, 0.037], [0.0082, 0.041], [0.0092, 0.058]]), 0.058, f1 - 0.004, blue),
-    tube(0.0062, f1 - 0.001, f1 + 0.0009, by, black, 0, 8),
-    slab(0.056, f1 - 0.002, 0.0785, 0.0835, 0.0085, deep, 0, 0.001),
+    block([[-0.0285, 0.04], [-0.031, 0.026], [-0.022, 0.0125], [0.036, 0.0115], [0.055, 0.0225], [0.0575, 0.034], [0.006, 0.0305], [0.0035, 0.07], [-0.008, 0.0735], [-0.0165, 0.068], [-0.0215, 0.057]], 0.0195, blue, 'metal', 0.0022), // caixa
+    turn([[-0.0045, 0], [-0.0045, 0.016], [0.0042, 0.0205]], blue, [0, PY.cyl, 0], undefined, 12, 'metal'), // escudo atrás do tambor
+    block([[-0.0145, 0.071], [0.058, 0.071], [0.058, 0.079], [-0.0085, 0.079]], 0.0135, blue, 'metal', 0.0012), // ponte
+    block([[0.0475, 0.022], [0.06, 0.03], [0.0615, 0.079], [0.0475, 0.079]], 0.0185, blue, 'metal', 0.0018),
+    band([[0.004, 0.006], [0.0095, -0.006], [0.024, -0.0135], [0.043, -0.0105], [0.0515, 0.003], [0.0525, 0.02]], 0.0036, 0.0085, blue, 'metal'),
+    trigger(0.021, 0.0165, shine, 'steel'),
+    // coronha de nogueira zigrinada, com medalhão e parafuso
+    block([[-0.0285, 0.0365], [-0.036, 0.0235], [-0.0335, 0.008], [-0.0365, -0.018], [-0.046, -0.047], [-0.054, -0.069], [-0.0505, -0.078], [-0.012, -0.084], [-0.0025, -0.079], [0.002, -0.056], [0.0, -0.028], [0.005, -0.012], [0.0125, 0.003], [0.0105, 0.0125], [-0.004, 0.02], [-0.0135, 0.034]], 0.0295, wood, 'wood', 0.005),
+    ...hatch(grip, 0.01483, 0.95, 0.0064, 0.0014, cut, 'wood'), ...hatch(grip, 0.01485, -0.5, 0.0064, 0.0014, cut, 'wood'),
+    disc(-0.0115, 0.0135, 0.0036, 0.0149, BRASS, 'brass', 10), disc(-0.026, -0.0605, 0.0026, 0.0149, STEELD, 'steel'),
+    // cano, lastro inteiriço com o rasgo da vareta e fita ventilada
+    turn([[f0 + 0.01, 0.0098], [f1 - 0.0012, 0.0098], [f1, 0.0086], [f1, 0.0062]], blue, [0, by, 0], undefined, 12, 'metal'),
+    section(mirror([[0.0045, 0.0385], [0.0078, 0.0425], [0.0088, 0.0595]]), 0.06, f1 - 0.0025, blue, 'metal', 0),
+    panel([[0.064, 0.0435], [0.108, 0.0435], [0.111, 0.0465], [0.108, 0.0495], [0.064, 0.0495]], 0.00845, deep, 'rubber'),
+    turn([[f1 - 0.0006, 0.0063], [f1 - 0.0006, 0]], BLACK, [0, by, 0], undefined, 10, 'rubber'),
+    slab(0.056, f1 - 0.003, 0.0792, 0.0833, 0.0078, blue, 'metal'),
+    // trava do tambor e parafusos da placa lateral
+    block([[-0.015, 0.0425], [-0.0015, 0.0425], [-0.0015, 0.0515], [-0.015, 0.0515]], 0.0052, deep, 'metal', 0.0012, [-0.0108, 0, 0]),
+    disc(-0.0165, 0.049, 0.002, 0.00985, shine, 'steel', 7), disc(0.03, 0.019, 0.0022, 0.00985, shine, 'steel', 7),
   ];
-  for (let i = 0; i < 5; i++) frame.push(slab(0.062 + i * 0.0278, 0.072 + i * 0.0278, 0.071, 0.08, 0.006, blue, 0, 0.0008));
-  frame.push(...irons(-0.006, f1 - 0.012, 0.0795, 0.0905, 0.021, black, 0.083));
-  // rampa vermelha da massa, marca da Python
-  const fr = prism([[f1 - 0.032, 0.083], [f1 - 0.0165, 0.083], [f1 - 0.0165, 0.0885]], 0.0034, PALETTE.coral, undefined, undefined, 0); fr.ink.fill(0); frame.push(fr);
+  for (let i = 0; i < 4; i++) frame.push(slab(0.0615 + i * 0.038, 0.0715 + i * 0.038, 0.0715, 0.0798, 0.0058, blue, 'metal'));
+  frame.push(...irons(-0.006, f1 - 0.012, 0.0795, 0.0905, 0.0195, null, 0.083));
+  frame.push(block([[f1 - 0.034, 0.083], [f1 - 0.0165, 0.083], [f1 - 0.0165, 0.0885]], 0.0033, 0xa5321f, 'polymer', 0)); // rampa vermelha da massa
 
   // Suporte: gira na dobradiça. Dentro dele, o tambor gira no próprio eixo.
   const crane = new THREE.Group(), drum = new THREE.Group();
   crane.position.set(PY.pivot[0], PY.pivot[1], 0);
   drum.position.set(-PY.pivot[0], PY.cyl - PY.pivot[1], 0);
-  const flute = [];
-  for (let i = 0; i < 6; i++) { // perfil com seis canais entre as câmaras
+  const flute = [], stops = [], R = 0.0212;
+  for (let i = 0; i < 6; i++) { // canais entre as câmaras, abertos para a frente
     const a = i * TURN + Math.PI / 2;
-    for (const [o, r] of [[-0.27, 0.021], [0.27, 0.021], [0.5236, 0.0165]]) flute.push([Math.cos(a + o) * r, Math.sin(a + o) * r]);
+    for (const [o, r] of [[-0.27, R], [0.27, R], [0.42, 0.0181], [0.627, 0.0181]]) flute.push([Math.cos(a + o) * r, Math.sin(a + o) * r]);
+    stops.push(piece(new THREE.PlaneGeometry(0.0032, 0.0052).rotateX(-Math.PI / 2), BLACK, [Math.cos(a) * (R + 0.0001), Math.sin(a) * (R + 0.0001), -0.0125], [0, 0, a - Math.PI / 2], undefined, 'rubber'));
   }
   const drumMesh = mesh([
-    section(flute, 0.0085, 0.036, blue, 0),
-    tube(0.0208, 0.036, 0.0452, 0, deep, 0, 10, 0.0212),
-    tube(0.0196, 0.0062, 0.009, 0, 0x8d99ab, 0, 10),
+    section(flute, 0.0175, 0.0455, blue, 'metal', 0),
+    turn([[0.0076, R], [0.0177, R], [0.0177, 0.0175]], blue, undefined, undefined, 16, 'metal'), turn([[0.0062, 0], [0.0062, 0.0202], [0.0076, R]], shine, undefined, undefined, 16, 'steel'), ...stops,
   ]);
   const rounds = mesh(roundsMesh());
   rounds.position.z = -0.0055;
-  const loader = mesh([tube(0.0165, -0.014, -0.004, 0, black, 0, 8), tube(0.0075, -0.03, -0.012, 0, PALETTE.coral, 0, 6)]);
+  const loader = mesh([turn([[-0.014, 0.0068], [-0.014, 0.0165], [-0.004, 0.0165]], BLACK, undefined, undefined, 10, 'polymer'), turn([[-0.03, 0], [-0.03, 0.0085], [-0.025, 0.0085], [-0.023, 0.0068], [-0.014, 0.0068]], STEELD, undefined, undefined, 8, 'steel')]);
   loader.visible = false;
   drum.add(drumMesh, rounds, loader);
-  const yoke = mesh([slab(0.0452, 0.049, -0.004, 0.03, 0.012, blue, 0.002, 0)]);
+  const yoke = mesh([slab(0.0455, 0.049, -0.004, 0.03, 0.011, blue, 'metal', 0.002), turn([[0.049, 0.0028], [0.103, 0.0028], [0.103, 0]], STEELD, [-PY.pivot[0], PY.cyl - PY.pivot[1] - 0.004, 0], undefined, 6, 'steel')]);
   crane.add(drum, yoke);
 
-  const hammer = mesh([prism([[-0.004, -0.004], [0.007, -0.002], [0.007, 0.016], [0.002, 0.019], [-0.016, 0.0215], [-0.017, 0.0175], [-0.004, 0.012]], 0.009, 0xaab6c8, undefined, undefined, 0)]);
+  const hammer = mesh([block([[-0.004, -0.004], [0.007, -0.002], [0.007, 0.015], [0.002, 0.0185], [-0.008, 0.0185], [-0.0175, 0.0215], [-0.0185, 0.018], [-0.01, 0.0135], [-0.005, 0.008]], 0.0078, shine, 'steel', 0),
+    ...[0, 1].map((i) => slab(-0.016 + i * 0.0034, -0.0145 + i * 0.0034, 0.0203 - i * 0.001, 0.0216 - i * 0.001, 0.0084, deep, 'steel'))]);
   hammer.position.set(0, 0.056, 0.017);
   root.add(mesh(frame), crane, hammer);
   const muzzle = point(0, by, -(f1 + 0.004));

@@ -3,12 +3,28 @@
 import * as THREE from 'three';
 import { PALETTE } from '../look.js';
 import { buildHand } from './hands.js';
-import { piece, cyl, prism, mesh, point, key, place, smooth } from './util.js';
+import { piece, loft, mesh, point, key, place, smooth } from './util.js';
+import { soft, facets, panel, disc, block, slab, pin, hatch } from './pistols.js';
 
-const STEEL = 0x8fa0b8, EDGE = 0xd9e6f2, BLACK = 0x23262f, PI = Math.PI;
-const slab = (f0, f1, y0, y1, w, color, bevel = 0.0015) => prism([[f0, y0], [f1, y0], [f1, y1], [f0, y1]], w, color, undefined, undefined, bevel);
-const pin = (f, y, r, w, color) => cyl(r, r, w, color, [0, y, -f], [0, PI / 2, 0], 8); // rebite atravessado
-const bare = (p) => { p.ink.fill(0); return p; };
+const FLAT = 0x7f8c9b, GROUND = 0xa9bacd, EDGE = 0xe3ebf4, DARK = 0x3a3e43, BLACK = 0x1c1d1f, PI = Math.PI;
+
+/** Lâmina de seção real. spine e edge: pontos [f,y] do dorso e do fio, da base à ponta. rows: [fração dorso→fio, meia espessura]; colors: cor
+ *  de cada faixa entre duas linhas; thick: afinamento em cada ponto da base à ponta. */
+function blade(spine, edge, rows, colors, thick) {
+  const at = (r, i, s) => { const [f0, y0] = spine[i], [f1, y1] = edge[i], [k, x] = rows[r]; return [s * x * thick[i], y0 + (y1 - y0) * k, -(f0 + (f1 - f0) * k)]; };
+  const out = [], n = spine.length - 1, back = [];
+  for (let r = 0; r + 1 < rows.length; r++) {
+    const t = [];
+    for (let i = 0; i < n; i++) for (const s of [1, -1]) {
+      const a = at(r, i, s), b = at(r + 1, i, s), c = at(r + 1, i + 1, s), d = at(r, i + 1, s);
+      t.push(...(s > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
+    }
+    out.push(soft(facets(t, colors[r], 'steel')));
+  }
+  for (let i = 0; i < n; i++) { const a = at(0, i, -1), b = at(0, i, 1), c = at(0, i + 1, 1), d = at(0, i + 1, -1); back.push(a, b, c, a, c, d); }
+  out.push(soft(facets(back, colors[0], 'steel')));
+  return out;
+}
 
 function base(handPose, extra) {
   const root = new THREE.Group(), swing = new THREE.Group(), handR = buildHand(1), handL = buildHand(-1);
@@ -24,19 +40,21 @@ function base(handPose, extra) {
 
 /* ---------- M9 ---------- */
 function buildM9() {
-  const olive = 0x4c5f3c, dark = 0x35452d;
+  const rings = [];
+  for (let i = 0; i < 8; i++) { const z = 0.052 - i * 0.0132; rings.push([0, 0, z, 0.0122, 0.0142], [0, 0, z - 0.0092, 0.0122, 0.0142], [0, 0, z - 0.0112, 0.0109, 0.0129]); }
+  rings.push([0, 0, -0.0515, 0.0122, 0.0142]);
   const p = [
-    prism([[-0.058, -0.0135], [0.052, -0.0135], [0.052, 0.0135], [-0.058, 0.0135]], 0.025, olive, undefined, undefined, 0.005),
-    slab(-0.072, -0.057, -0.0155, 0.0155, 0.026, BLACK, 0.003),
-    prism([[0.051, -0.03], [0.06, -0.032], [0.062, 0.027], [0.056, 0.036], [0.05, 0.034]], 0.02, BLACK, undefined, undefined, 0.002), // guarda
-    pin(0.056, 0.029, 0.0055, 0.022, STEEL),
-    // lâmina: ponta em clip e serra no dorso
-    prism([[0.06, -0.016], [0.185, -0.016], [0.208, -0.008], [0.228, 0.007], [0.2, 0.0085], [0.178, 0.016], [0.06, 0.016]], 0.0075, STEEL, undefined, undefined, 0.0012),
-    bare(prism([[0.066, -0.0168], [0.186, -0.0168], [0.209, -0.0085], [0.226, 0.0056], [0.2, -0.0035], [0.182, -0.0095], [0.066, -0.0095]], 0.0082, EDGE, undefined, undefined, 0.0002)),
-    bare(slab(0.068, 0.165, 0.0015, 0.0065, 0.0084, 0x5f6f86, 0.0002)), // canaleta
+    loft(rings, BLACK, undefined, undefined, 10, 'polymer'),
+    block([[-0.066, -0.0135], [-0.052, -0.0145], [-0.052, 0.0145], [-0.066, 0.0165], [-0.07, 0.012], [-0.07, -0.01]], 0.0235, DARK, 'metal', 0.0025), // pomo com trava
+    slab(-0.0665, -0.0545, 0.0135, 0.0185, 0.009, GROUND, 'steel', 0, 0.001), pin(-0.061, 0, 0.0036, 0.0242, FLAT, 'steel', 0, 8),
+    block([[0.0515, -0.0255], [0.0545, -0.0285], [0.0585, -0.027], [0.0585, 0.0215], [0.0515, 0.0215]], 0.0175, DARK, 'metal', 0.0016), // guarda e anel do cano
+    piece(new THREE.TorusGeometry(0.0098, 0.0026, 6, 14), DARK, [0, 0.0305, -0.055], undefined, [1, 1, 1.35], 'metal'),
+    ...blade(
+      [[0.056, 0.0155], [0.168, 0.0155], [0.18, 0.0132], [0.19, 0.0098], [0.204, 0.0078], [0.218, 0.0066], [0.233, 0.0052]],
+      [[0.056, -0.0165], [0.168, -0.0165], [0.184, -0.0161], [0.198, -0.0137], [0.211, -0.0092], [0.222, -0.0036], [0.233, 0.0052]],
+      [[0, 0.0031], [0.17, 0.0031], [0.24, 0.0019], [0.31, 0.0031], [0.6, 0.0031], [0.95, 0.0007], [1, 0.0001]], [FLAT, 0x4a5460, 0x657180, FLAT, GROUND, EDGE], [1, 1, 0.95, 0.85, 0.68, 0.42, 0.05]),
   ];
-  for (let i = 0; i < 5; i++) p.push(slab(-0.044 + i * 0.02, -0.036 + i * 0.02, -0.0145, 0.0145, 0.0262, dark, 0.004));
-  for (let i = 0; i < 7; i++) p.push(prism([[0.074 + i * 0.013, 0.0145], [0.085 + i * 0.013, 0.0145], [0.076 + i * 0.013, 0.0215]], 0.0058, STEEL, undefined, undefined, 0.0004));
+  for (let i = 0; i < 12; i++) p.push(block([[0.0655 + i * 0.0082, 0.0148], [0.0735 + i * 0.0082, 0.0148], [0.0665 + i * 0.0082, 0.0186]], 0.0056, FLAT, 'steel', 0)); // serra
   const b = base([0, 0.002, 0.004, -1.2, 0, 0], [mesh(p)]);
   const tip = point(0, 0, -0.225); b.swing.add(tip);
   return { root: b.root, parts: { swing: b.swing }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
@@ -45,20 +63,26 @@ function buildM9() {
 /* ---------- Karambit ---------- */
 const RING = 0.052; // o anel fica atrás do cabo; a faca é modelada com o anel na origem
 function buildKarambit() {
-  const o = RING, grip = 0x2b2f3b;
-  const s = (pts) => pts.map(([f, y]) => [f + o, y]);
-  const ring = piece(new THREE.TorusGeometry(0.0155, 0.0046, 6, 14), STEEL, undefined, [0, PI / 2, 0]);
+  const o = RING, s = (pts) => pts.map(([f, y]) => [f + o, y]);
   const knife = new THREE.Group();
+  const scale = s([[-0.036, -0.0065], [-0.03, -0.0115], [-0.017, -0.0145], [-0.002, -0.0128], [0.01, -0.0155], [0.024, -0.0142], [0.034, -0.0098], [0.036, 0.011], [0.018, 0.0088], [0.0, 0.0072], [-0.02, 0.0082], [-0.034, 0.0092]]);
   knife.add(mesh([
-    ring,
-    prism(s([[-0.04, -0.01], [-0.018, -0.0155], [0.008, -0.0165], [0.034, -0.0115], [0.04, 0.013], [0.012, 0.0095], [-0.014, 0.0105], [-0.038, 0.011]]), 0.02, grip, undefined, undefined, 0.004),
-    pin(o - 0.022, -0.002, 0.004, 0.022, PALETTE.coral), pin(o + 0.004, -0.004, 0.004, 0.022, PALETTE.coral), pin(o + 0.027, 0, 0.004, 0.022, PALETTE.coral),
-    prism(s([[0.034, -0.0125], [0.055, -0.0125], [0.077, -0.0175], [0.094, -0.031], [0.104, -0.05], [0.106, -0.076], [0.119, -0.052], [0.119, -0.026], [0.108, -0.003], [0.088, 0.012], [0.06, 0.018], [0.034, 0.014]]), 0.0075, STEEL, undefined, undefined, 0.001),
-    bare(prism(s([[0.038, -0.0132], [0.055, -0.0132], [0.0775, -0.0182], [0.0945, -0.0315], [0.1045, -0.05], [0.1065, -0.074], [0.1115, -0.05], [0.102, -0.026], [0.084, -0.0105], [0.06, -0.006], [0.038, -0.006]]), 0.0082, EDGE, undefined, undefined, 0.0002)),
+    piece(new THREE.TorusGeometry(0.0152, 0.0034, 6, 18), FLAT, undefined, [0, PI / 2, 0], [1, 1, 1.15], 'steel'),
+    // espiga de aço à vista entre as talas de G10
+    block(s([[-0.041, -0.008], [-0.03, -0.0132], [-0.017, -0.0162], [-0.002, -0.0145], [0.01, -0.0172], [0.024, -0.0158], [0.036, -0.0125], [0.038, 0.0135], [0.018, 0.0106], [0.0, 0.009], [-0.02, 0.01], [-0.041, 0.0095]]), 0.0052, FLAT, 'steel', 0.0008),
+    block(scale, 0.0185, BLACK, 'polymer', 0.004),
+    ...hatch(s([[-0.029, -0.0062], [-0.016, -0.0095], [0.024, -0.0095], [0.029, 0.005], [-0.028, 0.0035]]), 0.00932, 1.1, 0.0062, 0.0014, 0x0e0f10, 'polymer'),
+    ...[[-0.022, -0.0025], [0.002, -0.003], [0.0255, -0.001]].flatMap(([f, y]) => [disc(o + f, y, 0.0034, 0.0094, GROUND, 'steel', 10), disc(o + f, y, 0.0017, 0.0095, BLACK, 'rubber', 6)]),
+    ...blade(
+      s([[0.032, 0.0128], [0.054, 0.0165], [0.076, 0.0148], [0.095, 0.0066], [0.1085, -0.008], [0.1155, -0.0255], [0.1165, -0.0455], [0.1128, -0.064], [0.106, -0.08]]),
+      s([[0.032, -0.012], [0.05, -0.0125], [0.0655, -0.0155], [0.0775, -0.0215], [0.0868, -0.0305], [0.0935, -0.042], [0.0982, -0.0545], [0.1015, -0.0665], [0.106, -0.08]]),
+      [[0, 0.0029], [0.52, 0.0029], [0.93, 0.0008], [1, 0.0001]], [0x3f4d68, 0xaec4ee, 0xdbe7fb], [1, 1, 1, 0.95, 0.9, 0.8, 0.65, 0.42, 0.05]),
+    ...[0, 1, 2, 3].map((i) => block([[o + 0.0395 + i * 0.0036, 0.0132 + i * 0.0006], [o + 0.0416 + i * 0.0036, 0.0136 + i * 0.0006], [o + 0.0416 + i * 0.0036, 0.0156 + i * 0.0006], [o + 0.0395 + i * 0.0036, 0.0152 + i * 0.0006]], 0.0056, FLAT, 'steel', 0)), // apoio do polegar
+    disc(o + 0.052, 0.0045, 0.003, 0.003, GROUND, 'steel'),
   ]));
   knife.position.set(0, 0, RING);
   // indicador esticado: eixo do giro
-  const finger = mesh([piece(new THREE.CapsuleGeometry(0.0095, 0.05, 2, 7), PALETTE.cream, [0.022, 0, 0], [0, 0, PI / 2])]);
+  const finger = mesh([piece(new THREE.CapsuleGeometry(0.0088, 0.05, 3, 9), PALETTE.glove, [0.022, 0, 0], [0, 0, PI / 2], undefined, 'cloth')]);
   finger.position.set(-0.004, -0.004, RING);
   const b = base([0, 0.02, 0.012, -1.25, 0, PI], [knife, finger]);
   return { root: b.root, parts: { swing: b.swing, knife, finger }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
@@ -66,28 +90,35 @@ function buildKarambit() {
 
 /* ---------- Butterfly ---------- */
 const PIVOT = 0.052, PIN = 0.0085;
-function halfHandle(color, dark, dir) { // meia-empunhadura, pino na origem
-  const p = [prism([[0.009, -0.007], [0.009, 0.007], [-0.1, 0.007], [-0.112, 0.004 * dir + 0.002], [-0.112, 0.004 * dir - 0.006], [-0.1, -0.007]], 0.014, color, undefined, undefined, 0.0025)];
-  for (let i = 0; i < 4; i++) p.push(bare(pin(-0.022 - i * 0.021, 0, 0.0042, 0.0148, dark)));
-  p.push(pin(0, 0, 0.0035, 0.0165, EDGE));
-  return p;
+function halfHandle(dir) { // meia-empunhadura vazada, pino na origem
+  const pts = [[0.0085, -0.004], [0.0085, 0.004], [0.005, 0.0068], [-0.104, 0.0068], [-0.1115, 0.0035 + 0.002 * dir], [-0.1115, -0.0035 + 0.002 * dir], [-0.104, -0.0068], [0.005, -0.0068]];
+  const V = (l) => l.map(([f, y]) => new THREE.Vector2(f, y)), shape = new THREE.Shape(V(pts)), b = 0.0011, w = 0.0125;
+  for (let i = 0; i < 4; i++) { // rasgos compridos: o cabo é só estrutura
+    const f = -0.0245 - i * 0.0215, h = 0.0078, y = 0.0036;
+    shape.holes.push(new THREE.Path(V([[f - h, 0], [f - h + y, -y], [f + h - y, -y], [f + h, 0], [f + h - y, y], [f - h + y, y]])));
+  }
+  const g = new THREE.ExtrudeGeometry(shape, { depth: w - 2 * b, steps: 1, bevelEnabled: true, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: 1 });
+  g.translate(0, 0, b - w / 2).rotateY(PI / 2);
+  return [soft(piece(g, 0x8e9bab, undefined, undefined, undefined, 'steel')), pin(0, 0, 0.0036, 0.0142, DARK, 'steel', 0, 8), pin(0, 0, 0.0018, 0.0146, EDGE, 'steel', 0, 6)];
 }
 function buildButterfly() {
-  const teal = 0x12939c, dark = 0x0b4a55;
-  const A = mesh([...halfHandle(teal, dark, 1), slab(-0.118, -0.111, -0.012, 0.004, 0.009, EDGE, 0.0015)]); // cabo seguro + trava
+  const A = mesh([...halfHandle(1), slab(-0.1185, -0.1105, -0.0125, 0.0035, 0.0062, FLAT, 'steel', 0, 0.001), pin(-0.1075, 0.0028, 0.002, 0.0136, DARK, 'steel', 0, 6)]); // cabo seguro + trava
   A.position.set(0, PIN, -PIVOT);
-  const blade = new THREE.Group(), B = new THREE.Group();
-  blade.position.copy(A.position);
-  const c = -PIN; // centro da lâmina em relação ao pino A
-  blade.add(mesh([
-    prism([[-0.006, c - 0.013], [0.012, c - 0.013], [0.02, c - 0.016], [0.095, c - 0.0145], [0.118, c - 0.006], [0.134, c + 0.006], [0.108, c + 0.0115], [0.02, c + 0.0125], [0.012, c + 0.012], [-0.006, c + 0.012]], 0.0066, STEEL, undefined, undefined, 0.001),
-    bare(prism([[0.02, c - 0.0167], [0.0955, c - 0.0152], [0.1185, c - 0.0066], [0.1325, c + 0.0045], [0.112, c - 0.002], [0.092, c - 0.0075], [0.02, c - 0.0085]], 0.0072, EDGE, undefined, undefined, 0.0002)),
-    bare(slab(0.026, 0.09, c + 0.002, c + 0.006, 0.0074, 0x5f6f86, 0.0002)),
+  const steel = new THREE.Group(), B = new THREE.Group();
+  steel.position.copy(A.position);
+  const c = -PIN, at = (pts) => pts.map(([f, y]) => [f, y + c]); // c: centro da lâmina em relação ao pino A
+  steel.add(mesh([
+    block(at([[-0.0065, -0.011], [-0.0035, -0.0135], [0.0145, -0.0135], [0.0185, -0.0105], [0.0185, 0.0118], [-0.0035, 0.0125], [-0.0065, 0.01]]), 0.006, FLAT, 'steel', 0.0008), // talão
+    ...blade(
+      at([[0.0165, 0.0112], [0.088, 0.0112], [0.1, 0.0102], [0.112, 0.0072], [0.123, 0.0045], [0.138, 0.0022]]),
+      at([[0.0165, -0.0142], [0.088, -0.0136], [0.103, -0.0118], [0.117, -0.0082], [0.128, -0.0038], [0.138, 0.0022]]),
+      [[0, 0.0021], [0.12, 0.0028], [0.48, 0.0028], [0.94, 0.0006], [1, 0.0001]], [GROUND, 0x8c9aab, GROUND, EDGE], [1, 1, 0.92, 0.75, 0.5, 0.05]),
+    panel(at([[0.026, 0.0045], [0.08, 0.0045], [0.083, 0.0035], [0.08, 0.0025], [0.026, 0.0025]]), 0.00285, DARK, 'steel'), // canaleta
   ]), B);
   B.position.set(0, -2 * PIN, 0);
-  B.add(mesh(halfHandle(teal, dark, -1)));
-  const b = base([0, 0.002, 0.004, -1.2, 0, 0], [A, blade]);
-  return { root: b.root, parts: { swing: b.swing, blade, B }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
+  B.add(mesh(halfHandle(-1)));
+  const b = base([0, 0.002, 0.004, -1.2, 0, 0], [A, steel]);
+  return { root: b.root, parts: { swing: b.swing, blade: steel, B }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }
 
 /* ---------- animação ---------- */

@@ -2,17 +2,17 @@
 // Monta todos os modelos uma vez, mistura qualquer interrupção de animação e cuida de clarão e cápsulas.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { PALETTE, toon } from '../look.js';
+import { PALETTE } from '../look.js';
 import { MODELS as RIFLES } from './rifles.js';
 import { MODELS as PISTOLS } from './pistols.js';
 import { MODELS as KNIVES } from './knives.js';
-import { Spring, clamp, clamp01, lerp, smooth, makeInk, mergePieces, piece, cyl } from './util.js';
+import { Spring, clamp, clamp01, lerp, smooth, makeViewMaterial, makeEnvironment, mergePieces, turn } from './util.js';
 
 const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES };
 const BLEND = 0.17; // s para desfazer a diferença quando uma ação é interrompida
 const DROP = 0.085; // s para a arma antiga sair da tela
 const FLASH = 0.04;
-const SUN = new THREE.Vector3(-22, 50, 26).normalize(); // o mesmo sol de world.js
+const SUN = new THREE.Vector3(-27, 44, 25).normalize(); // o mesmo sol de world.js
 const CASE_SIZE = { pistol: 0.75, rifle: 1, sniper: 1.45 };
 const MAX_CASES = 14;
 // Recuo visual da arma na mão, vezes CONFIG.recoil: para trás (m), cano para cima (rad), giro (rad).
@@ -35,10 +35,12 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   holder.rotation.order = 'YXZ';
   viewScene.add(holder);
 
-  // Luz: mesma direção do sol do cenário, girada para o espaço da câmera, com bastante preenchimento.
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.0);
+  // Luz: mesma direção do sol do cenário, girada para o espaço da câmera; o ambiente dá o preenchimento e os reflexos.
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.9);
   const sunDir = SUN.clone();
-  viewScene.add(sun, new THREE.HemisphereLight(0xe4fbff, 0xffd9b8, 2.15));
+  viewScene.add(sun);
+  viewScene.environment = makeEnvironment();
+  viewScene.environmentIntensity = 1;
 
   const models = {};
   for (const id in DEFS) {
@@ -57,32 +59,50 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   }
 
   // ---------- clarão ----------
+  // Um só desenho aditivo: miolo quente e halo virados para a câmera, mais duas lâminas de fogo cruzadas ao longo do cano.
   const flash = new THREE.Group();
-  const star = (r, inner, n, color, z, seed) => {
-    const s = new THREE.Shape();
-    for (let i = 0; i < n * 2; i++) {
-      const a = i / (n * 2) * Math.PI * 2, k = i % 2 ? inner : 0.72 + 0.28 * Math.abs(Math.sin(i * 2.3 + seed));
-      s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * k, Math.sin(a) * r * k);
-    }
-    return piece(new THREE.ShapeGeometry(s), color, [0, 0, z]);
-  };
-  const flashMesh = new THREE.Mesh(mergePieces([star(1, 0.42, 7, 0xff7a2f, 0, 1), star(0.8, 0.42, 7, PALETTE.lemon, 0.01, 1), star(0.46, 0.55, 7, 0xfffbe6, 0.02, 1)]).geometry,
-    new THREE.MeshBasicMaterial({ vertexColors: true }));
+  const flashMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    uniforms: { uAge: { value: 0 }, uSeed: { value: 0 } },
+    vertexShader: `attribute float tongue; varying vec2 vUv; varying float vTongue;
+      void main() { vUv = uv; vTongue = tongue; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uAge, uSeed; varying vec2 vUv; varying float vTongue;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0; float heat;
+        if (vTongue > 0.5) { // lâmina: larga na boca do cano, some na ponta
+          float x = vUv.x, w = 0.5 * sqrt(x) * (1.0 - x) + 0.05 * sin(x * 17.0 + uSeed * 9.0) * x * (1.0 - x) + 0.02;
+          heat = smoothstep(w * 2.0, 0.0, abs(p.y)) * (1.0 - x) * smoothstep(0.0, 0.05, x) * 1.3;
+        } else {
+          float r = length(p), a = atan(p.y, p.x);
+          float rays = 0.62 + 0.2 * sin(a * 3.0 + uSeed * 6.0) + 0.18 * sin(a * 7.0 - uSeed * 11.0);
+          heat = exp(-r * r * 26.0) * 1.5 + 0.55 * exp(-r * 4.6 / rays) * smoothstep(1.0, 0.55, r);
+        }
+        heat *= 1.0 - 0.6 * uAge;
+        vec3 c = mix(vec3(1.0, 0.3, 0.06), vec3(1.0, 0.72, 0.32), smoothstep(0.1, 0.5, heat));
+        gl_FragColor = vec4(mix(c, vec3(1.0, 0.95, 0.82), smoothstep(0.5, 1.0, heat)) * heat, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const flashGeo = new THREE.BufferGeometry();
+  {
+    const P = [], U = [], T = [], quad = (a, b, c, d, t) => { P.push(...a, ...b, ...c, ...a, ...c, ...d); U.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); T.push(t, t, t, t, t, t); };
+    quad([-1.25, -1.25, 0], [1.25, -1.25, 0], [1.25, 1.25, 0], [-1.25, 1.25, 0], 0);
+    quad([0, -0.5, 0.05], [0, -0.5, -2.3], [0, 0.5, -2.3], [0, 0.5, 0.05], 1);
+    quad([-0.5, 0, 0.05], [-0.5, 0, -2.3], [0.5, 0, -2.3], [0.5, 0, 0.05], 1);
+    flashGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); flashGeo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); flashGeo.setAttribute('tongue', new THREE.Float32BufferAttribute(T, 1));
+  }
+  const flashMesh = new THREE.Mesh(flashGeo, flashMat);
   flashMesh.frustumCulled = false;
   flash.add(flashMesh);
   viewScene.add(flash);
   let flashT = 1, flashSize = 0.1, flashShown = false;
 
   // ---------- cápsulas ----------
-  const caseGeo = mergePieces([cyl(0.0042, 0.0058, 0.03, 0xffc02e, undefined, undefined, 7), cyl(0.0064, 0.0064, 0.005, 0xd98a1f, [0, 0, 0.0165], undefined, 7)]);
-  const caseMat = toon(0xffffff, { unique: true, vertexColors: true });
-  const cases = new THREE.InstancedMesh(caseGeo.geometry, caseMat, MAX_CASES);
-  const caseInk = new THREE.InstancedMesh(caseGeo.hull, makeInk(), MAX_CASES);
-  caseInk.instanceMatrix = cases.instanceMatrix;
-  caseInk.name = 'outline';
-  cases.frustumCulled = caseInk.frustumCulled = false;
+  const caseGeo = mergePieces([turn([[-0.017, 0.0001], [-0.017, 0.0058], [-0.0152, 0.0058], [-0.0148, 0.0047], [-0.0135, 0.0047], [-0.013, 0.0058], [0.008, 0.0054], [0.012, 0.004], [0.018, 0.004], [0.0165, 0.0001]], PALETTE.brass, undefined, undefined, 9)]);
+  const cases = new THREE.InstancedMesh(caseGeo, makeViewMaterial(), MAX_CASES); // material próprio: instâncias usam outro shader
+  cases.frustumCulled = false;
   cases.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  viewScene.add(cases, caseInk);
+  viewScene.add(cases);
   const pool = Array.from({ length: MAX_CASES }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), axis: new THREE.Vector3(1, 0, 0), spin: 0, size: 1 }));
   let caseIndex = 0, casesAlive = false;
   const _mat = new THREE.Matrix4(), _sc = new THREE.Vector3();
@@ -107,7 +127,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     sway: new Spring(9), lag: new Spring(9), bob: new Spring(9), act: new Spring(12), kickCrouch: new Spring(14),
   };
   let shown = null, lower = 1, raising = 0.3, ads = 0, time = 0, bobPhase = 0, lastStride = 0, lastYaw = 0, lastPitch = 0, lastCrouch = 0;
-  let outlines = true, warm = true, landHit = 0;
+  let warm = true, landHit = 0;
   const rest = { action: 'idle', progress: 0, shotAge: 9, ads: 0, mag: 1, id: '' };
   const muzzleView = new THREE.Vector3(0.1, -0.1, -0.8);
 
@@ -124,6 +144,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     flashT = 0; flashShown = false;
     flashSize = (cfg.category === 'sniper' ? 0.15 : cfg.category === 'pistol' ? 0.062 + s * 0.012 : 0.1) * lerp(1, 0.85, ads) * (0.9 + Math.random() * 0.25);
     flashMesh.rotation.z = Math.random() * Math.PI * 2;
+    flashMat.uniforms.uSeed.value = Math.random();
     if (e.weapon !== 'awp' && e.weapon !== 'python') eject(CASE_SIZE[cfg.category] * (e.weapon === 'deagle' ? 1.25 : 1));
   });
   bus.on('bolt', (e) => { if (e.phase === 'open' && e.weapon === shown) eject(CASE_SIZE.sniper); });
@@ -267,13 +288,16 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     if (on) {
       flash.visible = true; flashShown = true;
       flash.position.copy(muzzleView);
-      flash.scale.setScalar(flashSize * (1 - 0.45 * clamp01(flashT / FLASH)));
+      flash.quaternion.copy(holder.quaternion);
+      flash.scale.setScalar(flashSize * (1 - 0.3 * clamp01(flashT / FLASH)));
+      flashMat.uniforms.uAge.value = clamp01(flashT / FLASH);
     } else flash.visible = false;
     flashT += dt;
 
     updateCases(dt, dy);
     _qa.copy(camera.quaternion).invert();
     sun.position.copy(sunDir).applyQuaternion(_qa);
+    viewScene.environmentRotation.y = -p.yaw;
     if (warm) keepWarm();
   }
 
@@ -294,7 +318,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     }
     if (alive || casesAlive) cases.instanceMatrix.needsUpdate = true;
     casesAlive = alive;
-    cases.visible = alive; caseInk.visible = alive && outlines;
+    cases.visible = alive;
   }
 
   // Aquecimento: no primeiro desenho tudo está visível (longe, fora da tela), para geometrias e shaders já
@@ -302,7 +326,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   function keepWarm() {
     for (const id in models) { const m = models[id]; m.root.visible = true; if (id !== shown) m.root.position.set(0, -50, 0); }
     if (!flash.visible) { flash.position.set(0, -50, 0); flash.visible = true; }
-    cases.visible = caseInk.visible = true;
+    cases.visible = true;
   }
   flashMesh.onAfterRender = () => {
     if (!warm) return;
@@ -328,10 +352,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     flash.visible = false;
   }
 
-  function setQuality(q) {
-    outlines = q.outlines !== false;
-    viewScene.traverse((o) => { if (o.name === 'outline' && o !== caseInk) o.visible = outlines; });
-  }
+  function setQuality() {} // o custo da arma é igual em todos os níveis
   /** Opcional: direção (para o sol) usada no cenário. */
   function setSun(direction) { sunDir.copy(direction).normalize(); }
 

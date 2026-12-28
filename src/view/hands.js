@@ -1,51 +1,68 @@
-// Mão enluvada + antebraço. A mão fecha em volta do eixo Y local (indicador em +Y, dedos na frente, em -Z);
+// Mão com luva tática + antebraço. A mão fecha em volta do eixo Y local (indicador em +Y, dedos na frente, em -Z);
 // a palma fica do lado `side` e o punho sai para +Z. O antebraço (userData.arm) é apontado para o cotovelo pelo rig.
 import * as THREE from 'three';
 import { PALETTE } from '../look.js';
-import { mesh, piece, cyl } from './util.js';
+import { mesh, piece, loft, turn } from './util.js';
 
-const GLOVE = PALETTE.cream, PAD = PALETTE.coral, SLEEVE = PALETTE.plum;
-let shared = null;
-function geometry(side, wide) {
-  const cap = (r, l, color, p, rot, s) => piece(new THREE.CapsuleGeometry(r, l, 2, 7), color, p, rot, s);
-  const x = side, hand = [];
-  if (wide) { // mão aberta em volta de algo grosso (guarda-mão, carregador): raio ~27 mm
-    hand.push(cap(0.026, 0.036, GLOVE, [0.036 * x, -0.002, 0.012], [0.05, 0, 0], [0.62, 1, 1.25]));
-    hand.push(cap(0.012, 0.032, PAD, [0.05 * x, 0.002, 0.004], [0.05, 0, 0], [0.6, 1, 1.35]));
-    for (let i = 0; i < 4; i++) {
-      const y = 0.033 - i * 0.0215, r = i === 3 ? 0.0098 : 0.0112;
-      hand.push(cap(r, 0.024, GLOVE, [0.022 * x, y, -0.031], [0, 0.5 * x, Math.PI / 2]));
-      hand.push(cap(r * 0.95, 0.02, GLOVE, [-0.006 * x, y - 0.001, -0.036], [0, -0.35 * x, Math.PI / 2]));
-    }
-    hand.push(cap(0.0125, 0.026, GLOVE, [0.022 * x, 0.022, 0.036], [0, 0, 1.2 * x]));
-    hand.push(cap(0.0112, 0.022, GLOVE, [-0.006 * x, 0.03, 0.036], [0, -0.2 * x, 1.3 * x]));
-  } else {
-    // palma e dorso
-    hand.push(cap(0.025, 0.034, GLOVE, [0.02 * x, -0.002, 0.014], [0.12, 0, 0], [0.82, 1, 1.25]));
-    hand.push(cap(0.012, 0.03, PAD, [0.037 * x, 0.004, 0.006], [0.12, 0, 0], [0.7, 1, 1.25])); // reforço no dorso
-    // quatro dedos dobrados: falange de fora e ponta voltando para dentro
-    for (let i = 0; i < 4; i++) {
-      const y = 0.031 - i * 0.0205, r = i === 3 ? 0.0092 : 0.0105;
-      hand.push(cap(r, 0.026, GLOVE, [0.011 * x, y, -0.026], [0, 0.35 * x, Math.PI / 2]));
-      hand.push(cap(r * 0.95, 0.014, GLOVE, [-0.017 * x, y - 0.001, -0.017], [0, -0.85 * x, Math.PI / 2]));
-    }
-    // polegar por cima, do outro lado
-    hand.push(cap(0.0115, 0.024, GLOVE, [0.006 * x, 0.041, 0.016], [0.5, 0, 0.95 * x]));
-    hand.push(cap(0.0105, 0.018, GLOVE, [-0.018 * x, 0.044, -0.004], [1.25, 0, 0.25 * x]));
+const KNIT = 0x3b3f3d, LEATHER = PALETTE.glove, SHELL = PALETTE.black, SLEEVE = PALETTE.sleeve, CUFF = 0x4b513a;
+const _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion();
+
+/** Falange: cápsula entre dois pontos. */
+function limb(a, b, r, color, finish = 'cloth', seg = 7) {
+  _d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const g = new THREE.CapsuleGeometry(r, _d.length(), 2, seg);
+  g.applyQuaternion(_q.setFromUnitVectors(_up, _d.normalize()));
+  return piece(g, color, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], undefined, undefined, finish);
+}
+// Medidas da mão direita: [x, z] das juntas dos dedos, anéis da palma e pontos do polegar.
+const FIST = {
+  joints: [[0.031, -0.01], [0.024, -0.03], [-0.003, -0.036], [-0.02, -0.02]],
+  palm: [[0.021, -0.011, 0.058, 0.02, 0.021], [0.024, -0.007, 0.038, 0.0175, 0.03], [0.028, -0.002, 0.014, 0.0145, 0.038], [0.029, -0.001, -0.005, 0.0125, 0.039], [0.027, -0.001, -0.015, 0.008, 0.034]],
+  thumb: [[0.018, 0.012, 0.036], [0.003, 0.036, 0.027], [-0.016, 0.043, 0.011], [-0.021, 0.043, -0.012]],
+};
+const WIDE = { // aberta em volta de algo grosso (guarda-mão, carregador)
+  joints: [[0.04, -0.014], [0.033, -0.034], [0.009, -0.043], [-0.011, -0.036]],
+  palm: [[0.035, -0.011, 0.058, 0.02, 0.021], [0.038, -0.007, 0.038, 0.017, 0.03], [0.041, -0.002, 0.014, 0.0135, 0.038], [0.041, -0.001, -0.007, 0.012, 0.039], [0.038, -0.001, -0.018, 0.008, 0.034]],
+  thumb: [[0.034, 0.012, 0.034], [0.022, 0.03, 0.04], [0.002, 0.04, 0.041], [-0.015, 0.044, 0.034]],
+};
+const TRIGGER = [[0.031, 0.034, -0.01], [0.026, 0.047, -0.038], [0.014, 0.057, -0.054], [-0.001, 0.059, -0.057]]; // indicador esticado até o gatilho
+const RADIUS = [0.0096, 0.0099, 0.0095, 0.0083];
+
+function geometry(side, wide, trigger) {
+  const S = wide ? WIDE : FIST, m = (p) => [p[0] * side, p[1], p[2]], hand = [];
+  hand.push(loft(S.palm.map((r) => [r[0] * side, r[1], r[2], r[3], r[4]]), KNIT, undefined, undefined, 10, 'cloth'));
+  for (let i = 0; i < 4; i++) {
+    const y = 0.031 - i * 0.0205, r = RADIUS[i];
+    const j = trigger && i === 0 ? TRIGGER : S.joints.map(([x, z], k) => [x, y - k * 0.0008, z + (i === 3 ? 0.002 : 0)]);
+    hand.push(limb(m(j[0]), m(j[1]), r, KNIT), limb(m(j[1]), m(j[2]), r * 0.94, KNIT), limb(m(j[2]), m(j[3]), r * 0.88, LEATHER, 'rubber'));
+    // concha rígida sobre o nó do dedo e plaquinha na falange
+    const k = S.joints[0], n = S.joints[1];
+    hand.push(piece(new THREE.SphereGeometry(1, 8, 5), SHELL, m([k[0] + 0.0065, y, k[1] + 0.002]), [0, -0.25 * side, 0], [0.0072, 0.0098, 0.0125], 'polymer'));
+    if (!(trigger && i === 0)) hand.push(piece(new THREE.SphereGeometry(1, 6, 4), SHELL, m([(k[0] + n[0]) / 2 + 0.0062, y, (k[1] + n[1]) / 2 - 0.003]), [0, -0.35 * side, 0], [0.0048, 0.0066, 0.0075], 'polymer'));
   }
-  // antebraço: nasce no pulso e segue para +Z
+  hand.push(limb(m([S.joints[0][0] + 0.0035, 0.029, S.joints[0][1] + 0.006]), m([S.joints[0][0] + 0.0035, -0.028, S.joints[0][1] + 0.006]), 0.0068, SHELL, 'polymer', 6)); // barra que une as conchas
+  const t = S.thumb.map(m);
+  hand.push(limb(t[0], t[1], 0.0135, KNIT), limb(t[1], t[2], 0.0108, KNIT), limb(t[2], t[3], 0.0096, LEATHER, 'rubber'));
+
+  // antebraço: nasce no pulso e segue para +Z; a manga tem dobras de tecido
+  const folds = [];
+  for (let i = 0; i <= 12; i++) {
+    const u = i / 12, r = 0.031 + 0.019 * Math.min(1, u * 1.7) + (i % 2 ? 0.0022 : -0.0012) * (1 - u * 0.5);
+    folds.push([Math.sin(i * 2.1) * 0.0016, Math.cos(i * 1.7) * 0.0016, 0.082 + u * 0.42, r, r * 0.95]);
+  }
   const arm = [
-    piece(new THREE.SphereGeometry(0.026, 8, 6), GLOVE),
-    cyl(0.027, 0.034, 0.045, GLOVE, [0, 0, 0.026], undefined, 10),
-    cyl(0.038, 0.04, 0.02, PAD, [0, 0, 0.055], undefined, 10),
-    cyl(0.036, 0.054, 0.44, SLEEVE, [0, 0, 0.285], undefined, 10),
-    cyl(0.043, 0.045, 0.016, 0x5f2b73, [0, 0, 0.085], undefined, 10),
+    loft([[0, 0, -0.012, 0.014, 0.014], [0, 0, 0.0, 0.0205, 0.021], [0, 0, 0.03, 0.0235, 0.0245], [0, 0, 0.068, 0.0275, 0.028], [0, 0, 0.09, 0.0285, 0.0285]], KNIT, undefined, undefined, 12, 'cloth'),
+    turn([[-0.049, 0.0255], [-0.047, 0.0278], [-0.029, 0.0262], [-0.027, 0.024]], SHELL, undefined, undefined, 12, 'rubber'), // tira de velcro
+    piece(new THREE.BoxGeometry(0.004, 0.017, 0.014), LEATHER, [0.0265 * side, 0.004, 0.038], undefined, undefined, 'polymer'),
+    turn([[-0.098, 0.031], [-0.096, 0.0345], [-0.08, 0.0335], [-0.077, 0.027]], CUFF, undefined, undefined, 12, 'cloth'), // punho da manga
+    loft(folds, SLEEVE, undefined, undefined, 12, 'cloth'),
   ];
   return { hand: mesh(hand), arm: mesh(arm) };
 }
-export function buildHand(side = 1, wide = false) { // 1 direita, -1 esquerda; wide = mão aberta para guarda-mão
-  shared ??= {};
-  const src = shared[side + (wide ? 'w' : '')] ??= geometry(side, wide);
+const shared = {};
+/** side: 1 direita, -1 esquerda; wide = aberta para guarda-mão; trigger = indicador esticado até o gatilho. */
+export function buildHand(side = 1, wide = false, trigger = false) {
+  const src = shared[`${side}${wide}${trigger}`] ??= geometry(side, wide, trigger);
   const g = new THREE.Group();
   g.add(src.hand.clone());
   const arm = src.arm.clone();

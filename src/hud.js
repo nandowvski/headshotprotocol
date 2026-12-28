@@ -8,13 +8,16 @@ const PARTS = { head: 'Cabeça', torso: 'Tronco', arm: 'Braço', leg: 'Perna' };
 export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }) {
   const settings = { ...CONFIG.settings };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* sem armazenamento */ }
+  if (!document.querySelector(`input[name=crossColor][value="${settings.crossColor}"]`)) settings.crossColor = CONFIG.settings.crossColor;
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
 
-  const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume') };
-  const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%` };
+  const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume'), crossSize: $('crossSize') };
+  const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, crossSize: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) { fields[k].value = settings[k]; $(`${k}Out`).textContent = show[k](Number(settings[k])); }
     document.querySelector(`input[name=quality][value=${settings.quality}]`).checked = true;
+    for (const r of document.querySelectorAll('input[name=crossColor]')) r.checked = r.value === settings.crossColor;
+    for (const el of document.querySelectorAll('.cross')) { el.style.setProperty('--size', settings.crossSize); el.style.setProperty('--color', settings.crossColor); }
     $('fpsToggle').checked = settings.fps;
     $('fps').hidden = !settings.fps;
   }
@@ -25,6 +28,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   }
   for (const k in fields) fields[k].addEventListener('input', () => { settings[k] = Number(fields[k].value); changed(); });
   document.querySelectorAll('input[name=quality]').forEach((r) => r.addEventListener('change', () => { settings.quality = r.value; changed(); }));
+  document.querySelectorAll('input[name=crossColor]').forEach((r) => r.addEventListener('change', () => { settings.crossColor = r.value; changed(); }));
   $('fpsToggle').addEventListener('change', (e) => { settings.fps = e.target.checked; changed(); });
   $('play').addEventListener('click', onPlay);
   $('resume').addEventListener('click', onPlay);
@@ -44,8 +48,8 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     const p = pops[nextPop++ % pops.length];
     p.t = 1.1;
     p.at.copy(h.point);
-    p.el.textContent = `${PARTS[h.part]} — ${Math.round(h.damage)}`;
-    p.el.className = h.part === 'head' ? 'head' : h.killed ? 'down' : '';
+    p.el.textContent = `${h.character.team === 'ally' ? 'Aliado: ' : ''}${PARTS[h.part]} — ${Math.round(h.damage)}`;
+    p.el.className = h.character.team === 'ally' ? 'ally' : h.part === 'head' ? 'head' : h.killed ? 'down' : '';
     $('marker').className.baseVal = p.el.className;
     markT = h.killed ? 0.28 : 0.15;
   });

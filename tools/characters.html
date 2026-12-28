@@ -1,24 +1,25 @@
-<!DOCTYPE html><html><body style="margin:0;background:#3cc6d0"><canvas id="c"></canvas>
+<!DOCTYPE html><html><body style="margin:0;background:#8fa9ba"><canvas id="c"></canvas>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { createCharacters } from '../src/characters.js';
-import { BONES, BONE_PART, sharedModel } from '../src/charmodel.js';
+import { BONES, BONE_PART, SIZE, sharedModel } from '../src/charmodel.js';
 import { CONFIG } from '../src/config.js';
 import { createBus } from '../src/bus.js';
 import { stubWorld } from './characters.stub.js';
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.setSize(innerWidth, innerHeight, false);
 const make = (bots, extra = {}) => {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fdfe0);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xe8c8a0, 1.7)); const l = new THREE.DirectionalLight(0xfff3d6, 2); l.position.set(-3, 6, -4); scene.add(l);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0bf6c })); floor.name = 'floor'; scene.add(floor);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9cad4);
+  scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x9a8468, 1.9)); const l = new THREE.DirectionalLight(0xfff0d8, 2.6); l.position.set(-3, 6, -4); scene.add(l);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb39a72 })); floor.name = 'floor'; scene.add(floor);
   const world = stubWorld(bots, extra), bus = createBus();
   const player = { state: { position: new THREE.Vector3(50, 0, 50), velocity: new THREE.Vector3(), crouch: 0 } };
   const chars = createCharacters({ scene, world, player, bus });
   return { scene, world, player, bus, chars };
 };
 const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 160);
-window.T = { THREE, renderer, make, camera, CONFIG, BONES, BONE_PART, sharedModel };
+window.T = { THREE, renderer, make, camera, CONFIG, BONES, BONE_PART, SIZE, sharedModel };
 window.ready = true;
 </script></body></html>

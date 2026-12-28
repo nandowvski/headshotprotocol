@@ -79,9 +79,9 @@ for (const k in px) ok(px[k].solid > 1500 && px[k].mis / px[k].solid < 0.004 && 
 
 // 3. Um palmo ao lado da cabeça erra; no meio acerta, a 45 m, em todas as poses
 const palm = await run(() => {
-  const { THREE, BONES } = T, out = {}, r = {};
+  const { THREE, BONES, SIZE } = T, out = {}, r = {};
   for (const name in T.poses) {
-    const { G, c } = T.pose(T.poses[name]), e = c.rig.bones[BONES.head].matrixWorld, h = new THREE.Vector3(0, 0.2, 0).applyMatrix4(e), v = { n: 0, center: 0, side: 0, top: 0 };
+    const { G, c } = T.pose(T.poses[name]), e = c.rig.bones[BONES.head].matrixWorld, h = new THREE.Vector3(0, SIZE.HEAD_Y, 0).applyMatrix4(e), v = { n: 0, center: 0, side: 0, top: 0 };
     for (let i = 0; i < 24; i++) {
       const a = i * 0.2618, o = new THREE.Vector3(h.x + Math.sin(a) * 45, h.y, h.z + Math.cos(a) * 45), go = (dx, dy) => { const d = h.clone().add(new THREE.Vector3(Math.cos(a) * dx, dy, -Math.sin(a) * dx)).sub(o).normalize(); return G.chars.raycast(o, d, 60, out) ? out.part : null; };
       v.n++; if (go(0, 0) === 'head') v.center++; if (go(0.42, 0) === null && go(-0.42, 0) === null) v.side++; if (go(0, 0.46) === null) v.top++;
@@ -94,7 +94,7 @@ for (const k in palm) { const v = palm[k]; ok(v.center === v.n && v.side >= v.n 
 
 // 4. Pés: apoio sem patinar, sem afundar, sem salto entre quadros; altura do corpo
 const gait = await run(() => {
-  const { THREE, make, BONES } = T, r = {};
+  const { THREE, make, BONES, SIZE } = T, r = {};
   for (const [name, route, slope] of [['walk', [{ x: 0, z: -300, gait: 'walk' }]], ['run', [{ x: 0, z: -300, gait: 'run' }]], ['crouch', [{ x: 0, z: -300, gait: 'crouch' }]], ['jump', [{ x: 0, z: -9, gait: 'jump' }, { x: 0, z: -18, gait: 'jump' }, { x: 0, z: -400, gait: 'run' }]], ['ramp', [{ x: 300, z: 0, gait: 'run' }], 0.3],
     ['loop', [{ x: 0, z: -6, gait: 'run' }, { x: -6, z: -6, gait: 'walk' }, { x: -6, z: 0, gait: 'crouch' }, { x: 0, z: 0, gait: 'jump' }]]]) {
     const G = make([{ position: [0, 0, 0], route, yaw: slope ? -1.57 : 0 }], { slope: slope || 0 }), c = G.chars.list[0], dt = 1 / 120, v = new THREE.Vector3(), prev = [], pv = [], pp = [];
@@ -105,7 +105,7 @@ const gait = await run(() => {
       maxYaw = Math.max(maxYaw, Math.abs(Math.atan2(Math.sin(c.yaw - ly), Math.cos(c.yaw - ly))) / dt); ly = c.yaw;
       const g = slope ? slope * Math.max(0, c.position.x) : 0;
       c.rig.feet.forEach((f, k) => {
-        const p = c.rig.bones[k ? BONES.footR : BONES.footL].matrixWorld, sole = new THREE.Vector3(0, -0.085, -0.13).applyMatrix4(p); // ponta da sola
+        const p = c.rig.bones[k ? BONES.footR : BONES.footL].matrixWorld, sole = new THREE.Vector3(0, -SIZE.ANKLE, -SIZE.TOE).applyMatrix4(p); // ponta da sola
         if (!f.swing && c.onGround && c.rig.air < 0.02) { if (pp[k] && f.pitch <= 0) { sn++; if (Math.hypot(sole.x - pp[k].x, sole.z - pp[k].z) / dt > 0.05) sf++; slide = Math.max(slide, Math.hypot(sole.x - pp[k].x, sole.z - pp[k].z) / dt); } pp[k] = sole; if (i > 5 && !slope) minY = Math.min(minY, sole.y - c.position.y); } else pp[k] = null;
       });
       // aceleração de cada osso relativa ao corpo
@@ -115,8 +115,8 @@ const gait = await run(() => {
         if (q) { const s = v.clone().sub(q).divideScalar(dt); if (w && i > 3) { const j = s.distanceTo(w); if (j > jerk) { jerk = j; worst = `${c.rig.bones[b].name}@${(i * dt).toFixed(2)}`; } } pv[b] = s; }
         prev[b] = v.clone();
       }
-      { const M = c.rig.bones, a = new THREE.Vector3(-0.222, 0.35, -0.01).applyMatrix4(M[1].matrix), h = new THREE.Vector3(0, -0.3, 0).applyMatrix4(M[4].matrix); arm = Math.max(arm, a.distanceTo(h) / 0.57); h.sub(new THREE.Vector3(0, 0.022, -0.265).applyMatrix4(M[13].matrix)); grip = Math.max(grip, h.length()); }
-      topEnd = new THREE.Vector3(0, 0.455, 0).applyMatrix4(c.rig.bones[2].matrix).y; maxTop = Math.max(maxTop, new THREE.Vector3(0, 0.455, 0).applyMatrix4(c.rig.bones[2].matrix).y);
+      { const M = c.rig.bones, a = new THREE.Vector3(-SIZE.SHOULDER_X, SIZE.SHOULDER_Y, -0.01).applyMatrix4(M[1].matrix), h = new THREE.Vector3(0, -SIZE.FOREARM, 0).applyMatrix4(M[4].matrix); arm = Math.max(arm, a.distanceTo(h) / SIZE.REACH); h.sub(new THREE.Vector3().fromArray(SIZE.SUPPORT_HAND).applyMatrix4(M[13].matrix)); grip = Math.max(grip, h.length()); }
+      topEnd = new THREE.Vector3(0, SIZE.HEAD_TOP, 0).applyMatrix4(c.rig.bones[2].matrix).y; maxTop = Math.max(maxTop, new THREE.Vector3(0, SIZE.HEAD_TOP, 0).applyMatrix4(c.rig.bones[2].matrix).y);
     }
     r[name] = { slide: +slide.toFixed(3), slideShare: +(sf / sn).toFixed(3), minSole: +minY.toFixed(3), jerk: +jerk.toFixed(2), worst, top: +maxTop.toFixed(2), topEnd: +topEnd.toFixed(2), arm: +arm.toFixed(3), grip: +grip.toFixed(3), yawRate: +maxYaw.toFixed(1), z: +c.position.z.toFixed(1) };
   }
@@ -173,19 +173,44 @@ ok(life.left === 8, 'sniper no membro deixa 8'); ok(life.kill && !life.again && 
 ok(String(life.behind) === 'true,true,false,false', 'arco das costas', life.behind);
 ok(Math.abs(life.gone - 3) < 0.05 && Math.abs(life.back - 4) < 0.05 && life.dist > 1.4 && life.health === 100, 'some em 3 s, renasce em 4 s fora do jogador', JSON.stringify([life.gone, life.back, life.dist]));
 ok(JSON.stringify(life.ev) === '[["hit","leg",92,false],["hit","head",100,true],["death"],["respawn"]]', 'eventos');
-ok(Object.values(life.floor).every((f) => f[0] > -0.09 && f[2] < 0.75), 'corpo no chão (mín. na queda, mín. final, topo)', JSON.stringify(life.floor));
+ok(Object.values(life.floor).every((f) => f[0] > -0.012 && f[1] < 0.02 && f[2] < 0.75), 'corpo no chão (mín. na queda, mín. final, topo)', JSON.stringify(life.floor));
 
-// 8. Custo e alocação
+// 8. Alturas e contorno de time
+const size = await run(() => {
+  const { THREE, SIZE, BONES } = T, r = {};
+  for (const k of ['parado', 'agachado']) { const { c } = T.pose(T.poses[k]), m = c.rig.mesh, v = new THREE.Vector3(); let top = 0; m.skeleton.update(); for (let j = 0; j < m.geometry.attributes.position.count; j++) top = Math.max(top, m.getVertexPosition(j, v).y); r[k] = [+v.set(0, SIZE.HEAD_Y, 0).applyMatrix4(c.rig.bones[BONES.head].matrixWorld).y.toFixed(3), +top.toFixed(3)]; }
+  return r;
+});
+ok(size.parado[0] >= 1.62 && size.parado[0] <= 1.68 && size.parado[1] < 1.84 && size.agachado[0] < 1.25, 'altura do centro da cabeça e do topo', JSON.stringify(size));
+const line = await run(() => {
+  const { THREE, renderer, make, sharedModel } = T, W = 960, H = 540, rt = new THREE.WebGLRenderTarget(W, H), buf = new Uint8Array(W * H * 4), res = {}, cam = new THREE.PerspectiveCamera(59, W / H, 0.05, 160);
+  for (const team of ['enemy', 'ally']) for (const [name, dist, fov, wall] of [['2 m', 2, 59], ['12 m', 12, 59], ['45 m', 45, 59], ['luneta 45 m', 45, 16], ['atrás da parede', 12, 59, true]]) {
+    const G = make([{ position: [0, 0, 0], team }]), c = G.chars.list[0]; G.chars.setQuality({}); G.chars.update(1 / 60); G.scene.background = null;
+    G.scene.traverse((o) => { if (o.name === 'floor' || o.name === 'sombras') o.visible = false; });
+    if (wall) { const b = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.2), new THREE.MeshBasicMaterial({ color: 0 })); b.position.set(0, 1, -3); G.scene.add(b); }
+    c.rig.mesh.geometry.setDrawRange(0, Infinity);
+    cam.fov = fov; cam.position.set(0, 1, -dist); cam.lookAt(0, 1, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const black = new THREE.MeshBasicMaterial({ color: 0x00ff00, toneMapped: false, transparent: true, blending: THREE.NoBlending }), keep = c.rig.mesh.material; c.rig.mesh.material = black;
+    renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.setScissorTest(false); renderer.clear(); renderer.render(G.scene, cam); renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf); renderer.setRenderTarget(null); c.rig.mesh.material = keep;
+    let ring = 0; const runs = []; // largura do contorno à esquerda da silhueta, por linha
+    for (let y = 0; y < H; y++) { let n = 0; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, body = buf[i + 1] > 200 && buf[i] < 60 && buf[i + 2] < 60, line = !body && buf[i + 3] > 0 && (team === 'enemy' ? buf[i] > 150 : buf[i + 2] > 150); if (line) { ring++; n++; } else if (body) { runs.push(n); break; } else if (n) n = 0; } }
+    runs.sort((a, b) => a - b);
+    res[`${team} ${name}`] = { ring, largura: runs[runs.length >> 1] };
+  }
+  return res;
+});
+for (const k in line) ok(/parede/.test(k) ? line[k].ring === 0 : line[k].largura >= 1 && line[k].largura <= 4, `contorno ${k}`, JSON.stringify(line[k]));
+
+// 9. Custo e alocação
 const cost = await run(() => {
   const { THREE, make, renderer, camera, sharedModel } = T, loop = [{ x: 0, z: -8, gait: 'run' }, { x: -8, z: -8, gait: 'walk' }, { x: -8, z: 0, gait: 'jump' }, { x: 0, z: 0, gait: 'crouch' }];
   const G = make([0, 1, 2, 3, 4, 5].map((i) => ({ position: [i * -2, 0, i * 3], route: i < 3 ? loop : null }))), out = {}, o = new THREE.Vector3(-4, 1.4, 14), d = new THREE.Vector3(0, 0, -1);
   for (let i = 0; i < 600; i++) G.chars.update(1 / 144);
   const a = performance.now(); for (let i = 0; i < 3000; i++) G.chars.update(1 / 144); const b = performance.now(); for (let i = 0; i < 3000; i++) { d.set(Math.sin(i) * 0.4, -0.03, -1).normalize(); G.chars.raycast(o, d, 100, out); } const e = performance.now();
   camera.position.set(-4, 3, 24); camera.lookAt(-4, 1, 0); renderer.info.reset(); renderer.render(G.scene, camera); const calls = renderer.info.render.calls, tris = renderer.info.render.triangles;
-  G.chars.setQuality({ outlines: false }); renderer.info.reset(); renderer.render(G.scene, camera);
-  return { update: (b - a) / 3000, ray: (e - b) / 3000, calls, callsLow: renderer.info.render.calls, tris, model: sharedModel().triangles };
+  return { update: (b - a) / 3000, ray: (e - b) / 3000, calls, tris, model: sharedModel().triangles, casco: sharedModel().hullTriangles };
 });
-ok(cost.update < 0.3 && cost.ray < 0.1 && cost.calls <= 14, 'custo por quadro, 6 bots (ms)', JSON.stringify(cost));
+ok(cost.update < 0.3 && cost.ray < 0.1 && cost.calls <= 14 && cost.model <= 2500, 'custo por quadro, 6 bots (ms)', JSON.stringify(cost));
 ok(errors.length === 0, 'console sem erros');
 await close();
 console.log(bad ? `${bad} FALHAS` : 'TUDO OK');

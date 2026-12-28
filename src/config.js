@@ -21,8 +21,10 @@ export const CONFIG = {
   },
   mouse: { radPerCount: 0.0011 }, // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, volume: 0.7, quality: 'medio', fps: true },
+  settings: { sens: 1, fov: 90, volume: 0.7, quality: 'medio', fps: true, crossSize: 1, crossColor: '#f4f4f0' },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
+  // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
+  ally: { factor: 0.5, max: 50 },
   slots: { rifle: ['ak47', 'm4', 'parafal'], pistol: ['r9', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'], sniper: ['awp'] },
   // Fases da recarga em fração do tempo total; lógica, som e animação usam estes mesmos números.
   weapons: {
@@ -38,8 +40,8 @@ export const CONFIG = {
     butterfly: knife({ name: 'Butterfly', equip: 1.0 }),
   },
   quality: { // pr = teto da resolução interna; shadows = mapa de sombra estático (desenhado uma vez)
-    baixo: { pr: 0.7, shadows: false, shadowSize: 512, particles: 0.4, outlines: false },
-    medio: { pr: 1, shadows: true, shadowSize: 1024, particles: 0.8, outlines: true },
-    alto: { pr: 1.5, shadows: true, shadowSize: 2048, particles: 1, outlines: true },
+    baixo: { pr: 0.7, shadows: false, shadowSize: 512, particles: 0.4 },
+    medio: { pr: 1, shadows: true, shadowSize: 1024, particles: 0.8 },
+    alto: { pr: 1.5, shadows: true, shadowSize: 2048, particles: 1 },
   },
 };

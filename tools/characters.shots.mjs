@@ -6,13 +6,14 @@ await page.waitForFunction(() => window.ready);
 const L = 400;
 const sheets = {
   // [descrição, bots, quadro -> tempo, ângulos]
-  still: { cols: 5, rows: 2, bots: [{ position: [0, 0, 0] }, { position: [2, 0, 0] }], cells: [[0, 0.5], [0, 1.57], [0, -1.57], [0, 3.6], [0, 0], [1, 0.5], [1, 1.57], [1, -1.57], [1, 3.6], [1, -0.6]].map(([w, a]) => ({ t: 1, who: w, a })), dist: 4.2 },
-  face: { cols: 3, rows: 2, bots: [{ position: [0, 0, 0] }, { position: [2, 0, 0] }], cells: [[0, 0], [0, 0.6], [0, -1.5], [1, 0], [1, 0.6], [1, 2.6]].map(([w, a]) => ({ t: 1, who: w, a, y: 1.5 })), dist: 1.7 },
+  still: { cols: 5, rows: 2, bots: [{ position: [0, 0, 0] }, { position: [2, 0, 0], team: 'ally' }], cells: [[0, 0.5], [0, 1.57], [0, -1.57], [0, 3.6], [0, 0], [1, 0.5], [1, 1.57], [1, -1.57], [1, 3.6], [1, -0.6]].map(([w, a]) => ({ t: 1, who: w, a })), dist: 4.2 },
+  face: { cols: 3, rows: 2, bots: [{ position: [0, 0, 0] }, { position: [2, 0, 0], team: 'ally' }], cells: [[0, 0], [0, 0.6], [0, -1.5], [1, 0], [1, 0.6], [1, 2.6]].map(([w, a]) => ({ t: 1, who: w, a, y: 1.45 })), dist: 1.7 },
 };
 for (const g of ['walk', 'run', 'crouch', 'jump']) sheets[g] = { cols: 6, rows: 3, bots: [{ position: [0, 0, 0], route: [{ x: 0, z: -L, gait: g }] }], cells: Array.from({ length: 18 }, (_, i) => ({ t: g === 'jump' ? 2 + (i % 6) * 0.13 + 0 : 2 + (i % 6) * (g === 'run' ? 0.085 : g === 'crouch' ? 0.13 : 0.11), who: 0, a: [1.57, 0.6, 3.14][Math.floor(i / 6)] })), dist: 4.6, short: g === 'jump' };
 sheets.start = { cols: 6, rows: 3, bots: [{ position: [0, 0, 0], yaw: 0, route: [{ x: 0, z: -7, gait: 'run' }, { x: -7, z: -7, gait: 'run' }, { x: -7, z: 0, gait: 'run' }] }], cells: Array.from({ length: 18 }, (_, i) => ({ t: i < 6 ? i * 0.09 : 1.2 + (i - 6) * 0.1, who: 0, a: i < 6 ? 1.57 : 0, abs: true })), dist: 4.6 };
 for (const [n, d] of [['deathback', [0, 0, 1]], ['deathfront', [0, 0, -1]], ['deathside', [1, 0, 0.2]]]) sheets[n] = { cols: 6, rows: 2, bots: [{ position: [0, 0, 0] }], kill: d, cells: Array.from({ length: 12 }, (_, i) => ({ t: 0.5 + [0.05, 0.2, 0.35, 0.5, 0.7, 1.4][i % 6], who: 0, a: i < 6 ? (d[0] ? 0 : 1.57) : (d[0] ? 1.2 : 0.4), y: 0.6 })), dist: 8 };
 sheets.runkill = { cols: 6, rows: 1, bots: [{ position: [0, 0, 0], route: [{ x: 0, z: -L, gait: 'run' }] }], kill: [1, 0, 0], killAt: 2, cells: Array.from({ length: 6 }, (_, i) => ({ t: 2 + [0.05, 0.2, 0.35, 0.5, 0.7, 1.4][i], who: 0, a: 1.2, y: 0.6 })), dist: 8 };
+sheets.fallen = { cols: 4, rows: 2, bots: [{ position: [0, 0, 0] }], cells: [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]].flatMap((d) => [0.4, 1.9].map((a, j) => ({ t: 2.5, who: 0, a, y: 0.1, kill: d, j }))).sort((a, b) => a.j - b.j), dist: 6 };
 sheets.ramp = { cols: 6, rows: 1, bots: [{ position: [-3, 0, 0], yaw: -1.57, route: [{ x: 30, z: 0, gait: 'walk' }] }], extra: { slope: 0.35 }, cells: Array.from({ length: 6 }, (_, i) => ({ t: 1.6 + i * 0.35, who: 0, a: 3.14, abs: true, floorOff: true })), dist: 7 };
 for (const [name, s] of Object.entries(sheets)) {
   if (only.length && !only.includes(name)) continue;
@@ -20,14 +21,15 @@ for (const [name, s] of Object.entries(sheets)) {
     const { THREE, renderer, make, camera } = T, W = innerWidth, H = innerHeight, cw = W / s.cols, ch = H / s.rows;
     if (s.short) s.bots[0].route = [{ x: 0, z: -17, gait: 'jump' }, { x: 0, z: -200, gait: 'run' }];
     const order = s.cells.map((c, i) => ({ ...c, i })).sort((a, b) => a.t - b.t);
-    const G = make(s.bots, s.extra); let t = 0, killed = false; const dt = 1 / 240;
-    if (s.extra?.slope) { const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xd9a050 })); m.rotation.z = Math.atan(s.extra.slope); m.position.set(20 * Math.cos(m.rotation.z), 20 * Math.sin(m.rotation.z) - 0.002, 0); G.scene.add(m); }
+    let G = make(s.bots, s.extra), t = 0, killed = false; const dt = 1 / 240;
+    if (s.extra?.slope) { const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x98855f })); m.rotation.z = Math.atan(s.extra.slope); m.position.set(20 * Math.cos(m.rotation.z), 20 * Math.sin(m.rotation.z) - 0.002, 0); G.scene.add(m); }
     renderer.setScissorTest(true); renderer.autoClear = true;
     for (const c of order) {
+      if (c.kill) { G = make(s.bots); t = 0; killed = false; s.kill = c.kill; }
       while (t < c.t - 1e-6) { if (s.kill && !killed && t >= (s.killAt ?? 0.5) - 1e-6) { killed = true; G.chars.damage(G.chars.list[0], 100, { part: 'head', direction: new THREE.Vector3(...s.kill) }); } G.chars.update(dt); t += dt; }
       const ch0 = G.chars.list[c.who], p = ch0.position, a = c.abs ? c.a : ch0.yaw + Math.PI + c.a, y = c.y ?? 0.92;
       camera.aspect = cw / ch; camera.fov = 30; camera.updateProjectionMatrix();
-      camera.position.set(p.x + Math.sin(a) * s.dist, y + p.y + 0.3, p.z + Math.cos(a) * s.dist); camera.lookAt(p.x, y + p.y, p.z);
+      camera.position.set(p.x + Math.sin(a) * s.dist, y + p.y + (c.kill ? 1.8 : 0.3), p.z + Math.cos(a) * s.dist); camera.lookAt(p.x, y + p.y, p.z);
       const col = c.i % s.cols, row = Math.floor(c.i / s.cols);
       G.chars.list.forEach((o, i) => { o.rig.root.visible = i === c.who; });
       renderer.setViewport(col * cw, H - (row + 1) * ch, cw, ch); renderer.setScissor(col * cw, H - (row + 1) * ch, cw, ch);

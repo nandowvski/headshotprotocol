@@ -5,6 +5,7 @@ import { createBus } from '../src/bus.js';
 import { createView } from '../src/view/rig.js';
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.autoClear = false;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; // igual a main.js
 const viewScene = new THREE.Scene(), viewCamera = new THREE.PerspectiveCamera(50, 1, 0.01, 6), camera = new THREE.PerspectiveCamera(58.7, 1, 0.05, 160);
 camera.rotation.order = 'YXZ';
 const bus = createBus();
@@ -16,7 +17,7 @@ function size(w, h) { renderer.setSize(w, h, false); renderer.domElement.style.w
 function step(dt = 1 / 60) { W.shotAge += dt; camera.rotation.set(P.pitch, P.yaw, 0); camera.updateMatrixWorld(); view.update(dt); }
 function run(s, dt = 1 / 60) { for (let i = Math.round(s / dt); i > 0; i--) step(dt); }
 /** Desenha uma folha de contatos: cada quadro chama setup(i). */
-function sheet(cols, rows, w, h, setup, bg = 0x9adfe0) {
+function sheet(cols, rows, w, h, setup, bg = 0xa9b4b8) {
   size(w, h); renderer.setSize(cols * w, rows * h, false); renderer.domElement.style.width = cols * w + 'px';
   renderer.setClearColor(bg); renderer.setScissorTest(false); renderer.clear();
   for (let i = 0; i < cols * rows; i++) {
