@@ -11,8 +11,8 @@ try {
   if (real.l) {
     const st = (a) => page.evaluate((x) => [input.isDown(x), input.pressed(x)], a);
     await page.keyboard.down('w'); await page.keyboard.down('Shift'); await page.keyboard.down('Control'); await page.keyboard.press('c');
-    ok((await st('forward'))[0] && (await st('sprint'))[0] && (await st('crouch'))[0], 'W + Shift + Ctrl + C juntos');
-    await page.keyboard.up('Control'); await page.keyboard.up('Shift'); ok(!(await st('crouch'))[0] && !(await st('sprint'))[0] && (await st('forward'))[0], 'soltar modificadores mantém W'); await page.keyboard.up('w');
+    ok((await st('forward'))[0] && (await st('walk'))[0] && (await st('crouch'))[0], 'W + Shift + Ctrl + C juntos');
+    await page.keyboard.up('Control'); await page.keyboard.up('Shift'); ok(!(await st('crouch'))[0] && !(await st('walk'))[0] && (await st('forward'))[0], 'soltar modificadores mantém W'); await page.keyboard.up('w');
     await page.mouse.down({ button: 'right' }); await page.mouse.down(); ok((await st('fire'))[0] && (await st('alt'))[0], 'dois botões juntos'); await page.mouse.up(); await page.mouse.up({ button: 'right' }); ok(!(await st('fire'))[0] && !(await st('alt'))[0], 'soltos');
     await page.keyboard.down('w'); await page.evaluate(() => document.exitPointerLock()); await page.waitForFunction(() => window.lost > 0, null, { timeout: 2000 }); ok(await page.evaluate(() => lost === 1 && !input.isDown('forward') && input.move.y === 0), 'perda da captura avisa uma vez e solta tudo'); await page.keyboard.up('w');
     await page.evaluate(() => { delete window.result; }); await page.click('#go'); await page.waitForFunction(() => 'result' in window, null, { timeout: 6000 }); ok(await page.evaluate(() => result && document.pointerLockElement === canvas), 'recaptura real');
@@ -30,7 +30,7 @@ try {
       return new Promise((res, rej) => setTimeout(() => { if (p === 'ok') { change(canvas); res(); } else { document.dispatchEvent(new Event('pointerlockerror')); rej(new DOMException('x', p)); } }, 5)); };
     Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { lock: async (k) => { keysLocked = k; }, unlock: () => { keysLocked = null; } } });
     const { createInput } = await import('/src/input.js'); const { createBus } = await import('/src/bus.js'); const bus = createBus(); let lost = 0; bus.on('releaseInput', () => { lost++; input.release(); });
-    const input = createInput({ canvas, bus });
+    const input = createInput({ canvas, bus }); input.setSensitivity(2);
     const send = (type, C, o, el = document.body) => { const e = new C(type, { bubbles: true, cancelable: true, ...o }); el.dispatchEvent(e); return e; };
     const kd = (code, o) => send('keydown', KeyboardEvent, { code, ...o }), ku = (code, o) => send('keyup', KeyboardEvent, { code, ...o });
     const mm = (x, y, buttons = 0) => send('mousemove', MouseEvent, { movementX: x, movementY: y, buttons });
@@ -47,7 +47,7 @@ try {
     kd('KeyW'); kd('ArrowUp'); ku('KeyW'); t('duas teclas, mesma ação', input.isDown('forward') && input.move.y === 1); kd('KeyS'); t('opostas se anulam', input.move.y === 0); ku('ArrowUp'); t('sobra a outra', input.move.y === -1); kd('KeyD'); t('diagonal normalizada', Math.abs(Math.hypot(input.move.x, input.move.y) - 1) < 1e-12); ku('KeyS'); ku('KeyD');
     const codes = ['Tab', 'AltLeft', 'F1', 'F3', 'F5', 'F10', 'Quote', 'Slash', 'KeyW', 'Space']; t('atalhos bloqueados', codes.every((c) => kd(c, { ctrlKey: c === 'KeyW' }).defaultPrevented && ku(c).defaultPrevented));
     t('menu, roda, clique, arraste bloqueados', send('contextmenu', MouseEvent, {}).defaultPrevented && send('wheel', WheelEvent, { deltaY: 1, ctrlKey: true }).defaultPrevented && send('auxclick', MouseEvent, { button: 3 }).defaultPrevented && send('mouseup', MouseEvent, { button: 3 }).defaultPrevented && send('dragstart', Event, {}).defaultPrevented);
-    kd('ShiftLeft', { shiftKey: true }); kd('ControlLeft', { shiftKey: true, ctrlKey: true }); kd('KeyC', { shiftKey: true, ctrlKey: true }); t('Shift+Ctrl+C', input.isDown('sprint') && input.isDown('crouch')); ku('ControlLeft', { shiftKey: true }); t('C mantém agachado', input.isDown('crouch')); ku('KeyC', { shiftKey: true }); kd('KeyW'); t('Shift perdido é solto no próximo evento', !input.isDown('sprint') && !input.isDown('crouch') && input.isDown('forward')); ku('KeyW');
+    kd('ShiftLeft', { shiftKey: true }); kd('ControlLeft', { shiftKey: true, ctrlKey: true }); kd('KeyC', { shiftKey: true, ctrlKey: true }); t('Shift+Ctrl+C', input.isDown('walk') && input.isDown('crouch')); ku('ControlLeft', { shiftKey: true }); t('C mantém agachado', input.isDown('crouch')); ku('KeyC', { shiftKey: true }); kd('KeyW'); t('Shift perdido é solto no próximo evento', !input.isDown('walk') && !input.isDown('crouch') && input.isDown('forward')); ku('KeyW');
     kd('ControlLeft', { ctrlKey: true }); kd('AltRight', { ctrlKey: true, modifierAltGraph: true }); t('AltGr não agacha', !input.isDown('crouch')); ku('AltRight'); ku('ControlLeft');
     kd('KeyW'); kd('MetaLeft'); ku('MetaLeft'); t('Cmd/Win não prende tecla', !input.isDown('forward'));
     send('mousedown', MouseEvent, { button: 0, buttons: 1 }); t('tiro', input.isDown('fire') && input.pressed('fire')); mm(1, 0, 1); t('arrastar mantém', input.isDown('fire')); mm(1, 0, 0); t('soltar perdido é corrigido', !input.isDown('fire')); input.endFrame();

@@ -8,7 +8,7 @@ const PRIORITY = { casing: 0, step: 1, normal: 2, shot: 3, feedback: 4 };
 const SHOT = { // volume do disparo seco e da cauda
   ak47: [0.8, 0.5], m4: [0.72, 0.42], parafal: [0.88, 0.6], r9: [0.76, 0.46], deagle: [0.95, 0.66], python: [0.95, 0.7], awp: [1.1, 0.95],
 };
-const STEP_GAIN = { run: 0.3, walk: 0.18, crouch: 0.055 };
+const STEP_GAIN = { run: 0.3, walk: 0, crouch: 0.055 }; // andar com Shift é silencioso
 const PART_GAIN = { start: 0.85, magout: 1.05, magin: 1.1, bolt: 1.1, end: 0.85 };
 const SILENT = { unlock() {}, setVolume() {}, update() {}, stats: () => ({ state: 'none', ready: 0, voices: 0 }) };
 
@@ -193,9 +193,10 @@ export function createAudio({ bus, camera, context = null }) {
     if (position && Math.hypot(position.x - e[12], position.z - e[14]) > 1.5) playAt(name, position, o); else play(name, o);
   };
   on('footstep', ({ position, surface, gait, foot }) => {
+    if (!STEP_GAIN[gait]) return;
     ground = known(surface);
     const f = foot === 'R' ? 'R' : 'L';
-    feet(`step.${ground}.${f}`, position, { gain: STEP_GAIN[gait] ?? STEP_GAIN.walk, rate: gait === 'run' ? 0.96 : 1.02, cutoff: gait === 'crouch' ? 3200 : 20000, pan: f === 'L' ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 });
+    feet(`step.${ground}.${f}`, position, { gain: STEP_GAIN[gait], rate: gait === 'run' ? 0.96 : 1.02, cutoff: gait === 'crouch' ? 3200 : 20000, pan: f === 'L' ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 });
   });
   on('jump', ({ position, surface }) => { ground = known(surface); feet(`jump.${ground}`, position, { gain: 0.42 }); });
   on('land', ({ position, surface, impact = 0.3 }) => {

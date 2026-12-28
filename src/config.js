@@ -8,16 +8,16 @@ const knife = (o) => ({ kind: 'knife', category: 'knife', auto: false, mag: Infi
 export const CONFIG = {
   player: {
     radius: 0.36, standHeight: 1.8, crouchHeight: 1.25, eyeOffset: 0.14, // olho = altura - eyeOffset
-    crouchTime: 0.16, crouchFactor: 0.5, adsFactor: 0.6, scopeFactor: 0.45,
+    crouchTime: 0.16, crouchFactor: 0.65, adsFactor: 0.85, scopeFactor: 0.65,
     gravity: 20, jumpSpeed: 6.9, airAccel: 12, stepHeight: 0.4, coyoteTime: 0.08, jumpBuffer: 0.12,
     maxPitch: 1.54, health: 100, blend: 0.18, // blend: tempo da transição de peso ao trocar de arma
   },
-  // Peso por categoria: velocidade (m/s) e resposta. accel/stop = tempo até ~95% da velocidade / até parar.
+  // Peso por categoria: velocidade (m/s) e resposta. O normal é correr (run); Shift anda sem barulho (walk). accel/stop = tempo até ~95% da velocidade / até parar.
   weight: {
-    knife: { walk: 4.9, run: 6.9, accel: 0.12, stop: 0.1, sway: 0.55, bob: 0.8, lag: 0.6, fovRun: 7, fovBase: 3 },
-    pistol: { walk: 4.7, run: 6.6, accel: 0.14, stop: 0.11, sway: 0.7, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
-    rifle: { walk: 4.2, run: 5.9, accel: 0.19, stop: 0.14, sway: 1, bob: 1, lag: 1, fovRun: 4, fovBase: 0 },
-    sniper: { walk: 3.6, run: 4.9, accel: 0.3, stop: 0.21, sway: 1.5, bob: 1.15, lag: 1.7, fovRun: 3, fovBase: 0 },
+    knife: { walk: 3.6, run: 6.9, accel: 0.12, stop: 0.1, sway: 0.55, bob: 0.8, lag: 0.6, fovRun: 7, fovBase: 3 },
+    pistol: { walk: 3.4, run: 6.6, accel: 0.14, stop: 0.11, sway: 0.7, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
+    rifle: { walk: 3.1, run: 5.9, accel: 0.19, stop: 0.14, sway: 1, bob: 1, lag: 1, fovRun: 4, fovBase: 0 },
+    sniper: { walk: 2.6, run: 4.9, accel: 0.3, stop: 0.21, sway: 1.5, bob: 1.15, lag: 1.7, fovRun: 3, fovBase: 0 },
   },
   mouse: { radPerCount: 0.0011 }, // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
@@ -25,7 +25,7 @@ export const CONFIG = {
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
-  slots: { rifle: ['ak47', 'm4', 'parafal'], pistol: ['r9', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'], sniper: ['awp'] },
+  slots: { primary: ['ak47', 'm4', 'parafal', 'awp'], pistol: ['r9', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'] },
   // Fases da recarga em fração do tempo total; lógica, som e animação usam estes mesmos números.
   weapons: {
     ak47: gun({ category: 'rifle', name: 'AK-47', torso: 35, limb: 22, auto: true, rpm: 600, mag: 30, reserve: 90, reload: 2.45, phases: { magout: 0.2, magin: 0.52, bolt: 0.76 }, equip: 0.7, spreadHip: 0.011, spreadAds: 0.0012, spreadMove: 0.045, spreadAir: 0.11, spreadPerShot: 0.0026, spreadMax: 0.04, recoil: 1.15, recoilRecover: 0.38, adsFov: 0.72, adsTime: 0.2, falloff: [25, 70, 0.8] }),

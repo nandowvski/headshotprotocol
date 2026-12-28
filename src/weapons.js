@@ -4,8 +4,8 @@ import { CONFIG } from './config.js';
 import { BALLISTICS, createShot, gunDamage } from './ballistics.js';
 
 const DEG = Math.PI / 180;
-const CATEGORIES = ['rifle', 'pistol', 'knife', 'sniper']; // teclas 1 a 4 e ordem da roda do mouse
-const SLOT_KEYS = ['slot1', 'slot2', 'slot3', 'slot4'];
+const SLOTS = Object.keys(CONFIG.slots); // teclas 1 em diante e ordem da roda do mouse
+const SLOT_KEYS = SLOTS.map((_, i) => `slot${i + 1}`);
 const CLICK_BUFFER = 0.1; // clique dado um pouco antes da hora ainda vale
 const KNIFE_BUFFER = 0.18;
 const SCOPED_AT = 0.85;
@@ -44,15 +44,15 @@ export function createWeapons({ camera, world, characters, player, input, bus })
   const shot = createShot();
   const right = new THREE.Vector3(), up = new THREE.Vector3(), forward = new THREE.Vector3();
 
-  const ammo = {}, chosen = {}, categoryOf = {}, interval = {};
-  for (const cat of CATEGORIES) for (const id of CONFIG.slots[cat]) {
-    categoryOf[id] = cat;
+  const ammo = {}, chosen = {}, slotOf = {}, interval = {};
+  for (const slot of SLOTS) for (const id of CONFIG.slots[slot]) {
+    slotOf[id] = slot;
     ammo[id] = { mag: 0, reserve: 0 };
     interval[id] = CONFIG.weapons[id].rpm ? Math.max(60 / CONFIG.weapons[id].rpm, CONFIG.weapons[id].boltTime || 0) : 0;
   }
 
   const state = {
-    id: '', name: '', kind: 'gun', category: 'rifle', mag: 0, reserve: 0,
+    id: '', name: '', kind: 'gun', slot: 'primary', category: 'rifle', mag: 0, reserve: 0,
     action: 'idle', progress: 0,
     shotAge: 99, // segundos desde o último tiro
     shotIndex: 0, // quantos tiros já saíram nesta rajada
@@ -99,18 +99,18 @@ export function createWeapons({ camera, world, characters, player, input, bus })
     if (state.action === 'reload') reloadEvent('cancel');
     setAiming(false);
     cfg = CONFIG.weapons[id];
-    state.id = id; state.name = cfg.name; state.kind = cfg.kind; state.category = categoryOf[id];
+    state.id = id; state.name = cfg.name; state.kind = cfg.kind; state.slot = slotOf[id]; state.category = cfg.category;
     state.mag = ammo[id].mag; state.reserve = ammo[id].reserve;
     state.action = 'idle'; state.progress = 0; state.shotAge = 99; state.shotIndex = 0;
     state.ads = 0; state.scoped = false;
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
     dried = wantReload = struck = false;
-    chosen[state.category] = id;
+    chosen[state.slot] = id;
     player.setCategory(state.category);
   }
 
   function select(id) {
-    if (id === state.id || !categoryOf[id]) return;
+    if (id === state.id || !slotOf[id]) return;
     hold(id);
     begin('equip', cfg.equip);
     evOne.weapon = id;
@@ -118,15 +118,15 @@ export function createWeapons({ camera, world, characters, player, input, bus })
   }
 
   function readSelection() {
-    let cat = null;
-    for (let i = 0; i < 4; i++) if (input.pressed(SLOT_KEYS[i])) cat = CATEGORIES[i];
-    if (!cat) {
+    let slot = null;
+    for (let i = 0; i < SLOTS.length; i++) if (input.pressed(SLOT_KEYS[i])) slot = SLOTS[i];
+    if (!slot) {
       const step = (input.pressed('wheelDown') ? 1 : 0) - (input.pressed('wheelUp') ? 1 : 0);
-      if (step) cat = CATEGORIES[(CATEGORIES.indexOf(state.category) + step + 4) % 4];
+      if (step) slot = SLOTS[(SLOTS.indexOf(state.slot) + step + SLOTS.length) % SLOTS.length];
     }
-    if (cat) { if (cat !== state.category) select(chosen[cat]); return; }
+    if (slot) { if (slot !== state.slot) select(chosen[slot]); return; }
     if (input.pressed('cycle')) {
-      const models = CONFIG.slots[state.category];
+      const models = CONFIG.slots[state.slot];
       select(models[(models.indexOf(state.id) + 1) % models.length]);
     }
   }
@@ -326,7 +326,7 @@ export function createWeapons({ camera, world, characters, player, input, bus })
 
   function reset() {
     for (const id in ammo) { ammo[id].mag = CONFIG.weapons[id].mag; ammo[id].reserve = CONFIG.weapons[id].reserve; }
-    for (const cat of CATEGORIES) chosen[cat] = CONFIG.slots[cat][0];
+    for (const slot of SLOTS) chosen[slot] = CONFIG.slots[slot][0];
     moving = airborne = 0;
     hold('ak47');
     player.setAds(0, 1, false);

@@ -4,9 +4,9 @@ import { CONFIG } from './config.js';
 
 const KEYS = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'jump', ControlLeft: 'crouch', ControlRight: 'crouch', KeyC: 'crouch', ShiftLeft: 'sprint', ShiftRight: 'sprint',
-  KeyR: 'reload', KeyQ: 'cycle', Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4',
-  Numpad1: 'slot1', Numpad2: 'slot2', Numpad3: 'slot3', Numpad4: 'slot4',
+  Space: 'jump', ControlLeft: 'crouch', ControlRight: 'crouch', KeyC: 'crouch', ShiftLeft: 'walk', ShiftRight: 'walk',
+  KeyR: 'reload', KeyQ: 'cycle', Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Digit5: 'slot5',
+  Numpad1: 'slot1', Numpad2: 'slot2', Numpad3: 'slot3', Numpad4: 'slot4', Numpad5: 'slot5',
 };
 const BUTTONS = ['fire', null, 'alt'];
 const BUTTON_CODES = ['Mouse0', 'Mouse1', 'Mouse2'];
@@ -15,7 +15,7 @@ const MOVES = new Set(['forward', 'back', 'left', 'right']);
 // Teclas presas ao jogo em tela cheia: Ctrl (agachar) + vizinha não pode virar atalho do navegador.
 // De fora, de propósito: Escape (sai do jogo), Tab, Alt, Meta e F4 (para Alt+Tab e Alt+F4 continuarem funcionando).
 const LOCKED = [...Object.keys(KEYS), ...'BDEFGHIJKLMNOPTUVXYZ'.split('').map((c) => `Key${c}`),
-  'Digit0', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Minus', 'Equal', 'Quote', 'Slash', 'Backquote', 'Backspace',
+  'Digit0', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Minus', 'Equal', 'Quote', 'Slash', 'Backquote', 'Backspace',
   'F1', 'F2', 'F3', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
 
 const RETRY_FOR = 2600, RETRY_EVERY = 150; // ms: o Chrome recusa por ~1,3 s depois do Esc

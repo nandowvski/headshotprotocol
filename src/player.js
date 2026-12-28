@@ -150,7 +150,7 @@ export function createPlayer({ camera, world, input, bus }) {
     for (const key in weight) weight[key] += (to[key] - weight[key]) * k;
 
     const moving = m.x !== 0 || m.y !== 0;
-    state.running = moving && m.y >= 0 && input.isDown('sprint') && crouchT < 0.5 && ads < 0.3;
+    state.running = moving && !input.isDown('walk') && crouchT < 0.5 && ads < 0.3;
     let target = 0;
     if (moving) {
       target = state.running ? weight.run : weight.walk;

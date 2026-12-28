@@ -21,9 +21,9 @@ const touch = await page.evaluate(() => {
     g.player.reset(); g.characters.reset(); for (let i = 0; i < 30; i++) g.characters.update(1 / 60);
     let a0 = null; for (let k = 0; k < 16 && a0 === null; k++) { const a = k * 0.3927, p = c.position.clone(); let free = true; for (let d = 0.8; d <= 2.2; d += 0.2) { p.set(c.position.x + Math.sin(a) * d, c.position.y + 0.02, c.position.z + Math.cos(a) * d); free = free && g.world.canStand(p, 0.36, 1.8); } if (free) { a0 = a; s.position.copy(p); } }
     const c0 = c.position.clone(); let min = 9, jump = 0, cam = g.camera.position.clone(), low = 0; s.velocity.set(0, 0, 0);
-    g.input.simulate('forward', true); g.input.simulate('sprint', true);
+    g.input.simulate('forward', true);
     for (let i = 0; i < 480; i++) { s.yaw = Math.atan2(s.position.x - c.position.x, s.position.z - c.position.z); g.player.update(1 / 120); g.characters.update(1 / 120); g.input.endFrame(); const d = Math.hypot(s.position.x - c.position.x, s.position.z - c.position.z); min = Math.min(min, d); if (d < 0.62) low++; if (i > 2) jump = Math.max(jump, g.camera.position.distanceTo(cam)); cam.copy(g.camera.position); }
-    g.input.simulate('forward', false); g.input.simulate('sprint', false);
+    g.input.simulate('forward', false);
     out.push({ min: +min.toFixed(3), low, camStep: +jump.toFixed(3), moved: +c.position.distanceTo(c0).toFixed(2), started: a0 !== null });
   }
   return out;

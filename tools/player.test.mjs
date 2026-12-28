@@ -11,9 +11,12 @@ function make(boxes, cat = 'rifle', floor) {
   const player = createPlayer({ camera, world, input, bus }); player.setCategory(cat); player.reset();
   const log = []; for (const e of ['footstep', 'jump', 'land']) bus.on(e, (d) => log.push({ e, ...d, position: d.position.clone() }));
   const g = { world, input, bus, camera, player, s: player.state, log, t: 0, step(dt) { player.update(dt); input.endFrame(); g.t += dt; }, run(sec, fps, fn) { for (let i = 0, k = Math.round(sec * fps); i < k; i++) { fn?.(i / fps); g.step(1 / fps); } } };
+  input.simulate('walk', true);
   return g;
 }
-const hold = (g, ...a) => a.forEach((x) => g.input.simulate(x, true)), drop = (g, ...a) => a.forEach((x) => g.input.simulate(x, false));
+// Correr é o padrão e Shift anda: aqui os testes começam andando, e 'sprint' solta o Shift.
+const key = (g, x, on) => (x === 'sprint' ? g.input.simulate('walk', !on) : g.input.simulate(x, on));
+const hold = (g, ...a) => a.forEach((x) => key(g, x, true)), drop = (g, ...a) => a.forEach((x) => key(g, x, false));
 
 for (const cat of Object.keys(CONFIG.weight)) {
   const w = CONFIG.weight[cat];
@@ -75,8 +78,8 @@ ok(RATES.every((f) => { const g = make([box(-3, 0, -9, 3, 1.5, -5)]); hold(g, 'f
 }
 { // fatores de velocidade
   const sp = (fn) => { const g = make([]); hold(g, 'forward'); fn(g); g.run(1, 120); return g.s; }, W = CONFIG.weight.rifle.walk;
-  ok(near(sp((g) => hold(g, 'crouch')).speed, W * 0.5, 0.01), 'agachado'); ok(near(sp((g) => { hold(g, 'sprint'); g.player.setAds(1, 0.7, false); }).speed, W * 0.6, 0.01), 'mirando não corre'); ok(near(sp((g) => g.player.setAds(1, 0.25, true)).speed, W * 0.45, 0.01), 'luneta');
-  const b = sp((g) => { drop(g, 'forward'); hold(g, 'back', 'sprint'); }); ok(near(b.speed, W, 0.01) && !b.running, 'não corre para trás');
+  ok(near(sp((g) => hold(g, 'crouch')).speed, W * 0.65, 0.01), 'agachado'); ok(near(sp((g) => { hold(g, 'sprint'); g.player.setAds(1, 0.7, false); }).speed, W * 0.85, 0.01), 'mirando não corre'); ok(near(sp((g) => g.player.setAds(1, 0.25, true)).speed, W * 0.65, 0.01), 'luneta');
+  const b = sp((g) => { drop(g, 'forward'); hold(g, 'back', 'sprint'); }); ok(near(b.speed, 5.9, 0.01) && b.running, 'corre para trás também');
   const g = make([]); hold(g, 'forward', 'right', 'sprint'); g.run(1, 60); ok(near(g.s.speed, 5.9, 0.01), 'diagonal não é mais rápida');
 }
 { // trocar de peso não dá tranco; inversão rápida

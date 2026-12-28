@@ -3,7 +3,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright-core';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-export async function open({ page: file = 'dev.html', width = 960, height = 540 } = {}) {
+export async function open({ page: file = 'dev.html', width = 960, height = 540, query = '?test' } = {}) {
   const server = http.createServer((q, r) => {
     const f = path.join(root, decodeURIComponent(q.url.split('?')[0]));
     if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
@@ -16,6 +16,6 @@ export async function open({ page: file = 'dev.html', width = 960, height = 540 
   page.on('pageerror', (e) => { errors.push(String(e)); console.error('PAGEERROR', e.message); });
   page.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) { errors.push(m.text()); console.error('CONSOLE', m.text()); } });
   await page.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)/, (r) => r.fulfill({ path: path.join(root, 'node_modules/three', r.request().url().split(/three@[^/]+\//)[1]), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
-  await page.goto(`http://127.0.0.1:${server.address().port}/${file}?test`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/${file}${query}`);
   return { page, errors, close: async () => { await browser.close(); server.close(); } };
 }

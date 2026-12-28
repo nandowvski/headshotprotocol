@@ -242,7 +242,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     const ahead = S.fwd.update(clamp((-vx * sin - vz * cos) / wt.run, -1, 1), dt);
     const busy = S.act.update(!current || s.action !== 'idle' || (s.shotAge ?? 9) < 0.35 ? 1 : 0, dt);
     const gait = S.move.update(ground * clamp01(speed / wt.walk), dt);
-    const run = S.run.update(p.running && ground ? clamp01((speed - wt.walk * 0.6) / (wt.run - wt.walk * 0.6)) : 0, dt) * free;
+    const run = S.run.update(p.running && ground ? clamp01((speed - wt.walk * 0.6) / (wt.run - wt.walk * 0.6)) : 0, dt) * free * 0.3; // correr é o normal: a arma quase não abaixa
     const lowered = run * (1 - busy) * (cfg?.kind === 'knife' ? 0.35 : 1);
     let ds = (p.stride ?? 0) - lastStride;
     lastStride = p.stride ?? 0;

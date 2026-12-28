@@ -9,7 +9,7 @@ import { gunDamage } from '../src/ballistics.js';
 
 const { createPlayer } = await import('../src/player.js').catch(() => ({}));
 const W = CONFIG.weapons, ALL = Object.keys(W), GUNS = ALL.filter((i) => W[i].kind === 'gun'), KNIVES = ALL.filter((i) => W[i].kind === 'knife');
-const catOf = (id) => Object.keys(CONFIG.slots).find((c) => CONFIG.slots[c].includes(id));
+const catOf = (id) => CONFIG.weapons[id].category;
 
 function rig() {
   const down = new Set(), press = new Set(), bus = createBus(), log = [];
@@ -177,8 +177,8 @@ test('troca: teclas, Q, roda, memória e reset', () => {
   g.tap('slot1'); assert.equal(g.count('equip'), 0);
   g.tap('cycle'); assert.equal(g.s.id, 'm4'); assert.equal(g.s.action, 'equip'); g.tap('fire'); g.run(0.3); assert.equal(g.count('shot'), 0);
   g.tap('slot3'); assert.equal(g.s.id, 'm9'); g.tap('cycle'); assert.equal(g.s.id, 'karambit');
-  g.tap('wheelDown'); assert.equal(g.s.id, 'awp'); g.tap('cycle'); assert.equal(g.s.id, 'awp'); g.tap('wheelDown'); assert.equal(g.s.id, 'm4');
-  g.tap('wheelUp'); assert.equal(g.s.id, 'awp'); g.tap('slot3'); assert.equal(g.s.id, 'karambit'); assert.equal(g.player.cat, 'knife');
+  g.tap('wheelDown'); assert.equal(g.s.id, 'm4'); g.tap('cycle'); g.tap('cycle'); assert.equal(g.s.id, 'awp'); assert.equal(g.player.cat, 'sniper'); g.tap('cycle'); assert.equal(g.s.id, 'ak47');
+  g.tap('wheelUp'); assert.equal(g.s.id, 'karambit'); g.tap('slot2'); g.tap('slot3'); assert.equal(g.s.id, 'karambit'); assert.equal(g.player.cat, 'knife');
   g.tap('slot1'); g.run(1); g.tap('fire'); g.tap('slot2'); g.tap('slot1'); assert.equal(g.s.mag, 29);
   g.w.reset(); assert.equal(g.s.id, 'ak47'); g.tap('slot3'); assert.equal(g.s.id, 'm9'); g.tap('slot1'); g.tap('cycle'); assert.equal(g.s.mag, 30);
 });

@@ -12,7 +12,7 @@ try {
   await go(() => { R(20); __game.input.simulate('fire', false); __game.input.simulate('alt', true); R(40); }); await shot('ads');
   await go(() => { __game.input.simulate('fire', true); R(3); __game.input.simulate('fire', false); }); await shot('adsfire');
   await go(() => { __game.input.simulate('alt', false); R(20); __game.input.simulate('reload', true); R(1); __game.input.simulate('reload', false); R(52); }); await shot('reload');
-  await go(() => { __game.input.simulate('slot4', true); R(1); __game.input.simulate('slot4', false); R(80); }); await shot('awp');
+  await go(() => { __game.weapons.select('awp'); R(80); }); await shot('awp');
   await go(() => { __game.input.simulate('fire', true); R(1); __game.input.simulate('fire', false); R(32); }); await shot('bolt');
   const d = await go(() => { const g = __game, s = new g.THREE.Vector3(); g.view.muzzleWorld(s); return { dist: s.distanceTo(g.camera.position), calls: g.renderer.info.render.calls, id: g.weapons.state.id, action: g.weapons.state.action, sun: g.scene.getObjectByProperty('isDirectionalLight', true)?.position.toArray() }; });
   console.log(JSON.stringify(d), 'erros', errors.length);

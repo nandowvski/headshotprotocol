@@ -7,7 +7,7 @@ try {
   await page.click('#play'); await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 6000 });
   const r = await page.evaluate(() => {
     const g = window.__game, { player, world, input, CONFIG } = g, s = player.state, out = {}, V = g.THREE.Vector3; player.setBodies([]);
-    const step = (f) => { player.update(1 / f); input.endFrame(); }, all = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'sprint'], off = () => all.forEach((a) => input.simulate(a, false));
+    const step = (f) => { player.update(1 / f); input.endFrame(); }, all = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk'], off = () => all.forEach((a) => input.simulate(a, false));
     // caixas em que dá para subir: 4 lados, 4 taxas de quadros
     const crates = world.colliders.filter((c) => { const w = c.max.x - c.min.x, d = c.max.z - c.min.z; return c.min.y < 0.05 && c.max.y > 0.45 && c.max.y <= 1.02 && w > 0.7 && d > 0.7 && w < 4 && d < 4; });
     let tries = 0, good = 0; const bad = [];
@@ -26,7 +26,7 @@ try {
   });
   ok(r.crates > 0 && r.good === r.tries, 'sobe nas caixas do mapa', JSON.stringify(r)); ok(!r.broken && !r.reset, 'passeio aleatório de 60 mil quadros no mapa');
   const pause = await page.evaluate(async () => {
-    const g = window.__game; g.player.reset(); g.input.simulate('forward', true); g.input.simulate('sprint', true); for (let i = 0; i < 40; i++) { g.input.simulateLook(9, 2); g.step(1 / 60); }
+    const g = window.__game; g.player.reset(); g.input.simulate('forward', true); for (let i = 0; i < 40; i++) { g.input.simulateLook(9, 2); g.step(1 / 60); }
     const c = g.camera, a = [c.quaternion.clone(), c.position.clone(), c.fov]; document.exitPointerLock(); await new Promise((r) => setTimeout(r, 200)); const paused = g.mode; window.__a = a; return paused;
   });
   await page.mouse.move(300, 200); await page.mouse.move(700, 400); await page.click('#resume'); await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 6000 });

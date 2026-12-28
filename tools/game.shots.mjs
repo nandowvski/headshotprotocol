@@ -21,9 +21,9 @@ await page.evaluate(() => {
   run(1.2);
 });
 await shot('game-spawn');
-await page.evaluate(() => { const g = __game; g.input.simulate('sprint', true); g.input.simulate('forward', true); run(0.5); });
+await page.evaluate(() => { const g = __game; g.input.simulate('forward', true); run(0.5); });
 await shot('game-run');
-await page.evaluate(() => { const g = __game; g.input.simulate('sprint', false); g.input.simulate('forward', false); run(0.5);
+await page.evaluate(() => { const g = __game; g.input.simulate('forward', false); run(0.5);
   face(g.characters.list[0], 5, 1.1); g.input.simulate('fire', true); g.step(1 / 60); g.input.simulate('fire', false); run(0.05); });
 await shot('game-hit');
 await page.evaluate(() => { const g = __game; run(1); face(g.characters.list[0], 5, 1.62); g.input.simulate('alt', true); run(0.6); });
