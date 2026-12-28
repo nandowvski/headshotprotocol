@@ -3,6 +3,7 @@
 // msg é um objeto simples ou um Uint8Array (posições). rápido = pode se perder. Quem recebe confere tudo: nada aqui confia no conteúdo.
 //   local: BroadcastChannel, duas abas do mesmo navegador (testes).
 //   rtc: WebRTC em estrela com o dono, pela ponte (TURN); ninguém vê o IP de ninguém. Combinação pelo canal privado room:CODIGO.
+//   sfu: WebRTC de cada um só com a Cloudflare, que repassa os canais de dados (chave do tipo SFU). Mesma estrela, mesmos dois canais.
 //   realtime: só Supabase, até 4 jogadores; tudo é juntado em poucos envios para caber no plano grátis.
 const LOST = 6; // s sem ouvir ninguém: caiu
 const PING = 2;
@@ -166,22 +167,9 @@ export function createRealtime({ client, code, self, host, players = 2 }) {
   return t;
 }
 
-// ---------- WebRTC ----------
-/**
- * signal: { send(obj), on(fn) } por onde a combinação passa. Quem não é o dono faz a oferta, já com todos os caminhos dentro (duas mensagens por ligação).
- * ice(): credenciais novas. relay: só pela ponte (sempre em produção).
- */
-export function createRtc({ self, host, signal, ice, relay = true, rate = 30 }) {
-  const links = new Map(); // id → { pc, sure, quick, open, n }
-  let tries = 0, retry = 0, busy = false, turn = 0;
-  const text = new TextEncoder(), untext = new TextDecoder();
-  const wire = {
-    send(to, m, fast) { if (to === null) { for (const id of links.keys()) one(id, m, fast); } else one(to, m, fast); },
-    tick(dt) { if (!t.isHost() && !links.get(t.host)?.open && !busy && (retry -= dt) <= 0) call(); },
-    rehost() { for (const id of [...links.keys()]) drop(id); tries = 0; retry = 0.2; },
-    close() { off?.(); setTimeout(() => { for (const id of [...links.keys()]) drop(id); signal.close?.(); }, 100); },
-  };
-  const t = base({ kind: 'rtc', self, host, rate, wire });
+/** Mandar e receber por um par de canais WebRTC (`sure` e `quick`), com mensagem grande em pedaços. links: id → { open, sure, quick, parts, size }. */
+const text = new TextEncoder(), untext = new TextDecoder();
+function pipes(t, links) {
   function one(id, m, fast) {
     const l = links.get(id); if (!l?.open) return;
     const ch = fast && l.quick.readyState === 'open' ? l.quick : l.sure; if (ch.readyState !== 'open') return;
@@ -197,6 +185,25 @@ export function createRtc({ self, host, signal, ice, relay = true, rate = 30 }) 
     l.parts.push(b.subarray(2)); l.size += b.length; if (l.size > BIG) { l.parts = []; l.size = 0; return; }
     if (b[1]) { const all = new Uint8Array(l.size - l.parts.length * 2); let o = 0; for (const p of l.parts) { all.set(p, o); o += p.length; } l.parts = []; l.size = 0; read(l, id, untext.decode(all)); }
   }
+  return { one, read };
+}
+
+// ---------- WebRTC ----------
+/**
+ * signal: { send(obj), on(fn) } por onde a combinação passa. Quem não é o dono faz a oferta, já com todos os caminhos dentro (duas mensagens por ligação).
+ * ice(): credenciais novas. relay: só pela ponte (sempre em produção).
+ */
+export function createRtc({ self, host, signal, ice, relay = true, rate = 30 }) {
+  const links = new Map(); // id → { pc, sure, quick, open, n }
+  let tries = 0, retry = 0, busy = false, turn = 0;
+  const wire = {
+    send(to, m, fast) { if (to === null) { for (const id of links.keys()) one(id, m, fast); } else one(to, m, fast); },
+    tick(dt) { if (!t.isHost() && !links.get(t.host)?.open && !busy && (retry -= dt) <= 0) call(); },
+    rehost() { for (const id of [...links.keys()]) drop(id); tries = 0; retry = 0.2; },
+    close() { off?.(); setTimeout(() => { for (const id of [...links.keys()]) drop(id); signal.close?.(); }, 100); },
+  };
+  const t = base({ kind: 'rtc', self, host, rate, wire });
+  const { one, read } = pipes(t, links);
   async function make(id, n) {
     drop(id);
     const servers = await ice(); if (t.closed) return null;
@@ -236,6 +243,82 @@ export function createRtc({ self, host, signal, ice, relay = true, rate = 30 }) 
   t.setAllowed = (fn) => { allowed = fn; };
   return t;
 }
+/**
+ * Pelo SFU da Cloudflare: cada um abre UMA ligação com ela e nunca com outro jogador. O dono publica um par de canais por convidado; o convidado assina e responde nele.
+ * api(op, corpo): função `ponte`. signal leva só o número da sessão e o nome dos canais.
+ */
+export function createSfu({ self, host, signal, api, rate = 30 }) {
+  const links = new Map(); // id → { sure, quick, open, parts, size, at, n }
+  let my = null, line = Promise.resolve(), busy = false, retry = Math.random(), tries = 0, turn = 0, allowed = () => true, waiting = null;
+  const wire = {
+    send(to, m, fast) { if (to === null) { for (const id of links.keys()) one(id, m, fast); } else one(to, m, fast); },
+    tick(dt) {
+      if (t.isHost()) return;
+      const l = links.get(t.host);
+      if (l && !busy && now() - l.at > 8 && !t.peers.includes(t.host)) { drop(t.host); if (++tries > 1) hang(); } // aberto mas mudo
+      if (!links.has(t.host) && !busy && (retry -= dt) <= 0) call();
+    },
+    rehost() { for (const id of [...links.keys()]) drop(id); waiting = null; tries = 0; retry = 0.2 + Math.random(); },
+    close() { off?.(); setTimeout(() => { hang(); signal.close?.(); }, 150); },
+  };
+  const t = base({ kind: 'sfu', self, host, rate, wire });
+  const { one, read } = pipes(t, links);
+  t.setAllowed = (fn) => { allowed = fn; };
+  function drop(id) { const l = links.get(id); if (!l) return; links.delete(id); l.open = false; for (const c of [l.sure, l.quick]) { c.onclose = c.onmessage = null; try { c.close(); } catch { /* já fechado */ } } }
+  function hang() { const m = my; my = null; for (const id of [...links.keys()]) drop(id); try { m?.pc.close(); } catch { /* já fechado */ } }
+  /** Minha ligação com a Cloudflare: abre na primeira vez e quando a anterior morreu. */
+  function session() {
+    if (my) return my.ready;
+    const m = my = { pc: new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle' }), sid: '', ready: null };
+    m.ready = (async () => {
+      const up = new Promise((ok, no) => {
+        const timer = setTimeout(() => no(new Error(SAY.ponte_falhou)), 15000);
+        m.pc.onconnectionstatechange = () => { const s = m.pc.connectionState; if (s === 'connected') { clearTimeout(timer); ok(); } else if (s === 'failed' || s === 'closed') { clearTimeout(timer); no(new Error(SAY.ponte_falhou)); if (my === m) { const ids = [...links.keys()]; hang(); for (const id of ids) t.gone(id, 'A conexão caiu. Tentando voltar...'); retry = 0.5; } } };
+      });
+      up.catch(() => {});
+      const o = await api('open'); m.sid = o.sid;
+      await m.pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }); await m.pc.setLocalDescription(await m.pc.createAnswer());
+      await api('answer', { sid: m.sid, sdp: m.pc.localDescription.sdp }); await up;
+      return m;
+    })();
+    m.ready.catch(() => { if (my === m) hang(); });
+    return m.ready;
+  }
+  /** Abre os dois canais com os números que a Cloudflare deu. */
+  function plug(m, id, n, ids) {
+    drop(id);
+    const l = { n, open: false, parts: [], size: 0, at: now(), sure: m.pc.createDataChannel(`s${n}`, { negotiated: true, id: ids[0] }), quick: m.pc.createDataChannel(`q${n}`, { negotiated: true, id: ids[1], ordered: false, maxRetransmits: 0 }) };
+    links.set(id, l);
+    for (const ch of [l.sure, l.quick]) { ch.binaryType = 'arraybuffer'; ch.onmessage = (e) => { if (links.get(id) !== l) return; l.open = true; read(l, id, e.data); }; } // o dono só fala depois de ouvir o convidado
+    l.sure.onclose = () => { if (links.get(id) === l) { drop(id); t.gone(id, 'A conexão caiu. Tentando voltar...'); retry = 0.5; } };
+    return l;
+  }
+  const queue = (fn) => { const r = line.then(fn); line = r.catch(() => {}); return r; }; // um pedido por vez na mesma sessão
+  async function call() { // convidado procura o dono
+    busy = true; retry = Math.min(4 + tries * 3, 15);
+    const id = t.host, n = `${self.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}-${++turn}`;
+    try {
+      const m = await session(); if (t.closed || t.host !== id) return;
+      const go = await new Promise((ok) => { waiting = { n, ok }; signal.send({ t: 'hi', from: self, to: id, n }); setTimeout(() => ok(null), 7000); });
+      waiting = null; if (!go || t.closed || t.host !== id || my !== m) { tries++; return; }
+      const { ids } = await queue(() => api('sub', { sid: m.sid, other: go.sid, name: n })); if (t.closed || t.host !== id || my !== m) return;
+      const l = plug(m, id, n, ids), hello = () => { if (links.get(id) === l) { l.open = true; tries = 0; one(id, { k: '~p', t: now() * 1000 }, false); } };
+      if (l.sure.readyState === 'open') hello(); else l.sure.onopen = hello;
+    } catch (e) { tries++; t.emit('state', { up: null, text: Object.values(SAY).includes(e.message) ? e.message : 'Não deu para conectar com o dono da sala. Tentando de novo...' }); } finally { busy = false; }
+  }
+  const off = signal.on(async (m) => {
+    if (t.closed || !m || m.to !== self || !isId(m.from) || typeof m.n !== 'string' || !/^[\w-]{4,60}$/.test(m.n) || !allowed(m.from)) return;
+    if (m.t === 'go' && m.from === t.host && waiting?.n === m.n && typeof m.sid === 'string' && /^[\w-]{8,128}$/.test(m.sid)) { waiting.ok(m); return; }
+    if (m.t !== 'hi' || !t.isHost()) return;
+    try {
+      const s = await session(), { ids } = await queue(() => api('pub', { sid: s.sid, name: m.n }));
+      if (t.closed || !t.isHost() || my !== s) return;
+      plug(s, m.from, m.n, ids); signal.send({ t: 'go', from: self, to: m.from, n: m.n, sid: s.sid });
+    } catch { /* o convidado tenta de novo */ }
+  });
+  return t;
+}
+
 /** Combinação do WebRTC pelo canal privado da sala. */
 export function supabaseSignal(client, code) {
   const fns = new Set(), ch = openChannel(client, `room:${code}`, { sig: (m) => fns.forEach((f) => f(m)) });
@@ -249,7 +332,7 @@ export function localSignal(code) {
 
 // ---------- Escolha ----------
 const SAY = {
-  ponte_sem_chave: 'Partidas com mais de 4 jogadores precisam da ponte da Cloudflare, que ainda não foi ligada.',
+  ponte_sem_chave: 'Partidas com mais de 4 jogadores precisam da ponte da Cloudflare, que não está ligada.',
   ponte_no_limite: 'A ponte da Cloudflare chegou ao limite do mês. Até lá, só partidas de até 4 jogadores.',
   ponte_falhou: 'A ponte da Cloudflare não respondeu. Tente de novo em um minuto, ou jogue com até 4 jogadores.',
   sem_login: 'Sua sessão acabou. Entre de novo.',
@@ -263,13 +346,21 @@ export async function askBridge(client, tries = 3) {
 async function askOnce(client) {
   try {
     const { data, error } = await client.functions.invoke('ponte', { method: 'POST', body: {} });
+    if (!error && data?.sfu === true) return { sfu: true };
     if (!error && Array.isArray(data?.iceServers) && data.iceServers.length) return { iceServers: data.iceServers };
     const body = error?.context?.json ? await error.context.json().catch(() => null) : data;
     return { error: typeof body?.error === 'string' ? body.error : 'ponte_falhou' };
   } catch { return { error: 'ponte_falhou' }; }
 }
+/** Pedidos à ponte no modo SFU. */
+const bridgeApi = (client) => async (op, body = {}) => {
+  const { data, error } = await client.functions.invoke('ponte', { method: 'POST', body: { ...body, op } });
+  if (!error && data && !data.error) return data;
+  const why = error?.context?.json ? await error.context.json().catch(() => null) : data;
+  throw new Error(SAY[why?.error] ?? 'ponte');
+};
 /**
- * Abre o melhor fio para a sala: rtc se a ponte responder; senão realtime com até 4 jogadores; senão erro em português.
+ * Abre o melhor fio para a sala: rtc ou sfu se a ponte responder; senão realtime com até 4 jogadores; senão erro em português.
  * Todos na sala perguntam à mesma função, então chegam à mesma resposta.
  */
 export async function openTransport({ client, code, self, host, players }) {
@@ -281,6 +372,7 @@ export async function openTransport({ client, code, self, host, players }) {
     };
     return createRtc({ self, host, signal: supabaseSignal(client, code), ice, relay: true });
   }
+  if (first.sfu) return createSfu({ self, host, signal: supabaseSignal(client, code), api: bridgeApi(client) });
   if (first.error === 'sem_login') throw new Error(SAY.sem_login);
   if (players <= 4) return createRealtime({ client, code, self, host, players });
   throw new Error(SAY[first.error] ?? SAY.ponte_falhou);

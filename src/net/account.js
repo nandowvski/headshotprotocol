@@ -14,8 +14,9 @@ const SAY = {
   muitos_pedidos: 'Você já tem muitos pedidos esperando resposta.', nao_e_amigo: 'Vocês não são mais amigos.', devagar: 'Calma, espere alguns segundos.',
   sala_privada: 'A sala é privada. Peça o código ou um convite.',
   nome_invalido: 'Use de 3 a 16 letras sem acento, números ou _ no nome.', senha_curta: 'A senha precisa ter 6 caracteres ou mais.', nome_usado: 'Esse nome já está em uso. Escolha outro.',
+  nome_igual: 'Esse já é o seu nick.', sem_trocas: 'Você já usou as 2 trocas de nick.', saia_da_sala: 'Saia da sala para trocar o nick.',
   muitas_contas: 'Muitas contas novas nesta internet. Tente daqui a uma hora.', falhou: 'Não deu para criar a conta. Tente de novo.',
-  login_errado: 'Nome ou senha errados.', conexao: 'A conexão caiu. Confira a internet e tente de novo.', erro: 'Algo deu errado. Tente de novo.',
+  login_errado: 'Usuário ou senha errados.', conexao: 'A conexão caiu. Confira a internet e tente de novo.', erro: 'Algo deu errado. Tente de novo.',
 };
 /** Erro com .code (chave acima) e .message em português. */
 export function fail(code) { const e = new Error(SAY[code] ?? SAY.erro); e.code = SAY[code] ? code : 'erro'; return e; }
@@ -38,6 +39,7 @@ export function createAccount({ url = URL_BASE, key = PUBLIC_KEY, storage, trans
   });
   const map = new Map();
   const emit = (name, data) => map.get(name)?.forEach((fn) => fn(data));
+  let known = false; // já sabemos se há alguém com a conta aberta
   let user = null, friends = [], invites = [], online = true, ticker = null, me = null, room = null, epoch = 0, asked = 0, soonT = 0;
 
   /** Chama uma função do banco. Devolve o resultado ou lança fail(). */
@@ -125,13 +127,14 @@ export function createAccount({ url = URL_BASE, key = PUBLIC_KEY, storage, trans
   // ---------- Entrar e sair ----------
   function setUser(session) {
     const id = session?.user?.id ?? null;
-    if (id === (user?.id ?? null)) return;
+    if (known && id === (user?.id ?? null)) return;
+    known = true;
     epoch++; clearTimeout(soonT); ticker?.(); ticker = null; me?.close(); room?.close(); me = room = null; friends = []; invites = [];
     user = id ? { id, name: session.user.user_metadata?.name || session.user.email?.split('@')[0] || '' } : null;
     emit('user', user); emit('friends', friends); emit('invites', invites);
     if (!user) return;
     me = listenMe(id); startTicker(); pulse();
-    client.from('profiles').select('name').eq('id', id).maybeSingle().then(({ data }) => { if (data && user?.id === id && user.name !== data.name) { user = { id, name: data.name }; emit('user', user); } });
+    client.from('profiles').select('name,renames').eq('id', id).maybeSingle().then(({ data }) => { if (user?.id === id) { user = { id, name: data?.name ?? user.name, renames: data?.renames ?? 0 }; emit('user', user); } });
   }
   client.auth.onAuthStateChange((_, session) => { setTimeout(() => setUser(session)); }); // fora do aviso: chamar o cliente aqui dentro trava
 
@@ -156,6 +159,12 @@ export function createAccount({ url = URL_BASE, key = PUBLIC_KEY, storage, trans
     if (!out.ok) throw fail(out.error ?? 'falhou');
     await signIn(name, password);
   }
+  /** Escolhe o nick (a primeira vez não conta) ou gasta uma das 2 trocas. */
+  async function rename(name) {
+    name = name.trim(); if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) throw fail('nome_invalido');
+    const r = await call('rename_me', { new_name: name });
+    user = { ...user, name: r.name, renames: 2 - r.left }; emit('user', user);
+  }
   async function signOut() { await client.auth.signOut({ scope: 'local' }).catch(() => {}); setUser(null); }
 
   if (typeof addEventListener === 'function') {
@@ -164,8 +173,9 @@ export function createAccount({ url = URL_BASE, key = PUBLIC_KEY, storage, trans
   }
 
   return {
-    client, call, pulse, signIn, signUp, signOut, watchRoom, readRoom,
-    get user() { return user; }, get friends() { return friends; }, get invites() { return invites; }, get online() { return online; },
+    client, call, pulse, signIn, signUp, signOut, rename, watchRoom, readRoom,
+    /** null ou { id, name, renames }. renames: -1 = ainda não escolheu o nick, 0 a 2 = trocas usadas, undefined = lendo. */
+    get user() { return user; }, get known() { return known; }, get friends() { return friends; }, get invites() { return invites; }, get online() { return online; },
     /** Chame ao entrar ou sair de sala: descarta respostas do batimento que já estavam a caminho. */
     moved() { epoch++; },
     /** Eventos: user, friends, invites, message (linha da tabela), pulse (código da sala ou null), online (bool). */

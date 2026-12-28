@@ -171,8 +171,11 @@ body:not([data-mode=playing]) #end{display:none}body[data-mode=paused] :is(#map,
 .mode .levels input:checked+span{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}.levels input:focus-visible+span{outline-color:#fff!important;outline-offset:3px}
 #purse{display:flex;align-items:center;gap:16px;margin:0 0 12px}#purse[hidden]{display:none}#purse strong{font:800 34px/1 var(--big);color:#ffb22e}#purse button{padding:9px 14px;font-size:15px}#purse button:disabled{opacity:.55}#purse button.hover{filter:brightness(1.25)}
 #kitOn{display:none;font-weight:700;font-size:14px;color:var(--ink);background:#7fc4ff;border-radius:3px;padding:3px 7px}#kitOn.on{display:block}
+/* Antes de entrar na conta: só a tela de login ou de nick (body data-gate) */
+body[data-gate] #menu :is(.home>:not(.notice),.gear,.slots,.tips,#news,[data-back]){display:none!important}body[data-gate=wait] .brand::after{content:'Carregando...';font-weight:700;color:var(--mute)}
+#who #toNick{width:auto}
 /* Online: conta, mapa, sala e amigos (src/lobby.js) */
-.board{display:none;flex-direction:column;gap:14px}[data-screen=maps] #maps,[data-screen=login] #login,[data-screen=room] #room,[data-screen=friends] #friends{display:flex}
+.board{display:none;flex-direction:column;gap:14px}[data-screen=maps] #maps,[data-screen=login] #login,[data-screen=nick] #nick,[data-screen=room] #room,[data-screen=friends] #friends{display:flex}
 .board>*{flex-shrink:0}.board h2,.board h3{color:#fff}.board .top{margin:0}.board h3{font:800 28px/1 var(--big);margin:0}.board p{margin:0}.board ul{list-style:none;margin:0;padding:0}
 .board input:not([type=radio],[type=checkbox]){width:100%;font:500 17px/1.2 var(--text);color:var(--paper);background:var(--ink);border:1px solid #6a7077;border-radius:4px;padding:11px 12px;min-height:46px;user-select:text}.board input::placeholder{color:#8f938f}
 .board form{display:grid;gap:7px}.board form label{font-weight:700}.board small{font-size:14px;color:var(--mute)}.line{display:flex;gap:8px}.line button{flex:none}

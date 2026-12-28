@@ -23,8 +23,9 @@ function fill(el, sign, build) {
  * onMatch({ code, matchNo, self, owner, members, client, clicked }): a partida começou, a pessoa entrou no meio,
  * ou clicou em "Entrar na partida" (clicked: true; pode vir de novo para o mesmo matchNo).
  * onLeave(): a pessoa não está mais na sala (saiu, caiu por tempo, trocou de sala ou de conta).
+ * gate: sem conta aberta, o menu mostra só o login, e depois só a escolha do nick (body data-gate).
  */
-export function createLobby({ account, onMatch = () => {}, onLeave = () => {} }) {
+export function createLobby({ account, gate = false, onMatch = () => {}, onLeave = () => {} }) {
   let room = null, stop = null, called = 0; // sala atual, parar de escutar, última partida entregue a onMatch
   let offer = null, note = '', after = ''; // sala deixada para trás, aviso solto, tela pedida antes do login
   let sel = null, log = [], asking = false; // conversa aberta
@@ -113,14 +114,29 @@ export function createLobby({ account, onMatch = () => {}, onLeave = () => {} })
   on('seePass', () => { const show = $('loginPass').type === 'password'; $('loginPass').type = show ? 'text' : 'password'; $('seePass').textContent = show ? 'Esconder' : 'Mostrar'; $('seePass').setAttribute('aria-pressed', show); });
   on('toLogin', () => { after = ''; go('login'); });
   on('loginForm', () => act($('loginGo'), 'loginSay', async () => {
-    tell('loginSay', creating ? 'Criando a conta...' : 'Entrando...');
-    await account[creating ? 'signUp' : 'signIn']($('loginName').value, $('loginPass').value);
-    $('loginPass').value = ''; tab(false); go(after || 'home'); after = '';
+    tell('loginSay', creating ? 'Criando a conta...' : 'Entrando...'); $('offlineGo').hidden = true;
+    try { await account[creating ? 'signUp' : 'signIn']($('loginName').value, $('loginPass').value); }
+    catch (e) { $('offlineGo').hidden = !(gate && e.code === 'conexao'); throw e; }
+    $('loginPass').value = ''; tab(false); if (!gate) go(after || 'home'); after = '';
   }), 'submit');
   on('signOut', () => act($('signOut'), 'loginSay', async () => { if (room || offer) await leave(); await account.signOut(); }));
+  /** A porta: sem conta só há o login; conta nova só passa depois de escolher o nick. */
+  function guard() {
+    if (!gate) { delete document.body.dataset.gate; return; }
+    const { known, user } = account, had = document.body.dataset.gate;
+    if (!known || (user && user.renames === undefined)) return; // ainda lendo
+    const need = !user ? 'login' : user.renames < 0 ? 'nick' : '';
+    if (need) { document.body.dataset.gate = need; if (need === 'login' && had !== 'login') tab(!hadAccount()); go(need); return; }
+    try { localStorage.setItem('headshot-protocol-tem-conta', '1'); } catch { /* sem armazenamento */ }
+    if (had) { delete document.body.dataset.gate; go(after || 'home'); after = ''; }
+  }
+  const hadAccount = () => { try { return !!localStorage.getItem('headshot-protocol-tem-conta'); } catch { return false; } };
+  on('offlineGo', () => { gate = false; guard(); go('home'); });
+  on('toNick', () => go('nick'));
+  on('nickForm', () => act($('nickGo'), 'nickSay', async () => { await account.rename($('nickName').value); if (screenNow() === 'nick') go('home'); }), 'submit');
   account.on('user', (user) => {
-    if (!user) { drop(); offer = null; note = ''; sel = null; log = []; if (['room', 'friends'].includes(screenNow())) go('home'); }
-    paint();
+    if (!user) { drop(); offer = null; note = ''; sel = null; log = []; if (['room', 'friends', 'nick'].includes(screenNow())) go('home'); }
+    guard(); paint();
   });
 
   // ---------- Sala: botões ----------
@@ -213,6 +229,9 @@ export function createLobby({ account, onMatch = () => {}, onLeave = () => {} })
     if (playing()) return; // na partida o menu está escondido: redesenha quando voltar
     const user = account.user;
     $('toLogin').hidden = !!user; $('whoIn').hidden = !user; set('whoName', user?.name ?? '');
+    const left = 2 - Math.max(user?.renames ?? 0, 0), first = user?.renames < 0;
+    $('toNick').hidden = !left; set('nickTitle', first ? 'Escolha seu nick' : 'Trocar nick'); set('nickGo', first ? 'Confirmar nick' : `Trocar nick (${left === 1 ? 'resta 1' : `restam ${left}`})`);
+    set('nickRule', first ? 'Escolha com calma: o nick fica para sempre, e depois só dá para trocar mais 2 vezes.' : left === 1 ? 'Esta é a sua última troca. Depois dela o nick não muda mais.' : 'Você ainda pode trocar 2 vezes. Depois disso o nick não muda mais.');
     const count = account.friends.reduce((n, f) => n + (f.accepted ? f.unread : f.mine ? 0 : 1), 0);
     $('palCount').hidden = !count; set('palCount', String(count)); $('toFriends').setAttribute('aria-label', count ? `Amigos, ${count} novidades` : 'Amigos');
     item = news();
@@ -295,12 +314,13 @@ export function createLobby({ account, onMatch = () => {}, onLeave = () => {} })
     paint();
     if (name === from) return;
     if (name === 'login') $('loginName').focus({ preventScroll: true });
+    if (name === 'nick') { $('nickName').value = account.user?.renames < 0 ? '' : account.user?.name ?? ''; tell('nickSay', ''); $('nickName').focus({ preventScroll: true }); }
     if (name === 'room') { tell('roomSay', ''); $('copyCode').focus({ preventScroll: true }); }
     if (name === 'friends') { tell('friendsSay', ''); $('addName').focus({ preventScroll: true }); account.pulse(); if (sel) openTalk(sel); }
     if (name !== 'login') tell('loginSay', '');
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && account.user) { account.pulse(); seen(); } });
-  paint();
+  guard(); paint();
 
   return {
     account, leave, finish, reload,

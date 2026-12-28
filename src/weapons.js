@@ -109,7 +109,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   let time = 0, duration = 0; // ação atual
   let cool = 0; // > 0: falta esse tempo para poder atirar; < 0: já está pronta há esse tempo
   let click = 0, altClick = 0, held = 0, altHeld = 0; // cliques guardados e há quanto tempo o gatilho está apertado
-  let autoReload = false, scopeToggle = false, scopeOn = false; // scopeToggle: um clique abre a luneta, outro fecha
+  let autoReload = false, scopeClick = { rifle: false, sniper: false }, scopeOn = false; // scopeClick: um clique abre a luneta, outro fecha (por tipo de arma)
   let reaim = false; // atirou de ferrolho: segurar o botão não reabre a luneta
   let dried = false, wantReload = false, struck = false;
   let aim = 0, aiming = false;
@@ -296,9 +296,10 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
 
   function updateAim(dt) {
     const can = state.kind === 'gun' && (state.action === 'idle');
-    if (scopeToggle && cfg.scope && input.pressed('alt') && state.action !== 'reload') scopeOn = !scopeOn;
+    const byClick = (cfg.scope || cfg.optic) && scopeClick[cfg.category];
+    if (byClick && input.pressed('alt') && state.action !== 'reload') scopeOn = !scopeOn;
     if (!input.isDown('alt') || input.pressed('alt')) reaim = false;
-    setAiming(can && (scopeToggle && cfg.scope ? scopeOn : input.isDown('alt') && !reaim));
+    setAiming(can && (byClick ? scopeOn : input.isDown('alt') && !reaim));
     if (state.kind === 'gun') {
       const step = dt / cfg.adsTime;
       aim = aiming ? Math.min(aim + step, 1) : Math.max(aim - step, 0);
@@ -627,7 +628,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     return true;
   }
   function setAutoReload(on) { autoReload = on; }
-  function setScopeToggle(on) { if (on !== scopeToggle) { scopeToggle = on; scopeOn = false; } }
+  function setScopeToggle(rifle, sniper) { if (rifle !== scopeClick.rifle || sniper !== scopeClick.sniper) { scopeClick = { rifle, sniper }; scopeOn = false; } }
   function setLoadout(map) { for (const slot of KITS) if (CONFIG.slots[slot].includes(map[slot])) loadout[slot] = map[slot]; }
 
   function reset() {

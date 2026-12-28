@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
-<body data-mode="menu" data-screen="home">
+<body data-mode="menu" data-screen="home" data-gate="wait">
 <canvas id="game" tabindex="-1"></canvas>
 
 <div id="hud" aria-hidden="true">
@@ -99,7 +99,8 @@
   </fieldset>
   <label class="check" for="autoReload"><input id="autoReload" type="checkbox"> Recarregar sozinho quando a bala acaba</label>
   <label class="check" for="crouchToggle"><input id="crouchToggle" type="checkbox"> Agachar por clique (aperta de novo para levantar)</label>
-  <label class="check" for="scopeToggle"><input id="scopeToggle" type="checkbox"> Luneta por clique (desligado: segurar)</label>
+  <label class="check" for="scopeRifle"><input id="scopeRifle" type="checkbox"> Luneta dos rifles por clique (desligado: segurar)</label>
+  <label class="check" for="scopeToggle"><input id="scopeToggle" type="checkbox"> Luneta das snipers por clique (desligado: segurar)</label>
   <label class="check" for="fpsToggle"><input id="fpsToggle" type="checkbox"> Mostrar contador de FPS</label>
 </div>
 <div class="col">
@@ -119,7 +120,7 @@
     <button id="toModes" class="main" type="button">Jogar</button>
     <button id="toOptions" class="second" type="button" aria-expanded="false">Configurações</button>
     <button id="toFriends" class="second" type="button">Amigos <span id="palCount" hidden></span></button>
-    <div id="who"><button id="toLogin" type="button">Entrar ou criar conta</button><p id="whoIn" hidden><strong id="whoName"></strong><button id="signOut" type="button" aria-label="Sair da conta">Sair</button></p></div>
+    <div id="who"><button id="toLogin" type="button">Entrar ou criar conta</button><p id="whoIn" hidden><strong id="whoName"></strong><button id="toNick" type="button">Trocar nick</button><button id="signOut" type="button" aria-label="Sair da conta">Sair</button></p></div>
     <p class="notice" role="alert" hidden></p>
   </nav>
   <section id="modes" aria-label="Escolha o modo de jogo">
@@ -153,11 +154,21 @@
     <div class="top"><h2 id="loginTitle">Entrar</h2><button type="button" data-back>Voltar</button></div>
     <div class="tabs"><button id="tabIn" type="button" aria-pressed="true">Já tenho conta</button><button id="tabUp" type="button" aria-pressed="false">Criar conta</button></div>
     <form id="loginForm" novalidate>
-      <label for="loginName">Nome de jogador</label><input id="loginName" name="username" type="text" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="nameRule loginSay"><small id="nameRule" hidden>De 3 a 16 letras sem acento, números ou _. É o nome que seus amigos vão ver.</small>
+      <label for="loginName">Usuário</label><input id="loginName" name="username" type="text" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="nameRule loginSay"><small id="nameRule" hidden>De 3 a 16 letras sem acento, números ou _. Serve só para entrar na conta. O nick do jogo você escolhe depois.</small>
       <label for="loginPass">Senha</label><div class="line"><input id="loginPass" name="password" type="password" maxlength="72" autocomplete="current-password" aria-describedby="passRule loginSay"><button id="seePass" type="button" aria-pressed="false">Mostrar</button></div><small id="passRule" hidden>6 caracteres ou mais.</small>
       <p id="keepPass" class="warn" hidden><b>Guarde sua senha.</b> Não existe recuperação: quem esquece a senha perde a conta.</p>
       <button id="loginGo" type="submit" class="go">Entrar</button>
       <p id="loginSay" class="say" role="alert"></p>
+    </form>
+    <button id="offlineGo" type="button" hidden>Jogar sem conta (só treino e bots)</button>
+  </section>
+  <section id="nick" class="board" aria-label="Seu nick">
+    <div class="top"><h2 id="nickTitle">Escolha seu nick</h2><button type="button" data-back>Voltar</button></div>
+    <form id="nickForm" novalidate>
+      <label for="nickName">Nick</label><input id="nickName" type="text" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nickRule nickSay"><small>De 3 a 16 letras sem acento, números ou _. É o nome que todos veem no jogo.</small>
+      <p id="nickRule" class="warn"></p>
+      <button id="nickGo" type="submit" class="go">Confirmar nick</button>
+      <p id="nickSay" class="say" role="alert"></p>
     </form>
   </section>
   <section id="room" class="board" aria-label="Sala">

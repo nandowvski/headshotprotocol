@@ -16,7 +16,7 @@ import { createDrops } from './drops.js';
 import { createMatch } from './match.js';
 import { createBots } from './bots.js';
 import { createOnline } from './net/client.js';
-import { createLocal, createRtc, localSignal, openTransport } from './net/transport.js';
+import { createLocal, createRtc, createSfu, localSignal, openTransport } from './net/transport.js';
 import { createAccount } from './net/account.js';
 import { createLobby } from './lobby.js';
 
@@ -176,7 +176,7 @@ function label() {
 const closeSoon = () => { if (session && session.owner === session.self.id && !online.state.expelled && !ending) ending = setTimeout(backToRoom, 20000); }; // dá tempo de ver o placar
 bus.on('matchEnd', closeSoon); bus.on('net', (e) => { if (e.kind === 'host' && e.self && online.state.phase === 'end') closeSoon(); });
 const account = createAccount();
-const lobby = createLobby({ account, onMatch: enterOnline, onLeave: closeOnline });
+const lobby = createLobby({ account, onMatch: enterOnline, onLeave: closeOnline, gate: !new URLSearchParams(location.search).has('test') });
 lobby.on('room', (r) => {
   if (!session || r.code !== session.code) return;
   if (r.phase !== 'match' || r.matchNo !== session.matchNo) { closeOnline(); return; }
@@ -202,7 +202,7 @@ function applySettings(s) {
   if (keysFor !== JSON.stringify(s.keys)) { keysFor = JSON.stringify(s.keys); input.setKeys(s.keys); }
   input.setCrouchToggle(s.crouchToggle);
   weapons.setAutoReload(s.autoReload);
-  weapons.setScopeToggle(s.scopeToggle);
+  weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);
   player.setFov(s.fov);
   audio.setVolume(s.volume);
   if (quality !== s.quality) {
@@ -281,6 +281,6 @@ resize();
 hud.setMode('menu');
 overlays.start();
 if (testing) {
-  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, localSignal, bots, overlays, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, overlays, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);

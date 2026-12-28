@@ -181,8 +181,11 @@ body:not([data-mode=playing]) #end{display:none}body[data-mode=paused] :is(#map,
 .mode .levels input:checked+span{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}.levels input:focus-visible+span{outline-color:#fff!important;outline-offset:3px}
 #purse{display:flex;align-items:center;gap:16px;margin:0 0 12px}#purse[hidden]{display:none}#purse strong{font:800 34px/1 var(--big);color:#ffb22e}#purse button{padding:9px 14px;font-size:15px}#purse button:disabled{opacity:.55}#purse button.hover{filter:brightness(1.25)}
 #kitOn{display:none;font-weight:700;font-size:14px;color:var(--ink);background:#7fc4ff;border-radius:3px;padding:3px 7px}#kitOn.on{display:block}
+/* Antes de entrar na conta: só a tela de login ou de nick (body data-gate) */
+body[data-gate] #menu :is(.home>:not(.notice),.gear,.slots,.tips,#news,[data-back]){display:none!important}body[data-gate=wait] .brand::after{content:'Carregando...';font-weight:700;color:var(--mute)}
+#who #toNick{width:auto}
 /* Online: conta, mapa, sala e amigos (src/lobby.js) */
-.board{display:none;flex-direction:column;gap:14px}[data-screen=maps] #maps,[data-screen=login] #login,[data-screen=room] #room,[data-screen=friends] #friends{display:flex}
+.board{display:none;flex-direction:column;gap:14px}[data-screen=maps] #maps,[data-screen=login] #login,[data-screen=nick] #nick,[data-screen=room] #room,[data-screen=friends] #friends{display:flex}
 .board>*{flex-shrink:0}.board h2,.board h3{color:#fff}.board .top{margin:0}.board h3{font:800 28px/1 var(--big);margin:0}.board p{margin:0}.board ul{list-style:none;margin:0;padding:0}
 .board input:not([type=radio],[type=checkbox]){width:100%;font:500 17px/1.2 var(--text);color:var(--paper);background:var(--ink);border:1px solid #6a7077;border-radius:4px;padding:11px 12px;min-height:46px;user-select:text}.board input::placeholder{color:#8f938f}
 .board form{display:grid;gap:7px}.board form label{font-weight:700}.board small{font-size:14px;color:var(--mute)}.line{display:flex;gap:8px}.line button{flex:none}
@@ -244,7 +247,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
-<body data-mode="menu" data-screen="home">
+<body data-mode="menu" data-screen="home" data-gate="wait">
 <canvas id="game" tabindex="-1"></canvas>
 
 <div id="hud" aria-hidden="true">
@@ -333,7 +336,8 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
   </fieldset>
   <label class="check" for="autoReload"><input id="autoReload" type="checkbox"> Recarregar sozinho quando a bala acaba</label>
   <label class="check" for="crouchToggle"><input id="crouchToggle" type="checkbox"> Agachar por clique (aperta de novo para levantar)</label>
-  <label class="check" for="scopeToggle"><input id="scopeToggle" type="checkbox"> Luneta por clique (desligado: segurar)</label>
+  <label class="check" for="scopeRifle"><input id="scopeRifle" type="checkbox"> Luneta dos rifles por clique (desligado: segurar)</label>
+  <label class="check" for="scopeToggle"><input id="scopeToggle" type="checkbox"> Luneta das snipers por clique (desligado: segurar)</label>
   <label class="check" for="fpsToggle"><input id="fpsToggle" type="checkbox"> Mostrar contador de FPS</label>
 </div>
 <div class="col">
@@ -353,7 +357,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
     <button id="toModes" class="main" type="button">Jogar</button>
     <button id="toOptions" class="second" type="button" aria-expanded="false">Configurações</button>
     <button id="toFriends" class="second" type="button">Amigos <span id="palCount" hidden></span></button>
-    <div id="who"><button id="toLogin" type="button">Entrar ou criar conta</button><p id="whoIn" hidden><strong id="whoName"></strong><button id="signOut" type="button" aria-label="Sair da conta">Sair</button></p></div>
+    <div id="who"><button id="toLogin" type="button">Entrar ou criar conta</button><p id="whoIn" hidden><strong id="whoName"></strong><button id="toNick" type="button">Trocar nick</button><button id="signOut" type="button" aria-label="Sair da conta">Sair</button></p></div>
     <p class="notice" role="alert" hidden></p>
   </nav>
   <section id="modes" aria-label="Escolha o modo de jogo">
@@ -387,11 +391,21 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
     <div class="top"><h2 id="loginTitle">Entrar</h2><button type="button" data-back>Voltar</button></div>
     <div class="tabs"><button id="tabIn" type="button" aria-pressed="true">Já tenho conta</button><button id="tabUp" type="button" aria-pressed="false">Criar conta</button></div>
     <form id="loginForm" novalidate>
-      <label for="loginName">Nome de jogador</label><input id="loginName" name="username" type="text" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="nameRule loginSay"><small id="nameRule" hidden>De 3 a 16 letras sem acento, números ou _. É o nome que seus amigos vão ver.</small>
+      <label for="loginName">Usuário</label><input id="loginName" name="username" type="text" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="nameRule loginSay"><small id="nameRule" hidden>De 3 a 16 letras sem acento, números ou _. Serve só para entrar na conta. O nick do jogo você escolhe depois.</small>
       <label for="loginPass">Senha</label><div class="line"><input id="loginPass" name="password" type="password" maxlength="72" autocomplete="current-password" aria-describedby="passRule loginSay"><button id="seePass" type="button" aria-pressed="false">Mostrar</button></div><small id="passRule" hidden>6 caracteres ou mais.</small>
       <p id="keepPass" class="warn" hidden><b>Guarde sua senha.</b> Não existe recuperação: quem esquece a senha perde a conta.</p>
       <button id="loginGo" type="submit" class="go">Entrar</button>
       <p id="loginSay" class="say" role="alert"></p>
+    </form>
+    <button id="offlineGo" type="button" hidden>Jogar sem conta (só treino e bots)</button>
+  </section>
+  <section id="nick" class="board" aria-label="Seu nick">
+    <div class="top"><h2 id="nickTitle">Escolha seu nick</h2><button type="button" data-back>Voltar</button></div>
+    <form id="nickForm" novalidate>
+      <label for="nickName">Nick</label><input id="nickName" type="text" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nickRule nickSay"><small>De 3 a 16 letras sem acento, números ou _. É o nome que todos veem no jogo.</small>
+      <p id="nickRule" class="warn"></p>
+      <button id="nickGo" type="submit" class="go">Confirmar nick</button>
+      <p id="nickSay" class="say" role="alert"></p>
     </form>
   </section>
   <section id="room" class="board" aria-label="Sala">
@@ -562,7 +576,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, volume: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, volume: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
@@ -585,8 +599,8 @@ var CONFIG = {
     m4: gun({ category: "rifle", name: "M4A4", side: "ct", price: 3100, strong: true, torso: 33, limb: 21, auto: true, rpm: 690, mag: 30, reserve: 90, reload: 2.2, phases: { magout: 0.2, magin: 0.52, bolt: 0.78 }, equip: 0.65, spreadHip: 95e-4, spreadAds: 1e-3, spreadMove: 0.04, spreadAir: 0.1, spreadPerShot: 21e-4, spreadMax: 0.034, recoil: 0.9, recoilRecover: 0.34, adsFov: 0.72, adsTime: 0.19, falloff: [25, 70, 0.8] }),
     // Galil e Parafal: rifle barato de cada lado, quase iguais, com luneta leve (light: zoom fraco e ainda com espalhamento de rifle).
     galil: gun({ category: "rifle", name: "Galil", side: "tr", price: 1800, strong: true, torso: 30, limb: 19, auto: true, rpm: 620, mag: 35, reserve: 90, reload: 2.6, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.72, spreadHip: 0.0125, spreadAds: 24e-4, spreadMove: 0.048, spreadAir: 0.12, spreadPerShot: 29e-4, spreadMax: 0.043, recoil: 1.15, recoilRecover: 0.4, adsFov: 0.5, scope: true, light: true, adsTime: 0.24, falloff: [25, 70, 0.78] }),
-    sg553: gun({ category: "rifle", name: "SG 553", side: "tr", price: 3e3, strong: true, torso: 34, limb: 21, auto: true, rpm: 560, mag: 30, reserve: 90, reload: 2.6, phases: { magout: 0.2, magin: 0.52, bolt: 0.77 }, equip: 0.74, spreadHip: 0.0105, spreadAds: 8e-4, spreadMove: 0.046, spreadAir: 0.11, spreadPerShot: 23e-4, spreadMax: 0.037, recoil: 1.1, recoilRecover: 0.38, adsFov: 0.68, adsTime: 0.23, falloff: [30, 80, 0.86] }),
-    aug: gun({ category: "rifle", name: "AUG", side: "ct", price: 3300, strong: true, torso: 32, limb: 20, auto: true, rpm: 620, mag: 30, reserve: 90, reload: 2.7, phases: { magout: 0.2, magin: 0.52, bolt: 0.77 }, equip: 0.74, spreadHip: 98e-4, spreadAds: 7e-4, spreadMove: 0.043, spreadAir: 0.105, spreadPerShot: 21e-4, spreadMax: 0.034, recoil: 0.95, recoilRecover: 0.36, adsFov: 0.68, adsTime: 0.23, falloff: [30, 80, 0.86] }),
+    sg553: gun({ category: "rifle", name: "SG 553", side: "tr", price: 3e3, strong: true, torso: 34, limb: 21, auto: true, rpm: 560, mag: 30, reserve: 90, reload: 2.6, phases: { magout: 0.2, magin: 0.52, bolt: 0.77 }, equip: 0.74, spreadHip: 0.0105, spreadAds: 8e-4, spreadMove: 0.046, spreadAir: 0.11, spreadPerShot: 23e-4, spreadMax: 0.037, recoil: 1.1, recoilRecover: 0.38, adsFov: 0.68, optic: true, adsTime: 0.23, falloff: [30, 80, 0.86] }),
+    aug: gun({ category: "rifle", name: "AUG", side: "ct", price: 3300, strong: true, torso: 32, limb: 20, auto: true, rpm: 620, mag: 30, reserve: 90, reload: 2.7, phases: { magout: 0.2, magin: 0.52, bolt: 0.77 }, equip: 0.74, spreadHip: 98e-4, spreadAds: 7e-4, spreadMove: 0.043, spreadAir: 0.105, spreadPerShot: 21e-4, spreadMax: 0.034, recoil: 0.95, recoilRecover: 0.36, adsFov: 0.68, optic: true, adsTime: 0.23, falloff: [30, 80, 0.86] }),
     // Submetralhadoras: cadência altíssima, dano de corpo um pouco abaixo da pistola, e a cabeça não mata de uma vez.
     mac10: gun({ category: "smg", name: "MAC-10", side: "tr", price: 1050, head: 72, torso: 18, limb: 11, auto: true, rpm: 880, mag: 30, reserve: 100, reload: 2.1, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.48, spreadHip: 0.0165, spreadAds: 75e-4, spreadMove: 0.027, spreadAir: 0.08, spreadPerShot: 31e-4, spreadMax: 0.056, recoil: 0.72, recoilRecover: 0.28, adsFov: 0.84, adsTime: 0.14, falloff: [12, 38, 0.6] }),
     mp8: gun({ category: "smg", name: "MP8", side: "ct", price: 1250, head: 76, torso: 19, limb: 12, auto: true, rpm: 830, mag: 30, reserve: 120, reload: 2, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.48, spreadHip: 0.0155, spreadAds: 66e-4, spreadMove: 0.026, spreadAir: 0.08, spreadPerShot: 29e-4, spreadMax: 0.052, recoil: 0.7, recoilRecover: 0.28, adsFov: 0.84, adsTime: 0.14, falloff: [13, 40, 0.62] }),
@@ -1982,7 +1996,7 @@ function buildFabrica() {
     "'": ["1.4,7 2.8,8"],
     "^": ["2,0 2,6", "0.2,4 2,6.1 3.8,4"]
   };
-  function text2(str2, h, bold = 0.9) {
+  function text3(str2, h, bold = 0.9) {
     const k = h / 6, out = [], adv = (c) => c === " " ? 3 : c === "I" ? 3.4 : c === "'" ? 0 : 5.6;
     let u = -([...str2].reduce((s, c) => s + adv(c), 0) - 1.6) / 2;
     for (const c of str2) {
@@ -2022,7 +2036,7 @@ function buildFabrica() {
       const u = (x - f.A[0]) * f.d[0] + (z - f.A[1]) * f.d[1], off = (x - f.A[0]) * -f.d[1] + (z - f.A[1]) * f.d[0];
       if (u > 0 && u < f.len && (!best || Math.abs(off) < Math.abs(best.off))) best = { f, u, off };
     }
-    const s = Math.sign(best.off), d = best.f.d, n2 = [-d[1] * s, 0, d[0] * s], pos = [best.f.A[0] + d[0] * best.u + n2[0] * HALF_T, y, best.f.A[1] + d[1] * best.u + n2[2] * HALF_T], polys = text2(str2, h, bold);
+    const s = Math.sign(best.off), d = best.f.d, n2 = [-d[1] * s, 0, d[0] * s], pos = [best.f.A[0] + d[0] * best.u + n2[0] * HALF_T, y, best.f.A[1] + d[1] * best.u + n2[2] * HALF_T], polys = text3(str2, h, bold);
     if (back !== null) {
       const w = Math.max(...polys.flat().map((q) => q[0])) + h * 0.35;
       decal2(pos, n2, back, [rect2(-w, w, -h * 0.85, h * (str2.includes("'") ? 1 : 0.85))], { lift: lift + 0.01 });
@@ -2052,7 +2066,7 @@ function buildFabrica() {
       const a = i / 28 * 6.28319, b = (i + 1) / 28 * 6.28319;
       ring2.push([[Math.cos(a) * 1.95, Math.sin(a) * 1.95], [Math.cos(b) * 1.95, Math.sin(b) * 1.95], [Math.cos(b) * 1.72, Math.sin(b) * 1.72], [Math.cos(a) * 1.72, Math.sin(a) * 1.72]].reverse());
     }
-    paint(...spot, 0, PALETTE.white, [...ring2.map((q) => [...q].reverse()), ...text2(id, 1.9, 1.15)]);
+    paint(...spot, 0, PALETTE.white, [...ring2.map((q) => [...q].reverse()), ...text3(id, 1.9, 1.15)]);
   }
   stripe2([[640, 240], [688, 262], [688, 350], [640, 420], [632, 480], [660, 560]], 0.12, COL.yellow, { dash: 1.2 });
   stripe2([[845, 641], [1010, 575]], 0.12, COL.yellow, { dash: 1.2 });
@@ -9790,7 +9804,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   let time = 0, duration = 0;
   let cool = 0;
   let click = 0, altClick = 0, held = 0, altHeld = 0;
-  let autoReload2 = false, scopeToggle = false, scopeOn = false;
+  let autoReload2 = false, scopeClick = { rifle: false, sniper: false }, scopeOn = false;
   let reaim = false;
   let dried = false, wantReload = false, struck = false;
   let aim = 0, aiming = false;
@@ -10030,9 +10044,10 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   }
   function updateAim(dt) {
     const can = state.kind === "gun" && state.action === "idle";
-    if (scopeToggle && cfg.scope && input2.pressed("alt") && state.action !== "reload") scopeOn = !scopeOn;
+    const byClick = (cfg.scope || cfg.optic) && scopeClick[cfg.category];
+    if (byClick && input2.pressed("alt") && state.action !== "reload") scopeOn = !scopeOn;
     if (!input2.isDown("alt") || input2.pressed("alt")) reaim = false;
-    setAiming(can && (scopeToggle && cfg.scope ? scopeOn : input2.isDown("alt") && !reaim));
+    setAiming(can && (byClick ? scopeOn : input2.isDown("alt") && !reaim));
     if (state.kind === "gun") {
       const step2 = dt / cfg.adsTime;
       aim = aiming ? Math.min(aim + step2, 1) : Math.max(aim - step2, 0);
@@ -10416,9 +10431,9 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   function setAutoReload(on) {
     autoReload2 = on;
   }
-  function setScopeToggle(on) {
-    if (on !== scopeToggle) {
-      scopeToggle = on;
+  function setScopeToggle(rifle, sniper) {
+    if (rifle !== scopeClick.rifle || sniper !== scopeClick.sniper) {
+      scopeClick = { rifle, sniper };
       scopeOn = false;
     }
   }
@@ -11765,16 +11780,16 @@ function makeMaterial() {
   g.textBaseline = "middle";
   g.textAlign = "left";
   Object.values(MARKS).forEach(([big, small], i) => {
-    const y = i * ROW, line = (text2, size, cy) => {
+    const y = i * ROW, line = (text3, size, cy) => {
       g.font = `600 ${size}px "Arial Narrow", Arial, sans-serif`;
-      const k = Math.min(1, (W2 - 16) / g.measureText(text2).width);
+      const k = Math.min(1, (W2 - 16) / g.measureText(text3).width);
       g.save();
       g.translate(8, y + cy);
       g.scale(k, 1);
       g.fillStyle = "rgba(0,0,0,0.85)";
-      g.fillText(text2, -1, -1.6);
+      g.fillText(text3, -1, -1.6);
       g.fillStyle = "rgba(206,210,212,0.82)";
-      g.fillText(text2, 0, 0);
+      g.fillText(text3, 0, 0);
       g.restore();
     };
     line(big, 36, 21);
@@ -14926,10 +14941,10 @@ import * as THREE21 from "three";
 
 // src/info.js
 var n = (v, d = 0) => v.toLocaleString("pt-BR", { maximumFractionDigits: d });
-var el = (tag, cls, text2) => {
+var el = (tag, cls, text3) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text2 !== void 0) e.textContent = text2;
+  if (text3 !== void 0) e.textContent = text3;
   return e;
 };
 var cash = (v) => `$ ${n(v)}`;
@@ -15493,7 +15508,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   const shown = /* @__PURE__ */ new Map();
   let gap = -1;
   const fields = { sens: $("sens"), fov: $("fov"), volume: $("volume"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
-  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), crossEdge: $("crossEdge") };
+  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), scopeRifle: $("scopeRifle"), crossEdge: $("crossEdge") };
   const show = { sens: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) {
@@ -15606,6 +15621,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   });
   const FOCUS = { modes: "play", maps: "makeRoom" };
   function showScreen(name) {
+    const gate = document.body.dataset.gate;
+    if (gate && gate !== "wait") name = gate;
     const from = document.body.dataset.screen;
     document.body.dataset.screen = name;
     $("toOptions").setAttribute("aria-expanded", name === "options");
@@ -15634,7 +15651,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   $("resume").addEventListener("click", () => onPlay());
   $("restart").addEventListener("click", onRestart);
   $("exit").addEventListener("click", onExit);
-  const text2 = (id, v) => {
+  const text3 = (id, v) => {
     if (shown.get(id) !== v) {
       shown.set(id, v);
       $(id).textContent = v;
@@ -15694,7 +15711,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     kills = 0;
     $("skulls").replaceChildren();
     flag("kills", "any", false);
-    text2("killCount", 0);
+    text3("killCount", 0);
   }
   function countKill(head2) {
     kills++;
@@ -15703,7 +15720,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     if (head2) s.classList.add("head");
     $("skulls").append(s);
     if ($("skulls").childElementCount > 5) $("skulls").firstElementChild.remove();
-    text2("killCount", kills);
+    text3("killCount", kills);
     flag("kills", "any", true);
     flag("kills", "dim", false);
     bus2.emit("streak", { count: kills });
@@ -15842,7 +15859,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       purse = s.money;
       purseSide = s.side;
       purseRound = s.round;
-      text2("cashNow", cash(purse));
+      text3("cashNow", cash(purse));
       if (fresh) return;
       $("cashUp").textContent = `${gain > 0 ? "+" : "−"}${Math.abs(gain).toLocaleString("pt-BR")}`;
       $("cashUp").classList.toggle("down", gain < 0);
@@ -15854,7 +15871,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       const is = `${k}${n2}`;
       if (is === shopAt) return;
       shopAt = is;
-      text2("shopTime", k === "shut" ? "Loja fechada" : k === "late" ? `Loja fecha em ${n2} s` : `Loja aberta: ${n2} s`);
+      text3("shopTime", k === "shut" ? "Loja fechada" : k === "late" ? `Loja fecha em ${n2} s` : `Loja aberta: ${n2} s`);
       flag("cash", "late", k === "late");
       flag("cash", "closed", k === "shut");
     }
@@ -15868,8 +15885,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     function prompt(key3, words2) {
       flag("prompt", "on", !!words2);
       if (words2) {
-        text2("promptKey", label2(key3));
-        text2("promptText", words2);
+        text3("promptKey", label2(key3));
+        text3("promptText", words2);
       }
     }
     return {
@@ -15918,20 +15935,20 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         const t = planted ? bomb.left : s.time, n2 = over ? -1 : Math.ceil(t - 1e-3);
         if (n2 !== clockAt) {
           clockAt = n2;
-          text2("clock", over ? "Fim" : clock(t));
+          text3("clock", over ? "Fim" : clock(t));
         }
         flag("match", "bomb", planted);
         flag("match", "soon", !over && (planted || s.phase === "live") && n2 <= 10);
         const line = s.phase === "freeze" ? "Preparação" : planted ? bomb.site === "A" ? "C4 no bomb A" : "C4 no bomb B" : 0;
-        if (line) text2("phase", line);
+        if (line) text3("phase", line);
         else if (shown.get("round") !== s.round || !String(shown.get("phase")).startsWith("Rodada")) {
           shown.set("round", s.round);
-          text2("phase", `Rodada ${s.round}`);
+          text3("phase", `Rodada ${s.round}`);
         }
-        text2("usScore", tr ? s.score.tr : s.score.ct);
-        text2("themScore", tr ? s.score.ct : s.score.tr);
-        text2("usSide", tr ? "TR" : "CT");
-        text2("themSide", tr ? "CT" : "TR");
+        text3("usScore", tr ? s.score.tr : s.score.ct);
+        text3("themScore", tr ? s.score.ct : s.score.tr);
+        text3("usSide", tr ? "TR" : "CT");
+        text3("themSide", tr ? "CT" : "TR");
         let us = alive ? 1 : 0, them = 0;
         for (let i = 0; i < characters2.list.length; i++) {
           const c = characters2.list[i];
@@ -15945,13 +15962,13 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         const carried = tr && !over && bomb.state === "carried", loose = tr && !over && bomb.state === "dropped";
         flag("c4", "on", carried || loose);
         flag("c4", "me", carried && bomb.carrier === "player");
-        if (loose) text2("c4Who", "C4 no chão");
-        else if (carried) text2("c4Who", bomb.carrier === "player" ? "Você está com a C4" : bomb.carrier?.name ?? "");
+        if (loose) text3("c4Who", "C4 no chão");
+        else if (carried) text3("c4Who", bomb.carrier === "player" ? "Você está com a C4" : bomb.carrier?.name ?? "");
         const a = s.action, mineNow = !!a && (a.who === "player" || !!s.watching && a.who === s.watching);
         flag("work", "on", mineNow);
         if (mineNow) {
           const left = Math.ceil((a.time || seconds(a.kind)) * (1 - a.progress) * 10), k = Math.round(Math.min(a.progress, 1) * 250);
-          text2("workText", a.kind === "plant" ? "Plantando a C4" : "Desarmando a C4");
+          text3("workText", a.kind === "plant" ? "Plantando a C4" : "Desarmando a C4");
           if (shown.get("workLeft") !== left) {
             shown.set("workLeft", left);
             $("workTime").textContent = `${Math.floor(left / 10)},${left % 10} s`;
@@ -15970,19 +15987,19 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         flag("watch", "on", !alive && s.phase !== "end");
         if (!alive) {
           const c = s.watching;
-          text2("watchWhy", death || "Você caiu");
+          text3("watchWhy", death || "Você caiu");
           flag("watch", "alone", !c);
-          text2("watchName", c ? c.name : us ? "" : "Nenhum aliado vivo");
-          if (c) text2("watchHp", Math.ceil(c.health));
+          text3("watchName", c ? c.name : us ? "" : "Nenhum aliado vivo");
+          if (c) text3("watchHp", Math.ceil(c.health));
         }
         flag("kitOn", "on", s.kit);
         flag("vestOn", "on", s.vest > 0);
-        if (s.vest > 0) text2("vest", Math.ceil(s.vest));
+        if (s.vest > 0) text3("vest", Math.ceil(s.vest));
         flag("helmetOn", "on", !!s.helmet);
         money(s);
         shopClock(s, alive);
         flag("wait", "on", !!s.waiting);
-        if (s.waiting) text2("wait", s.waiting === "host" ? "O dono da sala caiu. Esperando voltar..." : "Você entra na próxima rodada");
+        if (s.waiting) text3("wait", s.waiting === "host" ? "O dono da sala caiu. Esperando voltar..." : "Você entra na próxima rodada");
         flag("life", "low", pl.health <= 30);
         if (bannerT > 0 && ((bannerT -= dt) <= 0 || s.phase === "end")) {
           bannerT = 0;
@@ -16060,8 +16077,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       if (w.id !== lastId) {
         lastId = w.id;
         nameT = 1.6;
-        text2("wname", w.name ?? "");
-        text2("bigName", w.name ?? "");
+        text3("wname", w.name ?? "");
+        text3("bigName", w.name ?? "");
       }
       nameT -= dt;
       markT -= dt;
@@ -16076,21 +16093,21 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
       flag("bigName", "on", nameT > 0);
       flag("marker", "on", markT > 0);
-      text2("hp", Math.ceil(pl.health));
+      text3("hp", Math.ceil(pl.health));
       game2.update(dt, pl);
       const isGun = w.kind === "gun", counts = isGun || w.kind === "grenade";
       flag("ammo", "knife", !counts);
       flag("ammo", "none", w.kind === "none");
       flag("ammo", "single", w.kind === "grenade");
       if (counts) {
-        text2("mag", w.infinite && w.kind === "grenade" ? "∞" : w.mag);
-        text2("reserve", w.infinite ? "∞" : w.reserve);
+        text3("mag", w.infinite && w.kind === "grenade" ? "∞" : w.mag);
+        text3("reserve", w.infinite ? "∞" : w.reserve);
       }
       flag("ammo", "low", isGun && w.mag <= CONFIG.weapons[w.id].mag * 0.25);
       const empty = isGun && w.mag === 0 && w.action !== "reload" && !(settings.autoReload && w.reserve > 0);
       flag("hint", "on", empty || warnT > 0);
-      if (warnT > 0) text2("hint", warn || (game2.canBuy ? `Acabou. Aperte ${label2("buy")} para pegar mais.` : "Acabou."));
-      else if (empty) text2("hint", w.reserve > 0 ? `Pressione ${label2("reload")} para recarregar` : "Sem munição");
+      if (warnT > 0) text3("hint", warn || (game2.canBuy ? `Acabou. Aperte ${label2("buy")} para pegar mais.` : "Acabou."));
+      else if (empty) text3("hint", w.reserve > 0 ? `Pressione ${label2("reload")} para recarregar` : "Sem munição");
       flag("scope", "on", w.scoped && !w.light);
       flag("lens", "on", !!w.light);
       flag("cross", "off", w.scoped || isGun && w.ads > 0.7);
@@ -16115,7 +16132,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       frames++;
       busy += ms;
       if (now3 - since < 500) return;
-      if (settings.fps) text2("fps", `${Math.round(frames * 1e3 / (now3 - since))} FPS · ${(busy / frames).toFixed(1).replace(".", ",")} ms`);
+      if (settings.fps) text3("fps", `${Math.round(frames * 1e3 / (now3 - since))} FPS · ${(busy / frames).toFixed(1).replace(".", ",")} ms`);
       since = now3;
       frames = 0;
       busy = 0;
@@ -16134,10 +16151,10 @@ var sold = Object.values(CONFIG.slots).flat();
 var TYPES = [["Submetralhadoras", "smg"], ["Rifles", "rifle"], ["Snipers", "sniper"], ["Pistolas", "pistol"], ["Facas", "knife"], ["Granadas", "grenade"], ["Equipamento", ""]].map(([name, kind]) => ({ name, items: kind ? sold.filter((id) => kindOf3(id) === kind) : EXTRAS }));
 var COLUMNS2 = [[0, 1], [2, 3], [4, 5, 6]];
 var slotFor = (id) => SLOTS2.find((s) => CONFIG.slots[s].includes(id));
-var el2 = (tag, cls, text2) => {
+var el2 = (tag, cls, text3) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text2 !== void 0) e.textContent = text2;
+  if (text3 !== void 0) e.textContent = text3;
   return e;
 };
 function createOverlays({ bus: bus2, input: input2, weapons: weapons2, characters: characters2, settings, save, drawIcon, openGear, onRestart, onExit }) {
@@ -16287,11 +16304,11 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
           if (c.b === hovered) c.b.classList.add("hover");
         }
       });
-      const buying = m?.buy ?? { phase: "open", left: 0 }, left = Math.ceil(buying.left - 1e-3), text2 = !m ? "Treino: tudo grátis, dos dois lados" : buying.phase === "closed" ? "Fechada" : buying.phase === "late" ? `Rodada valendo: fecha em ${left} s` : `Aberta: a rodada começa em ${left} s`;
-      const h = `${text2}|${m?.money}`;
+      const buying = m?.buy ?? { phase: "open", left: 0 }, left = Math.ceil(buying.left - 1e-3), text3 = !m ? "Treino: tudo grátis, dos dois lados" : buying.phase === "closed" ? "Fechada" : buying.phase === "late" ? `Rodada valendo: fecha em ${left} s` : `Aberta: a rodada começa em ${left} s`;
+      const h = `${text3}|${m?.money}`;
       if (h === head2) return;
       head2 = h;
-      $2("shopState").textContent = text2;
+      $2("shopState").textContent = text3;
       $2("shopState").className = m ? buying.phase : "open";
       $2("money").textContent = m ? cash(m.money) : "";
       $2("money").hidden = !m;
@@ -16444,27 +16461,27 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     if (shown === "buy") shop.digit(n2);
   });
   const lines = [];
-  function line(name, text2, forTeam, side3) {
+  function line(name, text3, forTeam, side3) {
     const li = el2("li", `${forTeam ? "team " : ""}${side3 ?? ""}`);
-    li.append(el2("b", "", `${forTeam ? "[Equipe] " : ""}${name}: `), text2);
+    li.append(el2("b", "", `${forTeam ? "[Equipe] " : ""}${name}: `), text3);
     $2("chatLog").append(li);
     lines.push({ li, t: CHAT_TIME });
     if (lines.length > CHAT_MAX) lines.shift().li.remove();
   }
-  function say2(text2, forTeam) {
-    line("Você", text2, forTeam);
-    bus2.emit("chat", { text: text2, team: forTeam });
+  function say2(text3, forTeam) {
+    line("Você", text3, forTeam);
+    bus2.emit("chat", { text: text3, team: forTeam });
   }
   bus2.on("chatIn", (e) => {
-    const text2 = String(e.text ?? "").slice(0, 120).trim();
-    if (text2) line(String(e.name ?? "Jogador").slice(0, 24), text2, !!e.team, e.side === "tr" || e.side === "ct" ? e.side : "");
+    const text3 = String(e.text ?? "").slice(0, 120).trim();
+    if (text3) line(String(e.name ?? "Jogador").slice(0, 24), text3, !!e.team, e.side === "tr" || e.side === "ct" ? e.side : "");
   });
   $2("chatText").addEventListener("keydown", (e) => {
     if (e.isComposing || e.code !== "Enter" && e.code !== "NumpadEnter") return;
     e.preventDefault();
-    const text2 = $2("chatText").value.trim();
-    if (text2) say2(text2, team);
-    close(!!text2);
+    const text3 = $2("chatText").value.trim();
+    if (text3) say2(text3, team);
+    close(!!text3);
   });
   $2("chatForm").addEventListener("submit", (e) => e.preventDefault());
   const me = { kills: 0, heads: 0, damage: 0, shots: 0, hits: 0 };
@@ -19512,9 +19529,9 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
   function news() {
     const out = [];
     for (const p of people.values()) {
-      const r = row(p), text2 = JSON.stringify(r);
-      if (told.get(p.id) !== text2) {
-        told.set(p.id, text2);
+      const r = row(p), text3 = JSON.stringify(r);
+      if (told.get(p.id) !== text3) {
+        told.set(p.id, text3);
         out.push(r);
       }
     }
@@ -20822,8 +20839,8 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       bus2.emit("bombExplode", evAt);
     },
     chat(m) {
-      const r = rows2.get(m.id), text2 = clean(typeof m.x === "string" ? m.x.slice(0, 400) : "", 120);
-      if (r && text2 && r.id !== self2.id) bus2.emit("chatIn", { name: r.name, text: text2, team: m.t === 1, side: r.side });
+      const r = rows2.get(m.id), text3 = clean(typeof m.x === "string" ? m.x.slice(0, 400) : "", 120);
+      if (r && text3 && r.id !== self2.id) bus2.emit("chatIn", { name: r.name, text: text3, team: m.t === 1, side: r.side });
     },
     tk(m) {
       bus2.emit("teamKill", { count: num(m.n, 1, 9) ?? 1, time: num(m.t, 0, 60) ?? 5 });
@@ -20927,7 +20944,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   bus2.on("chat", (e) => {
     if (active && typeof e.text === "string") chat(e.text, e.team);
   });
-  const chat = (text2, team) => up2({ k: "chat", x: clean(text2, 120), t: team ? 1 : 0 });
+  const chat = (text3, team) => up2({ k: "chat", x: clean(text3, 120), t: team ? 1 : 0 });
   const nades = {
     thrown(id, o, d, kind, v) {
       const g = ++nadeN;
@@ -21345,10 +21362,10 @@ function base2({ kind, self: self2, host, rate, wire: wire3 }) {
       }
       emit("message", from, m);
     },
-    gone(id, text2) {
+    gone(id, text3) {
       if (!heard.delete(id)) return;
       ping.delete(id);
-      emit("state", { up: false, id, text: text2 });
+      emit("state", { up: false, id, text: text3 });
     },
     setHost(id) {
       if (t.host === id) return;
@@ -21592,33 +21609,9 @@ function createRealtime({ client, code, self: self2, host, players = 2 }) {
   open();
   return t;
 }
-function createRtc({ self: self2, host, signal, ice, relay = true, rate = 30 }) {
-  const links = /* @__PURE__ */ new Map();
-  let tries = 0, retry = 0, busy = false, turn2 = 0;
-  const text2 = new TextEncoder(), untext = new TextDecoder();
-  const wire3 = {
-    send(to, m, fast) {
-      if (to === null) {
-        for (const id of links.keys()) one(id, m, fast);
-      } else one(to, m, fast);
-    },
-    tick(dt) {
-      if (!t.isHost() && !links.get(t.host)?.open && !busy && (retry -= dt) <= 0) call();
-    },
-    rehost() {
-      for (const id of [...links.keys()]) drop(id);
-      tries = 0;
-      retry = 0.2;
-    },
-    close() {
-      off?.();
-      setTimeout(() => {
-        for (const id of [...links.keys()]) drop(id);
-        signal.close?.();
-      }, 100);
-    }
-  };
-  const t = base2({ kind: "rtc", self: self2, host, rate, wire: wire3 });
+var text2 = new TextEncoder();
+var untext = new TextDecoder();
+function pipes(t, links) {
   function one(id, m, fast) {
     const l = links.get(id);
     if (!l?.open) return;
@@ -21679,6 +21672,35 @@ function createRtc({ self: self2, host, signal, ice, relay = true, rate = 30 }) 
       read3(l, id, untext.decode(all));
     }
   }
+  return { one, read: read3 };
+}
+function createRtc({ self: self2, host, signal, ice, relay = true, rate = 30 }) {
+  const links = /* @__PURE__ */ new Map();
+  let tries = 0, retry = 0, busy = false, turn2 = 0;
+  const wire3 = {
+    send(to, m, fast) {
+      if (to === null) {
+        for (const id of links.keys()) one(id, m, fast);
+      } else one(to, m, fast);
+    },
+    tick(dt) {
+      if (!t.isHost() && !links.get(t.host)?.open && !busy && (retry -= dt) <= 0) call();
+    },
+    rehost() {
+      for (const id of [...links.keys()]) drop(id);
+      tries = 0;
+      retry = 0.2;
+    },
+    close() {
+      off?.();
+      setTimeout(() => {
+        for (const id of [...links.keys()]) drop(id);
+        signal.close?.();
+      }, 100);
+    }
+  };
+  const t = base2({ kind: "rtc", self: self2, host, rate, wire: wire3 });
+  const { one, read: read3 } = pipes(t, links);
   async function make2(id, n2) {
     drop(id);
     const servers = await ice();
@@ -21774,6 +21796,182 @@ function createRtc({ self: self2, host, signal, ice, relay = true, rate = 30 }) 
   };
   return t;
 }
+function createSfu({ self: self2, host, signal, api, rate = 30 }) {
+  const links = /* @__PURE__ */ new Map();
+  let my = null, line = Promise.resolve(), busy = false, retry = Math.random(), tries = 0, turn2 = 0, allowed2 = () => true, waiting = null;
+  const wire3 = {
+    send(to, m, fast) {
+      if (to === null) {
+        for (const id of links.keys()) one(id, m, fast);
+      } else one(to, m, fast);
+    },
+    tick(dt) {
+      if (t.isHost()) return;
+      const l = links.get(t.host);
+      if (l && !busy && now2() - l.at > 8 && !t.peers.includes(t.host)) {
+        drop(t.host);
+        if (++tries > 1) hang();
+      }
+      if (!links.has(t.host) && !busy && (retry -= dt) <= 0) call();
+    },
+    rehost() {
+      for (const id of [...links.keys()]) drop(id);
+      waiting = null;
+      tries = 0;
+      retry = 0.2 + Math.random();
+    },
+    close() {
+      off?.();
+      setTimeout(() => {
+        hang();
+        signal.close?.();
+      }, 150);
+    }
+  };
+  const t = base2({ kind: "sfu", self: self2, host, rate, wire: wire3 });
+  const { one, read: read3 } = pipes(t, links);
+  t.setAllowed = (fn) => {
+    allowed2 = fn;
+  };
+  function drop(id) {
+    const l = links.get(id);
+    if (!l) return;
+    links.delete(id);
+    l.open = false;
+    for (const c of [l.sure, l.quick]) {
+      c.onclose = c.onmessage = null;
+      try {
+        c.close();
+      } catch {
+      }
+    }
+  }
+  function hang() {
+    const m = my;
+    my = null;
+    for (const id of [...links.keys()]) drop(id);
+    try {
+      m?.pc.close();
+    } catch {
+    }
+  }
+  function session2() {
+    if (my) return my.ready;
+    const m = my = { pc: new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], bundlePolicy: "max-bundle" }), sid: "", ready: null };
+    m.ready = (async () => {
+      const up2 = new Promise((ok, no) => {
+        const timer = setTimeout(() => no(new Error(SAY.ponte_falhou)), 15e3);
+        m.pc.onconnectionstatechange = () => {
+          const s = m.pc.connectionState;
+          if (s === "connected") {
+            clearTimeout(timer);
+            ok();
+          } else if (s === "failed" || s === "closed") {
+            clearTimeout(timer);
+            no(new Error(SAY.ponte_falhou));
+            if (my === m) {
+              const ids = [...links.keys()];
+              hang();
+              for (const id of ids) t.gone(id, "A conexão caiu. Tentando voltar...");
+              retry = 0.5;
+            }
+          }
+        };
+      });
+      up2.catch(() => {
+      });
+      const o = await api("open");
+      m.sid = o.sid;
+      await m.pc.setRemoteDescription({ type: "offer", sdp: o.sdp });
+      await m.pc.setLocalDescription(await m.pc.createAnswer());
+      await api("answer", { sid: m.sid, sdp: m.pc.localDescription.sdp });
+      await up2;
+      return m;
+    })();
+    m.ready.catch(() => {
+      if (my === m) hang();
+    });
+    return m.ready;
+  }
+  function plug(m, id, n2, ids) {
+    drop(id);
+    const l = { n: n2, open: false, parts: [], size: 0, at: now2(), sure: m.pc.createDataChannel(`s${n2}`, { negotiated: true, id: ids[0] }), quick: m.pc.createDataChannel(`q${n2}`, { negotiated: true, id: ids[1], ordered: false, maxRetransmits: 0 }) };
+    links.set(id, l);
+    for (const ch of [l.sure, l.quick]) {
+      ch.binaryType = "arraybuffer";
+      ch.onmessage = (e) => {
+        if (links.get(id) !== l) return;
+        l.open = true;
+        read3(l, id, e.data);
+      };
+    }
+    l.sure.onclose = () => {
+      if (links.get(id) === l) {
+        drop(id);
+        t.gone(id, "A conexão caiu. Tentando voltar...");
+        retry = 0.5;
+      }
+    };
+    return l;
+  }
+  const queue = (fn) => {
+    const r = line.then(fn);
+    line = r.catch(() => {
+    });
+    return r;
+  };
+  async function call() {
+    busy = true;
+    retry = Math.min(4 + tries * 3, 15);
+    const id = t.host, n2 = `${self2.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}-${++turn2}`;
+    try {
+      const m = await session2();
+      if (t.closed || t.host !== id) return;
+      const go2 = await new Promise((ok) => {
+        waiting = { n: n2, ok };
+        signal.send({ t: "hi", from: self2, to: id, n: n2 });
+        setTimeout(() => ok(null), 7e3);
+      });
+      waiting = null;
+      if (!go2 || t.closed || t.host !== id || my !== m) {
+        tries++;
+        return;
+      }
+      const { ids } = await queue(() => api("sub", { sid: m.sid, other: go2.sid, name: n2 }));
+      if (t.closed || t.host !== id || my !== m) return;
+      const l = plug(m, id, n2, ids), hello = () => {
+        if (links.get(id) === l) {
+          l.open = true;
+          tries = 0;
+          one(id, { k: "~p", t: now2() * 1e3 }, false);
+        }
+      };
+      if (l.sure.readyState === "open") hello();
+      else l.sure.onopen = hello;
+    } catch (e) {
+      tries++;
+      t.emit("state", { up: null, text: Object.values(SAY).includes(e.message) ? e.message : "Não deu para conectar com o dono da sala. Tentando de novo..." });
+    } finally {
+      busy = false;
+    }
+  }
+  const off = signal.on(async (m) => {
+    if (t.closed || !m || m.to !== self2 || !isId(m.from) || typeof m.n !== "string" || !/^[\w-]{4,60}$/.test(m.n) || !allowed2(m.from)) return;
+    if (m.t === "go" && m.from === t.host && waiting?.n === m.n && typeof m.sid === "string" && /^[\w-]{8,128}$/.test(m.sid)) {
+      waiting.ok(m);
+      return;
+    }
+    if (m.t !== "hi" || !t.isHost()) return;
+    try {
+      const s = await session2(), { ids } = await queue(() => api("pub", { sid: s.sid, name: m.n }));
+      if (t.closed || !t.isHost() || my !== s) return;
+      plug(s, m.from, m.n, ids);
+      signal.send({ t: "go", from: self2, to: m.from, n: m.n, sid: s.sid });
+    } catch {
+    }
+  });
+  return t;
+}
 function supabaseSignal(client, code) {
   const fns = /* @__PURE__ */ new Set(), ch = openChannel(client, `room:${code}`, { sig: (m) => fns.forEach((f) => f(m)) });
   return { send: (m) => ch.send("sig", m), on(f) {
@@ -21790,7 +21988,7 @@ function localSignal(code) {
   }, close: () => ch.close() };
 }
 var SAY = {
-  ponte_sem_chave: "Partidas com mais de 4 jogadores precisam da ponte da Cloudflare, que ainda não foi ligada.",
+  ponte_sem_chave: "Partidas com mais de 4 jogadores precisam da ponte da Cloudflare, que não está ligada.",
   ponte_no_limite: "A ponte da Cloudflare chegou ao limite do mês. Até lá, só partidas de até 4 jogadores.",
   ponte_falhou: "A ponte da Cloudflare não respondeu. Tente de novo em um minuto, ou jogue com até 4 jogadores.",
   sem_login: "Sua sessão acabou. Entre de novo."
@@ -21807,6 +22005,7 @@ async function askBridge(client, tries = 3) {
 async function askOnce(client) {
   try {
     const { data, error } = await client.functions.invoke("ponte", { method: "POST", body: {} });
+    if (!error && data?.sfu === true) return { sfu: true };
     if (!error && Array.isArray(data?.iceServers) && data.iceServers.length) return { iceServers: data.iceServers };
     const body3 = error?.context?.json ? await error.context.json().catch(() => null) : data;
     return { error: typeof body3?.error === "string" ? body3.error : "ponte_falhou" };
@@ -21814,6 +22013,12 @@ async function askOnce(client) {
     return { error: "ponte_falhou" };
   }
 }
+var bridgeApi = (client) => async (op, body3 = {}) => {
+  const { data, error } = await client.functions.invoke("ponte", { method: "POST", body: { ...body3, op } });
+  if (!error && data && !data.error) return data;
+  const why = error?.context?.json ? await error.context.json().catch(() => null) : data;
+  throw new Error(SAY[why?.error] ?? "ponte");
+};
 async function openTransport({ client, code, self: self2, host, players }) {
   let first = await askBridge(client), at = now2();
   if (first.iceServers) {
@@ -21829,6 +22034,7 @@ async function openTransport({ client, code, self: self2, host, players }) {
     };
     return createRtc({ self: self2, host, signal: supabaseSignal(client, code), ice, relay: true });
   }
+  if (first.sfu) return createSfu({ self: self2, host, signal: supabaseSignal(client, code), api: bridgeApi(client) });
   if (first.error === "sem_login") throw new Error(SAY.sem_login);
   if (players <= 4) return createRealtime({ client, code, self: self2, host, players });
   throw new Error(SAY[first.error] ?? SAY.ponte_falhou);
@@ -30400,9 +30606,9 @@ function createFetchClient(options) {
         },
         body: body3 ? JSON.stringify(body3) : void 0
       });
-      const text2 = await res.text();
+      const text3 = await res.text();
       const isJson = (res.headers.get("content-type") || "").includes("application/json");
-      const data = isJson && text2 ? JSON.parse(text2) : text2;
+      const data = isJson && text3 ? JSON.parse(text3) : text3;
       if (!res.ok) {
         const errBody = isJson ? data : void 0;
         const errorDetail = errBody?.error;
@@ -42941,9 +43147,12 @@ var SAY2 = {
   nome_invalido: "Use de 3 a 16 letras sem acento, números ou _ no nome.",
   senha_curta: "A senha precisa ter 6 caracteres ou mais.",
   nome_usado: "Esse nome já está em uso. Escolha outro.",
+  nome_igual: "Esse já é o seu nick.",
+  sem_trocas: "Você já usou as 2 trocas de nick.",
+  saia_da_sala: "Saia da sala para trocar o nick.",
   muitas_contas: "Muitas contas novas nesta internet. Tente daqui a uma hora.",
   falhou: "Não deu para criar a conta. Tente de novo.",
-  login_errado: "Nome ou senha errados.",
+  login_errado: "Usuário ou senha errados.",
   conexao: "A conexão caiu. Confira a internet e tente de novo.",
   erro: "Algo deu errado. Tente de novo."
 };
@@ -42954,11 +43163,11 @@ function fail(code) {
 }
 function read2(error) {
   if (SAY2[error?.message]) return fail(error.message);
-  const text2 = `${error?.name} ${error?.code} ${error?.message}`;
-  if (/invalid_credentials|Invalid login/i.test(text2)) return fail("login_errado");
-  if (/rate_limit|429/.test(text2)) return fail("devagar");
-  if (/PGRST30|JWT|refresh_token|session/i.test(text2)) return fail("sem_login");
-  if (error?.status === 0 || /fetch|network|abort|timeout|Load failed/i.test(text2)) return fail("conexao");
+  const text3 = `${error?.name} ${error?.code} ${error?.message}`;
+  if (/invalid_credentials|Invalid login/i.test(text3)) return fail("login_errado");
+  if (/rate_limit|429/.test(text3)) return fail("devagar");
+  if (/PGRST30|JWT|refresh_token|session/i.test(text3)) return fail("sem_login");
+  if (error?.status === 0 || /fetch|network|abort|timeout|Load failed/i.test(text3)) return fail("conexao");
   return fail("erro");
 }
 function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transport } = {}) {
@@ -42971,6 +43180,7 @@ function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transp
   });
   const map = /* @__PURE__ */ new Map();
   const emit = (name, data) => map.get(name)?.forEach((fn) => fn(data));
+  let known = false;
   let user = null, friends = [], invites = [], online2 = true, ticker = null, me = null, room = null, epoch = 0, asked = 0, soonT = 0;
   async function call(name, args) {
     let r;
@@ -43075,21 +43285,21 @@ function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transp
       [{ event: "INSERT", table: "messages", filter: `receiver=eq.${id}` }, (p) => emit("message", p.new)]
     ], soon);
   }
-  function watchRoom(code, known, onChange) {
+  function watchRoom(code, known2, onChange) {
     room?.close();
     const filter = `code=eq.${code}`, differs = (a, b, keys) => !a || keys.some((k) => a[k] !== b[k]);
     room = listen(`sala:${code}`, [
       [{ event: "UPDATE", table: "rooms", filter }, (p) => {
-        const r = known();
+        const r = known2();
         if (!r || differs({ owner: r.owner, private: r.private, phase: r.phase, match_no: r.matchNo }, p.new, ["owner", "private", "phase", "match_no"])) onChange();
       }],
       [{ event: "INSERT", table: "room_members", filter }, onChange],
       [{ event: "UPDATE", table: "room_members", filter }, (p) => {
-        if (differs(known()?.members.find((m) => m.id === p.new.player), p.new, ["side", "ready"])) onChange();
+        if (differs(known2()?.members.find((m) => m.id === p.new.player), p.new, ["side", "ready"])) onChange();
       }],
       // batimento também muda a linha: ignora
       [{ event: "DELETE", table: "room_members" }, (p) => {
-        if (known()?.members.some((m) => m.id === p.old.player)) onChange();
+        if (known2()?.members.some((m) => m.id === p.old.player)) onChange();
       }]
     ], onChange);
     const mineNow = room;
@@ -43107,7 +43317,8 @@ function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transp
   }
   function setUser(session2) {
     const id = session2?.user?.id ?? null;
-    if (id === (user?.id ?? null)) return;
+    if (known && id === (user?.id ?? null)) return;
+    known = true;
     epoch++;
     clearTimeout(soonT);
     ticker?.();
@@ -43125,9 +43336,9 @@ function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transp
     me = listenMe(id);
     startTicker();
     pulse();
-    client.from("profiles").select("name").eq("id", id).maybeSingle().then(({ data }) => {
-      if (data && user?.id === id && user.name !== data.name) {
-        user = { id, name: data.name };
+    client.from("profiles").select("name,renames").eq("id", id).maybeSingle().then(({ data }) => {
+      if (user?.id === id) {
+        user = { id, name: data?.name ?? user.name, renames: data?.renames ?? 0 };
         emit("user", user);
       }
     });
@@ -43164,6 +43375,13 @@ function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transp
     if (!out.ok) throw fail(out.error ?? "falhou");
     await signIn(name, password);
   }
+  async function rename(name) {
+    name = name.trim();
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) throw fail("nome_invalido");
+    const r = await call("rename_me", { new_name: name });
+    user = { ...user, name: r.name, renames: 2 - r.left };
+    emit("user", user);
+  }
   async function signOut() {
     await client.auth.signOut({ scope: "local" }).catch(() => {
     });
@@ -43186,10 +43404,15 @@ function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transp
     signIn,
     signUp,
     signOut,
+    rename,
     watchRoom,
     readRoom,
+    /** null ou { id, name, renames }. renames: -1 = ainda não escolheu o nick, 0 a 2 = trocas usadas, undefined = lendo. */
     get user() {
       return user;
+    },
+    get known() {
+      return known;
     },
     get friends() {
       return friends;
@@ -43224,14 +43447,14 @@ var SIDES2 = { tr: "TR", ct: "CT" };
 var go = (screen) => document.dispatchEvent(new CustomEvent("goto", { detail: screen }));
 var screenNow = () => document.body.dataset.screen;
 var playing = () => document.body.dataset.mode === "playing";
-function make(tag, text2, cls) {
+function make(tag, text3, cls) {
   const el3 = document.createElement(tag);
-  if (text2 !== void 0) el3.textContent = text2;
+  if (text3 !== void 0) el3.textContent = text3;
   if (cls) el3.className = cls;
   return el3;
 }
-function button(text2, key3, fn, cls) {
-  const b = make("button", text2, cls);
+function button(text3, key3, fn, cls) {
+  const b = make("button", text3, cls);
   b.type = "button";
   b.dataset.k = key3;
   b.addEventListener("click", () => fn(b));
@@ -43246,7 +43469,7 @@ function fill(el3, sign, build3) {
   el3.replaceChildren(...build3());
   if (k) [...el3.querySelectorAll("[data-k]")].find((x) => x.dataset.k === k)?.focus({ preventScroll: true });
 }
-function createLobby({ account: account2, onMatch = () => {
+function createLobby({ account: account2, gate = false, onMatch = () => {
 }, onLeave = () => {
 } }) {
   let room = null, stop = null, called = 0;
@@ -43304,9 +43527,9 @@ function createLobby({ account: account2, onMatch = () => {
     delete document.body.dataset.room;
     onLeave();
   }
-  function lost(text2) {
+  function lost(text3) {
     drop();
-    note = text2;
+    note = text3;
     if (screenNow() === "room") go("maps");
     paint();
   }
@@ -43359,9 +43582,9 @@ function createLobby({ account: account2, onMatch = () => {
     el3.removeAttribute("aria-busy");
     paint();
   }
-  function tell(id, text2, bad = false) {
+  function tell(id, text3, bad = false) {
     const el3 = $3(id);
-    el3.textContent = text2;
+    el3.textContent = text3;
     el3.classList.toggle("bad", bad);
   }
   const on = (id, fn, event = "click") => $3(id).addEventListener(event, (e) => {
@@ -43400,16 +43623,63 @@ function createLobby({ account: account2, onMatch = () => {
   });
   on("loginForm", () => act($3("loginGo"), "loginSay", async () => {
     tell("loginSay", creating ? "Criando a conta..." : "Entrando...");
-    await account2[creating ? "signUp" : "signIn"]($3("loginName").value, $3("loginPass").value);
+    $3("offlineGo").hidden = true;
+    try {
+      await account2[creating ? "signUp" : "signIn"]($3("loginName").value, $3("loginPass").value);
+    } catch (e) {
+      $3("offlineGo").hidden = !(gate && e.code === "conexao");
+      throw e;
+    }
     $3("loginPass").value = "";
     tab(false);
-    go(after || "home");
+    if (!gate) go(after || "home");
     after = "";
   }), "submit");
   on("signOut", () => act($3("signOut"), "loginSay", async () => {
     if (room || offer) await leave();
     await account2.signOut();
   }));
+  function guard2() {
+    if (!gate) {
+      delete document.body.dataset.gate;
+      return;
+    }
+    const { known, user } = account2, had = document.body.dataset.gate;
+    if (!known || user && user.renames === void 0) return;
+    const need = !user ? "login" : user.renames < 0 ? "nick" : "";
+    if (need) {
+      document.body.dataset.gate = need;
+      if (need === "login" && had !== "login") tab(!hadAccount());
+      go(need);
+      return;
+    }
+    try {
+      localStorage.setItem("headshot-protocol-tem-conta", "1");
+    } catch {
+    }
+    if (had) {
+      delete document.body.dataset.gate;
+      go(after || "home");
+      after = "";
+    }
+  }
+  const hadAccount = () => {
+    try {
+      return !!localStorage.getItem("headshot-protocol-tem-conta");
+    } catch {
+      return false;
+    }
+  };
+  on("offlineGo", () => {
+    gate = false;
+    guard2();
+    go("home");
+  });
+  on("toNick", () => go("nick"));
+  on("nickForm", () => act($3("nickGo"), "nickSay", async () => {
+    await account2.rename($3("nickName").value);
+    if (screenNow() === "nick") go("home");
+  }), "submit");
   account2.on("user", (user) => {
     if (!user) {
       drop();
@@ -43417,8 +43687,9 @@ function createLobby({ account: account2, onMatch = () => {
       note = "";
       sel = null;
       log = [];
-      if (["room", "friends"].includes(screenNow())) go("home");
+      if (["room", "friends", "nick"].includes(screenNow())) go("home");
     }
+    guard2();
     paint();
   });
   on("makeRoom", () => {
@@ -43539,12 +43810,12 @@ function createLobby({ account: account2, onMatch = () => {
     paint();
   });
   on("talkForm", () => act($3("talkForm"), "talkSay", async () => {
-    const to = sel, text2 = $3("talkText").value.trim().slice(0, 300);
-    if (!text2) return;
-    const id = await account2.call("send_message", { friend: to, text_body: text2 });
-    if ($3("talkText").value.trim().slice(0, 300) === text2) $3("talkText").value = "";
+    const to = sel, text3 = $3("talkText").value.trim().slice(0, 300);
+    if (!text3) return;
+    const id = await account2.call("send_message", { friend: to, text_body: text3 });
+    if ($3("talkText").value.trim().slice(0, 300) === text3) $3("talkText").value = "";
     if (sel === to && !log.some((m) => m.id === id)) {
-      log.push({ id, sender: account2.user.id, receiver: to, body: text2 });
+      log.push({ id, sender: account2.user.id, receiver: to, body: text3 });
       log.sort((a, b) => a.id - b.id);
     }
   }), "submit");
@@ -43585,8 +43856,8 @@ function createLobby({ account: account2, onMatch = () => {
   };
   on("newsYes", () => press((n2) => n2.onYes()));
   on("newsNo", () => press((n2) => n2.onNo()));
-  const set = (id, text2) => {
-    if ($3(id).textContent !== text2) $3(id).textContent = text2;
+  const set = (id, text3) => {
+    if ($3(id).textContent !== text3) $3(id).textContent = text3;
   };
   function paint() {
     if (playing()) return;
@@ -43594,6 +43865,11 @@ function createLobby({ account: account2, onMatch = () => {
     $3("toLogin").hidden = !!user;
     $3("whoIn").hidden = !user;
     set("whoName", user?.name ?? "");
+    const left = 2 - Math.max(user?.renames ?? 0, 0), first = user?.renames < 0;
+    $3("toNick").hidden = !left;
+    set("nickTitle", first ? "Escolha seu nick" : "Trocar nick");
+    set("nickGo", first ? "Confirmar nick" : `Trocar nick (${left === 1 ? "resta 1" : `restam ${left}`})`);
+    set("nickRule", first ? "Escolha com calma: o nick fica para sempre, e depois só dá para trocar mais 2 vezes." : left === 1 ? "Esta é a sua última troca. Depois dela o nick não muda mais." : "Você ainda pode trocar 2 vezes. Depois disso o nick não muda mais.");
     const count = account2.friends.reduce((n2, f) => n2 + (f.accepted ? f.unread : f.mine ? 0 : 1), 0);
     $3("palCount").hidden = !count;
     set("palCount", String(count));
@@ -43731,6 +44007,11 @@ function createLobby({ account: account2, onMatch = () => {
     paint();
     if (name === from) return;
     if (name === "login") $3("loginName").focus({ preventScroll: true });
+    if (name === "nick") {
+      $3("nickName").value = account2.user?.renames < 0 ? "" : account2.user?.name ?? "";
+      tell("nickSay", "");
+      $3("nickName").focus({ preventScroll: true });
+    }
     if (name === "room") {
       tell("roomSay", "");
       $3("copyCode").focus({ preventScroll: true });
@@ -43749,6 +44030,7 @@ function createLobby({ account: account2, onMatch = () => {
       seen();
     }
   });
+  guard2();
   paint();
   return {
     account: account2,
@@ -43932,18 +44214,18 @@ document.body.append(wire2);
 var flash = "";
 var flashFor = 0;
 var wireText = "";
-function say(text2, seconds = 5) {
-  flash = text2;
+function say(text3, seconds = 5) {
+  flash = text3;
   flashFor = seconds;
   showWire(0);
 }
 function showWire(dt) {
   if (flashFor > 0) flashFor -= dt;
   const s = current === online && online.active ? online.state : null;
-  const text2 = flashFor > 0 ? flash : !s || s.phase === "end" ? "" : !online.linked && !s.waiting ? "Conectando com o dono da sala..." : s.empty > 0 ? `Esperando adversário. Sem ninguém, a partida acaba em ${s.empty} s.` : "";
-  if (text2 === wireText) return;
-  wireText = wire2.textContent = text2;
-  wire2.hidden = !text2;
+  const text3 = flashFor > 0 ? flash : !s || s.phase === "end" ? "" : !online.linked && !s.waiting ? "Conectando com o dono da sala..." : s.empty > 0 ? `Esperando adversário. Sem ninguém, a partida acaba em ${s.empty} s.` : "";
+  if (text3 === wireText) return;
+  wireText = wire2.textContent = text3;
+  wire2.hidden = !text3;
 }
 bus.on("net", (e) => {
   if (e.kind === "lost") say("A conexão caiu. Tentando voltar...", 4);
@@ -44027,7 +44309,7 @@ bus.on("net", (e) => {
   if (e.kind === "host" && e.self && online.state.phase === "end") closeSoon();
 });
 var account = createAccount();
-var lobby = createLobby({ account, onMatch: enterOnline, onLeave: closeOnline });
+var lobby = createLobby({ account, onMatch: enterOnline, onLeave: closeOnline, gate: !new URLSearchParams(location.search).has("test") });
 lobby.on("room", (r) => {
   if (!session || r.code !== session.code) return;
   if (r.phase !== "match" || r.matchNo !== session.matchNo) {
@@ -44071,7 +44353,7 @@ function applySettings(s) {
   }
   input.setCrouchToggle(s.crouchToggle);
   weapons.setAutoReload(s.autoReload);
-  weapons.setScopeToggle(s.scopeToggle);
+  weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);
   player.setFov(s.fov);
   audio.setVolume(s.volume);
   if (quality !== s.quality) {
@@ -44161,7 +44443,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { THREE: THREE28, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, localSignal, bots: bots2, overlays, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { THREE: THREE28, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, overlays, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);

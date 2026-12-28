@@ -276,7 +276,8 @@ test('recarga automática: liga, desliga e volta ao trocar', () => {
 });
 
 test('luneta por clique: abre, fica, fecha no tiro sem voltar sozinha; troca e recarga fecham', () => {
-  const g = rig(); g.w.setScopeToggle(true); g.take('awp');
+  { const a = rig(); a.w.setScopeToggle(true, true); for (const id of ["sg553", "aug", "galil", "scout"]) { a.take(id); a.tap("alt"); a.run(0.5); assert.ok(a.s.ads === 1, `${id} abre no clique`); a.tap("alt"); a.run(0.5); assert.equal(a.s.ads, 0, `${id} fecha no outro`); } a.w.setScopeToggle(false, true); a.take("aug"); a.tap("alt"); a.run(0.5); assert.equal(a.s.ads, 0, "opção de segurar"); }
+  const g = rig(); g.w.setScopeToggle(true, true); g.take("awp");
   g.tap('alt'); g.run(3); assert.ok(g.s.scoped); g.tap('fire'); g.run(0.4); assert.ok(!g.s.scoped); g.run(1.4); assert.ok(!g.s.scoped, 'não volta sozinha'); g.tap('alt'); g.run(0.5); assert.ok(g.s.scoped);
   g.tap('alt'); g.run(0.5); assert.ok(!g.s.scoped && g.s.ads === 0);
   g.tap('alt'); g.run(0.5); assert.ok(g.s.scoped); g.tap('slot2'); g.tap('slot1'); g.run(1.5); assert.ok(!g.s.scoped);

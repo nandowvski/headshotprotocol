@@ -32,7 +32,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   const shown = new Map(); // último valor escrito em cada elemento
   let gap = -1; // abertura da mira já aplicada
   const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume'), mapZoom: $('mapZoom'), crossW: $('crossW'), crossH: $('crossH'), crossThick: $('crossThick'), crossGap: $('crossGap') };
-  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle'), crossEdge: $('crossEdge') };
+  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle'), scopeRifle: $('scopeRifle'), crossEdge: $('crossEdge') };
   const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) { fields[k].value = settings[k]; $(`${k}Out`).textContent = show[k](Number(settings[k])); }
@@ -88,6 +88,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   /** Telas do menu: home, gear (equipamento), modes, options e as de src/lobby.js (maps, login, room, friends). Avisa em `screen`; o lobby pede em `goto`. */
   const FOCUS = { modes: 'play', maps: 'makeRoom' };
   function showScreen(name) {
+    const gate = document.body.dataset.gate; if (gate && gate !== 'wait') name = gate; // sem conta ou sem nick: só essa tela
     const from = document.body.dataset.screen;
     document.body.dataset.screen = name;
     $('toOptions').setAttribute('aria-expanded', name === 'options');

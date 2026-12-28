@@ -15,7 +15,7 @@ async function person(w) {
   await page.addInitScript(() => localStorage.setItem('headshot-protocol-settings', JSON.stringify({ quality: 'baixo' })));
   await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForTimeout(1500);
   const tap = (s) => page.evaluate((s) => document.querySelector(s).click(), s);
-  await tap('#toLogin'); await page.fill('#loginName', w.name); await page.fill('#loginPass', w.pass); await tap('#loginGo');
+  if (await page.evaluate(() => document.body.dataset.gate !== 'login' || document.querySelector('.home .main').checkVisibility())) { bad++; console.log('FALHA o login não é a primeira tela'); } await tap('#tabIn'); await page.fill('#loginName', w.name); await page.fill('#loginPass', w.pass); await tap('#loginGo');
   await page.waitForFunction((n) => document.querySelector('#whoName')?.textContent.includes(n), w.name, { timeout: 20000 });
   return { page, tap };
 }
