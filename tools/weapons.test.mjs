@@ -298,6 +298,10 @@ test('inspecionar: uma vez, sem fim segurando ou apertando, e o tiro corta na ho
   g.take('karambit'); g.tap('inspect'); g.run(0.2); g.w.select('m4'); assert.equal(g.s.action, 'equip');
 });
 
+test('coxa leva o mesmo dano do tronco; canela e antebraço nunca matam com um tiro', () => {
+  for (const id of GUNS) for (const d of [2, 40, 100]) { assert.equal(gunDamage(W[id], 'thigh', d), gunDamage(W[id], 'torso', d)); for (const p of ['arm', 'leg']) assert.ok(gunDamage(W[id], p, d) < CONFIG.character.health); }
+});
+
 test('80 mil passos aleatórios sem quebrar invariantes', () => {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const g = rig(), acts = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'last', 'wheelUp', 'wheelDown', 'reload', 'fire', 'alt'];

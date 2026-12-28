@@ -16,7 +16,7 @@ const out = await page.evaluate(() => {
   // Acha, varrendo a mira de verdade, uma direção que o raycast do jogo diz ser a parte pedida, e atira nela com o botão.
   const o = {};
   const stand = (b, d, back) => { const a = b.yaw + (back ? Math.PI : 0); p.position.set(b.position.x - Math.sin(a) * d, b.position.y, b.position.z - Math.cos(a) * d); p.velocity.set(0, 0, 0); };
-  const heights = { head: 1.62, torso: 1.2, leg: 0.3, arm: 1.2 };
+  const heights = { head: 1.62, torso: 1.2, thigh: 0.68, leg: 0.3, arm: 1.2 };
   const aim = (b, part) => {
     const e = g.camera.position; const need = [];
     for (let h = heights[part] - 0.25; h < heights[part] + 0.25; h += 0.02) for (let s = -0.4; s <= 0.4; s += 0.02) {
@@ -34,7 +34,7 @@ const out = await page.evaluate(() => {
   for (const id of Object.keys(W)) {
     const w = W[id]; if (w.kind === 'grenade') continue; g.weapons.reset(); g.weapons.select(id); run(1.2);
     table[id] = {};
-    for (const part of ['head', 'torso', 'arm', 'leg']) {
+    for (const part of ['head', 'torso', 'thigh', 'arm', 'leg']) {
       fresh(); const back = false;
       stand(still, w.kind === 'knife' ? 1.0 : 3.5, back); run(0.3); 
       if (w.kind === 'gun') { g.input.simulate('alt', true); run(0.6); }
@@ -45,10 +45,10 @@ const out = await page.evaluate(() => {
       ok(hits.length === 1, `${id} ${part}: ${hits.length} acertos`); if (!h) continue;
       if (w.kind === 'gun') {
         ok(h.part === part, `${id}: mirou ${part}, acertou ${h.part}`);
-        const want = part === 'head' ? w.head : part === 'torso' ? w.torso : w.limb;
+        const want = part === 'head' ? w.head : part === 'torso' || part === 'thigh' ? w.torso : w.limb;
         ok(h.damage === want, `${id} ${part}: ${h.damage} != ${want}`);
         if (part === 'head') ok(h.killed === (id !== 'r9'), `${id} cabeça`);
-        if (id === 'awp' && part !== 'head') ok(h.killed === (part === 'torso'), `awp ${part}`);
+        if (id === 'awp' && part !== 'head') ok(h.killed === (part === 'torso' || part === 'thigh'), `awp ${part}`);
       } else ok(h.damage === 40, `${id} rápido ${h.damage}`);
     }
     if (w.kind === 'knife') for (const [act, back, want] of [['alt', 0, 65], ['fire', 1, 80], ['alt', 1, 130]]) {
@@ -97,6 +97,13 @@ const out = await page.evaluate(() => {
     const say = (list) => { g.characters.reset(); g.step(1 / 60); const foes = bots.filter((b) => b.team === 'enemy'); list.forEach(([part, dmg, blast], i) => g.characters.damage(foes[i], dmg, { part, blast })); const e = document.getElementById('headshot'), r = [document.getElementById('headshotText').textContent, e.classList.contains('kill'), e.classList.contains('go')].join(); g.step(1 / 60); e.classList.remove('go'); return r; };
     const said = [say([['torso', 100]]), say([['leg', 100]]), say([['head', 100]]), say([['head', 95]]), say([['torso', 100, true], ['torso', 100, true]]), say([['torso', 40]])];
     log.push(['aviso', said.join(' | ')]); ok(said.join('|') === 'Kill,true,true|Kill,true,true|Headshot,false,true|Headshot,false,true|Kill x2,true,true|Kill x2,true,false', 'aviso de kill');
+  }
+  // Onde fica cada parte no corpo de verdade: ombro a cotovelo = tronco, cotovelo a mão = braço, coxa, canela e pé.
+  {
+    fresh(); run(0.3); const m = still.rig.bones, at = (i) => new g.THREE.Vector3().setFromMatrixPosition(m[i].matrixWorld), got = [];
+    const probe = (a, b, k) => { const q = at(a).lerp(at(b), k), seen = {}; for (let i = 0; i < 24; i++) { const d = new g.THREE.Vector3(Math.sin(i * 0.2618), 0, Math.cos(i * 0.2618)), from = q.clone().addScaledVector(d, -3); if (g.characters.raycast(from, d, 6, o) && o.character === still && o.point.distanceTo(q) < 0.1) seen[o.part] = (seen[o.part] || 0) + 1; } return Object.keys(seen).join('+'); };
+    for (const [up, fore, thigh, shin, foot] of [[3, 4, 7, 8, 9], [5, 6, 10, 11, 12]]) got.push(probe(up, fore, 0.5), probe(thigh, shin, 0.5), probe(shin, foot, 0.5));
+    log.push(['partes', got.join(' ')]); ok(got[0].includes('torso') && !got[0].includes('arm') || got[0].startsWith('torso'), 'braço de cima'); ok(got[1] === 'thigh' && got[4] === 'thigh', 'coxa'); ok(got[2] === 'leg' && got[5] === 'leg', 'canela');
   }
   // Renascer
   fresh(); g.weapons.select('ak47'); run(1); stand(still, 4); run(0.2); aim(still, 'head'); g.input.simulate('alt', true); run(0.4); aim(still, 'head'); hits.length = 0; tap('fire'); g.input.simulate('alt', false);

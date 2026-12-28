@@ -48,7 +48,7 @@ export function flashStrength(distance, facing) {
 export const friendly = (team, amount) => (team === 'ally' ? Math.min(Math.round(amount * CONFIG.ally.factor), CONFIG.ally.max) : amount);
 export function gunDamage(cfg, part, distance) {
   if (part === 'head') return cfg.head;
-  const base = part === 'torso' ? cfg.torso : cfg.limb;
+  const base = part === 'torso' || part === 'thigh' ? cfg.torso : cfg.limb;
   if (!cfg.falloff) return base;
   const [start, end, min] = cfg.falloff;
   const k = Math.min(Math.max((distance - start) / (end - start), 0), 1);

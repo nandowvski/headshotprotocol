@@ -12,10 +12,10 @@ const top = (key) => Math.max(...guns.map((w) => w[key]));
 const TOP = { rpm: top('rpm'), reload: top('reload'), mag: top('mag'), run: Math.max(...Object.values(CONFIG.weight).map((w) => w.run)) };
 
 // Boneco de frente. Cada parte ganha a cor do dano que leva.
-const BODY = `<svg viewBox="0 0 300 214" role="img">
-<g class="limb"><path d="M60 62 46 66 36 108l-6 32 12 4 10-32 12-28zM112 62l14 4 10 42 6 32-12 4-10-32-12-28z"/><path d="M66 118h18l-2 40-2 46H60l2-46zM88 118h18l4 40 2 46H92l-2-46z"/></g>
-<path class="torso" d="M62 56q24-10 48 0l4 8-6 32 1 24H63l1-24-6-32z"/><path class="head" d="M86 8c10 0 16 7 16 17s-6 20-16 20-16-10-16-20S76 8 86 8z"/>
-<g class="lead"><path d="M104 26h62M112 96h54M110 172h56"/></g>
+const BODY = `<svg viewBox="0 0 310 214" role="img">
+<g class="limb"><path d="M41 90 36 108l-6 32 12 4 10-32 4-9zM131 90l5 18 6 32-12 4-10-32-4-9z"/><path d="M63 162h20l-1 42H60zM89 162h20l3 42H90z"/></g>
+<g class="torso"><path d="M60 62 46 66 40 89l16 12 6-17zM112 62l14 4 6 23-16 12-6-17z"/><path d="M64 118h20l-1 43H62zM88 118h20l2 43H89z"/><path d="M62 56q24-10 48 0l4 8-6 32 1 24H63l1-24-6-32z"/></g><path class="head" d="M86 8c10 0 16 7 16 17s-6 20-16 20-16-10-16-20S76 8 86 8z"/>
+<g class="lead"><path d="M104 26h62M112 92h54M110 172h56"/></g>
 <g class="tag"></g></svg>`;
 const shots = (d) => { const k = Math.ceil(HEALTH / d); return k === 1 ? 'mata com 1 tiro' : `mata com ${k} tiros`; };
 const tone = (d) => `color-mix(in srgb, #ff3b28 ${Math.round(Math.min(d / HEALTH, 1) ** 0.7 * 100)}%, #6b6156)`;
@@ -39,7 +39,7 @@ export function createInfo(root) {
     svg.setAttribute('aria-label', parts.map((p) => `${p[0]} ${p[1]}`).join(', '));
     ['head', 'torso', 'limb'].forEach((c, i) => {
       svg.querySelector(`.${c}`).style.fill = tone(parts[i][1]);
-      const y = [26, 96, 172][i];
+      const y = [26, 92, 166][i];
       svg.querySelector('.tag').insertAdjacentHTML('beforeend', `<text x="174" y="${y - 9}">${parts[i][0]}</text><text class="num" x="174" y="${y + 17}">${n(parts[i][1])}</text><text class="sub" x="174" y="${y + 32}">${parts[i][2]}</text>`);
     });
   }
@@ -51,7 +51,7 @@ export function createInfo(root) {
     name.textContent = w.name; rows.replaceChildren(); film.stop();
     kind.textContent = KINDS[w.category] + (w.kind === 'gun' ? ` · ${w.auto ? 'automática' : w.boltTime ? 'ferrolho, um tiro por vez' : 'um tiro por clique'}` : '');
     if (w.kind === 'gun') {
-      body([['Cabeça', w.head], ['Tronco', w.torso], ['Braços e pernas', w.limb]].map(([a, d]) => [a, d, shots(d)]));
+      body([['Cabeça', w.head], ['Tronco, ombro, coxa', w.torso], ['Antebraço e canela', w.limb]].map(([a, d]) => [a, d, shots(d)]));
       row('Velocidade de disparo', `${n(w.rpm)} tiros/min`, w.rpm / TOP.rpm);
       row('Tempo de recarga', `${n(w.reload, 2)} s`, w.reload / TOP.reload);
       row('Munição', `${w.mag} no pente, ${free ? 'reserva infinita' : `${w.reserve} na reserva`}`, w.mag / TOP.mag);

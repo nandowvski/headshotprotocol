@@ -271,7 +271,7 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
     if (part === 'head') play('ding', { ...o, gain: 1.012, delay: 0.03, wobble: 0.008 });
     else if (!ctx || Math.abs(ctx.currentTime - hitAt) > 0.03) { // uma explosão acerta vários no mesmo instante: um tique só
       if (ctx) hitAt = ctx.currentTime;
-      play('hit', { ...o, gain: part === 'torso' ? 0.75 : 0.62, rate: part === 'torso' ? 1 : 1.15, delay: 0.015 });
+      play('hit', { ...o, gain: part === 'arm' || part === 'leg' ? 0.62 : 0.75, rate: part === 'arm' || part === 'leg' ? 1.15 : 1, delay: 0.015 });
     }
     if (killed && (!ctx || Math.abs(ctx.currentTime - killAt) > 0.03)) {
       if (ctx) killAt = ctx.currentTime;

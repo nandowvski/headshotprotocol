@@ -65,7 +65,7 @@ kbd{display:inline-block;font:700 13px/1 var(--text);background:#2a2d31;border:1
 .cross[data-style=ambos] b,.cross[data-style=ponto] b{display:block}.cross[data-style=ponto] i{display:none}
 #ammo.single p{color:transparent}#ammo.single #reserve{display:none}
 #marker.head{width:58px;height:58px;margin:-29px;stroke-width:3.6}
-#headshot{position:absolute;left:50%;bottom:27%;display:flex;align-items:center;gap:10px;opacity:0;color:#fff;font:800 51px/1 var(--big);text-shadow:0 0 4px var(--ink),0 2px 6px var(--ink);transform:translateX(-50%)}
+#headshot{position:absolute;left:50%;top:9%;display:flex;align-items:center;gap:10px;opacity:0;color:#fff;font:800 51px/1 var(--big);text-shadow:0 0 4px var(--ink),0 2px 6px var(--ink);transform:translateX(-50%)}
 #headshot svg{width:49px;fill:var(--red);filter:drop-shadow(0 0 3px var(--ink))}
 #headshot.kill svg{fill:#fff}
 #headshot.go{animation:headshot 1.15s both}
@@ -326,11 +326,11 @@ var CONFIG = {
   },
   // Peso por categoria: velocidade (m/s) e resposta. O normal é correr (run); Shift anda sem barulho (walk). air = velocidade máxima no ar: só a faca emenda com folga um pulo por caixa no treino. accel/stop = tempo até ~95% da velocidade / até parar.
   weight: {
-    knife: { walk: 3.35, run: 6.42, air: 5.1, accel: 0.12, stop: 0.1, sway: 0.55, bob: 0.8, lag: 0.6, fovRun: 7, fovBase: 3 },
-    pistol: { walk: 2.95, run: 5.6, air: 4.5, accel: 0.14, stop: 0.11, sway: 0.7, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
-    rifle: { walk: 2.75, run: 5.2, air: 4.3, accel: 0.19, stop: 0.14, sway: 1, bob: 1, lag: 1, fovRun: 4, fovBase: 0 },
-    grenade: { walk: 3, run: 5.7, air: 4.6, accel: 0.13, stop: 0.11, sway: 0.65, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
-    sniper: { walk: 2.34, run: 4.41, air: 3.8, accel: 0.3, stop: 0.21, sway: 1.5, bob: 1.15, lag: 1.7, fovRun: 3, fovBase: 0 }
+    knife: { walk: 3.52, run: 6.74, air: 5.3, accel: 0.12, stop: 0.1, sway: 0.55, bob: 0.8, lag: 0.6, fovRun: 7, fovBase: 3 },
+    pistol: { walk: 3.1, run: 5.88, air: 4.7, accel: 0.14, stop: 0.11, sway: 0.7, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
+    rifle: { walk: 2.89, run: 5.46, air: 4.5, accel: 0.19, stop: 0.14, sway: 1, bob: 1, lag: 1, fovRun: 4, fovBase: 0 },
+    grenade: { walk: 3.15, run: 5.99, air: 4.8, accel: 0.13, stop: 0.11, sway: 0.65, bob: 0.85, lag: 0.7, fovRun: 5, fovBase: 0 },
+    sniper: { walk: 2.46, run: 4.63, air: 4, accel: 0.3, stop: 0.21, sway: 1.5, bob: 1.15, lag: 1.7, fovRun: 3, fovBase: 0 }
   },
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
@@ -2872,7 +2872,7 @@ import * as THREE5 from "three";
 import * as THREE4 from "three";
 var BONES = { pelvis: 0, chest: 1, head: 2, upArmL: 3, foreArmL: 4, upArmR: 5, foreArmR: 6, thighL: 7, shinL: 8, footL: 9, thighR: 10, shinR: 11, footR: 12, rifle: 13 };
 var BONE_COUNT = 14;
-var BONE_PART = ["torso", "torso", "head", "arm", "arm", "arm", "arm", "leg", "leg", "leg", "leg", "leg", "leg", null];
+var BONE_PART = ["torso", "torso", "head", "torso", "arm", "torso", "arm", "thigh", "leg", "leg", "thigh", "leg", "leg", null];
 var THIGH = 0.43;
 var SHIN = 0.42;
 var ANKLE = 0.085;
@@ -3725,7 +3725,7 @@ var Rig = class {
     this.fy.v = clamp2(this.fy.v + (part === "arm" ? 4 : 1.5) * p * (lx > 0 ? 1 : -1), -6, 6);
     this.hx.v = clamp2(this.hx.v + (lz * 4 - 1.2) * p, -9, 9);
     this.hz.v = clamp2(this.hz.v - lx * 4 * p, -9, 9);
-    if (part === "leg") this.dip.v = Math.max(this.dip.v - 2.2 * p, -4);
+    if (part === "leg" || part === "thigh") this.dip.v = Math.max(this.dip.v - 2.2 * p, -4);
   }
   /** Tranco grande de explosão que não matou: dobra o tronco e os joelhos. k = força 0..1. */
   blast(dx, dz, yaw, k) {
@@ -5833,7 +5833,7 @@ function flashStrength(distance, facing) {
 var friendly = (team, amount) => team === "ally" ? Math.min(Math.round(amount * CONFIG.ally.factor), CONFIG.ally.max) : amount;
 function gunDamage(cfg, part, distance) {
   if (part === "head") return cfg.head;
-  const base2 = part === "torso" ? cfg.torso : cfg.limb;
+  const base2 = part === "torso" || part === "thigh" ? cfg.torso : cfg.limb;
   if (!cfg.falloff) return base2;
   const [start, end, min] = cfg.falloff;
   const k = Math.min(Math.max((distance - start) / (end - start), 0), 1);
@@ -10743,7 +10743,7 @@ function createAudio({ bus: bus2, camera: camera2, context = null, ambience = !c
     if (part === "head") play2("ding", { ...o, gain: 1.012, delay: 0.03, wobble: 8e-3 });
     else if (!ctx || Math.abs(ctx.currentTime - hitAt) > 0.03) {
       if (ctx) hitAt = ctx.currentTime;
-      play2("hit", { ...o, gain: part === "torso" ? 0.75 : 0.62, rate: part === "torso" ? 1 : 1.15, delay: 0.015 });
+      play2("hit", { ...o, gain: part === "arm" || part === "leg" ? 0.62 : 0.75, rate: part === "arm" || part === "leg" ? 1.15 : 1, delay: 0.015 });
     }
     if (killed && (!ctx || Math.abs(ctx.currentTime - killAt) > 0.03)) {
       if (ctx) killAt = ctx.currentTime;
@@ -10879,7 +10879,7 @@ function createAudio({ bus: bus2, camera: camera2, context = null, ambience = !c
 import * as THREE18 from "three";
 var $ = (id) => document.getElementById(id);
 var KEY = "headshot-protocol-settings";
-var PARTS = { head: "Cabeça", torso: "Tronco", arm: "Braço", leg: "Perna" };
+var PARTS = { head: "Cabeça", torso: "Tronco", thigh: "Coxa", arm: "Braço", leg: "Perna" };
 function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSettings }) {
   const settings = { ...CONFIG.settings };
   try {
@@ -11214,10 +11214,10 @@ var KINDS = { rifle: "Rifle", sniper: "Sniper", pistol: "Pistola", knife: "Faca"
 var guns = Object.values(CONFIG.weapons).filter((w) => w.kind === "gun");
 var top = (key2) => Math.max(...guns.map((w) => w[key2]));
 var TOP2 = { rpm: top("rpm"), reload: top("reload"), mag: top("mag"), run: Math.max(...Object.values(CONFIG.weight).map((w) => w.run)) };
-var BODY2 = `<svg viewBox="0 0 300 214" role="img">
-<g class="limb"><path d="M60 62 46 66 36 108l-6 32 12 4 10-32 12-28zM112 62l14 4 10 42 6 32-12 4-10-32-12-28z"/><path d="M66 118h18l-2 40-2 46H60l2-46zM88 118h18l4 40 2 46H92l-2-46z"/></g>
-<path class="torso" d="M62 56q24-10 48 0l4 8-6 32 1 24H63l1-24-6-32z"/><path class="head" d="M86 8c10 0 16 7 16 17s-6 20-16 20-16-10-16-20S76 8 86 8z"/>
-<g class="lead"><path d="M104 26h62M112 96h54M110 172h56"/></g>
+var BODY2 = `<svg viewBox="0 0 310 214" role="img">
+<g class="limb"><path d="M41 90 36 108l-6 32 12 4 10-32 4-9zM131 90l5 18 6 32-12 4-10-32-4-9z"/><path d="M63 162h20l-1 42H60zM89 162h20l3 42H90z"/></g>
+<g class="torso"><path d="M60 62 46 66 40 89l16 12 6-17zM112 62l14 4 6 23-16 12-6-17z"/><path d="M64 118h20l-1 43H62zM88 118h20l2 43H89z"/><path d="M62 56q24-10 48 0l4 8-6 32 1 24H63l1-24-6-32z"/></g><path class="head" d="M86 8c10 0 16 7 16 17s-6 20-16 20-16-10-16-20S76 8 86 8z"/>
+<g class="lead"><path d="M104 26h62M112 92h54M110 172h56"/></g>
 <g class="tag"></g></svg>`;
 var shots = (d) => {
   const k = Math.ceil(HEALTH / d);
@@ -11245,7 +11245,7 @@ function createInfo(root) {
     svg.setAttribute("aria-label", parts2.map((p) => `${p[0]} ${p[1]}`).join(", "));
     ["head", "torso", "limb"].forEach((c, i) => {
       svg.querySelector(`.${c}`).style.fill = tone(parts2[i][1]);
-      const y = [26, 96, 172][i];
+      const y = [26, 92, 166][i];
       svg.querySelector(".tag").insertAdjacentHTML("beforeend", `<text x="174" y="${y - 9}">${parts2[i][0]}</text><text class="num" x="174" y="${y + 17}">${n(parts2[i][1])}</text><text class="sub" x="174" y="${y + 32}">${parts2[i][2]}</text>`);
     });
   }
@@ -11258,7 +11258,7 @@ function createInfo(root) {
     film.stop();
     kind.textContent = KINDS[w.category] + (w.kind === "gun" ? ` · ${w.auto ? "automática" : w.boltTime ? "ferrolho, um tiro por vez" : "um tiro por clique"}` : "");
     if (w.kind === "gun") {
-      body2([["Cabeça", w.head], ["Tronco", w.torso], ["Braços e pernas", w.limb]].map(([a, d]) => [a, d, shots(d)]));
+      body2([["Cabeça", w.head], ["Tronco, ombro, coxa", w.torso], ["Antebraço e canela", w.limb]].map(([a, d]) => [a, d, shots(d)]));
       row("Velocidade de disparo", `${n(w.rpm)} tiros/min`, w.rpm / TOP2.rpm);
       row("Tempo de recarga", `${n(w.reload, 2)} s`, w.reload / TOP2.reload);
       row("Munição", `${w.mag} no pente, ${free ? "reserva infinita" : `${w.reserve} na reserva`}`, w.mag / TOP2.mag);

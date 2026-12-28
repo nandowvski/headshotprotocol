@@ -4,7 +4,7 @@ import { ACTIONS, DEFAULTS, allowed, assign, cleanKeys, keyName } from './keys.j
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'headshot-protocol-settings';
-const PARTS = { head: 'Cabeça', torso: 'Tronco', arm: 'Braço', leg: 'Perna' };
+const PARTS = { head: 'Cabeça', torso: 'Tronco', thigh: 'Coxa', arm: 'Braço', leg: 'Perna' };
 
 export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }) {
   const settings = { ...CONFIG.settings };

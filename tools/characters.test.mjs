@@ -54,7 +54,7 @@ for (const dist of [1.2, 12, 45]) {
 
 // 2. Pixels desenhados pela GPU contra o tiro (silhueta e parte do corpo)
 const px = await run(() => {
-  const { THREE, renderer, BONE_PART, BONES, sharedModel } = T, S = 240, rt = new THREE.WebGLRenderTarget(S, S), buf = new Uint8Array(S * S * 4), res = {}, col = { head: 0xff0000, torso: 0x00ff00, arm: 0x0000ff, leg: 0xffff00 };
+  const { THREE, renderer, BONE_PART, BONES, sharedModel } = T, S = 240, rt = new THREE.WebGLRenderTarget(S, S), buf = new Uint8Array(S * S * 4), res = {}, col = { head: 0xff0000, torso: 0x00ff00, arm: 0x0000ff, leg: 0xffff00, thigh: 0x00ffff };
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 100), rc = new THREE.Raycaster(), out = {};
   THREE.ColorManagement.enabled = false;
   for (const key of [...Object.keys(T.poses), 'parado Baixo', 'correndo Baixo', 'ofuscado Baixo', 'parado Alto']) {

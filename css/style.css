@@ -55,7 +55,7 @@ kbd{display:inline-block;font:700 13px/1 var(--text);background:#2a2d31;border:1
 .cross[data-style=ambos] b,.cross[data-style=ponto] b{display:block}.cross[data-style=ponto] i{display:none}
 #ammo.single p{color:transparent}#ammo.single #reserve{display:none}
 #marker.head{width:58px;height:58px;margin:-29px;stroke-width:3.6}
-#headshot{position:absolute;left:50%;bottom:27%;display:flex;align-items:center;gap:10px;opacity:0;color:#fff;font:800 51px/1 var(--big);text-shadow:0 0 4px var(--ink),0 2px 6px var(--ink);transform:translateX(-50%)}
+#headshot{position:absolute;left:50%;top:9%;display:flex;align-items:center;gap:10px;opacity:0;color:#fff;font:800 51px/1 var(--big);text-shadow:0 0 4px var(--ink),0 2px 6px var(--ink);transform:translateX(-50%)}
 #headshot svg{width:49px;fill:var(--red);filter:drop-shadow(0 0 3px var(--ink))}
 #headshot.kill svg{fill:#fff}
 #headshot.go{animation:headshot 1.15s both}

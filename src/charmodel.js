@@ -5,7 +5,8 @@ import { TEAM, matte } from './look.js';
 
 export const BONES = { pelvis: 0, chest: 1, head: 2, upArmL: 3, foreArmL: 4, upArmR: 5, foreArmR: 6, thighL: 7, shinL: 8, footL: 9, thighR: 10, shinR: 11, footR: 12, rifle: 13 };
 const BONE_COUNT = 14;
-export const BONE_PART = ['torso', 'torso', 'head', 'arm', 'arm', 'arm', 'arm', 'leg', 'leg', 'leg', 'leg', 'leg', 'leg', null];
+// Dano por osso: do ombro ao cotovelo vale como tronco; braço é só do cotovelo à mão. Coxa (thigh) também leva dano de tronco; perna é canela e pé.
+export const BONE_PART = ['torso', 'torso', 'head', 'torso', 'arm', 'torso', 'arm', 'thigh', 'leg', 'leg', 'thigh', 'leg', 'leg', null];
 
 // Medidas do esqueleto (metros), para 1,8 m com capacete
 const THIGH = 0.43, SHIN = 0.42, ANKLE = 0.085, TOE = 0.13, HEEL = 0.055, HIP_X = 0.095, HIP_Y = 0.93;
@@ -612,7 +613,7 @@ export class Rig {
     this.fx.v = clamp(this.fx.v + lz * body * p, -7, 7); this.fz.v = clamp(this.fz.v - lx * body * p, -7, 7);
     this.fy.v = clamp(this.fy.v + (part === 'arm' ? 4 : 1.5) * p * (lx > 0 ? 1 : -1), -6, 6);
     this.hx.v = clamp(this.hx.v + (lz * 4 - 1.2) * p, -9, 9); this.hz.v = clamp(this.hz.v - lx * 4 * p, -9, 9);
-    if (part === 'leg') this.dip.v = Math.max(this.dip.v - 2.2 * p, -4);
+    if (part === 'leg' || part === 'thigh') this.dip.v = Math.max(this.dip.v - 2.2 * p, -4);
   }
   /** Tranco grande de explosão que não matou: dobra o tronco e os joelhos. k = força 0..1. */
   blast(dx, dz, yaw, k) {
