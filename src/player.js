@@ -59,7 +59,7 @@ export function createPlayer({ camera, world, input, bus }) {
   const evJump = { position: state.position, surface: 'concrete' };
   const evLand = { position: state.position, surface: 'concrete', impact: 0 };
 
-  const evHurt = { amount: 0, health: 0, direction: new THREE.Vector3(), by: null, part: '', weapon: '' }, evDeath = { by: null, part: '', weapon: '' };
+  const evHurt = { amount: 0, health: 0, direction: new THREE.Vector3(), by: null, part: '', weapon: '', helmet: false }, evDeath = { by: null, part: '', weapon: '', helmet: false };
   const still = { x: 0, y: 0 };
   let frozen = false, fallen = 0, home = null; // home: ponto do último spawnAt; null = o nascimento do mapa
 
@@ -291,8 +291,9 @@ export function createPlayer({ camera, world, input, bus }) {
 
   let gear = null; // { vest, helmet } de quem veste colete; null = o dano chega inteiro (treino e online, onde o servidor já descontou)
   /** Dano antes do colete. Devolve true se matou. `by` = 'player' ou o personagem que causou. */
-  function damage(amount, { by = null, part = 'torso', direction, weapon = '' } = {}) {
+  function damage(amount, { by = null, part = 'torso', direction, weapon = '', helmet = gear?.helmet } = {}) {
     if (!state.alive || !(amount > 0)) return false;
+    evHurt.helmet = evDeath.helmet = part === 'head' && !!helmet; // antes de o colete ser gasto
     amount = shield(weapon, part, amount, gear);
     state.health = Math.max(0, state.health - amount);
     evHurt.amount = amount; evHurt.health = state.health; evHurt.by = by; evHurt.part = part; evHurt.weapon = weapon;

@@ -414,6 +414,7 @@ function buildShared() {
     return { tris: a, x: s.center.x, y: s.center.y, z: s.center.z, r: s.radius, support: new Float64Array([...far].flatMap((q) => q.toArray())) };
   });
   const total = (o, k) => o.length + k.rifle.length;
+  for (const team in teams) { const m = teams[team].material; m.onBeforeCompile = bloody; m.customProgramCacheKey = () => 'boneco-medio'; }
   shared = { teams, outline, outlines, indexes, lowIndexes: Object.fromEntries(GUN_KINDS.map((k) => [k, A(new Uint16Array([...hull.body, ...gunLow[k]]), 1)])), hit, hitCount, lowHitCount: hull.hit, hull, ranges, shade, surf: A(surf, 4), lowTriangles: total(hull.body, gunLow) / 3, lowVertices: hull.pos.length / 3, vertices: nv, triangles: total(idx, gunIdx) / 3, hullTriangles: total(hull.idx, gunLine) / 3,
     guns: Object.fromEntries(GUN_KINDS.map((k) => [k, gunIdx[k].length / 3])) };
 }
@@ -424,6 +425,40 @@ export function teamLook(team, level) {
   return (t.levels ??= [])[level] ??= level === 0 ? lowLook(g, t.kit) : highLook(g, t);
 }
 export function sharedModel() { if (!shared) buildShared(); return shared; }
+
+// ---------- Sangue ----------
+// Até 8 feridas por boneco, guardadas na própria textura de ossos (duas matrizes a mais, sem uniforme nem desenho novo): xyz no corpo em pé, w = raio.
+// Quem não foi atingido paga só um if. O sangue escorre para os pés e a borda é irregular; o miolo escuro é o furo da bala.
+const WOUNDS = 8, REST_X = [0, 0, 0, -SHOULDER_X, -SHOULDER_X, SHOULDER_X, SHOULDER_X, -HIP_X, -HIP_X, -HIP_X, HIP_X, HIP_X, HIP_X, 0];
+const REST_Y = [0.93, 1.03, 1.49, 1.4, 1.1, 1.4, 1.1, 0.92, 0.49, 0.085, 0.92, 0.49, 0.085, 1.2]; // altura de cada osso em pé
+function bloody(s) {
+  s.vertexShader = `varying vec3 vRest; flat varying int vHurt;
+    const vec2 REST[${BONE_COUNT}] = vec2[${BONE_COUNT}](${REST_Y.map((y, i) => `vec2(${REST_X[i].toFixed(3)}, ${y.toFixed(3)})`).join(', ')});\n${s.vertexShader}`
+    .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+      int restBone = int(skinIndex.x + 0.5); vRest = position + vec3(REST[restBone], 0.0);
+      vHurt = restBone < ${BONES.rifle} && texelFetch(boneTexture, ivec2(0, 7), 0).w > 0.0 ? 1 : 0;`);
+  s.fragmentShader = `uniform highp sampler2D boneTexture; varying vec3 vRest; flat varying int vHurt;
+    float dice(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+    vec2 bleeding(vec3 p) { // x = tecido molhado, y = miolo
+      float wet = 0.0, core = 0.0;
+      float n = 0.5 * sin(p.x * 71.0 + 2.6 * sin(p.y * 43.0)) * sin(p.y * 57.0 + 2.2 * sin(p.z * 39.0)) + 0.5 * sin(p.z * 117.0 + p.x * 91.0) * sin(p.y * 133.0 + 1.7 * sin(p.x * 88.0));
+      float run = 0.5 + 0.5 * sin(p.x * 173.0 + p.z * 151.0 + 1.3 * sin(p.y * 21.0)); // fios que escorrem
+      vec3 cell = floor(p * 62.0), spot = fract(p * 62.0) - 0.5;
+      float drop = step(0.86, dice(cell)) * (1.0 - smoothstep(0.2, 0.42, length(spot)));
+      for (int i = 0; i < ${WOUNDS}; i++) {
+        vec4 w = texelFetch(boneTexture, ivec2(i, 7), 0); if (w.w <= 0.0) break;
+        vec3 d = p - w.xyz; float real = length(d); if (d.y < 0.0) d.y *= mix(0.62, 0.3, run);
+        float k = length(d) / w.w + n * 0.3;
+        wet = max(wet, max(1.0 - smoothstep(0.62, 0.92, k), drop * (1.0 - smoothstep(1.2, 1.9, k))));
+        core = max(core, 1.0 - smoothstep(0.009, 0.02, real + n * 0.004));
+      }
+      return vec2(wet, core);
+    }\n${s.fragmentShader}`
+    // depois do tecido pronto, antes da luz
+    .replace('#include <alphatest_fragment>', `float blood = 0.0;
+    if (vHurt == 1) { vec2 b = bleeding(vRest); blood = b.x; vec3 red = mix(vec3(0.30, 0.010, 0.008), vec3(0.13, 0.003, 0.003), smoothstep(0.35, 1.0, b.x)); diffuseColor.rgb = mix(diffuseColor.rgb, red + diffuseColor.rgb * 0.12, blood * 0.94); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.001, 0.001), b.y); }
+    #include <alphatest_fragment>`);
+}
 
 // ---------- Nível Baixo: a malha soldada do contorno, cor chapada e luz por vértice ----------
 const PLAIN_KEEP = new Set(['lens', 'pad']);
@@ -448,6 +483,7 @@ function lowLook(g, kit) {
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec3 wn = normalize(mat3(modelMatrix) * objectNormal);
           vColor.rgb *= vec3(0.575, 0.566, 0.55) + vec3(0.04, 0.14, 0.27) * wn.y + vec3(1.24, 1.0, 0.71) * max(dot(wn, uSun), 0.0);`);
+      bloody(s);
     };
     lowMaterial.customProgramCacheKey = () => 'boneco-baixo';
   }
@@ -458,7 +494,6 @@ function lowLook(g, kit) {
 // ---------- Nível Alto: trama, dobras, costuras, fitas, desgaste, brilho por material e luz de borda ----------
 // Tipo de superfície: 0 farda, 1 malha, 2 cordura, 3 colete com fitas, 4 couro, 5 plástico/arma, 6 metal, 7 lente
 const SURFACE = { cloth: 0, pants: 0, helmet: 0, scarf: 1, mask: 1, vest: 3, pouch: 2, pack: 3, strap: 2, glove: 4, boot: 4, pad: 5, gun: 5, gun2: 5, metal: 6, lens: 7, glass: 7 };
-const REST_Y = [0.93, 1.03, 1.49, 1.4, 1.1, 1.4, 1.1, 0.92, 0.49, 0.085, 0.92, 0.49, 0.085, 1.2]; // altura de cada osso em pé, para a poeira
 let detailMap = null;
 /** Relevos finos num só mapa repetível: R trama com ripstop, G cordura, B grão de couro, A ruído macio (dobras e sujeira). */
 function detailTexture() {
@@ -537,11 +572,12 @@ function highLook(g, team) {
           vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
           normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
         }`)
-      .replace('#include <specularmap_fragment>', 'float specularStrength = GLOSS[int(vKind + 0.5)];')
+      .replace('#include <specularmap_fragment>', 'float specularStrength = mix(GLOSS[int(vKind + 0.5)], 0.1, blood);')
       .replace('#include <lights_phong_fragment>', '#include <lights_phong_fragment>\nmaterial.specularShininess = SHINE[kind];')
       .replace('#include <opaque_fragment>', `float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (0.35 + 0.65 * saturate(0.5 + 0.5 * dot(normal, viewMatrix[1].xyz)));
-        outgoingLight += rim * vec3(0.80, 0.92, 1.0) * (0.07 + 0.9 * diffuseColor.rgb); // luz do céu recortando a silhueta
+        outgoingLight += (1.0 - 0.85 * blood) * rim * vec3(0.80, 0.92, 1.0) * (0.07 + 0.9 * diffuseColor.rgb); // luz do céu recortando a silhueta
         #include <opaque_fragment>`);
+    bloody(s);
   };
   m.customProgramCacheKey = () => 'boneco-alto';
   const geometries = byKind(geo, g.indexes);
@@ -601,7 +637,7 @@ const qe = (q, x, y, z) => q.setFromEuler(eul.set(x, y, z, 'YXZ'));
 const P = V(), C = V(), H = V(), hipP = V(), A = V(), T = V(), K = V(), d1 = V(), n1 = V(), b1 = V(), pole = V(), rp = V(), tmp = V(), right = V(), up = V();
 const Qp = Q(), Qc = Q(), Qh = Q(), Qr = Q(), Qf = Q(), Qt = Q(), q1 = Q(), q2 = Q(), IDQ = Q();
 const ONE = new THREE.Vector3(1, 1, 1);
-const gripL = V();
+const gripL = V(), woundHit = { distance: 0, bone: -1, normal: V() };
 
 /** Osso com -Y ao longo de dir e X no eixo da dobradiça. */
 function setBone(m, o, dir, hinge) {
@@ -656,7 +692,9 @@ export class Rig {
     this.team = team; this.kind = 'rifle'; this.muzzle = HOLD.rifle.muzzle; this.level = 1; this.hold = new Float64Array(HOLD.rifle.blend);
     this.root = new THREE.Group(); this.root.name = 'personagem'; this.root.matrixAutoUpdate = false;
     this.bones = Array.from({ length: BONE_COUNT }, (_, i) => { const b = new THREE.Bone(); b.name = Object.keys(BONES)[i]; b.matrixAutoUpdate = false; return b; });
-    this.skeleton = new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4()));
+    this.blood = [new THREE.Bone(), new THREE.Bone()]; // não são ossos: carregam as feridas até o shader
+    this.wounds = Array.from({ length: WOUNDS }, () => ({ x: 0, y: 0, z: 0, r: 0, born: 0 })); this.hurt = 0; this.bleeding = false;
+    const all = [...this.bones, ...this.blood]; this.skeleton = new THREE.Skeleton(all, all.map(() => new THREE.Matrix4()));
     const make = (geo, mat) => {
       const m = new THREE.SkinnedMesh(geo, mat);
       m.bind(this.skeleton, new THREE.Matrix4());
@@ -700,8 +738,46 @@ export class Rig {
     this.seeThrough = on;
   }
 
+  /**
+   * Sangue onde o tiro pegou. point no mundo (ou null: acha um ponto da parte virado para quem atirou), dir = direção do tiro, size = raio em metros.
+   * Perto de outra ferida, a mancha cresce em vez de repetir.
+   */
+  wound(part, point, dir, size = 0.09) {
+    let dx = dir?.x || 0, dy = dir?.y || 0, dz = dir?.z || 0; const l = Math.hypot(dx, dy, dz);
+    if (l < 0.05) { dx = Math.sin(this.lastYaw || 0); dy = 0; dz = Math.cos(this.lastYaw || 0); } else { dx /= l; dy /= l; dz /= l; }
+    let bone = -1;
+    if (point && this.raycast(point.x - dx * 0.3, point.y - dy * 0.3, point.z - dz * 0.3, dx, dy, dz, 0.75, woundHit)) { bone = woundHit.bone; tmp.set(point.x + dx * (woundHit.distance - 0.3), point.y + dy * (woundHit.distance - 0.3), point.z + dz * (woundHit.distance - 0.3)); }
+    if (bone < 0) {
+      const from = part === 'head' ? [2] : part === 'arm' ? [4, 6] : part === 'thigh' ? [7, 10] : part === 'leg' ? [8, 11] : [1], b = from[Math.floor(Math.random() * from.length)], h = shared.hit[b], j = part === 'torso' ? 0.11 : 0.03;
+      A.set(h.x + (Math.random() - 0.5) * 2 * j, h.y + (Math.random() - 0.5) * 2 * j, h.z).applyMatrix4(this.bones[b].matrixWorld);
+      if (this.raycast(A.x - dx, A.y - dy, A.z - dz, dx, dy, dz, 2, woundHit)) { bone = woundHit.bone; tmp.set(A.x + dx * (woundHit.distance - 1), A.y + dy * (woundHit.distance - 1), A.z + dz * (woundHit.distance - 1)); } else { bone = b; tmp.copy(A); }
+    }
+    const e = this.bones[bone].matrixWorld.elements, i2 = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), x = tmp.x - e[12], y = tmp.y - e[13], z = tmp.z - e[14];
+    const wx = (e[0] * x + e[1] * y + e[2] * z) * i2 + REST_X[bone], wy = (e[4] * x + e[5] * y + e[6] * z) * i2 + REST_Y[bone], wz = (e[8] * x + e[9] * y + e[10] * z) * i2, now = performance.now();
+    for (let i = 0; i < this.hurt; i++) { const w = this.wounds[i]; if (Math.hypot(w.x - wx, w.y - wy, w.z - wz) < 0.05) { w.r = Math.min(0.24, Math.hypot(w.r, size)); this.bleed(now); return; } }
+    let w = this.wounds[this.hurt]; if (w) this.hurt++; else w = this.wounds.reduce((a, b) => (b.r < a.r ? b : a));
+    w.x = wx; w.y = wy; w.z = wz; w.r = size; w.born = now; this.bleed(now);
+  }
+  /** Leva as feridas ao shader: abrem depressa e a mancha segue crescendo por uns segundos. */
+  bleed(now = performance.now()) {
+    let young = false;
+    for (let i = 0; i < WOUNDS; i++) {
+      const w = this.wounds[i], e = this.blood[i >> 2].matrixWorld.elements, o = (i & 3) * 4, on = i < this.hurt, age = Math.max(0, now - w.born) / 1000;
+      e[o] = w.x; e[o + 1] = w.y; e[o + 2] = w.z; e[o + 3] = on ? w.r * (0.45 + 0.55 * Math.min(1, age / 0.18)) * (1 + 0.45 * Math.min(1, age / 7)) : 0;
+      if (on && age < 7) young = true;
+    }
+    this.bleeding = young;
+  }
+  clean() { this.hurt = 0; this.bleed(0); }
+  /** Câmera da morte: as feridas que `o` já tinha naquele instante (ms do relógio da página). */
+  copyBlood(o, at) {
+    this.hurt = 0; for (let i = 0; i < o.hurt; i++) if (o.wounds[i].born <= at) Object.assign(this.wounds[this.hurt++], o.wounds[i]);
+    this.bleed(at);
+  }
+
   /** Encaixa tudo no lugar, sem transição (nascimento). */
   reset(drive) {
+    this.clean();
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) { s.x = 0; s.v = 0; }
     this.slope = 0; this.speed = 0; this.phase = 0; this.air = 0; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
     if (this.xray) this.xray.visible = this.seeThrough;
@@ -751,6 +827,7 @@ export class Rig {
 
   update(dt, drive) {
     const k = (r) => 1 - Math.exp(-r * dt), pos = drive.position, yaw = drive.yaw, vel = drive.velocity, live = !this.dead;
+    if (this.bleeding) this.bleed();
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     // ----- parâmetros suaves -----
     const hs = Math.hypot(vel.x, vel.z);

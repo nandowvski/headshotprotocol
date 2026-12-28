@@ -302,7 +302,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     if (v === 'player') {
       if (!player.state.alive) return;
       state.vest = num(m.vs, 0, 100) ?? 0;
-      if (d > 0) { player.state.health = dead ? d : hp + d; player.damage(d, { by, part, weapon: gun, direction: n.lengthSq() ? n : undefined }); }
+      if (d > 0) { player.state.health = dead ? d : hp + d; player.damage(d, { by, part, weapon: gun, helmet: state.helmet, direction: n.lengthSq() ? n : undefined }); }
       player.state.health = hp;
       if (dead) gone(by, gun, part === 'head');
       return;

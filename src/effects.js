@@ -1,11 +1,11 @@
-// Efeitos no mundo: traçante, poeira, faísca, lascas e marcas na parede. Realismo leve, sem sangue.
+// Efeitos no mundo: traçante, poeira, faísca, lascas, marcas na parede e sangue (névoa, gotas, respingo na parede e poça no chão).
 // Também as granadas: explosão, clarão, rastro, queimado no chão e tremor da câmera (`shake`).
 // Tudo em 8 lotes instanciados de tamanho fixo; nada é criado durante o jogo.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { PALETTE, matte } from './look.js';
 
-const DECALS = 120, SLASHES = 24, TRACERS = 40, PUFFS = 96, BITS = 96, SPARKS = 96, CLOUDS = 208, SCORCHES = 16, FLASHES = 24;
+const DECALS = 120, SLASHES = 24, TRACERS = 40, PUFFS = 96, BITS = 96, SPARKS = 96, CLOUDS = 208, SCORCHES = 16, FLASHES = 24, STAINS = 56;
 
 // Quantidades da explosão por q.detail (0 Baixo, 1 Médio, 2 Alto). soft = maciez da borda da nuvem; grow compensa ter menos nuvens.
 const BLAST = [
@@ -25,7 +25,7 @@ const TRACER = { // meia largura (m), comprimento (m), velocidade (m/s)
 };
 // Células da textura única (4 x 3) com marcas e fumaça.
 const COLUMNS = 4, ROWS = 3, CELL_SIZE = 128;
-const CELL = { concrete: 0, concrete2: 1, metal: 2, wood: 3, sand: 4, scratch: 5, smoke: 6, smoke2: 7, glass: 8 };
+const CELL = { concrete: 0, concrete2: 1, metal: 2, wood: 3, sand: 4, scratch: 5, smoke: 6, smoke2: 7, glass: 8, splat: 9, pool: 10, drops: 11 };
 // Poeira, lascas e tom do material exposto por superfície. dust/chips/sparks = quantidades.
 const SURFACES = {
   concrete: { cells: [CELL.concrete, CELL.concrete2], dustColor: 0xdccba8, chipColor: PALETTE.concrete, raw: 0xc9c2b4, dust: 5, chips: 6, sparks: 2, turn: 0.6 },
@@ -118,9 +118,25 @@ function smoke(seed) {
     return [0.84 + n * 0.3, (1 - smooth(-0.1, 0.85, r)) * (0.5 + n) * (1 - smooth(0.75, 0.98, Math.hypot(u, v)))];
   };
 }
+// Sangue: brilho perto de 1 (a cor vem do tom da marca) e borda recortada
+function splat(u, v) { // o miolo e jatos que saem dele
+  const r = Math.hypot(u, v), a = Math.atan2(v, u), c = u / (r || 1), s = v / (r || 1);
+  const reach = 0.3 + 0.3 * fbm(c * 1.7 + 4, s * 1.7) + 0.42 * smooth(0.5, 0.85, noise(a * 3.1 + 20, 4)) , body = 1 - smooth(reach - 0.05, reach + 0.03, r);
+  let dot = 0; for (let i = 0; i < 26; i++) { const q = hash(i, 71) * 6.283, d = 0.42 + 0.5 * hash(i, 72), z = 0.012 + 0.05 * hash(i, 73) ** 2; dot = Math.max(dot, 1 - smooth(z, z + 0.02, Math.hypot(u - Math.cos(q) * d, v - Math.sin(q) * d))); }
+  return [0.62 + 0.38 * smooth(0, reach, r) + (fbm(u * 6, v * 6) - 0.5) * 0.25, Math.max(body * 0.95, dot * 0.9)];
+}
+function puddle(u, v) {
+  const r = Math.hypot(u, v), c = u / (r || 1), s = v / (r || 1), reach = 0.62 + 0.42 * (fbm(c * 1.5 + 11, s * 1.5 + 3) - 0.35), k = 1 - smooth(reach - 0.035, reach + 0.02, r);
+  const shine = smooth(0.62, 0.8, noise(u * 3 + 5, v * 5)) * smooth(0.1, 0.3, reach - r);
+  return [0.6 + 0.3 * smooth(reach - 0.16, reach, r) + shine * 0.4, k * 0.96];
+}
+function drops(u, v) {
+  let k = 0; for (let i = 0; i < 22; i++) { const x = (hash(i, 81) - 0.5) * 1.6, y = (hash(i, 82) - 0.5) * 1.6, z = 0.02 + 0.09 * hash(i, 83) ** 2.2; k = Math.max(k, 1 - smooth(z, z + 0.025, Math.hypot(u - x, (v - y) * 0.8))); }
+  return [0.85, k * 0.92];
+}
 function atlas() {
   const w = COLUMNS * CELL_SIZE, h = ROWS * CELL_SIZE, data = new Uint8Array(w * h * 4);
-  [crater(3), crater(17), dent, splinter, pit, scratch, smoke(2), smoke(31), shatter].forEach((paint, i) => {
+  [crater(3), crater(17), dent, splinter, pit, scratch, smoke(2), smoke(31), shatter, splat, puddle, drops].forEach((paint, i) => {
     const x0 = (i % COLUMNS) * CELL_SIZE, y0 = Math.floor(i / COLUMNS) * CELL_SIZE;
     for (let b = 0; b < CELL_SIZE; b++) for (let a = 0; a < CELL_SIZE; a++) {
       const [light, alpha] = paint(((a + 0.5) / CELL_SIZE) * 2 - 1, ((b + 0.5) / CELL_SIZE) * 2 - 1), o = ((y0 + b) * w + x0 + a) * 4;
@@ -318,7 +334,7 @@ export function createEffects({ scene, camera, world, bus }) {
   }
   const quad = () => new THREE.PlaneGeometry(2, 2);
   const meshes = {
-    holes: batch(quad(), onWall, DECALS, 1), slashes: batch(quad(), onWall, SLASHES, 1), puffs: batch(quad(), cloud, PUFFS, 2),
+    holes: batch(quad(), onWall, DECALS, 1), slashes: batch(quad(), onWall, SLASHES, 1), stains: batch(quad(), onWall, STAINS, 1), puffs: batch(quad(), cloud, PUFFS, 2),
     bits: batch(new THREE.IcosahedronGeometry(0.6, 0), matte(0xffffff, { flatShading: true }), BITS),
     sparks: batch(streak, new THREE.MeshBasicMaterial({ ...glow, blending: THREE.AdditiveBlending }), SPARKS, 3),
     tracers: batch(streak, new THREE.MeshBasicMaterial(glow), TRACERS, 4),
@@ -361,7 +377,7 @@ export function createEffects({ scene, camera, world, bus }) {
 
   // ---- marcas na parede (anel: a mais antiga dá lugar à nova)
   function marks(mesh, max) { return { mesh, max, next: 0, used: 0 }; }
-  const holes = marks(meshes.holes, DECALS), slashes = marks(meshes.slashes, SLASHES), burns = marks(heavy.scorch, SCORCHES);
+  const holes = marks(meshes.holes, DECALS), slashes = marks(meshes.slashes, SLASHES), burns = marks(heavy.scorch, SCORCHES), stains = marks(meshes.stains, STAINS);
 
   /** Se a borda da marca cairia fora da face (quina de caixa), puxa a marca para dentro. */
   function keepOnFace(at, n, axis, radius) {
@@ -402,6 +418,7 @@ export function createEffects({ scene, camera, world, bus }) {
     p.addScaledVector(z, 0.002 + (i % 8) * 0.0004); // marcas sobrepostas não piscam
     put(set.mesh, i, q, v, z, sx, sy, 1, p);
     tintSprite(set.mesh, i, color, 1, cell);
+    if (set === stains) owner[i] = 0;
     if (set === holes) { // só cresce de longe o que couber na face
       let room = 2.6;
       for (let k = 0; k < 4 && room > 0.3; k++) {
@@ -762,10 +779,68 @@ export function createEffects({ scene, camera, world, bus }) {
     chips(e.point, e.normal, s.chipColor, s.chips * 0.6, 0.012);
     sparks(e.point, e.normal, s.sparks * 0.7, 0.004);
   });
-  bus.on('hit', (e) => { // só pano e poeira
+  // ---- sangue
+  const RED = { mist: col(0x5c0a08), drop: col(0x6a0605), wall: col(0x6d0707), floor: col(0x5a0505) };
+  const pools = Array.from({ length: 12 }, () => ({ c: null, wait: 0, age: 0, i: -1, half: 0, at: new THREE.Vector3(), n: new THREE.Vector3(), turn: 0 }));
+  let nextPool = 0, poolsOn = false;
+  /** Respingo no que estiver logo atrás de quem levou o tiro, e umas gotas no chão. */
+  function splash(e, much) {
+    dir.copy(e.direction).normalize(); q.copy(e.point);
+    if (world.raycast(q, dir, 2.6, probe)) {
+      floor.copy(probe.point); floorN.copy(probe.normal); const near = 1 - probe.distance / 2.6;
+      z.copy(floorN); x.crossVectors(Math.abs(z.y) > 0.9 ? SIDE : UP, z).normalize(); y.crossVectors(z, x);
+      const half = (0.16 + 0.2 * much) * (0.65 + 0.5 * near) * rand(0.8, 1.2), f = fit(floor, z, x, y, half);
+      if (f) mark(stains, floor, floorN, half * f, half * f, rand(0, 6.28), RED.wall, near > 0.45 || much > 0.8 ? CELL.splat : CELL.drops);
+    }
+    if (Math.random() > 0.35 + 0.65 * much) return;
+    p.copy(e.point).addScaledVector(dir, rand(0.25, 0.9)); p.x += rand(-0.25, 0.25); p.z += rand(-0.25, 0.25);
+    if (findFloor(p, 2.4)) { z.copy(floorN); x.crossVectors(Math.abs(z.y) > 0.9 ? SIDE : UP, z).normalize(); y.crossVectors(z, x); const half = rand(0.14, 0.24), f = fit(floor, z, x, y, half); if (f) mark(stains, floor, floorN, half * f, half * f, rand(0, 6.28), RED.floor, CELL.drops); }
+  }
+  bus.on('death', (e) => { if (!e.character?.rig) return; const o = pools[nextPool = (nextPool + 1) % pools.length]; o.c = e.character; o.wait = 0.75; o.age = 0; o.i = -1; poolsOn = true; });
+  /** Poça que se abre embaixo do corpo caído. */
+  function drawPools(dt) {
+    let any = false;
+    for (const o of pools) {
+      if (!o.c) continue;
+      if (o.c.alive && o.i < 0) { o.c = null; continue; }
+      any = true;
+      if ((o.wait -= dt) > 0) continue;
+      if (o.i < 0) {
+        const b = o.c.rig.bones[1].matrixWorld.elements; p.set(b[12], b[13] + 0.1, b[14]);
+        if (!findFloor(p, 1.6)) { o.c = null; continue; }
+        z.copy(floorN); x.crossVectors(Math.abs(z.y) > 0.9 ? SIDE : UP, z).normalize(); y.crossVectors(z, x);
+        const f = fit(floor, z, x, y, 0.78); if (!f) { o.c = null; continue; }
+        o.half = 0.78 * f; o.at.copy(floor); o.n.copy(floorN); o.turn = rand(0, 6.28); o.i = stains.next; o.serial = ++serial;
+        mark(stains, floor, floorN, 0.01, 0.01, o.turn, RED.floor, CELL.pool); owner[o.i] = o.serial;
+      }
+      if (owner[o.i] !== o.serial) { o.c = null; continue; } // a marca já foi reaproveitada
+      o.age += dt; const u = Math.min(o.age / 6, 1), s = o.half * (0.18 + 0.82 * (1 - (1 - u) ** 2.4)), m = meshes.stains.instanceMatrix.array, k = o.i * 16;
+      for (const a of [0, 4]) { const l = Math.hypot(m[k + a], m[k + a + 1], m[k + a + 2]) || 1; for (let j = 0; j < 3; j++) m[k + a + j] *= s / l; }
+      meshes.stains.instanceMatrix.needsUpdate = true;
+      if (u >= 1) o.c = null;
+    }
+    return any;
+  }
+  const owner = new Int32Array(STAINS); let serial = 0;
+  function bleed(e) {
+    const head = e.part === 'head', saved = head && e.helmet && !e.killed, much = Math.min(1, e.damage / 100 + (head ? 0.35 : 0) + (e.killed ? 0.3 : 0)) * (saved ? 0.4 : 1), size = sizeFor(e.point);
+    dir.copy(e.direction).normalize(); back.copy(dir).negate();
+    if (saved) sparks(e.point, back, 9, 0.008 * size); // a bala bateu no capacete
+    for (let i = Math.max(1, Math.round((2 + 4 * much) * amount)); i > 0; i--) { // névoa: metade volta, metade sai do outro lado
+      const o = spawn(puffs, e.point, i % 2 ? dir : back, rand(0.5, 2.2), 0.7, RED.mist);
+      o.life = rand(0.28, 0.55); o.drag = 5; o.gravity = 1.2; o.spin = rand(-1.5, 1.5); o.size = (0.13 + 0.15 * much) * size * rand(0.7, 1.2); o.alpha = 0.85; o.cell = Math.random() < 0.5 ? CELL.smoke : CELL.smoke2;
+    }
+    for (let i = many(4 + 9 * much); i > 0; i--) {
+      const o = spawn(bits, e.point, i % 3 ? dir : back, rand(1, 3.6), 1.4, RED.drop);
+      o.life = rand(0.35, 0.7); o.drag = 1.4; o.gravity = 10; o.size = 0.021 * size * rand(0.5, 1.3);
+    }
+    if (!e.blast && camera.position.distanceTo(e.point) < 45) splash(e, much);
+  }
+  bus.on('hit', (e) => {
+    bleed(e);
     const head = e.part === 'head', size = sizeFor(e.point);
     back.copy(e.direction).negate(); // de volta para quem atirou
-    dust(e.point, back, C.cloth, head ? 4 : 3, (head ? 0.26 : 0.21) * size, 0.75);
+    dust(e.point, back, C.cloth, 2, 0.16 * size, 0.45);
     chips(e.point, back, C.fleck, head ? 5 : 3, 0.016 * size);
   });
   bus.on('respawn', (e) => { // anel fraco de poeira no chão
@@ -784,6 +859,7 @@ export function createEffects({ scene, camera, world, bus }) {
     if (k === 'holes') return !holes.used;
     if (k === 'slashes') return !slashes.used;
     if (k === 'scorch') return !burns.used;
+    if (k === 'stains') return !stains.used;
     if (k === 'clouds') return !clouds.on;
     return !(k === 'tracers' ? tracersOn : k === 'puffs' ? puffs.on : k === 'bits' ? bits.on : sparkles.on);
   };
@@ -822,6 +898,7 @@ export function createEffects({ scene, camera, world, bus }) {
       clock += dt;
       if (shaking) updateShake(dt);
       if (clouds.on) drawClouds(dt);
+      if (poolsOn) poolsOn = drawPools(dt);
       if (warm > 0) warm--;
       if (tracersOn) tracersOn = drawTracers(dt);
       if (puffs.on) drawParticles(puffs, dt);
@@ -836,7 +913,7 @@ export function createEffects({ scene, camera, world, bus }) {
       for (const t of trails) t.seen = -9;
       for (const j of jolts) j.t = 9;
       shake.x = shake.y = shake.roll = 0; tracersOn = shaking = false; clock = 0;
-      holes.next = holes.used = slashes.next = slashes.used = burns.next = burns.used = 0;
+      holes.next = holes.used = slashes.next = slashes.used = burns.next = burns.used = stains.next = stains.used = 0; for (const o of pools) o.c = null; poolsOn = false;
       for (const k in all) commit(all[k], 0);
       warm = 3;
     },

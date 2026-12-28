@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="bd4677371507">
+<meta name="versao" content="73c2759c1e56">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -4135,7 +4135,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
   const evStep = { position: state.position, surface: "concrete", gait: "walk", foot: "L" };
   const evJump = { position: state.position, surface: "concrete" };
   const evLand = { position: state.position, surface: "concrete", impact: 0 };
-  const evHurt = { amount: 0, health: 0, direction: new THREE3.Vector3(), by: null, part: "", weapon: "" }, evDeath = { by: null, part: "", weapon: "" };
+  const evHurt = { amount: 0, health: 0, direction: new THREE3.Vector3(), by: null, part: "", weapon: "", helmet: false }, evDeath = { by: null, part: "", weapon: "", helmet: false };
   const still = { x: 0, y: 0 };
   let frozen = false, fallen = 0, home2 = null;
   let bodies = [], surface = "concrete";
@@ -4399,8 +4399,9 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     place2();
   }
   let gear = null;
-  function damage(amount, { by = null, part = "torso", direction, weapon: weapon2 = "" } = {}) {
+  function damage(amount, { by = null, part = "torso", direction, weapon: weapon2 = "", helmet = gear?.helmet } = {}) {
     if (!state.alive || !(amount > 0)) return false;
+    evHurt.helmet = evDeath.helmet = part === "head" && !!helmet;
     amount = shield(weapon2, part, amount, gear);
     state.health = Math.max(0, state.health - amount);
     evHurt.amount = amount;
@@ -5070,6 +5071,11 @@ function buildShared() {
     return { tris: a, x: s.center.x, y: s.center.y, z: s.center.z, r: s.radius, support: new Float64Array([...far2].flatMap((q) => q.toArray())) };
   });
   const total = (o, k) => o.length + k.rifle.length;
+  for (const team in teams) {
+    const m = teams[team].material;
+    m.onBeforeCompile = bloody;
+    m.customProgramCacheKey = () => "boneco-medio";
+  }
   shared = {
     teams,
     outline,
@@ -5100,6 +5106,36 @@ function sharedModel() {
   if (!shared) buildShared();
   return shared;
 }
+var WOUNDS = 8;
+var REST_X = [0, 0, 0, -SHOULDER_X, -SHOULDER_X, SHOULDER_X, SHOULDER_X, -HIP_X, -HIP_X, -HIP_X, HIP_X, HIP_X, HIP_X, 0];
+var REST_Y = [0.93, 1.03, 1.49, 1.4, 1.1, 1.4, 1.1, 0.92, 0.49, 0.085, 0.92, 0.49, 0.085, 1.2];
+function bloody(s) {
+  s.vertexShader = `varying vec3 vRest; flat varying int vHurt;
+    const vec2 REST[${BONE_COUNT}] = vec2[${BONE_COUNT}](${REST_Y.map((y, i) => `vec2(${REST_X[i].toFixed(3)}, ${y.toFixed(3)})`).join(", ")});
+${s.vertexShader}`.replace("#include <skinning_vertex>", `#include <skinning_vertex>
+      int restBone = int(skinIndex.x + 0.5); vRest = position + vec3(REST[restBone], 0.0);
+      vHurt = restBone < ${BONES.rifle} && texelFetch(boneTexture, ivec2(0, 7), 0).w > 0.0 ? 1 : 0;`);
+  s.fragmentShader = `uniform highp sampler2D boneTexture; varying vec3 vRest; flat varying int vHurt;
+    float dice(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+    vec2 bleeding(vec3 p) { // x = tecido molhado, y = miolo
+      float wet = 0.0, core = 0.0;
+      float n = 0.5 * sin(p.x * 71.0 + 2.6 * sin(p.y * 43.0)) * sin(p.y * 57.0 + 2.2 * sin(p.z * 39.0)) + 0.5 * sin(p.z * 117.0 + p.x * 91.0) * sin(p.y * 133.0 + 1.7 * sin(p.x * 88.0));
+      float run = 0.5 + 0.5 * sin(p.x * 173.0 + p.z * 151.0 + 1.3 * sin(p.y * 21.0)); // fios que escorrem
+      vec3 cell = floor(p * 62.0), spot = fract(p * 62.0) - 0.5;
+      float drop = step(0.86, dice(cell)) * (1.0 - smoothstep(0.2, 0.42, length(spot)));
+      for (int i = 0; i < ${WOUNDS}; i++) {
+        vec4 w = texelFetch(boneTexture, ivec2(i, 7), 0); if (w.w <= 0.0) break;
+        vec3 d = p - w.xyz; float real = length(d); if (d.y < 0.0) d.y *= mix(0.62, 0.3, run);
+        float k = length(d) / w.w + n * 0.3;
+        wet = max(wet, max(1.0 - smoothstep(0.62, 0.92, k), drop * (1.0 - smoothstep(1.2, 1.9, k))));
+        core = max(core, 1.0 - smoothstep(0.009, 0.02, real + n * 0.004));
+      }
+      return vec2(wet, core);
+    }
+${s.fragmentShader}`.replace("#include <alphatest_fragment>", `float blood = 0.0;
+    if (vHurt == 1) { vec2 b = bleeding(vRest); blood = b.x; vec3 red = mix(vec3(0.30, 0.010, 0.008), vec3(0.13, 0.003, 0.003), smoothstep(0.35, 1.0, b.x)); diffuseColor.rgb = mix(diffuseColor.rgb, red + diffuseColor.rgb * 0.12, blood * 0.94); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.001, 0.001), b.y); }
+    #include <alphatest_fragment>`);
+}
 var PLAIN_KEEP = /* @__PURE__ */ new Set(["lens", "pad"]);
 var sunDirection = { value: new THREE4.Vector3(-0.45, 0.75, -0.48).normalize() };
 var lowMaterial = null;
@@ -5124,6 +5160,7 @@ function lowLook(g, kit) {
 ${s.vertexShader}`.replace("#include <begin_vertex>", `#include <begin_vertex>
           vec3 wn = normalize(mat3(modelMatrix) * objectNormal);
           vColor.rgb *= vec3(0.575, 0.566, 0.55) + vec3(0.04, 0.14, 0.27) * wn.y + vec3(1.24, 1.0, 0.71) * max(dot(wn, uSun), 0.0);`);
+      bloody(s);
     };
     lowMaterial.customProgramCacheKey = () => "boneco-baixo";
   }
@@ -5131,7 +5168,6 @@ ${s.vertexShader}`.replace("#include <begin_vertex>", `#include <begin_vertex>
   return { geometry: geometries.rifle, geometries, material: lowMaterial };
 }
 var SURFACE = { cloth: 0, pants: 0, helmet: 0, scarf: 1, mask: 1, vest: 3, pouch: 2, pack: 3, strap: 2, glove: 4, boot: 4, pad: 5, gun: 5, gun2: 5, metal: 6, lens: 7, glass: 7 };
-var REST_Y = [0.93, 1.03, 1.49, 1.4, 1.1, 1.4, 1.1, 0.92, 0.49, 0.085, 0.92, 0.49, 0.085, 1.2];
 var detailMap = null;
 function detailTexture() {
   if (detailMap) return detailMap;
@@ -5231,9 +5267,10 @@ ${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n
           vec2 dh = vec2(relief(vSurf + dsx, kind) - h0, relief(vSurf + dsy, kind) - h0);
           vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
           normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
-        }`).replace("#include <specularmap_fragment>", "float specularStrength = GLOSS[int(vKind + 0.5)];").replace("#include <lights_phong_fragment>", "#include <lights_phong_fragment>\nmaterial.specularShininess = SHINE[kind];").replace("#include <opaque_fragment>", `float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (0.35 + 0.65 * saturate(0.5 + 0.5 * dot(normal, viewMatrix[1].xyz)));
-        outgoingLight += rim * vec3(0.80, 0.92, 1.0) * (0.07 + 0.9 * diffuseColor.rgb); // luz do céu recortando a silhueta
+        }`).replace("#include <specularmap_fragment>", "float specularStrength = mix(GLOSS[int(vKind + 0.5)], 0.1, blood);").replace("#include <lights_phong_fragment>", "#include <lights_phong_fragment>\nmaterial.specularShininess = SHINE[kind];").replace("#include <opaque_fragment>", `float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (0.35 + 0.65 * saturate(0.5 + 0.5 * dot(normal, viewMatrix[1].xyz)));
+        outgoingLight += (1.0 - 0.85 * blood) * rim * vec3(0.80, 0.92, 1.0) * (0.07 + 0.9 * diffuseColor.rgb); // luz do céu recortando a silhueta
         #include <opaque_fragment>`);
+    bloody(s);
   };
   m.customProgramCacheKey = () => "boneco-alto";
   const geometries = byKind(geo, g.indexes);
@@ -5320,6 +5357,7 @@ var q2 = Q();
 var IDQ = Q();
 var ONE = new THREE4.Vector3(1, 1, 1);
 var gripL = V();
+var woundHit = { distance: 0, bone: -1, normal: V() };
 function setBone(m, o, dir, hinge) {
   const zx = -(hinge.y * dir.z - hinge.z * dir.y), zy = -(hinge.z * dir.x - hinge.x * dir.z), zz = -(hinge.x * dir.y - hinge.y * dir.x);
   const e = m.elements;
@@ -5381,7 +5419,12 @@ var Rig = class {
       b.matrixAutoUpdate = false;
       return b;
     });
-    this.skeleton = new THREE4.Skeleton(this.bones, this.bones.map(() => new THREE4.Matrix4()));
+    this.blood = [new THREE4.Bone(), new THREE4.Bone()];
+    this.wounds = Array.from({ length: WOUNDS }, () => ({ x: 0, y: 0, z: 0, r: 0, born: 0 }));
+    this.hurt = 0;
+    this.bleeding = false;
+    const all = [...this.bones, ...this.blood];
+    this.skeleton = new THREE4.Skeleton(all, all.map(() => new THREE4.Matrix4()));
     const make2 = (geo, mat) => {
       const m = new THREE4.SkinnedMesh(geo, mat);
       m.bind(this.skeleton, new THREE4.Matrix4());
@@ -5450,8 +5493,84 @@ var Rig = class {
     if (this.xray) this.xray.visible = on;
     this.seeThrough = on;
   }
+  /**
+   * Sangue onde o tiro pegou. point no mundo (ou null: acha um ponto da parte virado para quem atirou), dir = direção do tiro, size = raio em metros.
+   * Perto de outra ferida, a mancha cresce em vez de repetir.
+   */
+  wound(part, point2, dir, size = 0.09) {
+    let dx = dir?.x || 0, dy = dir?.y || 0, dz = dir?.z || 0;
+    const l = Math.hypot(dx, dy, dz);
+    if (l < 0.05) {
+      dx = Math.sin(this.lastYaw || 0);
+      dy = 0;
+      dz = Math.cos(this.lastYaw || 0);
+    } else {
+      dx /= l;
+      dy /= l;
+      dz /= l;
+    }
+    let bone = -1;
+    if (point2 && this.raycast(point2.x - dx * 0.3, point2.y - dy * 0.3, point2.z - dz * 0.3, dx, dy, dz, 0.75, woundHit)) {
+      bone = woundHit.bone;
+      tmp.set(point2.x + dx * (woundHit.distance - 0.3), point2.y + dy * (woundHit.distance - 0.3), point2.z + dz * (woundHit.distance - 0.3));
+    }
+    if (bone < 0) {
+      const from = part === "head" ? [2] : part === "arm" ? [4, 6] : part === "thigh" ? [7, 10] : part === "leg" ? [8, 11] : [1], b = from[Math.floor(Math.random() * from.length)], h = shared.hit[b], j = part === "torso" ? 0.11 : 0.03;
+      A2.set(h.x + (Math.random() - 0.5) * 2 * j, h.y + (Math.random() - 0.5) * 2 * j, h.z).applyMatrix4(this.bones[b].matrixWorld);
+      if (this.raycast(A2.x - dx, A2.y - dy, A2.z - dz, dx, dy, dz, 2, woundHit)) {
+        bone = woundHit.bone;
+        tmp.set(A2.x + dx * (woundHit.distance - 1), A2.y + dy * (woundHit.distance - 1), A2.z + dz * (woundHit.distance - 1));
+      } else {
+        bone = b;
+        tmp.copy(A2);
+      }
+    }
+    const e = this.bones[bone].matrixWorld.elements, i2 = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), x = tmp.x - e[12], y = tmp.y - e[13], z = tmp.z - e[14];
+    const wx = (e[0] * x + e[1] * y + e[2] * z) * i2 + REST_X[bone], wy = (e[4] * x + e[5] * y + e[6] * z) * i2 + REST_Y[bone], wz = (e[8] * x + e[9] * y + e[10] * z) * i2, now3 = performance.now();
+    for (let i = 0; i < this.hurt; i++) {
+      const w2 = this.wounds[i];
+      if (Math.hypot(w2.x - wx, w2.y - wy, w2.z - wz) < 0.05) {
+        w2.r = Math.min(0.24, Math.hypot(w2.r, size));
+        this.bleed(now3);
+        return;
+      }
+    }
+    let w = this.wounds[this.hurt];
+    if (w) this.hurt++;
+    else w = this.wounds.reduce((a, b) => b.r < a.r ? b : a);
+    w.x = wx;
+    w.y = wy;
+    w.z = wz;
+    w.r = size;
+    w.born = now3;
+    this.bleed(now3);
+  }
+  /** Leva as feridas ao shader: abrem depressa e a mancha segue crescendo por uns segundos. */
+  bleed(now3 = performance.now()) {
+    let young = false;
+    for (let i = 0; i < WOUNDS; i++) {
+      const w = this.wounds[i], e = this.blood[i >> 2].matrixWorld.elements, o = (i & 3) * 4, on = i < this.hurt, age = Math.max(0, now3 - w.born) / 1e3;
+      e[o] = w.x;
+      e[o + 1] = w.y;
+      e[o + 2] = w.z;
+      e[o + 3] = on ? w.r * (0.45 + 0.55 * Math.min(1, age / 0.18)) * (1 + 0.45 * Math.min(1, age / 7)) : 0;
+      if (on && age < 7) young = true;
+    }
+    this.bleeding = young;
+  }
+  clean() {
+    this.hurt = 0;
+    this.bleed(0);
+  }
+  /** Câmera da morte: as feridas que `o` já tinha naquele instante (ms do relógio da página). */
+  copyBlood(o, at) {
+    this.hurt = 0;
+    for (let i = 0; i < o.hurt; i++) if (o.wounds[i].born <= at) Object.assign(this.wounds[this.hurt++], o.wounds[i]);
+    this.bleed(at);
+  }
   /** Encaixa tudo no lugar, sem transição (nascimento). */
   reset(drive) {
+    this.clean();
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) {
       s.x = 0;
       s.v = 0;
@@ -5546,6 +5665,7 @@ var Rig = class {
   }
   update(dt, drive) {
     const k = (r) => 1 - Math.exp(-r * dt), pos = drive.position, yaw = drive.yaw, vel = drive.velocity, live = !this.dead;
+    if (this.bleeding) this.bleed();
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const hs = Math.hypot(vel.x, vel.z);
     this.speed += (hs - this.speed) * k(16);
@@ -6505,14 +6625,14 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
     xray = !!on;
     for (const c of list2) c.rig.setXray(xray);
   }
-  const evHit = { character: null, by: "player", part: "", damage: 0, killed: false, blast: false, weapon: void 0, walls: 0, moving: false, point: new THREE5.Vector3(), direction: new THREE5.Vector3(), distance: 0 };
+  const evHit = { character: null, by: "player", part: "", damage: 0, killed: false, blast: false, weapon: void 0, walls: 0, moving: false, point: new THREE5.Vector3(), direction: new THREE5.Vector3(), distance: 0, helmet: false };
   const evDeath = { character: null, by: "player", part: "", weapon: void 0, position: new THREE5.Vector3() }, evRespawn = { character: null };
   function blind(c, seconds) {
     if (!c || !c.alive || !(seconds > 0)) return;
     c.blindTime = Math.max(c.blindTime, seconds);
   }
   let remote = null;
-  function announce(c, amount, { part = "torso", point: point2, direction, distance = 0, blast = false, weapon: weapon2, walls = 0, moving = false, by: by2 = "player" } = {}, killed = false, quiet = false) {
+  function announce(c, amount, { part = "torso", point: point2, direction, distance = 0, blast = false, weapon: weapon2, walls = 0, moving = false, by: by2 = "player", helmet = c.helmet } = {}, killed = false, quiet = false) {
     if (direction) evHit.direction.copy(direction);
     else evHit.direction.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     if (point2) evHit.point.copy(point2);
@@ -6527,7 +6647,20 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
     evHit.weapon = weapon2;
     evHit.walls = walls;
     evHit.moving = moving;
-    if (!quiet) bus2.emit("hit", evHit);
+    evHit.helmet = part === "head" && !!helmet;
+    if (!quiet) {
+      wound(c, killed);
+      bus2.emit("hit", evHit);
+    }
+  }
+  function wound(c, killed) {
+    const { part, damage: d, direction, point: point2, blast, helmet } = evHit;
+    if (blast) {
+      for (let i = Math.min(5, 1 + Math.round(d / 22)); i > 0; i--) c.rig.wound(i % 3 === 2 ? "thigh" : i % 3 ? "torso" : "arm", null, direction, 0.05 + Math.random() * 0.05);
+      return;
+    }
+    const size = (part === "head" ? 0.07 : 0.066) + 0.05 * Math.min(1, d / 100);
+    c.rig.wound(part, point2.distanceToSquared(c.position) < 6 ? point2 : null, direction, killed ? size * 1.5 : part === "head" && helmet ? 0.05 : size);
   }
   function damage(c, amount, info = {}) {
     if (!c.alive || !(amount > 0)) return false;
@@ -6537,6 +6670,7 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
     if (c.health < 1e-6) c.health = 0;
     const killed = c.health === 0;
     announce(c, amount, info, killed, true);
+    if (!info.quiet) wound(c, killed);
     let dx = evHit.direction.x, dz = evHit.direction.z;
     const l = Math.hypot(dx, dz);
     if (l < 0.05) {
@@ -6793,6 +6927,7 @@ var SPARKS = 96;
 var CLOUDS = 208;
 var SCORCHES = 16;
 var FLASHES = 24;
+var STAINS = 56;
 var BLAST = [
   { fire: 5, smoke: 3, ring: 7, jets: 0, sparks: 9, bits: 6, flash: 2, soft: 0.4, grow: 1.2, gap: 0.6, few: 1 },
   { fire: 10, smoke: 6, ring: 14, jets: 5, sparks: 20, bits: 14, flash: 4, soft: 0.58, grow: 1, gap: 0.27, few: 1 },
@@ -6816,7 +6951,7 @@ var TRACER = {
 var COLUMNS = 4;
 var ROWS = 3;
 var CELL_SIZE = 128;
-var CELL2 = { concrete: 0, concrete2: 1, metal: 2, wood: 3, sand: 4, scratch: 5, smoke: 6, smoke2: 7, glass: 8 };
+var CELL2 = { concrete: 0, concrete2: 1, metal: 2, wood: 3, sand: 4, scratch: 5, smoke: 6, smoke2: 7, glass: 8, splat: 9, pool: 10, drops: 11 };
 var SURFACES = {
   concrete: { cells: [CELL2.concrete, CELL2.concrete2], dustColor: 14470056, chipColor: PALETTE.concrete, raw: 13222580, dust: 5, chips: 6, sparks: 2, turn: 0.6 },
   sand: { cells: [CELL2.sand], dustColor: 14468252, chipColor: PALETTE.sand, raw: 12888444, dust: 6, chips: 5, sparks: 0, turn: 0.6 },
@@ -6917,9 +7052,32 @@ function smoke(seed) {
     return [0.84 + n2 * 0.3, (1 - smooth4(-0.1, 0.85, r)) * (0.5 + n2) * (1 - smooth4(0.75, 0.98, Math.hypot(u, v)))];
   };
 }
+function splat(u, v) {
+  const r = Math.hypot(u, v), a = Math.atan2(v, u), c = u / (r || 1), s = v / (r || 1);
+  const reach = 0.3 + 0.3 * fbm2(c * 1.7 + 4, s * 1.7) + 0.42 * smooth4(0.5, 0.85, noise(a * 3.1 + 20, 4)), body3 = 1 - smooth4(reach - 0.05, reach + 0.03, r);
+  let dot3 = 0;
+  for (let i = 0; i < 26; i++) {
+    const q = hash2(i, 71) * 6.283, d = 0.42 + 0.5 * hash2(i, 72), z = 0.012 + 0.05 * hash2(i, 73) ** 2;
+    dot3 = Math.max(dot3, 1 - smooth4(z, z + 0.02, Math.hypot(u - Math.cos(q) * d, v - Math.sin(q) * d)));
+  }
+  return [0.62 + 0.38 * smooth4(0, reach, r) + (fbm2(u * 6, v * 6) - 0.5) * 0.25, Math.max(body3 * 0.95, dot3 * 0.9)];
+}
+function puddle(u, v) {
+  const r = Math.hypot(u, v), c = u / (r || 1), s = v / (r || 1), reach = 0.62 + 0.42 * (fbm2(c * 1.5 + 11, s * 1.5 + 3) - 0.35), k = 1 - smooth4(reach - 0.035, reach + 0.02, r);
+  const shine = smooth4(0.62, 0.8, noise(u * 3 + 5, v * 5)) * smooth4(0.1, 0.3, reach - r);
+  return [0.6 + 0.3 * smooth4(reach - 0.16, reach, r) + shine * 0.4, k * 0.96];
+}
+function drops(u, v) {
+  let k = 0;
+  for (let i = 0; i < 22; i++) {
+    const x = (hash2(i, 81) - 0.5) * 1.6, y = (hash2(i, 82) - 0.5) * 1.6, z = 0.02 + 0.09 * hash2(i, 83) ** 2.2;
+    k = Math.max(k, 1 - smooth4(z, z + 0.025, Math.hypot(u - x, (v - y) * 0.8)));
+  }
+  return [0.85, k * 0.92];
+}
 function atlas() {
   const w = COLUMNS * CELL_SIZE, h = ROWS * CELL_SIZE, data = new Uint8Array(w * h * 4);
-  [crater(3), crater(17), dent, splinter, pit, scratch, smoke(2), smoke(31), shatter].forEach((paint, i) => {
+  [crater(3), crater(17), dent, splinter, pit, scratch, smoke(2), smoke(31), shatter, splat, puddle, drops].forEach((paint, i) => {
     const x0 = i % COLUMNS * CELL_SIZE, y0 = Math.floor(i / COLUMNS) * CELL_SIZE;
     for (let b = 0; b < CELL_SIZE; b++) for (let a = 0; a < CELL_SIZE; a++) {
       const [light, alpha] = paint((a + 0.5) / CELL_SIZE * 2 - 1, (b + 0.5) / CELL_SIZE * 2 - 1), o = ((y0 + b) * w + x0 + a) * 4;
@@ -7134,6 +7292,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
   const meshes = {
     holes: batch(quad(), onWall, DECALS, 1),
     slashes: batch(quad(), onWall, SLASHES, 1),
+    stains: batch(quad(), onWall, STAINS, 1),
     puffs: batch(quad(), cloud, PUFFS, 2),
     bits: batch(new THREE6.IcosahedronGeometry(0.6, 0), matte(16777215, { flatShading: true }), BITS),
     sparks: batch(streak, new THREE6.MeshBasicMaterial({ ...glow, blending: THREE6.AdditiveBlending }), SPARKS, 3),
@@ -7194,7 +7353,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
   function marks(mesh2, max) {
     return { mesh: mesh2, max, next: 0, used: 0 };
   }
-  const holes = marks(meshes.holes, DECALS), slashes = marks(meshes.slashes, SLASHES), burns = marks(heavy2.scorch, SCORCHES);
+  const holes = marks(meshes.holes, DECALS), slashes = marks(meshes.slashes, SLASHES), burns = marks(heavy2.scorch, SCORCHES), stains = marks(meshes.stains, STAINS);
   function keepOnFace(at, n2, axis, radius) {
     let shift = 0;
     for (let s = -1; s <= 1; s += 2) {
@@ -7241,6 +7400,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     p.addScaledVector(z, 2e-3 + i % 8 * 4e-4);
     put2(set.mesh, i, q, v, z, sx, sy, 1, p);
     tintSprite(set.mesh, i, color, 1, cell);
+    if (set === stains) owner[i] = 0;
     if (set === holes) {
       let room = 2.6;
       for (let k = 0; k < 4 && room > 0.3; k++) {
@@ -7794,10 +7954,123 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     chips(e.point, e.normal, s.chipColor, s.chips * 0.6, 0.012);
     sparks(e.point, e.normal, s.sparks * 0.7, 4e-3);
   });
+  const RED2 = { mist: col(6031880), drop: col(6948357), wall: col(7145223), floor: col(5899525) };
+  const pools = Array.from({ length: 12 }, () => ({ c: null, wait: 0, age: 0, i: -1, half: 0, at: new THREE6.Vector3(), n: new THREE6.Vector3(), turn: 0 }));
+  let nextPool = 0, poolsOn = false;
+  function splash(e, much) {
+    dir.copy(e.direction).normalize();
+    q.copy(e.point);
+    if (world2.raycast(q, dir, 2.6, probe)) {
+      floor.copy(probe.point);
+      floorN.copy(probe.normal);
+      const near = 1 - probe.distance / 2.6;
+      z.copy(floorN);
+      x.crossVectors(Math.abs(z.y) > 0.9 ? SIDE2 : UP2, z).normalize();
+      y.crossVectors(z, x);
+      const half = (0.16 + 0.2 * much) * (0.65 + 0.5 * near) * rand(0.8, 1.2), f = fit(floor, z, x, y, half);
+      if (f) mark(stains, floor, floorN, half * f, half * f, rand(0, 6.28), RED2.wall, near > 0.45 || much > 0.8 ? CELL2.splat : CELL2.drops);
+    }
+    if (Math.random() > 0.35 + 0.65 * much) return;
+    p.copy(e.point).addScaledVector(dir, rand(0.25, 0.9));
+    p.x += rand(-0.25, 0.25);
+    p.z += rand(-0.25, 0.25);
+    if (findFloor(p, 2.4)) {
+      z.copy(floorN);
+      x.crossVectors(Math.abs(z.y) > 0.9 ? SIDE2 : UP2, z).normalize();
+      y.crossVectors(z, x);
+      const half = rand(0.14, 0.24), f = fit(floor, z, x, y, half);
+      if (f) mark(stains, floor, floorN, half * f, half * f, rand(0, 6.28), RED2.floor, CELL2.drops);
+    }
+  }
+  bus2.on("death", (e) => {
+    if (!e.character?.rig) return;
+    const o = pools[nextPool = (nextPool + 1) % pools.length];
+    o.c = e.character;
+    o.wait = 0.75;
+    o.age = 0;
+    o.i = -1;
+    poolsOn = true;
+  });
+  function drawPools(dt) {
+    let any = false;
+    for (const o of pools) {
+      if (!o.c) continue;
+      if (o.c.alive && o.i < 0) {
+        o.c = null;
+        continue;
+      }
+      any = true;
+      if ((o.wait -= dt) > 0) continue;
+      if (o.i < 0) {
+        const b = o.c.rig.bones[1].matrixWorld.elements;
+        p.set(b[12], b[13] + 0.1, b[14]);
+        if (!findFloor(p, 1.6)) {
+          o.c = null;
+          continue;
+        }
+        z.copy(floorN);
+        x.crossVectors(Math.abs(z.y) > 0.9 ? SIDE2 : UP2, z).normalize();
+        y.crossVectors(z, x);
+        const f = fit(floor, z, x, y, 0.78);
+        if (!f) {
+          o.c = null;
+          continue;
+        }
+        o.half = 0.78 * f;
+        o.at.copy(floor);
+        o.n.copy(floorN);
+        o.turn = rand(0, 6.28);
+        o.i = stains.next;
+        o.serial = ++serial;
+        mark(stains, floor, floorN, 0.01, 0.01, o.turn, RED2.floor, CELL2.pool);
+        owner[o.i] = o.serial;
+      }
+      if (owner[o.i] !== o.serial) {
+        o.c = null;
+        continue;
+      }
+      o.age += dt;
+      const u = Math.min(o.age / 6, 1), s = o.half * (0.18 + 0.82 * (1 - (1 - u) ** 2.4)), m = meshes.stains.instanceMatrix.array, k = o.i * 16;
+      for (const a of [0, 4]) {
+        const l = Math.hypot(m[k + a], m[k + a + 1], m[k + a + 2]) || 1;
+        for (let j = 0; j < 3; j++) m[k + a + j] *= s / l;
+      }
+      meshes.stains.instanceMatrix.needsUpdate = true;
+      if (u >= 1) o.c = null;
+    }
+    return any;
+  }
+  const owner = new Int32Array(STAINS);
+  let serial = 0;
+  function bleed(e) {
+    const head2 = e.part === "head", saved = head2 && e.helmet && !e.killed, much = Math.min(1, e.damage / 100 + (head2 ? 0.35 : 0) + (e.killed ? 0.3 : 0)) * (saved ? 0.4 : 1), size = sizeFor(e.point);
+    dir.copy(e.direction).normalize();
+    back.copy(dir).negate();
+    if (saved) sparks(e.point, back, 9, 8e-3 * size);
+    for (let i = Math.max(1, Math.round((2 + 4 * much) * amount)); i > 0; i--) {
+      const o = spawn2(puffs, e.point, i % 2 ? dir : back, rand(0.5, 2.2), 0.7, RED2.mist);
+      o.life = rand(0.28, 0.55);
+      o.drag = 5;
+      o.gravity = 1.2;
+      o.spin = rand(-1.5, 1.5);
+      o.size = (0.13 + 0.15 * much) * size * rand(0.7, 1.2);
+      o.alpha = 0.85;
+      o.cell = Math.random() < 0.5 ? CELL2.smoke : CELL2.smoke2;
+    }
+    for (let i = many(4 + 9 * much); i > 0; i--) {
+      const o = spawn2(bits, e.point, i % 3 ? dir : back, rand(1, 3.6), 1.4, RED2.drop);
+      o.life = rand(0.35, 0.7);
+      o.drag = 1.4;
+      o.gravity = 10;
+      o.size = 0.021 * size * rand(0.5, 1.3);
+    }
+    if (!e.blast && camera2.position.distanceTo(e.point) < 45) splash(e, much);
+  }
   bus2.on("hit", (e) => {
+    bleed(e);
     const head2 = e.part === "head", size = sizeFor(e.point);
     back.copy(e.direction).negate();
-    dust(e.point, back, C3.cloth, head2 ? 4 : 3, (head2 ? 0.26 : 0.21) * size, 0.75);
+    dust(e.point, back, C3.cloth, 2, 0.16 * size, 0.45);
     chips(e.point, back, C3.fleck, head2 ? 5 : 3, 0.016 * size);
   });
   bus2.on("respawn", (e) => {
@@ -7821,6 +8094,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     if (k === "holes") return !holes.used;
     if (k === "slashes") return !slashes.used;
     if (k === "scorch") return !burns.used;
+    if (k === "stains") return !stains.used;
     if (k === "clouds") return !clouds.on;
     return !(k === "tracers" ? tracersOn : k === "puffs" ? puffs.on : k === "bits" ? bits.on : sparkles.on);
   };
@@ -7871,6 +8145,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
       clock += dt;
       if (shaking) updateShake(dt);
       if (clouds.on) drawClouds(dt);
+      if (poolsOn) poolsOn = drawPools(dt);
       if (warm > 0) warm--;
       if (tracersOn) tracersOn = drawTracers(dt);
       if (puffs.on) drawParticles(puffs, dt);
@@ -7899,7 +8174,9 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
       shake.x = shake.y = shake.roll = 0;
       tracersOn = shaking = false;
       clock = 0;
-      holes.next = holes.used = slashes.next = slashes.used = burns.next = burns.used = 0;
+      holes.next = holes.used = slashes.next = slashes.used = burns.next = burns.used = stains.next = stains.used = 0;
+      for (const o of pools) o.c = null;
+      poolsOn = false;
       for (const k in all) commit(all[k], 0);
       warm = 3;
     },
@@ -9733,7 +10010,7 @@ var KNIFE_FAN = [[0, 0], [4, 0], [-4, 0], [0, 5], [0, -5], [8, 0], [-8, 0], [8, 
 var clamp012 = (v) => Math.min(Math.max(v, 0), 1);
 var smooth6 = (t) => t * t * (3 - 2 * t);
 var lerp4 = (a, b, t) => a + (b - a) * t;
-function createWeapons({ camera: camera2, world: world2, characters: characters2, player: player2, grenades: grenades2, input: input2, bus: bus2, drops: drops2 = null, infinite = false }) {
+function createWeapons({ camera: camera2, world: world2, characters: characters2, player: player2, grenades: grenades2, input: input2, bus: bus2, drops: drops3 = null, infinite = false }) {
   const env = { world: world2, characters: characters2 };
   const shot = createShot();
   const right2 = new THREE13.Vector3(), up2 = new THREE13.Vector3(), forward = new THREE13.Vector3();
@@ -10213,7 +10490,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   }
   function update(dt) {
     if (input2.pressed("drop")) drop();
-    if (drops2) collect();
+    if (drops3) collect();
     advance2(dt);
     click = Math.max(click - dt, 0);
     altClick = Math.max(altClick - dt, 0);
@@ -10256,7 +10533,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     if (player2.state.velocity) push.addScaledVector(player2.state.velocity, 0.6);
     spare.mag = ammo[id].mag;
     spare.reserve = ammo[id].reserve;
-    drops2?.spawn(id, evWhere, push, spare);
+    drops3?.spawn(id, evWhere, push, spare);
   }
   function clearSlot(slot) {
     if (!chosen[slot]) return;
@@ -10298,13 +10575,13 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   function collect() {
     if (player2.state.alive === false || state.action === "plant") return;
     const at = player2.state.position;
-    let it = drops2.nearest(at, PICK.reach, emptyFor);
+    let it = drops3.nearest(at, PICK.reach, emptyFor);
     if (it) {
       take(it);
       return;
     }
     if (!rules.use || !input2.pressed("use")) return;
-    it = drops2.nearest(at, PICK.use, emptyFor) ?? drops2.nearest(at, PICK.use, swapFor);
+    it = drops3.nearest(at, PICK.use, emptyFor) ?? drops3.nearest(at, PICK.use, swapFor);
     if (!it) return;
     const slot = slotOf3[it.id], old = chosen[slot];
     if (old && has(slot)) {
@@ -10320,7 +10597,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     spare.mag = it.mag;
     spare.reserve = it.reserve;
     const id = it.id;
-    drops2.take(it, "player");
+    drops3.take(it, "player");
     give(id, spare);
   }
   function die() {
@@ -10450,7 +10727,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     rules,
     /** Liga os itens do chão (createDrops), quando não vieram na criação. */
     setDrops(d) {
-      drops2 = d;
+      drops3 = d;
     }
   };
 }
@@ -16919,7 +17196,7 @@ var HEIGHTS2 = [1.05, 1.6, 0.4];
 var SITE_HIGH = 1.7;
 var EPS = 1e-9;
 var other = (side3) => side3 === "tr" ? "ct" : "tr";
-function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, drops: drops2, input: input2, camera: camera2, grenades: grenades2 = null, random: random2 = Math.random }) {
+function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, drops: drops3, input: input2, camera: camera2, grenades: grenades2 = null, random: random2 = Math.random }) {
   const bomb = { state: "carried", carrier: null, position: new THREE24.Vector3(), site: null, left: 0 };
   const state = {
     side: "tr",
@@ -17052,7 +17329,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     bomb.site = null;
     bomb.left = 0;
     weapons2.clearSlot("bomb");
-    drops2.reset();
+    drops3.reset();
     grenades2?.reset();
   }
   function startRound() {
@@ -17317,7 +17594,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     earn(who, M3.money.plant);
     cancel(true);
     if (isPlayer(who)) weapons2.clearSlot("bomb");
-    drops2.plant(bomb.position, yaw);
+    drops3.plant(bomb.position, yaw);
     state.phase = "planted";
     bus2.emit("planted", { who, site: bomb.site, position: bomb.position });
   }
@@ -17332,7 +17609,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     cancel();
     bomb.state = "exploded";
     bomb.left = 0;
-    drops2.remove(drops2.bomb);
+    drops3.remove(drops3.bomb);
     bus2.emit("bombExplode", evAt);
     if (state.phase === "planted") endRound("tr", "bomb");
     const b = M3.blast;
@@ -17375,11 +17652,11 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
       return;
     }
     if (bomb.state !== "dropped") return;
-    bomb.position.copy(drops2.bomb.position);
+    bomb.position.copy(drops3.bomb.position);
     for (const c of characters2.list) {
       if (!c.alive || c.side !== "tr" || Math.abs(c.position.x - bomb.position.x) > 1 || Math.abs(c.position.z - bomb.position.z) > 1) continue;
-      if (drops2.nearest(c.position, 1, isBomb)) {
-        drops2.take(drops2.bomb, c);
+      if (drops3.nearest(c.position, 1, isBomb)) {
+        drops3.take(drops3.bomb, c);
         return;
       }
     }
@@ -17444,10 +17721,10 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     push.set((random2() - 0.5) * 2, 1.4, (random2() - 0.5) * 2).addScaledVector(c.velocity, 0.4);
     spot.copy(c.position);
     spot.y += 1.05;
-    if (c.weapon) drops2.spawn(c.weapon, spot, push);
+    if (c.weapon) drops3.spawn(c.weapon, spot, push);
     if (bomb.state === "carried" && bomb.carrier === c) {
       push.x *= -1;
-      drops2.spawn("c4", spot, push);
+      drops3.spawn("c4", spot, push);
     }
     credit(e.by === void 0 ? "player" : e.by, c, e.weapon, e.part === "head");
     if ((e.by === void 0 || e.by === "player") && c.team === "ally" && e.weapon !== "c4") betray();
@@ -20218,7 +20495,7 @@ var PING = 1.5;
 var other3 = (side3) => side3 === "tr" ? "ct" : "tr";
 var slotOf2 = (id) => id === "c4" ? "bomb" : SLOTS3.find((s) => CONFIG.slots[s].includes(id));
 var sideOk = (s) => s === "tr" || s === "ct";
-function createOnline({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, drops: drops2, input: input2, camera: camera2, grenades: grenades2 = null, random: random2 = Math.random }) {
+function createOnline({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, drops: drops3, input: input2, camera: camera2, grenades: grenades2 = null, random: random2 = Math.random }) {
   const bomb = { state: "carried", carrier: null, position: new THREE27.Vector3(), site: null, left: 0 };
   const state = {
     side: "tr",
@@ -20412,7 +20689,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     state.money = 0;
     strip();
     closeShop();
-    weapons2.setDrops(drops2);
+    weapons2.setDrops(drops3);
     weapons2.setRules();
     weapons2.setInfinite(CONFIG.training.infinite);
     grenades2?.setNet?.(null);
@@ -20443,7 +20720,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     bomb.left = 0;
     tick = 0;
     weapons2.clearSlot("bomb");
-    drops2.reset();
+    drops3.reset();
     grenades2?.reset();
   }
   function strip() {
@@ -20512,9 +20789,9 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       bomb.site = b.s === "A" || b.s === "B" ? b.s : null;
       bomb.left = Math.max(0, (num(b.l, 0, 100) ?? 0) - late);
       planter = who(b.by);
-      if (b.st === "planted" && vec(b.p) && !drops2.bomb.planted) {
+      if (b.st === "planted" && vec(b.p) && !drops3.bomb.planted) {
         bomb.position.set(...b.p);
-        drops2.plant(bomb.position, num(b.y) ?? 0);
+        drops3.plant(bomb.position, num(b.y) ?? 0);
       }
     }
     shop(num(m.bl, -1e3, 100) ?? 0);
@@ -20769,13 +21046,13 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     },
     item: lay,
     gone(m) {
-      for (const it of drops2.items) if (it.live && (m.u && it.uid === m.u || m.t && it.tag === m.t && !it.uid)) drops2.remove(it);
+      for (const it of drops3.items) if (it.live && (m.u && it.uid === m.u || m.t && it.tag === m.t && !it.uid)) drops3.remove(it);
     },
     pick(m) {
-      const w = who(m.by), it = drops2.items.find((i) => i.live && i.uid === m.u && i.uid);
+      const w = who(m.by), it = drops3.items.find((i) => i.live && i.uid === m.u && i.uid);
       if (it) {
-        if (w && w !== "player") drops2.take(it, w);
-        else drops2.remove(it);
+        if (w && w !== "player") drops3.take(it, w);
+        else drops3.remove(it);
       }
       if (m.id === "c4") {
         bomb.state = "carried";
@@ -20817,7 +21094,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     planted(m) {
       const w = who(m.id);
       stopAction(true);
-      drops2.remove(drops2.bomb);
+      drops3.remove(drops3.bomb);
       apply(m);
       tick = 0;
       if (w === "player") weapons2.clearSlot("bomb");
@@ -20833,7 +21110,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       stopAction();
       bomb.state = "exploded";
       bomb.left = 0;
-      drops2.remove(drops2.bomb);
+      drops3.remove(drops3.bomb);
       bus2.emit("bombExplode", evAt);
     },
     chat(m) {
@@ -20878,7 +21155,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       state.vest = num(m.vs, 0, 100) ?? 0;
       if (d > 0) {
         player2.state.health = dead ? d : hp + d;
-        player2.damage(d, { by, part, weapon: gun2, direction: n2.lengthSq() ? n2 : void 0 });
+        player2.damage(d, { by, part, weapon: gun2, helmet: state.helmet, direction: n2.lengthSq() ? n2 : void 0 });
       }
       player2.state.health = hp;
       if (dead) gone(by, gun2, part === "head");
@@ -20977,17 +21254,17 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     return !reason;
   }
   const netDrops = {
-    ...drops2,
+    ...drops3,
     spawn(id, at, vel, load) {
-      const p = pack3(at), v = pack3(vel ?? { x: 0, y: 0, z: 0 }), it = drops2.spawn(id, eye.set(...p), v1.set(...v), load);
+      const p = pack3(at), v = pack3(vel ?? { x: 0, y: 0, z: 0 }), it = drops3.spawn(id, eye.set(...p), v1.set(...v), load);
       it.uid = 0;
       it.tag = ++tagN;
       up2({ k: "drop", id, m: Number.isFinite(load?.mag) ? load.mag : 1, r: Number.isFinite(load?.reserve) ? load.reserve : 0, p, v, t: it.tag });
       return it;
     },
-    nearest: (at, reach, test) => drops2.nearest(at, reach, (it) => !!it.uid && (!test || test(it))),
+    nearest: (at, reach, test) => drops3.nearest(at, reach, (it) => !!it.uid && (!test || test(it))),
     take(it, by) {
-      const u = it.uid, ok = drops2.take(it, by);
+      const u = it.uid, ok = drops3.take(it, by);
       if (ok && by === "player") {
         picked.set(u, it.id);
         if (picked.size > 40) picked.delete(picked.keys().next().value);
@@ -20998,10 +21275,10 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   };
   function lay(m) {
     if (!isObject(m) || !weapon(m.id) || !slotOf2(m.id) || !vec(m.p) || !vec(m.v, 25) || !num(m.u, 1, 1e9)) return;
-    let it = m.by === self2.id && m.t ? drops2.items.find((i) => i.live && i.tag === m.t && !i.uid) : null;
+    let it = m.by === self2.id && m.t ? drops3.items.find((i) => i.live && i.tag === m.t && !i.uid) : null;
     if (!it) {
       const cfg = CONFIG.weapons[m.id], n2 = (v, top2) => Number.isFinite(top2) ? Math.min(num(v, 0, 1e4) ?? 0, top2) : top2;
-      it = drops2.spawn(m.id, eye.set(...m.p), v1.set(...m.v), { mag: n2(m.m, cfg.mag ?? 1), reserve: n2(m.r, cfg.reserve ?? 0) });
+      it = drops3.spawn(m.id, eye.set(...m.p), v1.set(...m.v), { mag: n2(m.m, cfg.mag ?? 1), reserve: n2(m.r, cfg.reserve ?? 0) });
       it.tag = 0;
     }
     it.uid = m.u;
@@ -21215,7 +21492,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   const USE = { use: true }, NO_USE = { use: false };
   function advance2(dt) {
     if (bomb.state === "carried" && bomb.carrier) bomb.position.copy(placeOf(bomb.carrier));
-    else if (bomb.state === "dropped") bomb.position.copy(drops2.bomb.position);
+    else if (bomb.state === "dropped") bomb.position.copy(drops3.bomb.position);
     if (state.phase === "end") return;
     if (!(state.phase === "freeze" && state.empty)) state.time = Math.max(0, state.time - dt);
     if (state.phase === "freeze") state.buy.left = state.time;
@@ -43464,6 +43741,7 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
   scene2.add(group);
   const ring2 = Array.from({ length: FRAMES }, () => ({ t: -1, a: new Float32Array(SIZE3 * 17), guns: [] }));
   const shots2 = Array.from({ length: 80 }, () => ({ t: -1, who: null, weapon: "", hit: null, surface: "", end: new THREE28.Vector3(), origin: new THREE28.Vector3(), normal: new THREE28.Vector3(), flat: false }));
+  const mine2 = [];
   let cast = [], n2 = 0, shotN = 0, clock = 0, acc = 0, plan = null, on = false, t = 0;
   const now3 = new Float32Array(SIZE3), spare = { ally: [], enemy: [] }, puppets = [];
   let killer = 0, eye = 1.66, boom = -9, scoped = false;
@@ -43520,6 +43798,10 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
   bus2.on("playerDeath", ({ by, weapon: weapon2 }) => {
     plan = by && by !== "player" && by.drive && weapon2 !== "c4" ? { by, weapon: weapon2, at: clock } : null;
   });
+  bus2.on("playerHurt", ({ part, amount, direction, helmet }) => {
+    if (mine2.length > 24) mine2.shift();
+    mine2.push({ t: clock, part, dir: direction.clone(), size: part === "head" && helmet ? 0.05 : 0.07 + 0.05 * Math.min(1, amount / 100) });
+  });
   function read3(i, at) {
     const first = Math.max(0, n2 - FRAMES + 1);
     let k = n2 - 1;
@@ -43566,6 +43848,11 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
       p.rig.die(x, z, d.yaw);
     }
     p.rig.update(dt, d);
+    if (i) p.rig.copyBlood(cast[i - 1].rig, performance.now() - (clock - at) * 1e3);
+    else for (; p.hurt < mine2.length && mine2[p.hurt].t <= at; p.hurt++) {
+      const m = mine2[p.hurt];
+      p.rig.wound(m.part, null, m.dir, m.size);
+    }
   }
   function begin2() {
     const { by, weapon: weapon2, at } = plan;
@@ -43581,7 +43868,7 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
         puppets[i] = null;
         continue;
       }
-      const team = i ? cast[i - 1].team : "ally", rig = spare[team].pop() ?? new Rig(team), p = puppets[i] = { rig, team, alive: true, drive: { position: new THREE28.Vector3(), velocity: new THREE28.Vector3(), yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 1, brain: true, ground } };
+      const team = i ? cast[i - 1].team : "ally", rig = spare[team].pop() ?? new Rig(team), p = puppets[i] = { rig, team, alive: true, hurt: 0, drive: { position: new THREE28.Vector3(), velocity: new THREE28.Vector3(), yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 1, brain: true, ground } };
       rig.setDetail(level);
       group.add(rig.root);
       rig.root.visible = true;
@@ -43698,6 +43985,7 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
     }
     if (player2.state.alive) {
       stop();
+      if (player2.state.health >= 100) mine2.length = 0;
       return;
     }
     if (!plan) return;
@@ -44391,9 +44679,9 @@ var grenades = createGrenades({ scene, camera, world, characters, player, effect
 var weapons = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite: CONFIG.training.infinite });
 var view2 = createView({ viewScene, viewCamera, camera, player, weapons, bus });
 effects.setMuzzleSource(view2.muzzleWorld);
-var drops = createDrops({ scene, world, bus });
-weapons.setDrops(drops);
-var parts2 = { bus, world, player, weapons, characters, drops, input, camera, grenades };
+var drops2 = createDrops({ scene, world, bus });
+weapons.setDrops(drops2);
+var parts2 = { bus, world, player, weapons, characters, drops: drops2, input, camera, grenades };
 var botMatch = createMatch(parts2);
 var online = createOnline(parts2);
 var bots2 = createBots({ world, characters, player, match: botMatch, bus, effects });
@@ -44481,7 +44769,7 @@ function resetGame() {
   characters.reset();
   grenades.reset();
   effects.reset();
-  drops.reset();
+  drops2.reset();
   hud.reset();
   overlays.reset();
 }
@@ -44699,7 +44987,7 @@ function step(dt) {
     if (mode === "playing") overlays.update(dt);
     weapons.update(dt);
     grenades.update(dt);
-    drops.update(dt);
+    drops2.update(dt);
     match.update(dt);
     killcam.update(dt, match.active);
     view2.update(dt);
@@ -44764,7 +45052,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { THREE: THREE29, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { THREE: THREE29, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops: drops2, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);

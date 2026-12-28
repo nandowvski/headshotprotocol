@@ -13,6 +13,7 @@ export function createKillcam({ scene, camera, characters, player, weapons, view
   const group = new THREE.Group(); group.name = 'replay'; group.visible = false; scene.add(group);
   const ring = Array.from({ length: FRAMES }, () => ({ t: -1, a: new Float32Array(SIZE * 17), guns: [] }));
   const shots = Array.from({ length: 80 }, () => ({ t: -1, who: null, weapon: '', hit: null, surface: '', end: new THREE.Vector3(), origin: new THREE.Vector3(), normal: new THREE.Vector3(), flat: false }));
+  const mine = []; // golpes que eu levei nesta vida: { t, part, dir, size, helmet }
   let cast = [], n = 0, shotN = 0, clock = 0, acc = 0, plan = null, on = false, t = 0;
   const now = new Float32Array(SIZE), spare = { ally: [], enemy: [] }, puppets = [];
   let killer = 0, eye = 1.66, boom = -9, scoped = false;
@@ -33,6 +34,8 @@ export function createKillcam({ scene, camera, characters, player, weapons, view
   }
   bus.on('botShot', (e) => keep(e.character, e)); bus.on('shot', (e) => keep('player', e));
   bus.on('playerDeath', ({ by, weapon }) => { plan = by && by !== 'player' && by.drive && weapon !== 'c4' ? { by, weapon, at: clock } : null; });
+
+  bus.on('playerHurt', ({ part, amount, direction, helmet }) => { if (mine.length > 24) mine.shift(); mine.push({ t: clock, part, dir: direction.clone(), size: part === 'head' && helmet ? 0.05 : 0.07 + 0.05 * Math.min(1, amount / 100) }); });
 
   // ---------- Ler ----------
   /** Preenche `now` com o corpo i no instante `at` e devolve a arma dele. */
@@ -62,6 +65,8 @@ export function createKillcam({ scene, camera, characters, player, weapons, view
       p.rig.die(x, z, d.yaw);
     }
     p.rig.update(dt, d);
+    if (i) p.rig.copyBlood(cast[i - 1].rig, performance.now() - (clock - at) * 1000);
+    else for (; p.hurt < mine.length && mine[p.hurt].t <= at; p.hurt++) { const m = mine[p.hurt]; p.rig.wound(m.part, null, m.dir, m.size); }
   }
   function begin() {
     const { by, weapon, at } = plan; killer = cast.indexOf(by) + 1; t = Math.max(at - BEFORE, oldest() + 0.05);
@@ -69,7 +74,7 @@ export function createKillcam({ scene, camera, characters, player, weapons, view
     const level = characters.list[0]?.rig.level ?? 1, ground = characters.list[0]?.drive.ground;
     for (let i = 0; i <= cast.length; i++) {
       if (i === killer) { puppets[i] = null; continue; }
-      const team = i ? cast[i - 1].team : 'ally', rig = spare[team].pop() ?? new Rig(team), p = puppets[i] = { rig, team, alive: true, drive: { position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 1, brain: true, ground } };
+      const team = i ? cast[i - 1].team : 'ally', rig = spare[team].pop() ?? new Rig(team), p = puppets[i] = { rig, team, alive: true, hurt: 0, drive: { position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 1, brain: true, ground } };
       rig.setDetail(level); group.add(rig.root); rig.root.visible = true; rig.scale = 1;
       const from = Math.max(t - WARM, oldest()), gun = read(i, from); p.alive = false; rig.setWeapon(gun ?? null);
       if (now[FLAGS] & ALIVE) for (let q = from; q < t; q += 0.05) pose(p, i, q, 0.05);
@@ -110,7 +115,7 @@ export function createKillcam({ scene, camera, characters, player, weapons, view
   function update(dt, active) {
     if (!active) { stop(); if (n) forget(); return; }
     clock += dt; acc += dt; if (acc >= STEP) { acc %= STEP; record(); }
-    if (player.state.alive) { stop(); return; }
+    if (player.state.alive) { stop(); if (player.state.health >= 100) mine.length = 0; return; }
     if (!plan) return;
     if (!on) { if (clock >= plan.at + WAIT) begin(); return; }
     if (t > plan.at + AFTER || (clock > plan.at + WAIT + 0.25 && (input.pressed('fire') || input.pressed('alt')))) { stop(); return; }

@@ -331,7 +331,7 @@ export function createCharacters({ scene, world, player, bus }) {
   /** Contorno azul dos aliados através da parede (só no Destruição). Inimigo nunca. */
   function setXray(on) { xray = !!on; for (const c of list) c.rig.setXray(xray); }
 
-  const evHit = { character: null, by: 'player', part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
+  const evHit = { character: null, by: 'player', part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, helmet: false };
   const evDeath = { character: null, by: 'player', part: '', weapon: undefined, position: new THREE.Vector3() }, evRespawn = { character: null };
 
   /** Granada de luz. Repetir vale o maior tempo restante; morte e reinício limpam. */
@@ -342,11 +342,18 @@ export function createCharacters({ scene, world, player, bus }) {
 
   let remote = null; // online: quem decide é o servidor, por aqui passa todo golpe local
   /** O golpe na tela: pano, número, marcador e som. Não tira vida. */
-  function announce(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false, by = 'player' } = {}, killed = false, quiet = false) {
+  function announce(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false, by = 'player', helmet = c.helmet } = {}, killed = false, quiet = false) {
     if (direction) evHit.direction.copy(direction); else evHit.direction.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     if (point) evHit.point.copy(point); else evHit.point.copy(c.position).setY(c.position.y + 1.2);
-    evHit.character = c; evHit.by = by; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon; evHit.walls = walls; evHit.moving = moving;
-    if (!quiet) bus.emit('hit', evHit);
+    evHit.character = c; evHit.by = by; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon; evHit.walls = walls; evHit.moving = moving; evHit.helmet = part === 'head' && !!helmet;
+    if (!quiet) { wound(c, killed); bus.emit('hit', evHit); }
+  }
+  /** Sangue no corpo, com o golpe que está em evHit. O capacete que segurou sangra pouco; o golpe que mata mancha mais. */
+  function wound(c, killed) {
+    const { part, damage: d, direction, point, blast, helmet } = evHit;
+    if (blast) { for (let i = Math.min(5, 1 + Math.round(d / 22)); i > 0; i--) c.rig.wound(i % 3 === 2 ? 'thigh' : i % 3 ? 'torso' : 'arm', null, direction, 0.05 + Math.random() * 0.05); return; }
+    const size = (part === 'head' ? 0.07 : 0.066) + 0.05 * Math.min(1, d / 100);
+    c.rig.wound(part, point.distanceToSquared(c.position) < 6 ? point : null, direction, killed ? size * 1.5 : part === 'head' && helmet ? 0.05 : size);
   }
   /** info.sure: veio do servidor, com info.health = vida que sobrou; info.quiet: a tela já mostrou este golpe. */
   function damage(c, amount, info = {}) {
@@ -357,6 +364,7 @@ export function createCharacters({ scene, world, player, bus }) {
     if (c.health < 1e-6) c.health = 0;
     const killed = c.health === 0;
     announce(c, amount, info, killed, true);
+    if (!info.quiet) wound(c, killed); // antes de a pose mudar: o furo fica onde a bala entrou
     let dx = evHit.direction.x, dz = evHit.direction.z; const l = Math.hypot(dx, dz);
     if (l < 0.05) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
     if (killed) {
