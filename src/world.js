@@ -236,7 +236,8 @@ export function createWorld({ scene, renderer }) {
     } else { Q.nX = ax === 0 ? sg : 0; Q.nY = ax === 1 ? sg : 0; Q.nZ = ax === 2 ? sg : 0; }
   }
 
-  function raycast(origin, dir, maxDist, out) {
+  /** clear = true: o vidro não conta (luz e visão passam por ele). */
+  function raycast(origin, dir, maxDist, out, clear = false) {
     const rx = Q.rx = origin.x, ry = Q.ry = origin.y, rz = Q.rz = origin.z, dx = Q.dx = dir.x, dy = Q.dy = dir.y, dz = Q.dz = dir.z;
     Q.tBest = maxDist; hitB = null;
     let floorHit = false;
@@ -254,7 +255,7 @@ export function createWorld({ scene, renderer }) {
     for (;;) {
       if (i >= 0 && i < GN && k >= 0 && k < GN) {
         const c = rayCells[k * GN + i];
-        for (let j = 0; j < c.length; j++) { const b = c[j]; if (b.stamp !== stamp) { b.stamp = stamp; rayBox(b); } }
+        for (let j = 0; j < c.length; j++) { const b = c[j]; if (b.stamp !== stamp) { b.stamp = stamp; if (!clear || b.surface !== 'glass') rayBox(b); } }
       } else if ((i < 0 && si < 0) || (i >= GN && si > 0) || (k < 0 && sk < 0) || (k >= GN && sk > 0)) break;
       const t = ni < nk ? ni : nk;
       if (t > Q.tBest || t === Infinity) break;
@@ -328,7 +329,7 @@ export function createWorld({ scene, renderer }) {
   const sky = buildSky(sunDir), hills = buildBackdrop(sunDir), trees = buildTrees();
   const skies = [null, sky.material, null], leaves = [null, trees.material, null];
   let plain = null; // Baixo: céu e colinas numa malha só, com a cor pronta em cada vértice
-  group.add(map, sky, hills, trees);
+  group.add(map, sky, hills, trees, buildGlass());
 
   // Sombra projetada ao longo do sol sobre o plano do chão: os texels ficam alinhados às paredes,
   // então as bordas saem retas e nenhum texel cai fora do mapa.
@@ -435,7 +436,7 @@ function buildGeometry() {
     }
   }
   // Uma face encostada por inteiro noutro sólido não precisa existir.
-  const drawn = MAP.filter((s) => s.draw);
+  const drawn = MAP.filter((s) => s.draw && s.kind !== KIND.glass);
   const eq = (a, b) => Math.abs(a - b) < 1e-6;
   function hidden(s, ax, side) {
     if (s.axis) return false;
@@ -500,6 +501,29 @@ function buildGeometry() {
   g.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 1));
   g.computeBoundingSphere();
   return g;
+}
+
+/** Vidros do mapa: malha à parte, transparente, com reflexos em diagonal e a borda esverdeada. Não faz sombra. */
+function buildGlass() {
+  const parts = MAP.filter((s) => s.draw && s.kind === KIND.glass), pos = [], uv = [];
+  for (const s of parts) {
+    const g = new THREE.BoxGeometry(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0).translate((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, (s.z0 + s.z1) / 2).toNonIndexed();
+    pos.push(...g.attributes.position.array); uv.push(...g.attributes.uv.array); g.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const N = 64, data = new Uint8Array(N * N * 4), tint = [196, 226, 226];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N, v = (j + 0.5) / N, d = u + v * 0.6, o = (j * N + i) * 4, band = (c, w) => Math.max(0, 1 - Math.abs(d - c) / w) ** 0.6;
+    const rim = Math.max(0, 1 - Math.min(u, v, 1 - u, 1 - v) / 0.05), a = 0.1 + 0.2 * band(0.62, 0.1) + 0.13 * band(0.86, 0.035) + 0.13 * band(1.2, 0.07) + 0.3 * rim;
+    for (let k = 0; k < 3; k++) data[o + k] = tint[k];
+    data[o + 3] = Math.min(a, 1) * 255;
+  }
+  const t = new THREE.DataTexture(data, N, N);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.name = 'vidro'; m.renderOrder = -1;
+  return m;
 }
 
 // ---------- Texturas geradas ----------

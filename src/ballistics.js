@@ -29,9 +29,13 @@ function hitscan(env, shot, maxDist = MAX_RANGE) {
 // aponte CONFIG.weapons[id].ballistics para ela. weapons.js só conhece este registro.
 export const BALLISTICS = { hitscan };
 
-/** Parte do dano que sobra ao varar um obstáculo deste material. */
-export const pierced = (cfg, surface) => (CONFIG.pierce.keep[surface] ?? CONFIG.pierce.keep.concrete) ** (CONFIG.pierce.power[cfg.category] ?? 1);
-/** Dano de um tiro enfraquecido por parede ou por movimento (left = parte que sobrou). Aí, na cabeça, vale o maior entre cabeça e tronco: é o que deixa a AWP matar através do metal. */
+/** Parte do dano que sobra ao varar `path` metros deste material; 0 = a bala parou. total = metros já varados por esta bala, com estes. */
+export function pierced(cfg, surface, path, total = path) {
+  const P = CONFIG.pierce, kind = cfg.category;
+  if (total > P.reach && !P.deep[kind]) return 0;
+  return (P.keep[surface] ?? P.keep.concrete) ** (P.power[kind] ?? 1) * (1 - (P.fade[kind] ?? 0.5) * Math.min(path / P.reach, 1));
+}
+/** Dano de um tiro enfraquecido por parede ou por movimento (left = parte que sobrou). Aí, na cabeça, vale o maior entre cabeça e tronco: na AWP o tronco tira mais que a cabeça. */
 export const shotDamage = (cfg, part, distance, left) => (left === 1 ? gunDamage(cfg, part, distance) : Math.max(1, Math.round((part === 'head' ? Math.max(cfg.head, cfg.torso) : gunDamage(cfg, part, distance)) * left)));
 /** Dano da explosão a uma distância (m) do centro: cheio no meio, zero na borda. */
 export const blastDamage = (cfg, distance) => (distance >= cfg.radius ? 0 : cfg.damage * (1 - (distance / cfg.radius) ** 2) ** 2);

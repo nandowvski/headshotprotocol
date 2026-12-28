@@ -56,10 +56,10 @@ export function createInfo(root) {
       row('Tempo de recarga', `${n(w.reload, 2)} s`, w.reload / TOP.reload);
       row('Munição', `${w.mag} no pente, ${free ? 'reserva infinita' : `${w.reserve} na reserva`}`, w.mag / TOP.mag);
       row('Velocidade correndo', `${n(CONFIG.weight[w.category].run, 1)} m/s`, CONFIG.weight[w.category].run / TOP.run);
-      row('Atirando em movimento', `${Math.round((CONFIG.moving.factor - 1) * 100)}% de dano`);
-      const through = (s) => shotDamage(w, 'torso', 0, pierced(w, s));
-      row('Tronco varando metal', n(through('metal')), through('metal') / HEALTH);
-      row('Tronco varando concreto', n(through('concrete')), through('concrete') / HEALTH);
+      row('Atirando em movimento', `${Math.round((CONFIG.moving.factor - 1) * 100)}% de dano${w.headAlways ? ', menos na cabeça' : ''}`);
+      const through = (surface, path) => { const keep = pierced(w, surface, path); return keep ? n(shotDamage(w, 'torso', 0, keep)) : 'não vara'; };
+      row('Varando vidro, chapa, parede', [through('glass', 0.05), through('metal', 0.05), through('concrete', 0.34)].join(' · '));
+      row('Pelo meio do contêiner', through('metal', 2.3));
     } else if (w.kind === 'knife') {
       const { quick, heavy, backMultiplier: k } = w;
       body([['Golpe rápido', quick.damage, `${quick.damage * k} pelas costas`], ['Golpe forte', heavy.damage, `${heavy.damage * k} pelas costas`], ['Qualquer parte', quick.damage, 'o dano é o mesmo']]);

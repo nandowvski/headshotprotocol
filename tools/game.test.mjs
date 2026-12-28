@@ -88,9 +88,11 @@ const out = await page.evaluate(() => {
   // Varar no jogo de verdade: contêiner e parede perto da rampa, com a mira por trás do obstáculo.
   {
     const wall = (i, id, x, z, part) => { g.weapons.reset(); fresh(); g.weapons.select(id); run(1.3); p.position.set(x, 0, z); g.input.simulate('alt', true); run(0.6); for (let t = 0; t < 3; t++) { p.position.set(x, 0, z); p.velocity.set(0, 0, 0); g.step(1 / 240); aim(bots[i], part); } hits.length = 0; g.input.simulate('fire', true); g.weapons.update(1e-4); g.input.simulate('fire', false); g.input.simulate('alt', false); const r = hits.map((h) => [Math.round(h.damage), h.killed]); run(1.4); return r; };
-    const got = [wall(9, 'ak47', 15.8, -8, 'torso'), wall(9, 'awp', 15.8, -8, 'head'), wall(11, 'ak47', -10, 12.25, 'torso'), wall(11, 'ak47', -10, 12.25, 'head'), wall(11, 'awp', -10, 12.25, 'head')];
+    // [bot, arma, x, z, parte]: AK pelo meio do contêiner não passa, pelo canto passa; sniper passa pelo meio sem matar.
+    const got = [[9, 'ak47', 15.8, -8, 'torso'], [9, 'awp', 15.8, -8, 'head'], [9, 'ak47', 12, -17.3, 'torso'], [11, 'ak47', -10, 12.25, 'torso'], [11, 'awp', -10, 12.25, 'head'], [13, 'ak47', 0, -13, 'torso'], [13, 'awp', 0, -13, 'torso'], [14, 'ak47', 5.5, -15, 'torso'], [14, 'awp', 5.5, -15, 'torso'], [15, 'ak47', 10.7, -13, 'torso'], [15, 'r9', 10.7, -13, 'torso'], [9, 'deagle', 15.8, -8, 'head'], [14, 'deagle', 5.5, -15, 'head']].map((a) => wall(...a)[0] ?? null);
     log.push(['varar', JSON.stringify(got)]);
-    ok(got.every((r) => r.length === 1), 'tiro não varou'); ok([28, 18].includes(got[0][0]?.[0]) /* 18: o braço que segura a arma passou na frente */ && got[1][0]?.[1] === true && got[2][0]?.[0] === 16 && got[3][0]?.[0] === 45, 'dano varado');
+    const d = got.map((r) => r?.[0] ?? 0);
+    ok(!got[0] && !got[11] && got[12]?.[1] === true && got.slice(1, 11).every(Boolean), 'quem vara e quem não vara'); ok(d[1] > 60 && d[1] < 100 && !got[1][1] && d[2] < 20 && got[4][1] && got[6][1] && !got[8][1] && d[5] > d[7] && d[7] > d[9] && d[9] > d[3], 'dano varado');
   }
   // Aviso: Headshot na cabeça, Kill no resto do corpo, x2 quando uma granada pega dois
   {

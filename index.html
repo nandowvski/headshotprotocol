@@ -340,9 +340,12 @@ var CONFIG = {
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
   moving: { factor: 0.75, speed: 1 },
-  // atirar andando, correndo ou no ar tira 25% do dano; abaixo de speed (m/s) conta como parado
-  // Todo tiro vara. keep = parte do dano que sobra depois de cada obstáculo; power < 1 fura melhor, > 1 fura pior (expoente).
-  pierce: { keep: { metal: 0.8, wood: 0.85, concrete: 0.45, sand: 0.45 }, power: { rifle: 1, sniper: 0.5, pistol: 1.4 }, max: 4 },
+  // atirar andando, correndo ou no ar tira 25% do dano; abaixo de speed (m/s) conta como parado. headAlways na arma: na cabeça não perde nada
+  // Todo obstáculo pode ser varado, desde que o caminho da bala por dentro dele seja curto (parede, chapa, canto de caixa).
+  // keep = parte do dano que sobra; power < 1 fura melhor, > 1 fura pior (expoente). reach = metros que a bala aguenta por dentro,
+  // somando os obstáculos; fade = quanto do dano ainda se perde até lá. Só as armas de deep passam de reach (a sniper vara o meio da caixa).
+  // corner: até estes metros por dentro (chapa, vidro, quina), quem tem headAlways ainda mata na cabeça.
+  pierce: { keep: { glass: 0.9, wood: 0.65, metal: 0.6, concrete: 0.4, sand: 0.4 }, power: { rifle: 1, sniper: 0.5, pistol: 1.4 }, reach: 0.9, fade: { rifle: 0.5, sniper: 0.2, pistol: 0.5 }, deep: { sniper: true }, corner: 0.4, max: 4 },
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
   slots: { primary: ["ak47", "m4", "parafal", "awp"], pistol: ["r9", "deagle", "python"], knife: ["m9", "karambit", "butterfly"], he: ["he"], flash: ["flash"] },
@@ -352,9 +355,9 @@ var CONFIG = {
     m4: gun({ category: "rifle", name: "M4", torso: 33, limb: 21, auto: true, rpm: 690, mag: 30, reserve: 90, reload: 2.2, phases: { magout: 0.2, magin: 0.52, bolt: 0.78 }, equip: 0.65, spreadHip: 95e-4, spreadAds: 1e-3, spreadMove: 0.04, spreadAir: 0.1, spreadPerShot: 21e-4, spreadMax: 0.034, recoil: 0.9, recoilRecover: 0.34, adsFov: 0.72, adsTime: 0.19, falloff: [25, 70, 0.8] }),
     parafal: gun({ category: "rifle", name: "Parafal", torso: 45, limb: 28, auto: true, rpm: 480, mag: 20, reserve: 80, reload: 2.65, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.78, spreadHip: 0.0115, spreadAds: 1e-3, spreadMove: 0.05, spreadAir: 0.12, spreadPerShot: 34e-4, spreadMax: 0.045, recoil: 1.5, recoilRecover: 0.42, adsFov: 0.7, adsTime: 0.22, falloff: [30, 80, 0.85] }),
     r9: gun({ category: "pistol", name: "R9", head: 95, torso: 20, limb: 12, auto: false, rpm: 420, mag: 15, reserve: 60, reload: 1.35, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.45, spreadHip: 8e-3, spreadAds: 15e-4, spreadMove: 0.018, spreadAir: 0.07, spreadPerShot: 4e-3, spreadMax: 0.03, recoil: 0.7, recoilRecover: 0.24, adsFov: 0.84, adsTime: 0.13, falloff: [18, 50, 0.7] }),
-    deagle: gun({ category: "pistol", name: "Desert Eagle", torso: 45, limb: 25, auto: false, rpm: 240, mag: 7, reserve: 35, reload: 1.65, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.52, spreadHip: 0.0105, spreadAds: 13e-4, spreadMove: 0.032, spreadAir: 0.1, spreadPerShot: 0.014, spreadMax: 0.05, recoil: 2.2, recoilRecover: 0.36, adsFov: 0.82, adsTime: 0.15, falloff: [20, 55, 0.75] }),
+    deagle: gun({ category: "pistol", name: "Desert Eagle", headAlways: true, torso: 45, limb: 25, auto: false, rpm: 240, mag: 7, reserve: 35, reload: 1.65, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.52, spreadHip: 0.0105, spreadAds: 13e-4, spreadMove: 0.032, spreadAir: 0.1, spreadPerShot: 0.014, spreadMax: 0.05, recoil: 2.2, recoilRecover: 0.36, adsFov: 0.82, adsTime: 0.15, falloff: [20, 55, 0.75] }),
     python: gun({ category: "pistol", name: "Python", torso: 55, limb: 30, auto: false, rpm: 140, mag: 6, reserve: 30, reload: 1.95, phases: { magout: 0.24, magin: 0.56, bolt: 0.78 }, equip: 0.55, spreadHip: 0.0105, spreadAds: 1e-3, spreadMove: 0.034, spreadAir: 0.1, spreadPerShot: 0.017, spreadMax: 0.05, recoil: 2.7, recoilRecover: 0.42, adsFov: 0.82, adsTime: 0.16, falloff: [22, 60, 0.75] }),
-    awp: gun({ category: "sniper", name: "AWP", torso: 120, limb: 92, auto: false, rpm: 41, boltTime: 1.2, boltPhases: { open: 0.28, close: 0.62 }, mag: 5, reserve: 25, reload: 3.4, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.95, spreadHip: 0.075, spreadAds: 2e-4, spreadMove: 0.06, spreadAir: 0.14, spreadPerShot: 0, spreadMax: 0.15, recoil: 3.2, recoilRecover: 0.55, adsFov: 0.25, scope: true, adsTime: 0.24, falloff: null }),
+    awp: gun({ category: "sniper", name: "AWP", headAlways: true, torso: 120, limb: 95, auto: false, rpm: 41, boltTime: 1.2, boltPhases: { open: 0.28, close: 0.62 }, mag: 5, reserve: 25, reload: 3.4, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.95, spreadHip: 0.075, spreadAds: 2e-4, spreadMove: 0.06, spreadAir: 0.14, spreadPerShot: 0, spreadMax: 0.15, recoil: 3.2, recoilRecover: 0.55, adsFov: 0.25, scope: true, adsTime: 0.24, falloff: null }),
     m9: knife({ name: "M9", equip: 0.45 }),
     karambit: knife({ name: "Karambit", inspect: 1.05, equip: 0.8 }),
     butterfly: knife({ name: "Butterfly", inspect: 0.8, equip: 1 }),
@@ -895,7 +898,7 @@ function matte(color, { unique = false, ...opts } = {}) {
 var BOUNDS = { minX: -28, maxX: 28, minZ: -20, maxZ: 20 };
 var WALL = 4;
 var SKY = 40;
-var KIND = { concrete: 0, wood: 1, wall: 2, container: 3, floor: 4, paint: 5, siding: 6, metal: 7 };
+var KIND = { concrete: 0, wood: 1, wall: 2, container: 3, floor: 4, paint: 5, siding: 6, metal: 7, glass: 8 };
 var C = {
   crate: 10254934,
   crateFrame: 11768170,
@@ -988,6 +991,16 @@ cover(-3, -2.66, 11.4, 13.1, 2.5);
   }
   for (const z of [-17.75, -17.4, -17.04, -16.69]) trim(x0 + 0.01, x0 + 0.045, z, z + 0.04, b, h - b, { ...m, kind: KIND.metal, color: PALETTE.metal });
 }
+{
+  const z = -17, H3 = 2.2, f = { surface: "metal", kind: KIND.metal, color: C.rustDark }, p = 0.12;
+  for (const [cx, thick, o] of [[0, 0.05, { surface: "glass", kind: KIND.glass }], [5.5, 0.05, { surface: "metal", kind: KIND.siding, color: PALETTE.metal }], [10.7, 0.3, { surface: "metal", kind: KIND.siding, color: PALETTE.metal }]]) {
+    const x0 = cx - 1.3, x1 = cx + 1.3, d = Math.max(thick, 0.1) / 2 + 0.02, t = thick / 2;
+    body(x0, x1, z - d, z + d, 0, H3, "metal");
+    for (const x of [x0, x1 - p]) trim(x, x + p, z - d, z + d, 0, H3, f);
+    for (const y of [0, H3 - p]) trim(x0 + p, x1 - p, z - d, z + d, y, y + p, f);
+    trim(x0 + p, x1 - p, z - t, z + t, p, H3 - p, o);
+  }
+}
 function shed(x0, x1, z0, z1, eave, ridge, axis, color, top2) {
   const o = { move: false, kind: KIND.siding, surface: "metal", color, top: top2 }, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
   if (axis === "z") {
@@ -1044,6 +1057,11 @@ var SPRAY = { x: -20, y: 1.75, z: -20 };
   decal(at, "+z", 7105124, lines, { lift: 6e-3 });
   decal(at, "+z", PALETTE.safety, [rect(-0.18, 0.18, -0.02, 0.02), rect(-0.02, 0.02, 0.02, 0.18), rect(-0.02, 0.02, -0.18, -0.02)], { lift: 9e-3 });
 }
+for (const [x, t, name] of [[5.5, 0.05, "5"], [10.7, 0.3, "30"]]) {
+  const z = -17 + t / 2;
+  decal([x, 1.3, z], "+z", PALETTE.safety, [rect(-0.2, 0.2, -0.02, 0.02), rect(-0.02, 0.02, 0.02, 0.2), rect(-0.02, 0.02, -0.2, -0.02)], { lift: 6e-3 });
+  decal([x - 0.85, 1.65, z], "+z", PALETTE.white, text(name, 0.28, 0.28), { lift: 6e-3 });
+}
 var windows = (at, n2, from, to) => {
   const q = [];
   for (let u = from; u < to; u += 1.7) q.push(rect(u, u + 1.2, 0, 0.75));
@@ -1070,7 +1088,11 @@ var bots = [
   { team: "enemy", x: 15.8, z: -19, yaw: Math.PI },
   { team: "enemy", x: 18.3, z: -19, yaw: Math.PI },
   { team: "enemy", x: -1.9, z: 12.25, yaw: Math.PI / 2 },
-  { team: "ally", x: -12, z: 18, yaw: -Math.PI / 2, route: [{ x: -12, z: 18, gait: "run" }, { x: 0, z: 18, gait: "run" }, { x: 0, z: 15.4, gait: "walk" }, { x: -12, z: 15.4, gait: "walk" }] }
+  { team: "ally", x: -12, z: 18, yaw: -Math.PI / 2, route: [{ x: -12, z: 18, gait: "run" }, { x: 0, z: 18, gait: "run" }, { x: 0, z: 15.4, gait: "walk" }, { x: -12, z: 15.4, gait: "walk" }] },
+  // Atrás do vidro, da chapa de 5 cm e do metal de 30 cm.
+  { team: "enemy", x: 0, z: -18.5, yaw: Math.PI },
+  { team: "enemy", x: 5.5, z: -18.5, yaw: Math.PI },
+  { team: "enemy", x: 10.7, z: -18.5, yaw: Math.PI }
 ];
 
 // src/world.js
@@ -1380,7 +1402,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
       Q2.nZ = ax === 2 ? sg : 0;
     }
   }
-  function raycast(origin, dir, maxDist, out) {
+  function raycast(origin, dir, maxDist, out, clear = false) {
     const rx = Q2.rx = origin.x, ry = Q2.ry = origin.y, rz = Q2.rz = origin.z, dx = Q2.dx = dir.x, dy = Q2.dy = dir.y, dz = Q2.dz = dir.z;
     Q2.tBest = maxDist;
     hitB = null;
@@ -1407,7 +1429,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
           const b = c[j];
           if (b.stamp !== stamp) {
             b.stamp = stamp;
-            rayBox(b);
+            if (!clear || b.surface !== "glass") rayBox(b);
           }
         }
       } else if (i < 0 && si < 0 || i >= GN && si > 0 || k < 0 && sk < 0 || k >= GN && sk > 0) break;
@@ -1494,7 +1516,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
   const sky = buildSky(sunDir), hills = buildBackdrop(sunDir), trees = buildTrees();
   const skies = [null, sky.material, null], leaves = [null, trees.material, null];
   let plain = null;
-  group.add(map, sky, hills, trees);
+  group.add(map, sky, hills, trees, buildGlass());
   const sc = sun.shadow.camera;
   {
     const S = sun.position, l = S.length(), near2 = 12, far = 105, hx = 30, hz = 22;
@@ -1630,7 +1652,7 @@ function buildGeometry() {
       kind.push(k);
     }
   }
-  const drawn = solids.filter((s) => s.draw);
+  const drawn = solids.filter((s) => s.draw && s.kind !== KIND.glass);
   const eq = (a, b) => Math.abs(a - b) < 1e-6;
   function hidden(s, ax, side2) {
     if (s.axis) return false;
@@ -1695,6 +1717,33 @@ function buildGeometry() {
   g.setAttribute("aKind", new THREE2.Float32BufferAttribute(kind, 1));
   g.computeBoundingSphere();
   return g;
+}
+function buildGlass() {
+  const parts2 = solids.filter((s) => s.draw && s.kind === KIND.glass), pos = [], uv = [];
+  for (const s of parts2) {
+    const g2 = new THREE2.BoxGeometry(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0).translate((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, (s.z0 + s.z1) / 2).toNonIndexed();
+    pos.push(...g2.attributes.position.array);
+    uv.push(...g2.attributes.uv.array);
+    g2.dispose();
+  }
+  const g = new THREE2.BufferGeometry();
+  g.setAttribute("position", new THREE2.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE2.Float32BufferAttribute(uv, 2));
+  const N = 64, data = new Uint8Array(N * N * 4), tint = [196, 226, 226];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N, v = (j + 0.5) / N, d = u + v * 0.6, o = (j * N + i) * 4, band2 = (c, w) => Math.max(0, 1 - Math.abs(d - c) / w) ** 0.6;
+    const rim = Math.max(0, 1 - Math.min(u, v, 1 - u, 1 - v) / 0.05), a = 0.1 + 0.2 * band2(0.62, 0.1) + 0.13 * band2(0.86, 0.035) + 0.13 * band2(1.2, 0.07) + 0.3 * rim;
+    for (let k = 0; k < 3; k++) data[o + k] = tint[k];
+    data[o + 3] = Math.min(a, 1) * 255;
+  }
+  const t = new THREE2.DataTexture(data, N, N);
+  t.colorSpace = THREE2.SRGBColorSpace;
+  t.magFilter = t.minFilter = THREE2.LinearFilter;
+  t.needsUpdate = true;
+  const m = new THREE2.Mesh(g, new THREE2.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.name = "vidro";
+  m.renderOrder = -1;
+  return m;
 }
 var hash = (x, y, s) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177);
@@ -4740,14 +4789,15 @@ var TRACER = {
   sniper: [0.032, 11, 380]
 };
 var COLUMNS = 4;
-var ROWS = 2;
+var ROWS = 3;
 var CELL_SIZE = 128;
-var CELL2 = { concrete: 0, concrete2: 1, metal: 2, wood: 3, sand: 4, scratch: 5, smoke: 6, smoke2: 7 };
+var CELL2 = { concrete: 0, concrete2: 1, metal: 2, wood: 3, sand: 4, scratch: 5, smoke: 6, smoke2: 7, glass: 8 };
 var SURFACES = {
   concrete: { cells: [CELL2.concrete, CELL2.concrete2], dustColor: 14470056, chipColor: PALETTE.concrete, raw: 13222580, dust: 5, chips: 6, sparks: 2, turn: 0.6 },
   sand: { cells: [CELL2.sand], dustColor: 14468252, chipColor: PALETTE.sand, raw: 12888444, dust: 6, chips: 5, sparks: 0, turn: 0.6 },
   wood: { cells: [CELL2.wood], dustColor: 13481362, chipColor: 11897432, raw: 13871220, dust: 3, chips: 8, sparks: 0, turn: 0.12 },
-  metal: { cells: [CELL2.metal], dustColor: 11844028, chipColor: PALETTE.metal, raw: 14080990, dust: 2, chips: 0, sparks: 10, turn: 0.4 }
+  metal: { cells: [CELL2.metal], dustColor: 11844028, chipColor: PALETTE.metal, raw: 14080990, dust: 2, chips: 0, sparks: 10, turn: 0.4 },
+  glass: { cells: [CELL2.glass], dustColor: 15135474, chipColor: 14676722, raw: 16777215, dust: 1, chips: 10, sparks: 1, turn: 3.1 }
 };
 var HOLE = { rifle: 0.075, pistol: 0.062, sniper: 0.11 };
 var col = (hex) => new THREE6.Color(hex);
@@ -4822,6 +4872,20 @@ function scratch(u, v) {
   const second = (1 - smooth4(0.02, 0.06, Math.abs(y + 0.36 + u * 0.1))) * smooth4(-0.55, -0.2, u) * (1 - smooth4(0.1, 0.5, u));
   return [mix(mix(1.05 - y * 0.3, 0.5, second), 0.2 + 0.25 * noise(u * 18, y * 14), groove), Math.max(groove * smooth4(0, 0.12, taper), lip * 0.9, second * 0.55)];
 }
+function shatter(u, v) {
+  const r = Math.hypot(u, v), a = Math.atan2(v, u);
+  let line = 0;
+  for (let i = 0; i < 11; i++) {
+    const k = (i + hash2(i, 5) * 0.7) / 11 * 6.283, d = Math.abs(Math.atan2(Math.sin(a - k), Math.cos(a - k)) + (noise(r * 5, i * 3) - 0.5) * 0.3) * r;
+    line = Math.max(line, (1 - smooth4(0.014, 0.045, d)) * (1 - smooth4(0.4 + 0.5 * hash2(i, 9), 0.98, r)));
+  }
+  for (const q of [0.34, 0.58]) {
+    const d = Math.abs(r - q - (noise(a * 2.2 + 9, q * 20) - 0.5) * 0.14);
+    line = Math.max(line, (1 - smooth4(0.012, 0.038, d)) * smooth4(0.42, 0.55, noise(a * 1.7 + 20, q * 9)) * 0.8);
+  }
+  const frost = 1 - smooth4(0.12, 0.3, r + (fbm2(u * 9, v * 9) - 0.5) * 0.2), hole = 1 - smooth4(0.035, 0.055, r);
+  return [mix(0.96, 0.05, hole), Math.max(line * 0.95, frost * 0.75, hole * 0.9)];
+}
 function smoke(seed) {
   return (u, v) => {
     const n2 = fbm2(u * 2.2 + seed, v * 2.2 + seed), r = Math.hypot(u, v) + (0.5 - n2) * 0.6;
@@ -4830,7 +4894,7 @@ function smoke(seed) {
 }
 function atlas() {
   const w = COLUMNS * CELL_SIZE, h = ROWS * CELL_SIZE, data = new Uint8Array(w * h * 4);
-  [crater(3), crater(17), dent, splinter, pit, scratch, smoke(2), smoke(31)].forEach((paint, i) => {
+  [crater(3), crater(17), dent, splinter, pit, scratch, smoke(2), smoke(31), shatter].forEach((paint, i) => {
     const x0 = i % COLUMNS * CELL_SIZE, y0 = Math.floor(i / COLUMNS) * CELL_SIZE;
     for (let b = 0; b < CELL_SIZE; b++) for (let a = 0; a < CELL_SIZE; a++) {
       const [light, alpha] = paint((a + 0.5) / CELL_SIZE * 2 - 1, (b + 0.5) / CELL_SIZE * 2 - 1), o = ((y0 + b) * w + x0 + a) * 4;
@@ -5660,7 +5724,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
   });
   bus2.on("impact", (e) => {
     const s = SURFACES[e.surface] || SURFACES.concrete, size = sizeFor(e.point), big = category === "sniper" ? 1.5 : category === "pistol" ? 0.85 : 1;
-    const half = (HOLE[category] || HOLE.rifle) * rand(0.88, 1.12);
+    const half = (HOLE[category] || HOLE.rifle) * (e.surface === "glass" ? 2 : 1) * rand(0.88, 1.12);
     mark(holes, e.point, e.normal, half, half, rand(-s.turn, s.turn), s.raw, s.cells[Math.floor(Math.random() * s.cells.length)]);
     dust(e.point, e.normal, s.dustColor, s.dust * big, 0.26 * size * big);
     chips(e.point, e.normal, s.chipColor, s.chips * big, 0.036 * size);
@@ -5822,7 +5886,11 @@ function hitscan(env, shot, maxDist = MAX_RANGE) {
   return shot;
 }
 var BALLISTICS = { hitscan };
-var pierced = (cfg, surface) => (CONFIG.pierce.keep[surface] ?? CONFIG.pierce.keep.concrete) ** (CONFIG.pierce.power[cfg.category] ?? 1);
+function pierced(cfg, surface, path2, total = path2) {
+  const P3 = CONFIG.pierce, kind = cfg.category;
+  if (total > P3.reach && !P3.deep[kind]) return 0;
+  return (P3.keep[surface] ?? P3.keep.concrete) ** (P3.power[kind] ?? 1) * (1 - (P3.fade[kind] ?? 0.5) * Math.min(path2 / P3.reach, 1));
+}
 var shotDamage = (cfg, part, distance, left) => left === 1 ? gunDamage(cfg, part, distance) : Math.max(1, Math.round((part === "head" ? Math.max(cfg.head, cfg.torso) : gunDamage(cfg, part, distance)) * left));
 var blastDamage = (cfg, distance) => distance >= cfg.radius ? 0 : cfg.damage * (1 - (distance / cfg.radius) ** 2) ** 2;
 function flashStrength(distance, facing) {
@@ -6990,7 +7058,7 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
   function sees(from, x, y, z) {
     to.set(x - from.x, y - from.y, z - from.z);
     const d = to.length();
-    return d < 0.05 || !world2.raycast(from, to.multiplyScalar(1 / d), d - 0.05, ray);
+    return d < 0.05 || !world2.raycast(from, to.multiplyScalar(1 / d), d - 0.05, ray, true);
   }
   function throwOne(id, origin, direction, kind) {
     let g = null;
@@ -7580,7 +7648,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     const p = player2.state;
     evShot.moving = !p.onGround || p.speed > CONFIG.moving.speed;
     const pace = evShot.moving ? CONFIG.moving.factor : 1;
-    let left = 1, gone = 0, walls = 0;
+    let left = 1, gone = 0, walls = 0, inside = 0;
     for (; ; ) {
       BALLISTICS[cfg.ballistics](env, shot, MAX_RANGE - gone);
       if (first) {
@@ -7592,12 +7660,15 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
       if (shot.hit === "character") {
         const b = shot.body;
         b.distance += gone;
-        const killed = hurt(b, shotDamage(cfg, b.part, b.distance, left * pace), walls, pace < 1);
+        const sure = cfg.headAlways && b.part === "head", k = sure ? 1 : pace, rest = sure && inside <= CONFIG.pierce.corner ? 1 : left;
+        const killed = hurt(b, shotDamage(cfg, b.part, b.distance, rest * k), walls, k < 1);
         if (killed && b.part === "head") continue;
       } else if (shot.hit === "world") {
-        const w = shot.world, at = w.distance, keep = pierced(cfg, w.surface);
+        const w = shot.world, at = w.distance;
         mark(w);
         if (++walls <= CONFIG.pierce.max && world2.exit(shot.origin, shot.direction, at, w)) {
+          const path2 = w.distance - at, keep = pierced(cfg, w.surface, path2, inside += path2);
+          if (!keep) break;
           left *= keep;
           gone += w.distance;
           mark(w);
@@ -9741,6 +9812,15 @@ var PUSH = {
   }
 };
 var IMPACT = {
+  *glass(t, k) {
+    t.noise({ d: 16e-4, a: 1e-4, g: 0.6, type: "hp", f0: 3600 });
+    t.shock({ f: 620 * k, g: 0.5 });
+    t.strike({ g: 0.9, lo: 1500 * k, hi: 12500, n: 34, d: 0.03, damp: 0.4, tilt: 0.12, dur: 2e-4, grit: 0.7 });
+    yield;
+    t.strike({ at: 6e-3, g: 0.35, lo: 420 * k, hi: 1900 * k, n: 9, d: 0.026, dur: 6e-4 });
+    yield;
+    t.grains({ at: 0.012, dur: 0.3, n: 26, g: 0.32, f0: 3800, f1: 11e3, d: 45e-4 });
+  },
   *concrete(t, k) {
     t.noise({ d: 24e-4, a: 1e-4, g: 0.7, type: "hp", f0: 1900 });
     t.shock({ f: 520 * k, g: 0.9 });
@@ -9780,6 +9860,7 @@ var IMPACT = {
   }
 };
 var surfaces = ["concrete", "metal", "wood", "sand"];
+var targets = [...surfaces, "glass"];
 var list = [];
 var add = (name, seconds, variants, make, channels = 1) => list.push({ name, seconds, variants, make, channels });
 add("uiStart", 0.75, 1, function* (t) {
@@ -9848,12 +9929,12 @@ for (const s of surfaces) for (const foot of ["L", "R"]) {
     return t.finish(0.5 * t.vary(0.06));
   });
 }
+for (const s of targets) add(`impact.${s}`, 0.42, 4, function* (t) {
+  yield* IMPACT[s](t, t.vary(0.12));
+  t.press(s === "sand" ? 1.4 : 3.4);
+  return t.finish(0.6, 0.05);
+});
 for (const s of surfaces) {
-  add(`impact.${s}`, 0.42, 4, function* (t) {
-    yield* IMPACT[s](t, t.vary(0.12));
-    t.press(s === "sand" ? 1.4 : 3.4);
-    return t.finish(0.6, 0.05);
-  });
   add(`land.${s}`, 0.42, 3, function* (t) {
     t.thud(0, 1.25, 52, 150, 0.038);
     yield;
@@ -10117,7 +10198,7 @@ add("stab.heavy", 0.38, 3, function* (t) {
   t.drive(1.3);
   return t.finish(0.78, 0.04);
 });
-for (const s of surfaces) add(`knife.${s}`, 0.38, 3, function* (t) {
+for (const s of targets) add(`knife.${s}`, 0.38, 3, function* (t) {
   yield* IMPACT[s](t, 1.15 * t.vary(0.08));
   if (s !== "sand") t.strike({ g: s === "wood" ? 0.2 : 0.5, lo: 2200, hi: 12e3, n: 24, d: 0.05, damp: 0.4, tilt: 0.1, dur: 4e-4, grit: 0.7 });
   t.slide(4e-3, 0.08, s === "sand" ? 0.12 : 0.35, 2300, 0.7);
@@ -10188,6 +10269,13 @@ add("throw", 0.44, 3, function* (t) {
 });
 var shell = (t, k, g, d) => t.strike({ g, lo: 950 * k, hi: 9e3 * k, n: 34, d, damp: 0.45, tilt: 0.15, dur: 35e-5, grit: 0.5 });
 var BOUNCE2 = {
+  *glass(t, k) {
+    t.noise({ d: 15e-4, a: 1e-4, g: 0.3, type: "hp", f0: 3e3 });
+    t.shock({ f: 380 * k, g: 0.4 });
+    yield;
+    shell(t, k, 0.8, 0.03);
+    t.strike({ g: 0.6, lo: 520 * k, hi: 5200 * k, n: 14, d: 0.05, damp: 0.5, dur: 5e-4, grit: 0.4 });
+  },
   *concrete(t, k) {
     t.noise({ d: 2e-3, a: 1e-4, g: 0.45, type: "hp", f0: 2200 });
     t.shock({ f: 330 * k, g: 0.6 });
@@ -10217,7 +10305,7 @@ var BOUNCE2 = {
     t.soften(3500);
   }
 };
-for (const s of surfaces) add(`bounce.${s}`, s === "metal" ? 0.6 : 0.36, 4, function* (t) {
+for (const s of targets) add(`bounce.${s}`, s === "metal" ? 0.6 : 0.36, 4, function* (t) {
   yield* BOUNCE2[s](t, t.vary(0.1));
   t.press(2.4);
   return t.finish(0.6, 0.05);
@@ -10674,7 +10762,7 @@ function createAudio({ bus: bus2, camera: camera2, context = null, ambience = !c
     deafEnd = 0;
   }
   const weaponOf = (id) => CONFIG.weapons[id];
-  const known = (s) => bank.has(`step.${s}`) || bank.has(`step.${s}.L`) ? s : "concrete";
+  const known = (s) => bank.has(`impact.${s}`) ? s : "concrete";
   let ground = "concrete", lastEquip = null, knifeAt = -1, hitAt = -1, headAt = -1, killAt = -1, boomAt = -1;
   const on = (name, fn) => bus2.on(name, (e) => {
     try {
@@ -11264,10 +11352,13 @@ function createInfo(root) {
       row("Tempo de recarga", `${n(w.reload, 2)} s`, w.reload / TOP2.reload);
       row("Munição", `${w.mag} no pente, ${free ? "reserva infinita" : `${w.reserve} na reserva`}`, w.mag / TOP2.mag);
       row("Velocidade correndo", `${n(CONFIG.weight[w.category].run, 1)} m/s`, CONFIG.weight[w.category].run / TOP2.run);
-      row("Atirando em movimento", `${Math.round((CONFIG.moving.factor - 1) * 100)}% de dano`);
-      const through = (s) => shotDamage(w, "torso", 0, pierced(w, s));
-      row("Tronco varando metal", n(through("metal")), through("metal") / HEALTH);
-      row("Tronco varando concreto", n(through("concrete")), through("concrete") / HEALTH);
+      row("Atirando em movimento", `${Math.round((CONFIG.moving.factor - 1) * 100)}% de dano${w.headAlways ? ", menos na cabeça" : ""}`);
+      const through = (surface, path2) => {
+        const keep = pierced(w, surface, path2);
+        return keep ? n(shotDamage(w, "torso", 0, keep)) : "não vara";
+      };
+      row("Varando vidro, chapa, parede", [through("glass", 0.05), through("metal", 0.05), through("concrete", 0.34)].join(" · "));
+      row("Pelo meio do contêiner", through("metal", 2.3));
     } else if (w.kind === "knife") {
       const { quick: quick3, heavy: heavy2, backMultiplier: k } = w;
       body2([["Golpe rápido", quick3.damage, `${quick3.damage * k} pelas costas`], ["Golpe forte", heavy2.damage, `${heavy2.damage * k} pelas costas`], ["Qualquer parte", quick3.damage, "o dano é o mesmo"]]);

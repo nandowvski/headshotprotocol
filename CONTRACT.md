@@ -90,3 +90,7 @@ The three must be CLEARLY different in screenshots of the same view. Measured on
 setQuality runs mid-game from the pause menu: no leaks, no long freeze (<300 ms), any order of levels.
 Loadout, buying, scoreboard and chat live in src/overlays.js (`weapons.setLoadout`, `weapons.buy`); key bindings in src/keys.js (settings.keys, `input.setKeys`); while a buy menu or chat is open `input.setUi('cursor'|'typing')` redirects mouse and keyboard, pointer lock stays on.
 Settings also: autoReload, crouchToggle, scopeToggle (AWP scope by click, default on), crossW, crossH, crossThick, crossGap, crossEdge, crossStyle ('cruz'|'ambos'|'ponto'). `streak {count}` [hud] fires on every enemy kill. Crouched on the ground = spread 0 (snipers only when scoped). Mid-air the mouse bends the trajectory (player.airSteer).
+
+Varar (06:28-06:43 UTC): world.exit(origin,dir,at,out) acha a saída do obstáculo; ballistics.pierced(cfg,surface,path,total) devolve a parte do dano que
+sobra ou 0 (bala parou). Só category sniper passa de CONFIG.pierce.reach (0,9 m por dentro). world.raycast(...,clear=true) ignora vidro (granadas).
+cfg.headAlways (Deagle, AWP): na cabeça não perde os 25% do movimento e mata varando até CONFIG.pierce.corner (0,4 m). src/info.js é a ficha da arma e usa estas mesmas contas.

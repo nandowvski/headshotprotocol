@@ -20,15 +20,16 @@ const SHAKE = { time: 0.45, reach: 26, max: 0.02 }; // segundos, metros, radiano
 const TRACER = { // meia largura (m), comprimento (m), velocidade (m/s)
   rifle: [0.02, 5, 260], pistol: [0.017, 3, 220], sniper: [0.032, 11, 380],
 };
-// Células da textura única (4 x 2) com marcas e fumaça.
-const COLUMNS = 4, ROWS = 2, CELL_SIZE = 128;
-const CELL = { concrete: 0, concrete2: 1, metal: 2, wood: 3, sand: 4, scratch: 5, smoke: 6, smoke2: 7 };
+// Células da textura única (4 x 3) com marcas e fumaça.
+const COLUMNS = 4, ROWS = 3, CELL_SIZE = 128;
+const CELL = { concrete: 0, concrete2: 1, metal: 2, wood: 3, sand: 4, scratch: 5, smoke: 6, smoke2: 7, glass: 8 };
 // Poeira, lascas e tom do material exposto por superfície. dust/chips/sparks = quantidades.
 const SURFACES = {
   concrete: { cells: [CELL.concrete, CELL.concrete2], dustColor: 0xdccba8, chipColor: PALETTE.concrete, raw: 0xc9c2b4, dust: 5, chips: 6, sparks: 2, turn: 0.6 },
   sand: { cells: [CELL.sand], dustColor: 0xdcc49c, chipColor: PALETTE.sand, raw: 0xc4a97c, dust: 6, chips: 5, sparks: 0, turn: 0.6 },
   wood: { cells: [CELL.wood], dustColor: 0xcdb592, chipColor: 0xb58a58, raw: 0xd3a874, dust: 3, chips: 8, sparks: 0, turn: 0.12 },
   metal: { cells: [CELL.metal], dustColor: 0xb4b9bc, chipColor: PALETTE.metal, raw: 0xd6dbde, dust: 2, chips: 0, sparks: 10, turn: 0.4 },
+  glass: { cells: [CELL.glass], dustColor: 0xe6f2f2, chipColor: 0xdff2f2, raw: 0xffffff, dust: 1, chips: 10, sparks: 1, turn: 3.1 },
 };
 // Meio lado da marca em metros; o furo escuro ocupa perto de um quinto dela.
 const HOLE = { rifle: 0.075, pistol: 0.062, sniper: 0.11 };
@@ -97,6 +98,17 @@ function scratch(u, v) {
   const second = (1 - smooth(0.02, 0.06, Math.abs(y + 0.36 + u * 0.1))) * smooth(-0.55, -0.2, u) * (1 - smooth(0.1, 0.5, u));
   return [mix(mix(1.05 - y * 0.3, 0.5, second), 0.2 + 0.25 * noise(u * 18, y * 14), groove), Math.max(groove * smooth(0, 0.12, taper), lip * 0.9, second * 0.55)];
 }
+function shatter(u, v) { // furo no vidro: miolo esfarelado, raios e anéis de trinca
+  const r = Math.hypot(u, v), a = Math.atan2(v, u);
+  let line = 0;
+  for (let i = 0; i < 11; i++) {
+    const k = (i + hash(i, 5) * 0.7) / 11 * 6.283, d = Math.abs(Math.atan2(Math.sin(a - k), Math.cos(a - k)) + (noise(r * 5, i * 3) - 0.5) * 0.3) * r;
+    line = Math.max(line, (1 - smooth(0.014, 0.045, d)) * (1 - smooth(0.4 + 0.5 * hash(i, 9), 0.98, r)));
+  }
+  for (const q of [0.34, 0.58]) { const d = Math.abs(r - q - (noise(a * 2.2 + 9, q * 20) - 0.5) * 0.14); line = Math.max(line, (1 - smooth(0.012, 0.038, d)) * smooth(0.42, 0.55, noise(a * 1.7 + 20, q * 9)) * 0.8); }
+  const frost = 1 - smooth(0.12, 0.3, r + (fbm(u * 9, v * 9) - 0.5) * 0.2), hole = 1 - smooth(0.035, 0.055, r);
+  return [mix(0.96, 0.05, hole), Math.max(line * 0.95, frost * 0.75, hole * 0.9)];
+}
 function smoke(seed) {
   return (u, v) => {
     const n = fbm(u * 2.2 + seed, v * 2.2 + seed), r = Math.hypot(u, v) + (0.5 - n) * 0.6;
@@ -105,7 +117,7 @@ function smoke(seed) {
 }
 function atlas() {
   const w = COLUMNS * CELL_SIZE, h = ROWS * CELL_SIZE, data = new Uint8Array(w * h * 4);
-  [crater(3), crater(17), dent, splinter, pit, scratch, smoke(2), smoke(31)].forEach((paint, i) => {
+  [crater(3), crater(17), dent, splinter, pit, scratch, smoke(2), smoke(31), shatter].forEach((paint, i) => {
     const x0 = (i % COLUMNS) * CELL_SIZE, y0 = Math.floor(i / COLUMNS) * CELL_SIZE;
     for (let b = 0; b < CELL_SIZE; b++) for (let a = 0; a < CELL_SIZE; a++) {
       const [light, alpha] = paint(((a + 0.5) / CELL_SIZE) * 2 - 1, ((b + 0.5) / CELL_SIZE) * 2 - 1), o = ((y0 + b) * w + x0 + a) * 4;
@@ -715,7 +727,7 @@ export function createEffects({ scene, camera, world, bus }) {
   });
   bus.on('impact', (e) => {
     const s = SURFACES[e.surface] || SURFACES.concrete, size = sizeFor(e.point), big = category === 'sniper' ? 1.5 : category === 'pistol' ? 0.85 : 1;
-    const half = (HOLE[category] || HOLE.rifle) * rand(0.88, 1.12);
+    const half = (HOLE[category] || HOLE.rifle) * (e.surface === 'glass' ? 2 : 1) * rand(0.88, 1.12);
     mark(holes, e.point, e.normal, half, half, rand(-s.turn, s.turn), s.raw, s.cells[Math.floor(Math.random() * s.cells.length)]);
     dust(e.point, e.normal, s.dustColor, s.dust * big, 0.26 * size * big);
     chips(e.point, e.normal, s.chipColor, s.chips * big, 0.036 * size);

@@ -384,6 +384,10 @@ const PUSH = {
   sand(t) { t.rub({ dur: 0.11, g: 0.3, f0: 1000, f1: 2100, q: 0.5, rough: 0.9, grain: 0.0035, peak: 0.4 }); t.grains({ at: 0.01, dur: 0.12, n: 26, g: 0.24, f0: 1300, f1: 4800, bias: 1 }); },
 };
 const IMPACT = {
+  * glass(t, k) { // estalo fino, trinca e cacos miúdos caindo
+    t.noise({ d: 0.0016, a: 0.0001, g: 0.6, type: 'hp', f0: 3600 }); t.shock({ f: 620 * k, g: 0.5 }); t.strike({ g: 0.9, lo: 1500 * k, hi: 12500, n: 34, d: 0.03, damp: 0.4, tilt: 0.12, dur: 0.0002, grit: 0.7 }); yield;
+    t.strike({ at: 0.006, g: 0.35, lo: 420 * k, hi: 1900 * k, n: 9, d: 0.026, dur: 0.0006 }); yield; t.grains({ at: 0.012, dur: 0.3, n: 26, g: 0.32, f0: 3800, f1: 11000, d: 0.0045 });
+  },
   * concrete(t, k) { // lasca seca, miolo do concreto e pedrinhas caindo
     t.noise({ d: 0.0024, a: 0.0001, g: 0.7, type: 'hp', f0: 1900 }); t.shock({ f: 520 * k, g: 0.9 }); t.strike({ g: 0.7, lo: 260 * k, hi: 3600 * k, n: 14, d: 0.011, dur: 0.0005, grit: 0.7 }); yield;
     t.noise({ a: 0.001, d: 0.02, g: 0.3, type: 'bp', f0: 1500 * k, f1: 800, q: 0.6 }); t.noise({ at: 0.006, a: 0.01, d: 0.05, g: 0.07, type: 'bp', f0: 2600, q: 0.5 }); yield;
@@ -397,6 +401,7 @@ const IMPACT = {
   * sand(t, k) { t.shock({ f: 150 * k, g: 0.8 }); t.noise({ a: 0.0015, d: 0.02, g: 0.6, f0: 1500 * k, f1: 380 }); t.thud(0, 0.5, 70 * k, 190 * k, 0.018); yield; t.rub({ at: 0.012, dur: 0.17, g: 0.16, f0: 2700, f1: 1500, q: 0.5, rough: 0.8, peak: 0.25 }); yield; t.grains({ at: 0.02, dur: 0.24, n: 30, g: 0.22, f0: 1500, f1: 5500 }); },
 };
 const surfaces = ['concrete', 'metal', 'wood', 'sand'];
+const targets = [...surfaces, 'glass']; // onde bala, faca e granada batem, mas ninguém pisa
 
 // ---------- Lista de sons, na ordem em que são preparados (os de maior urgência primeiro) ----------
 // add(nome, segundos, variações, receita(t, v), canais)
@@ -421,8 +426,8 @@ for (const s of surfaces) for (const foot of ['L', 'R']) {
     t.press(1.9); return t.finish(0.5 * t.vary(0.06));
   });
 }
+for (const s of targets) add(`impact.${s}`, 0.42, 4, function* (t) { yield* IMPACT[s](t, t.vary(0.12)); t.press(s === 'sand' ? 1.4 : 3.4); return t.finish(0.6, 0.05); });
 for (const s of surfaces) {
-  add(`impact.${s}`, 0.42, 4, function* (t) { yield* IMPACT[s](t, t.vary(0.12)); t.press(s === 'sand' ? 1.4 : 3.4); return t.finish(0.6, 0.05); });
   add(`land.${s}`, 0.42, 3, function* (t) { // corpo, duas botas quase juntas, equipamento que assenta
     t.thud(0, 1.25, 52, 150, 0.038); yield; yield* STEP[s](t, 0.84 * t.vary(0.04), 0.35); yield;
     t.thud(0.017 + t.rnd() * 0.008, 0.8, 60, 170, 0.026); t.cloth(0.01, 0.25, 0.19); yield; t.rattle(0.035, 0.15, 1500, 4, 0.024); t.rattle(0.05, 0.08, 2600, 3, 0.03); t.press(1.6); return t.finish(0.7, 0.04);
@@ -500,7 +505,7 @@ add('swing.quick', quick.time, 3, whoosh(quick.time, quick.hitAt, 700, 1900, 0.5
 add('swing.heavy', heavy.time * 0.8, 3, whoosh(heavy.time, heavy.hitAt, 320, 1050, 0.62));
 add('stab', 0.28, 4, function* (t) { const k = t.vary(0.08); t.noise({ d: 0.006, g: 0.4, type: 'bp', f0: 1300 * k, q: 0.6 }); t.shock({ f: 260 * k, g: 0.8 }); t.thud(0, 0.85, 95 * k, 290 * k, 0.018); yield; t.strike({ g: 0.4, lo: 300, hi: 1900, n: 11, d: 0.009, dur: 0.0015, grit: 0.7 }); t.rub({ at: 0.008, dur: 0.09, g: 0.22, f0: 1500, f1: 700, q: 0.55, rough: 0.8, peak: 0.2 }); t.cloth(0.01, 0.15, 0.13); return t.finish(0.66, 0.03); });
 add('stab.heavy', 0.38, 3, function* (t) { const k = t.vary(0.07); t.noise({ d: 0.01, g: 0.45, type: 'bp', f0: 900 * k, q: 0.6 }); t.shock({ f: 150 * k, g: 1.1 }); t.thud(0, 1.4, 58 * k, 190 * k, 0.034); yield; t.strike({ g: 0.5, lo: 220, hi: 1600, n: 12, d: 0.014, dur: 0.002, grit: 0.7 }); t.rub({ at: 0.012, dur: 0.13, g: 0.26, f0: 1200, f1: 500, q: 0.55, rough: 0.8, peak: 0.2 }); t.cloth(0.02, 0.2, 0.18); t.drive(1.3); return t.finish(0.78, 0.04); });
-for (const s of surfaces) add(`knife.${s}`, 0.38, 3, function* (t) { yield* IMPACT[s](t, 1.15 * t.vary(0.08)); if (s !== 'sand') t.strike({ g: s === 'wood' ? 0.2 : 0.5, lo: 2200, hi: 12000, n: 24, d: 0.05, damp: 0.4, tilt: 0.1, dur: 0.0004, grit: 0.7 }); t.slide(0.004, 0.08, s === 'sand' ? 0.12 : 0.35, 2300, 0.7); t.press(s === 'sand' ? 1.2 : 2.6); return t.finish(0.55, 0.05); });
+for (const s of targets) add(`knife.${s}`, 0.38, 3, function* (t) { yield* IMPACT[s](t, 1.15 * t.vary(0.08)); if (s !== 'sand') t.strike({ g: s === 'wood' ? 0.2 : 0.5, lo: 2200, hi: 12000, n: 24, d: 0.05, damp: 0.4, tilt: 0.1, dur: 0.0004, grit: 0.7 }); t.slide(0.004, 0.08, s === 'sand' ? 0.12 : 0.35, 2300, 0.7); t.press(s === 'sand' ? 1.2 : 2.6); return t.finish(0.55, 0.05); });
 add('ads.in', 0.2, 3, function* (t) { t.cloth(0, 0.17, 0.3); t.clank(0.07, 0.09, 1500, 0.8); t.thud(0.06, 0.13, 130, 330, 0.01); return t.finish(0.16, 0.03); });
 add('ads.out', 0.18, 2, function* (t) { t.cloth(0, 0.15, 0.3); return t.finish(0.12, 0.03); });
 add('scope.in', 0.26, 2, function* (t) { t.cloth(0, 0.18, 0.24); t.slide(0.05, 0.08, 0.16, 1900, 1.3); t.clank(0.13, 0.38, 2100, 0.75); t.thud(0.13, 0.3, 150, 400, 0.01); return t.finish(0.3); });
@@ -518,12 +523,13 @@ add('throw', 0.44, 3, function* (t) { const k = t.vary(0.08); t.cloth(0, 0.26, 0
 // Corpo oco de aço batendo no chão: o chão dá a pancada, a granada dá o casco.
 const shell = (t, k, g, d) => t.strike({ g, lo: 950 * k, hi: 9000 * k, n: 34, d, damp: 0.45, tilt: 0.15, dur: 0.00035, grit: 0.5 });
 const BOUNCE = {
+  * glass(t, k) { t.noise({ d: 0.0015, a: 0.0001, g: 0.3, type: 'hp', f0: 3000 }); t.shock({ f: 380 * k, g: 0.4 }); yield; shell(t, k, 0.8, 0.03); t.strike({ g: 0.6, lo: 520 * k, hi: 5200 * k, n: 14, d: 0.05, damp: 0.5, dur: 0.0005, grit: 0.4 }); },
   * concrete(t, k) { t.noise({ d: 0.002, a: 0.0001, g: 0.45, type: 'hp', f0: 2200 }); t.shock({ f: 330 * k, g: 0.6 }); t.thud(0, 0.4, 150 * k, 420 * k, 0.01); yield; shell(t, k, 1, 0.036); t.grains({ at: 0.004, dur: 0.06, n: 8, g: 0.14, f0: 2200, f1: 6500 }); },
   * metal(t, k) { t.noise({ d: 0.0016, a: 0.0001, g: 0.45, type: 'hp', f0: 2800 }); t.shock({ f: 300 * k, g: 0.55 }); yield; shell(t, k, 0.9, 0.045); t.strike({ g: 0.8, lo: 260 * k, hi: 5200 * k, n: 28, d: 0.09, damp: 0.5, dur: 0.0006, grit: 0.55 }); },
   * wood(t, k) { t.noise({ d: 0.002, g: 0.25, type: 'bp', f0: 1900 }); t.strike({ g: 1, lo: 150 * k, hi: 1500 * k, n: 13, d: 0.028, dur: 0.0009, grit: 0.45 }); yield; shell(t, k, 0.32, 0.024); },
   * sand(t, k) { t.thud(0, 1, 75 * k, 220 * k, 0.02); t.noise({ a: 0.0015, d: 0.017, g: 0.36, f0: 800 * k, f1: 300 }); yield; t.grains({ at: 0.003, dur: 0.1, n: 22, g: 0.1, f0: 1200, f1: 3800 }); t.soften(3500); },
 };
-for (const s of surfaces) add(`bounce.${s}`, s === 'metal' ? 0.6 : 0.36, 4, function* (t) { yield* BOUNCE[s](t, t.vary(0.1)); t.press(2.4); return t.finish(0.6, 0.05); });
+for (const s of targets) add(`bounce.${s}`, s === 'metal' ? 0.6 : 0.36, 4, function* (t) { yield* BOUNCE[s](t, t.vary(0.1)); t.press(2.4); return t.finish(0.6, 0.05); });
 // Explosão em três partes, para a distância tirar o estalo e deixar só o grave.
 add('boom.body', 1.3, 3, function* (t, v) {
   const k = t.vary(0.07); t.shock({ f: 58 * k, g: 2.4 }); t.shock({ f: 210 * k, g: 1.2 }); t.strike({ g: 2.5, lo: 26 * k, hi: 92 * k, n: 8, d: 0.2, damp: 0.4, tilt: 0.1, dur: 0.006, grit: 0.3 }); yield;

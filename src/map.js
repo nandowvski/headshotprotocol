@@ -6,7 +6,7 @@ import { PALETTE as P } from './look.js';
 export const BOUNDS = { minX: -28, maxX: 28, minZ: -20, maxZ: 20 };
 const WALL = 4, SKY = 40;
 // kind = material desenhado no shader (ver mapMaterial em world.js)
-export const KIND = { concrete: 0, wood: 1, wall: 2, container: 3, floor: 4, paint: 5, siding: 6, metal: 7 };
+export const KIND = { concrete: 0, wood: 1, wall: 2, container: 3, floor: 4, paint: 5, siding: 6, metal: 7, glass: 8 };
 
 const C = {
   crate: 0x9c7a56, crateFrame: 0xb3916a, deck: 0xa88560, deckSide: 0x8a6a49,
@@ -92,6 +92,18 @@ cover(-8, -7.66, 10.6, 13.8, 0.95); cover(-3, -2.66, 11.4, 13.1, 2.5);
   for (const z of [-17.75, -17.4, -17.04, -16.69]) trim(x0 + 0.01, x0 + 0.045, z, z + 0.04, b, h - b, { ...m, kind: KIND.metal, color: P.metal }); // travas da porta
 }
 
+// ---------- Paredes de teste para varar: vidro, chapa de 5 cm e metal de 30 cm, com um bot atrás de cada ----------
+{
+  const z = -17, H = 2.2, f = { surface: 'metal', kind: KIND.metal, color: C.rustDark }, p = 0.12;
+  for (const [cx, thick, o] of [[0, 0.05, { surface: 'glass', kind: KIND.glass }], [5.5, 0.05, { surface: 'metal', kind: KIND.siding, color: P.metal }], [10.7, 0.3, { surface: 'metal', kind: KIND.siding, color: P.metal }]]) {
+    const x0 = cx - 1.3, x1 = cx + 1.3, d = Math.max(thick, 0.1) / 2 + 0.02, t = thick / 2;
+    body(x0, x1, z - d, z + d, 0, H, 'metal');
+    for (const x of [x0, x1 - p]) trim(x, x + p, z - d, z + d, 0, H, f);
+    for (const y of [0, H - p]) trim(x0 + p, x1 - p, z - d, z + d, y, y + p, f);
+    trim(x0 + p, x1 - p, z - t, z + t, p, H - p, o);
+  }
+}
+
 // ---------- Galpões fora do muro ----------
 function shed(x0, x1, z0, z1, eave, ridge, axis, color, top) {
   const o = { move: false, kind: KIND.siding, surface: 'metal', color, top }, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
@@ -147,6 +159,12 @@ export const SPRAY = { x: -20, y: 1.75, z: -20 };
   decal(at, '+z', 0x6c6a64, lines, { lift: 0.006 });
   decal(at, '+z', P.safety, [rect(-0.18, 0.18, -0.02, 0.02), rect(-0.02, 0.02, 0.02, 0.18), rect(-0.02, 0.02, -0.18, -0.02)], { lift: 0.009 });
 }
+// Paredes de metal de teste: marca na altura do peito do bot que está atrás e a espessura em cm.
+for (const [x, t, name] of [[5.5, 0.05, '5'], [10.7, 0.3, '30']]) {
+  const z = -17 + t / 2;
+  decal([x, 1.3, z], '+z', P.safety, [rect(-0.2, 0.2, -0.02, 0.02), rect(-0.02, 0.02, 0.02, 0.2), rect(-0.02, 0.02, -0.2, -0.02)], { lift: 0.006 });
+  decal([x - 0.85, 1.65, z], '+z', P.white, text(name, 0.28, 0.28), { lift: 0.006 });
+}
 // Janelas altas dos galpões.
 const windows = (at, n, from, to) => { const q = []; for (let u = from; u < to; u += 1.7) q.push(rect(u, u + 1.2, 0, 0.75)); decal(at, n, C.glass, q, { lift: 0.05 }); };
 windows([33.5, 4.9, -11.5], '-x', -5.5, 4.6); windows([35, 4.4, 13], '-x', -4, 3); windows([0, 4.5, -29], '+z', -7, 6); windows([-18, 4.5, 29], '-z', -5, 4);
@@ -170,4 +188,8 @@ export const bots = [
   { team: 'enemy', x: 18.3, z: -19, yaw: Math.PI },
   { team: 'enemy', x: -1.9, z: 12.25, yaw: Math.PI / 2 },
   { team: 'ally', x: -12, z: 18, yaw: -Math.PI / 2, route: [{ x: -12, z: 18, gait: 'run' }, { x: 0, z: 18, gait: 'run' }, { x: 0, z: 15.4, gait: 'walk' }, { x: -12, z: 15.4, gait: 'walk' }] },
+  // Atrás do vidro, da chapa de 5 cm e do metal de 30 cm.
+  { team: 'enemy', x: 0, z: -18.5, yaw: Math.PI },
+  { team: 'enemy', x: 5.5, z: -18.5, yaw: Math.PI },
+  { team: 'enemy', x: 10.7, z: -18.5, yaw: Math.PI },
 ];

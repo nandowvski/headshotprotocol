@@ -309,21 +309,25 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     const p = player.state;
     evShot.moving = !p.onGround || p.speed > CONFIG.moving.speed;
     const pace = evShot.moving ? CONFIG.moving.factor : 1; // em movimento, 25% menos dano
-    let left = 1, gone = 0, walls = 0; // dano que sobra, metros já percorridos até shot.origin, obstáculos varados
+    let left = 1, gone = 0, walls = 0, inside = 0; // dano que sobra, metros já percorridos até shot.origin, obstáculos varados, metros por dentro deles
     for (;;) {
       BALLISTICS[cfg.ballistics](env, shot, MAX_RANGE - gone);
       if (first) { evShot.weapon = id; evShot.hit = shot.hit; bus.emit('shot', evShot); first = false; }
       if (shot.hit === 'character') {
         const b = shot.body;
         b.distance += gone;
-        const killed = hurt(b, shotDamage(cfg, b.part, b.distance, left * pace), walls, pace < 1);
+        // Deagle e AWP: na cabeça o movimento não tira nada, e varar uma chapa ou uma quina também não.
+        const sure = cfg.headAlways && b.part === 'head', k = sure ? 1 : pace, rest = sure && inside <= CONFIG.pierce.corner ? 1 : left;
+        const killed = hurt(b, shotDamage(cfg, b.part, b.distance, rest * k), walls, k < 1);
         // Cabeça de quem morreu não segura a bala: ela segue e pega quem está atrás (morto já não conta na próxima busca).
         if (killed && b.part === 'head') continue;
       } else if (shot.hit === 'world') {
-        const w = shot.world, at = w.distance, keep = pierced(cfg, w.surface);
+        const w = shot.world, at = w.distance;
         mark(w);
-        // O chão segura; o resto a bala vara e sai do outro lado, enquanto estiver dentro do campo.
+        // O chão segura; o resto a bala vara e sai do outro lado, se o caminho por dentro for curto o bastante para a arma.
         if (++walls <= CONFIG.pierce.max && world.exit(shot.origin, shot.direction, at, w)) {
+          const path = w.distance - at, keep = pierced(cfg, w.surface, path, inside += path);
+          if (!keep) break;
           left *= keep;
           gone += w.distance;
           mark(w);

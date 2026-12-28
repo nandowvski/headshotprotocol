@@ -218,7 +218,7 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
 
   // ---------- Eventos ----------
   const weaponOf = (id) => CONFIG.weapons[id];
-  const known = (s) => (bank.has(`step.${s}`) || bank.has(`step.${s}.L`) ? s : 'concrete');
+  const known = (s) => (bank.has(`impact.${s}`) ? s : 'concrete');
   let ground = 'concrete', lastEquip = null, knifeAt = -1, hitAt = -1, headAt = -1, killAt = -1, boomAt = -1;
   // Um erro de som nunca pode derrubar o jogo.
   const on = (name, fn) => bus.on(name, (e) => { try { fn(e); } catch (err) { console.warn('Áudio:', name, err); } });

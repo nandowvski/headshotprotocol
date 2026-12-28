@@ -29,7 +29,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
   function sees(from, x, y, z) {
     to.set(x - from.x, y - from.y, z - from.z);
     const d = to.length();
-    return d < 0.05 || !world.raycast(from, to.multiplyScalar(1 / d), d - 0.05, ray);
+    return d < 0.05 || !world.raycast(from, to.multiplyScalar(1 / d), d - 0.05, ray, true); // o vidro não protege
   }
 
   function throwOne(id, origin, direction, kind) {
