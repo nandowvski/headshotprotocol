@@ -196,7 +196,7 @@ body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
     <li><kbd data-key="alt"></kbd> Mirar, granada perto</li>
     <li><kbd data-key="reload"></kbd> Recarregar</li>
     <li><kbd data-key="slot1"></kbd><kbd data-key="slot2"></kbd><kbd data-key="slot3"></kbd><kbd data-key="slot4"></kbd><kbd data-key="slot5"></kbd> ou roda: trocar de slot</li>
-    <li><kbd data-key="cycle"></kbd> Próximo modelo do slot</li>
+    <li><kbd data-key="last"></kbd> Voltar para a arma anterior</li>
     <li><kbd data-key="buy"></kbd> Comprar armas <kbd data-key="score"></kbd> Placar</li>
     <li><kbd data-key="chatTeam"></kbd> Chat da equipe <kbd data-key="chatAll"></kbd> Chat geral</li>
     <li><kbd>Esc</kbd> Pausar e ajustar</li>
@@ -342,7 +342,7 @@ var ACTIONS = {
   slot3: ["Faca", "Digit3", "Numpad3"],
   slot4: ["Granada explosiva", "Digit4", "Numpad4"],
   slot5: ["Flashbang", "Digit5", "Numpad5"],
-  cycle: ["Próximo modelo", "KeyQ"],
+  last: ["Arma anterior", "KeyQ"],
   buy: ["Comprar armas", "KeyB"],
   score: ["Placar", "Tab"],
   chatTeam: ["Chat da equipe", "KeyY"],
@@ -7139,6 +7139,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   const right2 = new THREE13.Vector3(), up2 = new THREE13.Vector3(), forward = new THREE13.Vector3();
   const loadout = {};
   for (const slot of SLOTS) loadout[slot] = CONFIG.slots[slot][0];
+  const recent = [...SLOTS];
   let previous = "";
   const ammo = {}, chosen = {}, slotOf = {}, interval = {};
   for (const slot of SLOTS) for (const id of CONFIG.slots[slot]) {
@@ -7229,6 +7230,8 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
     dried = wantReload = struck = scopeOn = false;
     chosen[state.slot] = id;
+    recent.splice(recent.indexOf(state.slot), 1);
+    recent.unshift(state.slot);
     if (state.kind !== "grenade") previous = id;
     player2.setCategory(state.category);
   }
@@ -7264,9 +7267,9 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
       if (slot !== state.slot) select(chosen[slot]);
       return;
     }
-    if (input2.pressed("cycle")) {
-      const models = CONFIG.slots[state.slot];
-      select(models[(models.indexOf(state.id) + 1) % models.length]);
+    if (input2.pressed("last")) {
+      const slot2 = recent.find((s) => s !== state.slot && !(CONFIG.weapons[chosen[s]].kind === "grenade" && ammo[chosen[s]].mag <= 0));
+      if (slot2) select(chosen[slot2]);
     }
   }
   function advance(dt) {
@@ -7554,6 +7557,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     for (const id in ammo) fill(id);
     for (const slot of SLOTS) chosen[slot] = loadout[slot];
     moving = airborne = 0;
+    recent.splice(0, recent.length, ...SLOTS);
     hold(chosen.primary);
     player2.setAds(0, 1, false);
     updateSpread(0);

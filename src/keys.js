@@ -4,7 +4,7 @@ export const ACTIONS = {
   jump: ['Pular', 'Space'], crouch: ['Agachar', 'ControlLeft', 'ControlRight', 'KeyC'], walk: ['Andar sem barulho', 'ShiftLeft', 'ShiftRight'],
   fire: ['Atirar', 'Mouse0'], alt: ['Mirar / golpe forte', 'Mouse2'], reload: ['Recarregar', 'KeyR'],
   slot1: ['Arma principal', 'Digit1', 'Numpad1'], slot2: ['Pistola', 'Digit2', 'Numpad2'], slot3: ['Faca', 'Digit3', 'Numpad3'],
-  slot4: ['Granada explosiva', 'Digit4', 'Numpad4'], slot5: ['Flashbang', 'Digit5', 'Numpad5'], cycle: ['Próximo modelo', 'KeyQ'],
+  slot4: ['Granada explosiva', 'Digit4', 'Numpad4'], slot5: ['Flashbang', 'Digit5', 'Numpad5'], last: ['Arma anterior', 'KeyQ'],
   buy: ['Comprar armas', 'KeyB'], score: ['Placar', 'Tab'], chatTeam: ['Chat da equipe', 'KeyY'], chatAll: ['Chat geral', 'KeyT'],
 };
 export const DEFAULTS = Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));

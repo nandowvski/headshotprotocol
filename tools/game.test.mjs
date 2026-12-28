@@ -77,7 +77,7 @@ const out = await page.evaluate(() => {
   ok(hits[0]?.killed, 'ak não matou'); run(5); aim(still, 'head'); g.input.simulate('alt', true); run(0.4); aim(still, 'head'); hits.length = 0; tap('fire'); g.input.simulate('alt', false); ok(hits[0]?.killed, 'bot não renasceu');
   // Recarga cancelada por troca; Q; todas as teclas de categoria
   g.weapons.reset(); tap('fire'); run(0.3); tap('reload'); run(0.4); ok(g.weapons.state.action === 'reload', 'não recarregou'); tap('slot2'); run(1); tap('slot1'); run(1); ok(g.weapons.state.mag === 29, 'recarga não cancelou');
-  const seen = []; for (const s of ['slot1', 'slot2', 'slot3']) { tap(s); run(1.1); for (let i = 0; i < 4; i++) { seen.push(g.weapons.state.id); tap('cycle'); run(1.1); } } log.push(['modelos', seen.join(' ')]); ok(new Set(seen).size === 10, 'modelos');
+  tap('slot3'); run(1); tap('slot2'); run(1); const seen = []; for (let i = 0; i < 4; i++) { tap('last'); run(0.4); seen.push(g.weapons.state.id); } log.push(['Q', seen.join(' ')]); ok(seen.join() === 'm9,r9,m9,r9', 'Q não alternou');
   // Desempenho de CPU e desenho
   g.weapons.reset(); g.player.reset(); g.input.simulate('forward', true); g.input.simulate('fire', true);
   const t0 = performance.now(); run(10); log.push(['ms de lógica por quadro', ((performance.now() - t0) / 1200).toFixed(3)]);
@@ -89,7 +89,7 @@ const out = await page.evaluate(() => {
 for (const l of out.log) console.log(l[0] + ':', l[1]);
 // Bagunça: entradas aleatórias com pausa, continuar, reiniciar, sair e qualidade no meio.
 const fuzz = await page.evaluate(async () => {
-  const g = __game, A = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'alt', 'reload', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'cycle', 'buy', 'chatAll', 'chatTeam', 'score'];
+  const g = __game, A = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'alt', 'reload', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'last', 'buy', 'chatAll', 'chatTeam', 'score'];
   let r = 7; const R = () => (r = (r * 16807) % 2147483647) / 2147483647; let bad = 0, pauses = 0, jump = 0;
   for (let k = 0; k < 40; k++) {
     for (let i = 0; i < 400; i++) { if (R() < 0.2) g.input.simulate(A[R() * A.length | 0], R() < 0.6); if (R() < 0.3) g.input.simulateLook((R() - 0.5) * 300, (R() - 0.5) * 80); g.step(1 / (30 + R() * 200)); const q = g.player.state.position; if (!Number.isFinite(q.x + q.y + q.z) || q.y < -0.5) bad++; }

@@ -46,6 +46,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
 
   const loadout = {}; // modelo de cada slot ao começar
   for (const slot of SLOTS) loadout[slot] = CONFIG.slots[slot][0];
+  const recent = [...SLOTS]; // slots, do usado por último ao mais antigo: é o que o Q segue
   let previous = ''; // última arma que não é granada: volta para a mão quando elas acabam
   const ammo = {}, chosen = {}, slotOf = {}, interval = {};
   for (const slot of SLOTS) for (const id of CONFIG.slots[slot]) {
@@ -111,6 +112,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
     dried = wantReload = struck = scopeOn = false;
     chosen[state.slot] = id;
+    recent.splice(recent.indexOf(state.slot), 1); recent.unshift(state.slot);
     if (state.kind !== 'grenade') previous = id;
     player.setCategory(state.category);
   }
@@ -140,9 +142,10 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
       }
     }
     if (slot) { if (slot !== state.slot) select(chosen[slot]); return; }
-    if (input.pressed('cycle')) {
-      const models = CONFIG.slots[state.slot];
-      select(models[(models.indexOf(state.id) + 1) % models.length]);
+    // Q: volta para a arma anterior, e Q de novo retorna. Granada que acabou é pulada.
+    if (input.pressed('last')) {
+      const slot = recent.find((s) => s !== state.slot && !(CONFIG.weapons[chosen[s]].kind === 'grenade' && ammo[chosen[s]].mag <= 0));
+      if (slot) select(chosen[slot]);
     }
   }
 
@@ -393,6 +396,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     for (const id in ammo) fill(id);
     for (const slot of SLOTS) chosen[slot] = loadout[slot];
     moving = airborne = 0;
+    recent.splice(0, recent.length, ...SLOTS);
     hold(chosen.primary);
     player.setAds(0, 1, false);
     updateSpread(0);

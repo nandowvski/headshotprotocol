@@ -176,12 +176,21 @@ test('sniper: ferrolho, luneta abaixa e volta, último tiro também cicla', () =
 test('troca: teclas, Q, roda, memória e reset', () => {
   const g = rig(); assert.equal(g.s.id, 'ak47'); assert.equal(g.player.cat, 'rifle');
   g.tap('slot1'); assert.equal(g.count('equip'), 0);
-  g.tap('cycle'); assert.equal(g.s.id, 'm4'); assert.equal(g.s.action, 'equip'); g.tap('fire'); g.run(0.3); assert.equal(g.count('shot'), 0);
-  g.tap('slot3'); assert.equal(g.s.id, 'm9'); g.tap('cycle'); assert.equal(g.s.id, 'karambit');
-  g.tap('wheelDown'); assert.equal(g.s.id, 'he'); g.tap('wheelDown'); assert.equal(g.s.id, 'flash'); g.tap('wheelDown'); assert.equal(g.s.id, 'm4'); g.tap('cycle'); g.tap('cycle'); assert.equal(g.s.id, 'awp'); assert.equal(g.player.cat, 'sniper'); g.tap('cycle'); assert.equal(g.s.id, 'ak47');
-  g.tap('wheelUp'); g.tap('wheelUp'); g.tap('wheelUp'); assert.equal(g.s.id, 'karambit'); g.tap('slot2'); g.tap('slot3'); assert.equal(g.s.id, 'karambit'); assert.equal(g.player.cat, 'knife');
-  g.tap('slot1'); g.run(1); g.tap('fire'); g.tap('slot2'); g.tap('slot1'); assert.equal(g.s.mag, 29);
-  g.w.reset(); assert.equal(g.s.id, 'ak47'); g.tap('slot3'); assert.equal(g.s.id, 'm9'); g.tap('slot1'); g.tap('cycle'); assert.equal(g.s.mag, 30);
+g.w.select('m4'); assert.equal(g.s.action, 'equip'); g.tap('fire'); g.run(0.3); assert.equal(g.count('shot'), 0);
+  g.tap('slot3'); assert.equal(g.s.id, 'm9'); g.w.select('karambit');
+  g.tap('wheelDown'); assert.equal(g.s.id, 'he'); g.tap('wheelDown'); assert.equal(g.s.id, 'flash'); g.tap('wheelDown'); assert.equal(g.s.id, 'm4'); g.w.select('awp'); assert.equal(g.player.cat, 'sniper');
+  g.tap('wheelUp'); g.tap('wheelUp'); g.tap('wheelUp'); assert.equal(g.s.id, 'karambit'); assert.equal(g.player.cat, 'knife');
+  g.w.reset(); assert.equal(g.s.id, 'ak47'); g.tap('fire'); g.tap('slot2'); g.tap('slot1'); assert.equal(g.s.mag, 29); g.tap('slot3'); assert.equal(g.s.id, 'm9');
+});
+
+test('Q volta para a arma anterior e nunca muda o modelo', () => {
+  const g = rig(), Q = () => { g.tap('last'); return g.s.id; };
+  g.w.setLoadout({ pistol: 'deagle', knife: 'butterfly' }); g.w.reset();
+  g.tap('slot3'); g.tap('slot2'); for (let i = 0; i < 6; i++) assert.equal(Q(), i % 2 ? 'deagle' : 'butterfly'); // rápido, no meio da troca
+  g.run(1); for (let i = 0; i < 6; i++) { assert.equal(Q(), i % 2 ? 'deagle' : 'butterfly'); g.run(1); }
+  g.tap('slot1'); assert.equal(Q(), 'deagle'); assert.equal(Q(), 'ak47');
+  g.w.buy('m4'); assert.equal(Q(), 'deagle'); assert.equal(Q(), 'm4');
+  g.tap('slot4'); g.run(1); for (let i = 0; i < 3; i++) { g.tap('fire'); g.run(2); } assert.equal(g.s.id, 'm4'); assert.equal(Q(), 'deagle'); assert.equal(Q(), 'm4'); // granada acabada é pulada
 });
 
 test('espalhamento', () => {
@@ -252,7 +261,7 @@ test('luneta por clique: abre, fica, volta depois do ferrolho, fecha; troca e re
 
 test('80 mil passos aleatórios sem quebrar invariantes', () => {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const g = rig(), acts = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'cycle', 'wheelUp', 'wheelDown', 'reload', 'fire', 'alt'];
+  const g = rig(), acts = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'last', 'wheelUp', 'wheelDown', 'reload', 'fire', 'alt'];
   Object.assign(g.target, { on: true, dist: 1.5 });
   let prev = 'idle', prevId = 'ak47', age = 0, shots = 0; const total = {}, sinceShot = {};
   for (let i = 0; i < 80000; i++) {

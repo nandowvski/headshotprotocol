@@ -18,7 +18,7 @@ A character with yaw 0 FACES -Z.
 input.js   createInput({canvas,bus}) -> { move:{x,y} (x right, y forward, length<=1), isDown(a), pressed(a) (this frame), consumeLook()->{x,y}
            radians since last call (reused object), setSensitivity(mult), capture()->Promise<bool>, release(), exitFullscreen(), endFrame(),
            simulate(action,down), simulateLook(countsX,countsY) }
-           Actions: forward back left right jump crouch walk fire alt reload slot1..slot5 cycle score buy chatAll chatTeam wheelUp wheelDown
+           Actions: forward back left right jump crouch walk fire alt reload slot1..slot5 last (Q: previous weapon) score buy chatAll chatTeam wheelUp wheelDown
            WASD/arrows, Space, Ctrl or C crouch, Shift, left/right mouse, R, 1-5, Q, wheel, Tab score, B buy, T/Y chat. Default movement is RUN; Shift = silent walk. Use event.code. preventDefault on every key/mouse/context
            menu/wheel/drag while captured. capture(): requestFullscreen + pointer lock {unadjustedMovement:true} with fallback to plain lock, retry over
            Chrome's ~1.3 s cooldown after Esc, resolve false if refused (main shows the message); fullscreen refusal alone is not failure.
