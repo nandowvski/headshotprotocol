@@ -103,13 +103,14 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     $('marker').className.baseVal = p.el.className;
     markT = h.part === 'head' ? 0.42 : h.killed ? 0.28 : 0.15;
     if (h.character.team === 'ally') return;
+    if (!h.killed) return; // aviso só para quem morreu: acertar a cabeça sem matar não é headshot
     if (h.part === 'head' && !h.blast) { heads++; $('headshotText').textContent = heads > 1 ? `Headshot x${heads}` : 'Headshot'; notice(true); }
-    else if (h.killed) { downs++; if (!heads) { $('headshotText').textContent = downs > 1 ? `Kill x${downs}` : 'Kill'; notice(false); } }
-    if (h.killed) countKill(h.part === 'head' && !h.blast);
+    else { downs++; if (!heads) { $('headshotText').textContent = downs > 1 ? `Kill x${downs}` : 'Kill'; notice(false); } }
+    countKill(h.part === 'head' && !h.blast);
   });
 
   // ---------- Caveiras: uma por inimigo abatido, vermelha quando foi na cabeça ----------
-  let heads = 0; // cabeças acertadas neste quadro: uma bala pode atravessar mais de uma
+  let heads = 0; // mortos na cabeça neste quadro: uma bala pode atravessar mais de uma
   let downs = 0; // abatidos sem ser na cabeça neste quadro: a granada pega vários
   function notice(head) { $('headshot').classList.toggle('kill', !head); replay($('headshot')); }
   let kills = 0, killAge = 99;

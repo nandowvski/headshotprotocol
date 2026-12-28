@@ -96,7 +96,7 @@ const out = await page.evaluate(() => {
   {
     const say = (list) => { g.characters.reset(); g.step(1 / 60); const foes = bots.filter((b) => b.team === 'enemy'); list.forEach(([part, dmg, blast], i) => g.characters.damage(foes[i], dmg, { part, blast })); const e = document.getElementById('headshot'), r = [document.getElementById('headshotText').textContent, e.classList.contains('kill'), e.classList.contains('go')].join(); g.step(1 / 60); e.classList.remove('go'); return r; };
     const said = [say([['torso', 100]]), say([['leg', 100]]), say([['head', 100]]), say([['head', 95]]), say([['torso', 100, true], ['torso', 100, true]]), say([['torso', 40]])];
-    log.push(['aviso', said.join(' | ')]); ok(said.join('|') === 'Kill,true,true|Kill,true,true|Headshot,false,true|Headshot,false,true|Kill x2,true,true|Kill x2,true,false', 'aviso de kill');
+    log.push(['aviso', said.join(' | ')]); ok(said.join('|') === 'Kill,true,true|Kill,true,true|Headshot,false,true|Headshot,false,false|Kill x2,true,true|Kill x2,true,false', 'aviso de kill');
   }
   // Onde fica cada parte no corpo de verdade: ombro a cotovelo = tronco, cotovelo a mão = braço, coxa, canela e pé.
   {

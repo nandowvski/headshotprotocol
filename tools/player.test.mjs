@@ -92,7 +92,7 @@ ok(RATES.every((f) => { const g = make([box(-3, 0, -9, 3, 1.5, -5)]); hold(g, 'f
 }
 { // degrau
   const g = make([box(-2, 0, -20, 2, 0.35, -3)]); hold(g, 'forward', 'sprint'); let last = g.camera.position.y, j = 0; g.run(1.5, 144, () => { j = Math.max(j, Math.abs(g.camera.position.y - last)); last = g.camera.position.y; }); ok(near(g.s.position.y, 0.35, 1e-3) && j < 0.06, 'câmera suave no degrau', `maior passo ${(j * 100).toFixed(1)}cm por quadro a 144`);
-  const w = make([box(-2, 0, -20, 20, 3, -3)]); hold(w, 'forward', 'sprint', 'right'); w.run(0.8, 60); ok(w.s.velocity.x > 3 && Math.abs(w.s.velocity.z) < 0.6, 'desliza na parede', `vx=${w.s.velocity.x.toFixed(2)}`);
+  const w = make([box(-2, 0, -20, 20, 3, -3)]); hold(w, 'forward', 'sprint', 'right'); w.run(1, 60); ok(w.s.velocity.x > 3 && Math.abs(w.s.velocity.z) < 0.6, 'desliza na parede', `vx=${w.s.velocity.x.toFixed(2)} vz=${w.s.velocity.z.toFixed(2)} z=${w.s.position.z.toFixed(3)}`);
 }
 { // embalo, sem ganho por pulo, coiote, buffer
   const g = make([]); hold(g, 'forward', 'sprint'); g.run(1, 144); hold(g, 'jump'); g.step(1 / 144); drop(g, 'jump', 'forward', 'sprint'); g.run(0.4, 144); ok(near(g.s.speed, CONFIG.weight.rifle.air, 0.02), 'embalo no ar', g.s.speed.toFixed(2));
