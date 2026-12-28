@@ -9,6 +9,7 @@ const run = (fn, arg) => page.evaluate(fn, arg);
 // Preparos comuns dentro da página
 await run(() => {
   const { THREE, make, BONES, BONE_PART, sharedModel } = T;
+  T.drawn = (m, step) => [...new Set(m.geometry.index.array)].filter((_, i) => i % step === 0); // vértices desenhados (o buffer guarda as armas de todos os tipos)
   let seed = 7; T.rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   T.poses = {
     parado: { t: 1 }, andando: { gait: 'walk', t: 2.13 }, correndo: { gait: 'run', t: 2.07 }, correndo2: { gait: 'run', t: 2.21 }, agachado: { gait: 'crouch', t: 2.4 }, pulando: { gait: 'jump', t: 2.45 },
@@ -127,6 +128,27 @@ const gait = await run(() => {
 });
 for (const k in gait) ok(gait[k].slide < (/ramp|loop/.test(k) ? 1.4 : 0.3) && gait[k].slideShare < (k === 'ramp' ? 0.2 : 0.06) && (gait[k].minSole > -0.03) && gait[k].jerk < (/jump|loop|ramp/.test(k) ? 7 : 2.8) && gait[k].grip < 0.01, `passos ${k}`, JSON.stringify(gait[k]));
 
+// 4b. Arma na mão: troca barata, mãos no lugar, boca do cano, contorno e raio-x acompanham, tiro não muda
+const held = await run(() => {
+  const { THREE, make, SIZE, BONES, CONFIG, renderer } = T, r = {}, out = {}, cam = new THREE.PerspectiveCamera(40, 1, 0.1, 50); cam.position.set(2, 1.4, -4); cam.lookAt(0, 1, 0);
+  for (const id of ['ak47', 'galil', 'mac10', 'mp8', 'scout', 'awp', 'glock', 'usp', 'm9', 'he', 'flash', 'c4', null, 'inventada']) {
+    const G = make([{ position: [0, 0, 0], team: 'ally' }]), c = G.chars.list[0], rig = c.rig; rig.setXray(true); c.weapon = id; c.drive.aim = 1; let far = 0, jump = 0; const last = new THREE.Vector3(), p = new THREE.Vector3(), h = new THREE.Vector3();
+    for (let i = 0; i < 240; i++) { if (i === 60) rig.setWeapon(id); rig.update(1 / 120, c.drive);
+      for (const [b, at] of [[BONES.foreArmR, [0, -0.035, 0.018]], [BONES.foreArmL, [...rig.hold.slice(7, 10)]]]) { if (b === BONES.foreArmL && rig.hold[10] > 0.001) continue; h.set(0, -SIZE.FOREARM, 0).applyMatrix4(rig.bones[b].matrix); far = Math.max(far, h.distanceTo(p.fromArray(at).applyMatrix4(rig.bones[13].matrix))); }
+      p.setFromMatrixPosition(rig.bones[13].matrix); if (i) jump = Math.max(jump, p.distanceTo(last)); last.copy(p); }
+    rig.root.updateMatrixWorld(true); const m = p.fromArray(rig.muzzle).applyMatrix4(rig.bones[13].matrixWorld).toArray().map((x) => +x.toFixed(2));
+    let hits = 0; for (let i = 0; i < 200; i++) { const a = i * 0.7; hits += G.chars.raycast(new THREE.Vector3(Math.sin(a) * 5, 1, Math.cos(a) * 5), new THREE.Vector3(-Math.sin(a) + Math.sin(i) * 0.06, Math.cos(i * 3) * 0.15, -Math.cos(a)).normalize(), 20, out) ? 1 : 0; }
+    renderer.info.reset(); renderer.render(G.scene, cam);
+    const same = rig.outline.geometry === rig.xray.geometry; let nan = [...rig.bones[13].matrix.elements].some((x) => !isFinite(x));
+    r[id ?? 'nada'] = { kind: rig.kind, far: +far.toFixed(3), jump: +jump.toFixed(3), m, hits, same, nan, calls: renderer.info.render.calls, tris: rig.mesh.geometry.index.count / 3 };
+  }
+  { const G = make([{ position: [0, 0, 0] }]), rig = G.chars.list[0].rig, ids = Object.keys(CONFIG.weapons), draw = () => { for (const id of ids) { rig.setWeapon(id); renderer.render(G.scene, cam); } return [renderer.info.memory.geometries, renderer.info.programs.length].join(); }; for (const d of [0, 1, 2]) { rig.setDetail(d); draw(); } r.leak = [0, 1, 2, 1, 0].map((d) => { rig.setDetail(d); return draw(); }); const t0 = performance.now(); for (let i = 0; i < 1e5; i++) rig.setWeapon(ids[i % ids.length]); r.us = (performance.now() - t0) / 100; }
+  return r;
+});
+{ const { leak, us, ...kinds } = held, first = kinds.ak47;
+  for (const k in kinds) { const v = kinds[k]; ok(v.far < 0.045 && v.jump < 0.06 && v.same && !v.nan && v.calls === first.calls && Math.abs(v.hits - first.hits) <= 60, `arma na mão ${k}`, JSON.stringify(v)); }
+  ok(new Set(leak).size === 1 && us < 3, 'trocar de arma na mão não vaza nem recompila', JSON.stringify([leak, us])); }
+
 // 5. Independência de FPS na rota
 const fps = await run(() => {
   const { make } = T, res = {};
@@ -169,7 +191,7 @@ const life = await run(() => {
   // nenhuma parte afunda no chão ao cair (malha inteira)
   r.floor = {};
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, g = make([{ position: [0, 0, 0] }]), k = g.chars.list[0]; g.chars.update(1 / 60); g.chars.damage(k, 100, { part: 'head', direction: new THREE.Vector3(Math.sin(a), 0, Math.cos(a)) }); let deep = 9, fin = 9, tops = 0; const v = new THREE.Vector3();
-    for (let s = 0; s < 75; s++) { g.chars.update(1 / 50); if (s % 6 === 2 || s === 74) { const m = k.rig.mesh; m.skeleton.update(); let lo = 9, hi = 0, who; for (let j = 0; j < m.geometry.attributes.position.count; j += 2) { m.getVertexPosition(j, v); if (v.y < lo) { lo = v.y; who = k.rig.bones[m.geometry.attributes.skinIndex.getX(j)].name; } hi = Math.max(hi, v.y); } if (lo < deep) { deep = lo; r.who = who; } fin = lo; tops = hi; } } r.floor[i * 30] = [deep.toFixed(2), fin.toFixed(2), tops.toFixed(2), r.who]; }
+    for (let s = 0; s < 75; s++) { g.chars.update(1 / 50); if (s % 6 === 2 || s === 74) { const m = k.rig.mesh; m.skeleton.update(); let lo = 9, hi = 0, who; for (const j of T.drawn(m, 2)) { m.getVertexPosition(j, v); if (v.y < lo) { lo = v.y; who = k.rig.bones[m.geometry.attributes.skinIndex.getX(j)].name; } hi = Math.max(hi, v.y); } if (lo < deep) { deep = lo; r.who = who; } fin = lo; tops = hi; } } r.floor[i * 30] = [deep.toFixed(2), fin.toFixed(2), tops.toFixed(2), r.who]; }
   return r;
 });
 ok(life.left === 8, 'sniper no membro deixa 8'); ok(life.kill && !life.again && !life.ray && !life.active, 'morto não registra nem bloqueia');
@@ -181,7 +203,7 @@ ok(Object.values(life.floor).every((f) => f[0] > -0.012 && f[1] < 0.02 && f[2] <
 // 8. Alturas e contorno de time
 const size = await run(() => {
   const { THREE, SIZE, BONES } = T, r = {};
-  for (const k of ['parado', 'agachado']) { const { c } = T.pose(T.poses[k]), m = c.rig.mesh, v = new THREE.Vector3(); let top = 0; m.skeleton.update(); for (let j = 0; j < m.geometry.attributes.position.count; j++) top = Math.max(top, m.getVertexPosition(j, v).y); r[k] = [+v.set(0, SIZE.HEAD_Y, 0).applyMatrix4(c.rig.bones[BONES.head].matrixWorld).y.toFixed(3), +top.toFixed(3)]; }
+  for (const k of ['parado', 'agachado']) { const { c } = T.pose(T.poses[k]), m = c.rig.mesh, v = new THREE.Vector3(); let top = 0; m.skeleton.update(); for (const j of T.drawn(m, 1)) top = Math.max(top, m.getVertexPosition(j, v).y); r[k] = [+v.set(0, SIZE.HEAD_Y, 0).applyMatrix4(c.rig.bones[BONES.head].matrixWorld).y.toFixed(3), +top.toFixed(3)]; }
   return r;
 });
 ok(size.parado[0] >= 1.62 && size.parado[0] <= 1.68 && size.parado[1] < 1.84 && size.agachado[0] < 1.25, 'altura do centro da cabeça e do topo', JSON.stringify(size));
@@ -232,7 +254,7 @@ const news = await run(() => {
   r.ev = JSON.stringify(ev[1]);
   r.wall = []; // parede perto, em todas as direções: centro e corpo do lado de cá
   for (const gap of [0.4, 1, 2]) for (let k = 0; k < 8; k++) { const G = make([{ position: [0, 0, 0], yaw: k }], { walls: [[gap, -20, gap + 0.3, 20]] }), c = G.chars.list[0]; G.chars.update(1 / 60); const a = (k - 3.5) * 0.35; G.chars.damage(c, 100, { direction: D(Math.cos(a), 0, Math.sin(a)), blast: true, distance: 1 }); let mx = -9; const v = D(0, 0, 0); for (let i = 0; i < 100; i++) { G.chars.update(1 / 60); mx = Math.max(mx, c.position.x); } for (const b of [0, 1, 2]) r.wall.push(+(gap - v.setFromMatrixPosition(c.rig.bones[b].matrixWorld).x).toFixed(2)); if (mx > gap - 0.35) r.through = mx; }
-  r.floor = 9; for (let i = 0; i < 8; i++) { const a = i * 0.785, G = make([{ position: [0, 0, 0] }]), c = G.chars.list[0], v = D(0, 0, 0); G.chars.update(1 / 60); G.chars.damage(c, 100, { direction: D(Math.sin(a), 0, Math.cos(a)), blast: true, distance: 1 }); for (let s = 0; s < 80; s++) { G.chars.update(1 / 60); if (s % 8 === 4) { const m = c.rig.mesh; m.skeleton.update(); for (let j = 0; j < m.geometry.attributes.position.count; j += 3) r.floor = Math.min(r.floor, m.getVertexPosition(j, v).y); } } }
+  r.floor = 9; for (let i = 0; i < 8; i++) { const a = i * 0.785, G = make([{ position: [0, 0, 0] }]), c = G.chars.list[0], v = D(0, 0, 0); G.chars.update(1 / 60); G.chars.damage(c, 100, { direction: D(Math.sin(a), 0, Math.cos(a)), blast: true, distance: 1 }); for (let s = 0; s < 80; s++) { G.chars.update(1 / 60); if (s % 8 === 4) { const m = c.rig.mesh; m.skeleton.update(); for (const j of T.drawn(m, 3)) r.floor = Math.min(r.floor, m.getVertexPosition(j, v).y); } } }
   { // níveis: qualquer ordem, sem vazamento, custo
     const G = make([0, 1, 2, 3, 4, 5].map((i) => ({ position: [i * -2, 0, 0], team: i % 2 ? 'ally' : 'enemy' }))); camera.position.set(-5, 2, 16); camera.lookAt(-5, 1, 0); G.chars.update(1 / 60); G.scene.children.find((o) => o.name === 'floor').visible = false; r.q = {};
     const draw = (d) => { const t = performance.now(); G.chars.setQuality({ detail: d }); const ms = performance.now() - t; renderer.info.reset(); renderer.render(G.scene, camera); r.q[d] = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; r.ms = Math.max(r.ms || 0, ms); return [renderer.info.memory.geometries, renderer.info.memory.textures, renderer.info.programs.length].join(); };

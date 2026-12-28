@@ -22,6 +22,8 @@ sheets.alto = { cols: 3, rows: 1, bots: [{ position: [0, 0, 0] }, { position: [3
 sheets.blind = { cols: 6, rows: 3, bots: [{ position: [0, 0, 0], team: 'ally' }], blind: 2, cells: Array.from({ length: 18 }, (_, i) => ({ t: 0.5 + [0.08, 0.2, 0.5, 1.4, 1.85, 2.4][i % 6], who: 0, a: [0, 1.0, -1.0][Math.floor(i / 6)], y: 1 })), dist: 4 };
 sheets.blast = { cols: 6, rows: 2, bots: [{ position: [0, 0, 0] }], kill: [0, 0, 1], blast: true, cells: Array.from({ length: 12 }, (_, i) => ({ t: 0.5 + [0.05, 0.15, 0.25, 0.4, 0.6, 1.4][i % 6], who: 0, a: i < 6 ? 1.57 : 0.6, y: 0.6 })), dist: 9 };
 sheets.blastlive = { cols: 6, rows: 1, bots: [{ position: [0, 0, 0] }], kill: [0, 0, 1], blast: true, amount: 60, cells: Array.from({ length: 6 }, (_, i) => ({ t: 0.5 + [0.04, 0.08, 0.14, 0.22, 0.35, 0.8][i], who: 0, a: 1.57 })), dist: 4.2 };
+const ARMS = ['ak47', 'mac10', 'awp', 'glock', 'm9', 'he', 'c4', null];
+for (const [n, aim] of [['armas', 0], ['armasmira', 1]]) sheets[n] = { cols: 8, rows: 2, aim, bots: [{ position: [0, 0, 0] }, { position: [3, 0, 0], team: 'ally' }], cells: [0.6, -1.57].flatMap((a, j) => ARMS.map((arm) => ({ t: 1, who: j, a, arm }))), dist: 4 };
 for (const [name, s] of Object.entries(sheets)) {
   if (only.length && !only.includes(name)) continue;
   await page.evaluate((s) => {
@@ -34,6 +36,7 @@ for (const [name, s] of Object.entries(sheets)) {
     for (const c of order) {
       if (c.kill) { G = make(s.bots); t = 0; killed = false; s.kill = c.kill; }
       while (t < c.t - 1e-6) { if (s.kill && !killed && t >= (s.killAt ?? 0.5) - 1e-6) { killed = true; G.chars.damage(G.chars.list[0], s.amount ?? 100, { part: 'head', direction: new THREE.Vector3(...s.kill), blast: s.blast, distance: 1 }); } if (s.blind && !killed && t >= 0.5) { killed = true; G.chars.blind(G.chars.list[0], s.blind); } G.chars.update(dt); t += dt; }
+      if (c.arm !== undefined) { const o = G.chars.list[c.who]; o.shown = o.weapon = c.arm; o.rig.setWeapon(c.arm); o.drive.aim = s.aim; for (let k = 0; k < 120; k++) o.rig.update(1 / 60, o.drive); }
       G.chars.setQuality({ detail: c.q ?? 1 }); const dist = c.dist ?? s.dist, ch0 = G.chars.list[c.who], p = ch0.position, a = c.abs ? c.a : ch0.yaw + Math.PI + c.a, y = c.y ?? 0.92;
       camera.aspect = cw / ch; camera.fov = 30; camera.updateProjectionMatrix();
       camera.position.set(p.x + Math.sin(a) * dist, y + p.y + (c.kill ? 1.8 : 0.3), p.z + Math.cos(a) * dist); camera.lookAt(p.x, y + p.y, p.z);

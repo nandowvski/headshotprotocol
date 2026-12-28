@@ -5,7 +5,7 @@ const S=new URL('../shots/n-', import.meta.url).pathname, ok=(c,n)=>{console.log
 await w(1200);
 await page.click('#kitMenu [data-slot=knife]'); await page.click('#kitMenu [data-id=butterfly]'); await page.click('#kitMenu [data-slot=primary]'); await page.click('#kitMenu [data-id=m4]');
 await page.click('#toModes'); await page.click('#play'); await page.waitForFunction(()=>document.body.dataset.mode==='playing',null,{timeout:9000});
-await w(600); ok(await name()==='M4','começa com a M4 escolhida: '+await name());
+await w(600); ok(await name()==='M4A4','começa com a M4 escolhida: '+await name());
 await page.keyboard.press('Digit3'); await w(900); ok(await name()==='Butterfly','tecla 3: '+await name());
 await page.keyboard.press('Digit4'); await w(900); ok(await name()==='Granada explosiva','tecla 4: '+await name());
 await page.mouse.down(); await w(900); await page.screenshot({path:S+'hold.png'}); await page.mouse.up(); await w(900); ok(await page.textContent('#mag')==='∞','granada lançada, resta '+await page.textContent('#mag'));
@@ -14,11 +14,11 @@ await page.mouse.down({button:'right'}); await w(900); await page.mouse.up({butt
 await w(3500);
 await page.keyboard.down('Tab'); await w(500); await page.screenshot({path:S+'score.png'}); ok(await page.isVisible('#score'),'placar'); await page.keyboard.up('Tab'); await w(200); ok(!await page.isVisible('#score'),'placar fecha');
 await page.keyboard.press('b'); await w(500); ok(await page.isVisible('#buy'),'compra abre');
-const b=await page.locator('#kitBuy [data-slot=primary]').boundingBox(); const c=async()=>page.evaluate(()=>{const r=document.getElementById('cursor').getBoundingClientRect();return[r.x+2,r.y+1]});
+const c=async()=>page.evaluate(()=>{const r=document.getElementById('cursor').getBoundingClientRect();return[r.x+2,r.y+1]});
 let mx=550,my=310; const go=async(sel)=>{for(let i=0;i<4;i++){const q=await page.locator(sel).boundingBox({timeout:3000}),p=await c(),dx=q.x+q.width/2-p[0],dy=q.y+q.height/2-p[1]; if(Math.hypot(dx,dy)<4)return; mx+=dx; my+=dy; await page.mouse.move(mx,my,{steps:8}); await w(250);}};
-await page.mouse.move(mx,my); await go('#kitBuy [data-slot=primary]'); await page.mouse.down(); await page.mouse.up(); await w(300); await go('#kitBuy [data-id=awp]'); await page.screenshot({path:S+'buy.png'}); await page.mouse.down(); await page.mouse.up(); await w(900);
+await page.mouse.move(mx,my); await go('#shopCols [data-id=awp]'); await page.screenshot({path:S+'buy.png'}); await page.mouse.down(); await page.mouse.up(); await w(900);
 ok(await name()==='AWP'&&!await page.isVisible('#buy'),'comprou com o mouse: '+await name());
-await page.keyboard.press('b'); await w(300); await page.keyboard.press('Digit2'); await w(150); await page.keyboard.press('Digit2'); await w(700); ok(await name()==='Desert Eagle','comprou pelos números: '+await name());
+await page.keyboard.press('b'); await w(300); await page.keyboard.press('Digit4'); await w(150); await page.keyboard.press('Digit5'); await w(700); ok(await name()==='Desert Eagle','comprou pelos números: '+await name());
 await page.keyboard.press('t'); await w(300); await page.keyboard.type('bora wasd 123'); await page.keyboard.press('Enter'); await w(300); ok((await page.textContent('#chatLog')).includes('Você: bora wasd 123'),await page.textContent('#chatLog')); ok(await name()==='Desert Eagle','digitar não mexe no jogo');
 await page.keyboard.press('y'); await w(300); await page.keyboard.type('atrás'); await page.screenshot({path:S+'chat.png'}); await page.keyboard.press('Enter'); await w(300); ok((await page.textContent('#chatLog')).includes('[Equipe] Você: atrás'),'chat equipe');
 await page.keyboard.press('t'); await w(200); await page.evaluate(()=>document.exitPointerLock()); await w(400); ok(await page.evaluate(()=>document.body.dataset.mode)==='paused'&&!await page.isVisible('#chat'),'pausa com o chat aberto'); await page.screenshot({path:S+'pause.png'});

@@ -1,4 +1,4 @@
-// Pistolas em primeira pessoa: R9, Desert Eagle e Python. Nos perfis, f = para a frente (-Z); metros; origem no punho.
+// Pistolas em primeira pessoa: R9, Glock, USP, Five-Seven, Desert Eagle e Python. Nos perfis, f = para a frente (-Z); metros; origem no punho.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { buildHand } from './hands.js';
@@ -231,6 +231,93 @@ function irons(fr, ff, y0, y1, w, dots, fy0 = y0) {
   ];
 }
 
+/* ---------- Glock, USP e Five-Seven: mesma mecânica da R9, contornos próprios ---------- */
+const HOLD = { go: 0.032, back: 0.07, axis: [0, -0.985, 0.17], magHand: [-0.004, -0.088, 0.016, 0.1, -0.5, 0.1], slideHand: [-0.008, 0.052, 0.046, 1.3, -0.3, 0.15] };
+const GL = { ...HOLD, go: 0.028, back: 0.06, travel: 0.034, right: [-0.004, -0.006, 0.004, 0.16, -0.4, 0], left: [-0.012, -0.02, -0.02, 0.2, -0.35, 0.12] };
+const US = { ...HOLD, travel: 0.036, right: [-0.004, -0.007, 0.004, 0.16, -0.4, 0], left: [-0.012, -0.021, -0.021, 0.2, -0.35, 0.12], slideHand: [-0.008, 0.053, 0.05, 1.3, -0.3, 0.15] };
+const FS = { ...HOLD, go: 0.03, back: 0.066, travel: 0.036, right: [-0.004, -0.006, 0.006, 0.16, -0.4, 0], left: [-0.012, -0.02, -0.02, 0.2, -0.35, 0.12], slideHand: [-0.008, 0.052, 0.052, 1.3, -0.3, 0.15] };
+/** Pente reto ou bifilar: corpo de aço, fundo de polímero e o cartucho de cima. */
+const magBody = (w, f, depth, base, round) => mesh([
+  block([[f - depth, 0.02], [f, 0.02], [f - 0.012, -0.066], [f - depth - 0.01, -0.066]], w, STEELD, 'steel', 0.001),
+  block([[f - depth - 0.02, -0.067], [f - 0.006, -0.069], [f - 0.005, base], [f - depth - 0.02, base + 0.0005]], w + 0.009, POLY, 'polymer', 0.002),
+  tube(round, f - depth * 0.85, f - 0.003, 0.0222, BRASS, 'brass', 0, 7),
+]);
+/** Monta frame + ferrolho + pente. slideParts já no lugar; axis = altura do cano. */
+function autoModel(frame, slideParts, mag, H, muzzleF, axis, ejectAt) {
+  const root = new THREE.Group(), slide = mesh(slideParts);
+  root.add(mesh(frame), slide, mag);
+  const muzzle = point(0, axis, -muzzleF), eject = point(...ejectAt);
+  root.add(muzzle, eject);
+  return { root, parts: { slide, mag }, ...hands(root, H.right, H.left), muzzle, eject };
+}
+function buildGlock() {
+  const tex = [[-0.034, 0.008], [0.004, 0.008], [-0.004, -0.024], [-0.012, -0.054], [-0.042, -0.054], [-0.0385, -0.022]], T = 0x3a3e43;
+  const frame = [
+    // armação quadrada de polímero, guarda-mato reto e trilho
+    block([[-0.046, 0.0455], [-0.049, 0.039], [-0.042, 0.032], [-0.0345, 0.022], [-0.0385, 0.0], [-0.0425, -0.022], [-0.0485, -0.057], [-0.048, -0.067], [-0.007, -0.069], [-0.0035, -0.05], [0.003, -0.036], [0.0015, -0.028], [0.0085, -0.012], [0.0065, -0.004], [0.0165, 0.014], [0.0215, 0.0255], [0.03, 0.0295], [0.112, 0.0295], [0.114, 0.033], [0.114, 0.0455]], 0.0265, POLY, 'polymer', 0.0024),
+    ...hatch(tex, 0.01331, 0.3, 0.0052, 0.0016, T, 'polymer'),
+    band([[0.0165, 0.012], [0.0215, 0.0015], [0.03, -0.0015], [0.058, -0.0015], [0.064, 0.0], [0.0655, 0.006], [0.0635, 0.016], [0.0635, 0.031]], 0.0042, 0.0115, POLY, 'polymer'),
+    trigger(0.034, 0.031, BLACK, 'polymer'), slab(0.036, 0.0385, 0.012, 0.028, 0.0024, T, 'polymer'), // gatilho com a lâmina de segurança
+    slab(0.07, 0.112, 0.0262, 0.0302, 0.0205, POLY, 'polymer', 0, 0.001), panel([[0.09, 0.0262], [0.0945, 0.0262], [0.0945, 0.0302], [0.09, 0.0302]], 0.0103, GROOVE, 'polymer'),
+    block([[0.0, 0.0375], [0.017, 0.0365], [0.019, 0.0405], [0.002, 0.042]], 0.003, STEELD, 'metal', 0, [-0.0138, 0, 0]), block([[0.046, 0.0365], [0.054, 0.0365], [0.054, 0.0415], [0.046, 0.0415]], 0.0024, STEELD, 'metal', 0, [-0.0138, 0, 0]),
+    pin(0.0165, 0.02, 0.0034, 0.0292, BLACK, 'polymer'), ...[[0.026, 0.0345], [-0.029, 0.03], [0.033, 0.0405]].map(([f, y]) => disc(f, y, 0.0016, 0.01336, GROOVE, 'polymer', 6)),
+    tube(0.0066, 0.09, 0.1155, 0.0615, STEELD, 'steel', 0, 12), tube(0.0044, 0.115, 0.1158, 0.0615, BLACK, 'rubber', 0, 8), tube(0.0034, 0.1, 0.1155, 0.0505, BLACK, 'polymer', 0, 6),
+  ];
+  const s = [
+    section(mirror([[0.0136, 0.0462], [0.0136, 0.0728], [0.0112, 0.0758]]), -0.046, 0.113, 0x25282c, 'metal', 0.0012), // ferrolho: um tijolo
+    slab(0.01, 0.042, 0.064, 0.0762, 0.0188, STEELD, 'steel', 0.0036), slab(0.0068, 0.0102, 0.064, 0.0761, 0.0186, BLACK, 'rubber', 0.0038), panel([[0.0068, 0.0615], [0.0425, 0.0615], [0.0425, 0.066], [0.0068, 0.066]], 0.01365, BLACK, 'rubber', 1),
+    slab(-0.0467, -0.0455, 0.048, 0.072, 0.0205, BLACK, 'polymer'), panel([[-0.0445, 0.0474], [0.112, 0.0474], [0.112, 0.0482], [-0.0445, 0.0482]], 0.01365, EDGE, 'metal'), slab(0.112, 0.113, 0.0545, 0.0685, 0.0165, BLACK, 'rubber'),
+    ...serrations(-0.0415, 7, 0.0046, 0.049, 0.0712, 0.01365, 0, GROOVE, EDGE, 'metal'),
+    ...irons(-0.037, 0.103, 0.0757, 0.0832, 0.021, DOT),
+  ];
+  return autoModel(frame, s, magBody(0.0195, 0.006, 0.036, -0.077, 0.0044), GL, 0.119, 0.0615, [0.016, 0.07, -0.026]);
+}
+function buildUSP() {
+  const tex = [[-0.034, 0.008], [0.008, 0.008], [0.0, -0.024], [-0.007, -0.056], [-0.043, -0.056], [-0.039, -0.022]], S = 0x34393f, CAN = 0x1b1d20;
+  const frame = [
+    block([[-0.047, 0.0465], [-0.054, 0.0425], [-0.05, 0.036], [-0.036, 0.027], [-0.0345, 0.012], [-0.0415, -0.022], [-0.0465, -0.058], [-0.046, -0.068], [-0.004, -0.07], [0.001, -0.048], [0.0105, -0.012], [0.0195, 0.014], [0.0225, 0.0255], [0.03, 0.03], [0.074, 0.03], [0.08, 0.0265], [0.118, 0.0275], [0.122, 0.032], [0.122, 0.0465]], 0.0262, POLY, 'polymer', 0.0024),
+    ...hatch(tex, 0.01316, 0.72, 0.0056, 0.0013, GROOVE, 'polymer'), ...hatch(tex, 0.01318, -0.72, 0.0056, 0.0013, GROOVE, 'polymer'),
+    band([[0.0185, 0.012], [0.0235, -0.0005], [0.031, -0.003], [0.062, -0.003], [0.0705, -0.0005], [0.073, 0.012], [0.071, 0.031]], 0.0044, 0.0122, POLY, 'polymer'), // guarda-mato grande, para luva
+    trigger(0.038, 0.031, BLACK, 'metal'), panel([[0.084, 0.031], [0.116, 0.032], [0.116, 0.0355], [0.084, 0.0345]], 0.01316, GROOVE, 'polymer'),
+    block([[-0.03, 0.0375], [-0.012, 0.0365], [-0.01, 0.0405], [-0.022, 0.0445], [-0.03, 0.0435]], 0.0036, STEELD, 'metal', 0.0006, [-0.0138, 0, 0]), block([[0.012, 0.0385], [0.044, 0.038], [0.045, 0.0425], [0.014, 0.0435]], 0.003, STEELD, 'metal', 0, [-0.0138, 0, 0]),
+    block([[-0.041, 0.041], [-0.036, 0.052], [-0.049, 0.0655], [-0.0565, 0.066], [-0.056, 0.062], [-0.05, 0.057], [-0.048, 0.043]], 0.008, STEELD, 'steel', 0), // cão aparente
+    disc(0.03, 0.0345, 0.0017, 0.0132, STEELD, 'metal', 6), disc(-0.023, 0.0145, 0.002, 0.0133, STEELD, 'metal', 6),
+    // cano com rosca e silenciador curto
+    tube(0.0066, 0.09, 0.132, 0.0622, STEEL, 'steel', 0, 12), tube(0.0034, 0.1, 0.1235, 0.0508, STEELD, 'metal', 0, 6),
+    turn([[0.1262, 0.0066], [0.1264, 0.0125], [0.128, 0.0142], [0.136, 0.0142], [0.137, 0.0134], [0.14, 0.0134], [0.141, 0.0142], [0.2085, 0.0142], [0.2105, 0.0126], [0.211, 0.0055], [0.2, 0.0052]], CAN, [0, 0.0622, 0], undefined, 16, 'metal'), slab(0.158, 0.186, 0.061, 0.0634, 0.0288, 0x8f9498, 'paint'),
+  ];
+  const s = [
+    section(mirror([[0.0136, 0.0472], [0.0136, 0.0625], [0.0112, 0.0665], [0.0102, 0.0748], [0.008, 0.077]]), -0.046, 0.124, S, 'metal', 0.0014), // degrau ao longo do ferrolho
+    slab(0.012, 0.044, 0.0655, 0.0774, 0.018, STEELD, 'steel', 0.0034), slab(0.0085, 0.0122, 0.0655, 0.0773, 0.0178, BLACK, 'rubber', 0.0036), panel([[0.0085, 0.0565], [0.0445, 0.0565], [0.0445, 0.0628], [0.0085, 0.0628]], 0.01365, BLACK, 'rubber', 1),
+    panel([[-0.0445, 0.0484], [0.123, 0.0484], [0.123, 0.0491], [-0.0445, 0.0491]], 0.01365, EDGE, 'metal'), slab(0.123, 0.124, 0.054, 0.0695, 0.0155, BLACK, 'rubber'),
+    ...serrations(-0.0415, 7, 0.0045, 0.0505, 0.0618, 0.01365, 0.002, GROOVE, EDGE, 'metal'),
+    ...irons(-0.036, 0.114, 0.0768, 0.0862, 0.0195, DOT),
+  ];
+  return autoModel(frame, s, magBody(0.018, 0.0095, 0.038, -0.0785, 0.0048), US, 0.214, 0.0622, [0.016, 0.07, -0.028]);
+}
+function buildFiveSeven() {
+  const T = 0x57503d, D = 0x2b2f33, tex = [[-0.036, 0.008], [0.013, 0.008], [0.004, -0.024], [-0.003, -0.054], [-0.046, -0.054], [-0.042, -0.022]], cut = 0x3e392b;
+  const frame = [
+    // armação areia, comprida, com punho fundo e guarda-mato largo
+    block([[-0.05, 0.046], [-0.058, 0.041], [-0.052, 0.034], [-0.0385, 0.026], [-0.037, 0.012], [-0.044, -0.022], [-0.05, -0.057], [-0.05, -0.067], [-0.001, -0.069], [0.005, -0.046], [0.0145, -0.012], [0.0235, 0.014], [0.026, 0.024], [0.034, 0.029], [0.13, 0.0295], [0.136, 0.034], [0.136, 0.046]], 0.0262, T, 'polymer', 0.0032),
+    ...hatch(tex, 0.01316, 0.15, 0.0062, 0.0018, cut, 'polymer'),
+    band([[0.0225, 0.012], [0.0275, -0.0005], [0.036, -0.0035], [0.064, -0.0035], [0.0745, 0.0], [0.0775, 0.012], [0.076, 0.03]], 0.0044, 0.012, T, 'polymer'),
+    trigger(0.041, 0.031, BLACK, 'polymer'), slab(0.084, 0.128, 0.0258, 0.0302, 0.0195, T, 'polymer', 0, 0.001), ...[0.094, 0.106, 0.118].map((f) => panel([[f, 0.0258], [f + 0.004, 0.0258], [f + 0.004, 0.0302], [f, 0.0302]], 0.0099, GROOVE, 'polymer')),
+    block([[0.004, 0.0365], [0.026, 0.036], [0.028, 0.0405], [0.006, 0.0415]], 0.0034, D, 'polymer', 0.0006, [-0.0138, 0, 0]), block([[0.05, 0.0355], [0.062, 0.0355], [0.062, 0.0415], [0.05, 0.0415]], 0.0034, D, 'polymer', 0, [-0.0138, 0, 0]),
+    pin(0.022, 0.02, 0.0036, 0.029, D, 'polymer'), disc(0.036, 0.0345, 0.0017, 0.0132, cut, 'polymer', 6),
+    tube(0.0056, 0.11, 0.1425, 0.0608, STEELD, 'steel', 0, 12), tube(0.0032, 0.142, 0.1428, 0.0608, BLACK, 'rubber', 0, 8),
+  ];
+  const s = [
+    section(mirror([[0.0126, 0.0466], [0.0134, 0.05], [0.0134, 0.0615], [0.0118, 0.0688], [0.0082, 0.0738], [0.0042, 0.0755]]), -0.052, 0.138, D, 'polymer', 0.0022), // ferrolho comprido, arredondado, coberto de polímero
+    slab(0.016, 0.052, 0.064, 0.0752, 0.017, STEELD, 'steel', 0.0036), slab(0.0128, 0.0162, 0.064, 0.0751, 0.0168, BLACK, 'rubber', 0.0038), panel([[0.0128, 0.0565], [0.0525, 0.0565], [0.0525, 0.0615], [0.0128, 0.0615]], 0.0135, BLACK, 'rubber', 1),
+    panel([[0.062, 0.052], [0.132, 0.052], [0.128, 0.0595], [0.062, 0.0595]], 0.0135, 0x363b40, 'polymer'), panel([[-0.05, 0.0476], [0.1365, 0.0476], [0.1365, 0.0484], [-0.05, 0.0484]], 0.0131, EDGE, 'polymer'),
+    slab(0.1372, 0.1382, 0.0535, 0.0675, 0.0155, BLACK, 'rubber'),
+    ...serrations(-0.047, 6, 0.0056, 0.0505, 0.0612, 0.0135, 0.0045, GROOVE, EDGE, 'polymer'),
+    ...irons(-0.042, 0.126, 0.0752, 0.0832, 0.0195, DOT),
+  ];
+  return autoModel(frame, s, magBody(0.0185, 0.0125, 0.044, -0.077, 0.0038), FS, 0.146, 0.0608, [0.016, 0.069, -0.034]);
+}
+
 /* ---------- Desert Eagle ---------- */
 const DE = {
   go: 0.045, back: 0.12, travel: 0.046, axis: [0, -0.985, 0.17],
@@ -418,9 +505,12 @@ function posePython(m, s, out) {
   p.loader.visible = vis;
 }
 
-const RR = autoReload('r9', R9), RD = autoReload('deagle', DE);
+const RR = autoReload('r9', R9), RD = autoReload('deagle', DE), RG = autoReload('glock', GL), RU = autoReload('usp', US), RF = autoReload('fiveseven', FS);
 const HIP = [0.045, 0.075, 0];
 export const MODELS = {
+  glock: { build: buildGlock, hip: { p: [0.11, -0.13, -0.345], r: HIP }, ads: { p: [0, -0.0832, -0.33], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RG, GL) },
+  usp: { build: buildUSP, hip: { p: [0.112, -0.133, -0.345], r: HIP }, ads: { p: [0, -0.0862, -0.33], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RU, US) },
+  fiveseven: { build: buildFiveSeven, hip: { p: [0.112, -0.131, -0.35], r: HIP }, ads: { p: [0, -0.0832, -0.335], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RF, FS) },
   r9: { build: buildR9, hip: { p: [0.11, -0.13, -0.345], r: HIP }, ads: { p: [0, -0.0835, -0.33], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RR, R9) },
   deagle: { build: buildDeagle, hip: { p: [0.115, -0.145, -0.36], r: HIP }, ads: { p: [0, -0.1, -0.345], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RD, DE) },
   python: { build: buildPython, hip: { p: [0.115, -0.138, -0.35], r: HIP }, ads: { p: [0, -0.0905, -0.34], r: [0, 0, 0] }, pose: posePython },

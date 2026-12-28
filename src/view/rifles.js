@@ -1,102 +1,12 @@
-// Rifles e sniper em primeira pessoa: AK-47, M4, Parafal e AWP. Origem no punho, cano para -Z, metros.
-import { CONFIG } from '../config.js';
+// Rifles e sniper em primeira pessoa: AK-47, M4, Parafal e AWP (os outros estão em longguns.js). Origem no punho, cano para -Z, metros.
 import { PALETTE } from '../look.js';
-import { buildHand } from './hands.js';
-import { box, cyl, prism, beam, turn, loft, piece, mesh, point, place, setPose, attach, key, smooth, bump, cycle } from './util.js';
+import { box, cyl, prism, beam, turn, loft, piece, mesh } from './util.js';
+import { VOID, GREY, MAG, RIB, LENS, GRIP_R, slab, tube, pin, ring, dome, bar, guard, post, peep, assemble, autoRifle, boltRifle, shortScope } from './parts.js';
+import { MODELS as LIGHT } from './longguns.js';
 import * as THREE from 'three';
 
-const { gun: G, gunLight: L, wood: W, woodDark: WD, black: K, steel: ST, olive: O, white: DOT } = PALETTE;
-const VOID = 0x08090a, GREY = 0x3c4146, MAG = 0x4a5056, RIB = 0x646c74, LENS = 0x1c3a4a;
+const { gun: G, gunLight: L, wood: W, woodDark: WD, black: K, steel: ST, olive: O } = PALETTE;
 const PI2 = Math.PI / 2;
-
-// ---------- peças comuns (f = para a frente, y = altura, x = lado) ----------
-const slab = (f0, f1, y0, y1, w, color, x = 0, bevel = 0.0012, finish) => (bevel > 0.001 ? prism([[f0, y0], [f1, y0], [f1, y1], [f0, y1]], w, color, [x, 0, 0], undefined, bevel, finish)
-  : box(w, y1 - y0, f1 - f0, color, [x, (y0 + y1) / 2, -(f0 + f1) / 2], undefined, finish));
-const tube = (r, f0, f1, y, color, x = 0, seg = 8, finish) => turn([[f0, 0], [f0, r], [f1, r], [f1, 0]], color, [x, y, 0], undefined, seg, finish);
-const pin = (f, y, r, w, color = L, x = 0) => cyl(r, r, w, color, [x, y, -f], [0, PI2, 0], 6); // rebite ou eixo atravessado
-const ring = (r, t, pos, color, rot, seg = 12) => piece(new THREE.TorusGeometry(r, t, r > 0.007 ? 3 : 4, seg), color, pos, rot, undefined, 'metal');
-/** Meia-cana: laterais retas e topo arredondado. */
-const dome = (w, y0, y1, y2, n = 7) => { const e = [[-w, y0], [w, y0]]; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI; e.push([Math.cos(a) * w, y1 + Math.sin(a) * (y2 - y1)]); } return e; };
-/** Guarda-mato em tira fina, com gatilho curvo. */
-const guard = (f0, f1, y0, y1, ft) => [
-  slab(f0, f1 - 0.004, y0, y0 + 0.0026, 0.0095, G, 0, 0), prism([[f1 - 0.007, y0], [f1 - 0.002, y0 + 0.004], [f1, y1], [f1 - 0.003, y1], [f1 - 0.005, y0 + 0.006], [f1 - 0.009, y0 + 0.0026]], 0.0095, G, undefined, undefined, 0),
-  prism([[ft, y1 + 0.004], [ft + 0.007, y1 + 0.004], [ft + 0.004, y1 - 0.009], [ft + 0.0075, y1 - 0.02], [ft + 0.0045, y1 - 0.021], [ft, y1 - 0.009]], 0.0055, L, undefined, undefined, 0),
-];
-/** Massa de mira: poste fino com ponta clara e duas orelhas finas unidas na base. */
-const post = (f, y, w = 0.0095) => [
-  box(0.0022, 0.016, 0.0025, G, [0, y - 0.0095, -f]), box(0.0022, 0.0022, 0.0027, DOT, [0, y - 0.0011, -f]),
-box(0.0028, 0.017, 0.011, G, [-w, y - 0.0085, -f], [0, 0, 0.08]), box(0.0028, 0.017, 0.011, G, [w, y - 0.0085, -f], [0, 0, -0.08]), box(w * 2, 0.0045, 0.011, G, [0, y - 0.0165, -f]),
-];
-/** Alça de abertura: anel fino sobre uma haste, com o alvo visível por dentro e em volta. */
-const peep = (f, y, base) => [ring(0.0066, 0.0012, [0, y, -f], G), beam([[-0.0075, base], [0.0075, base], [0.0042, y - 0.0062], [-0.0042, y - 0.0062]], f - 0.002, f + 0.002, G, 0.0008)];
-
-/** Junta as partes num modelo no formato que o rig espera. */
-function assemble(parts, muzzle, eject, sights, trigger = true) {
-  const root = new THREE.Group();
-  for (const k in parts) root.add(parts[k]);
-  const handR = buildHand(1, false, trigger), handL = buildHand(-1, true);
-  const m = point(...muzzle), e = point(...eject);
-  root.add(handR, handL, m, e);
-  const out = { root, parts, handR, handL, muzzle: m, eject: e };
-  if (sights) { out.sights = sights.map((s) => point(...s)); root.add(...out.sights); }
-  return out;
-}
-
-/** Linhas do carregador: encaixado -> sai -> fora da tela -> volta -> encaixa com um tranco em `magin`. */
-function magRows(ph, rest, out, away, back) {
-  const [x, y, z] = rest, a = ph.magout, b = ph.magin, d = b - a;
-  const at = (o, t) => [t, x + o[0], y + o[1], z + o[2], o[3], o[4], o[5]];
-  const zero = [0, 0, 0, 0, 0, 0];
-  return [at(zero, a), at(out, a + d * 0.2), at(away, a + d * 0.45), at(away, a + d * 0.52), at(back, a + d * 0.8), at([0, -0.012, 0, 0, 0, 0], b - 0.02), at([0, 0.004, 0, 0, 0, 0], b), at(zero, b + 0.035)];
-}
-/** Quanto a mão está presa ao carregador e à alavanca ao longo da recarga. */
-const holdMag = (ph, t) => smooth(ph.magout - 0.13, ph.magout - 0.015, t) * (1 - smooth(ph.magin + 0.05, ph.magin + 0.14, t));
-const holdBolt = (ph, t) => smooth(ph.bolt - 0.11, ph.bolt - 0.015, t) * (1 - smooth(ph.bolt + 0.065, ph.bolt + 0.17, t));
-/** Alavanca: puxada em `bolt`, segura um instante e solta de uma vez. */
-const pull = (ph, t) => smooth(ph.bolt - 0.012, ph.bolt + 0.04, t) * (1 - smooth(ph.bolt + 0.06, ph.bolt + 0.09, t));
-
-function addRows(out, rows, t) {
-  out.px += key(rows, t, 1); out.py += key(rows, t, 2); out.pz += key(rows, t, 3);
-  out.rx += key(rows, t, 4); out.ry += key(rows, t, 5); out.rz += key(rows, t, 6);
-}
-/** Trancos do conjunto: carregador batendo no lugar e alavanca voltando. */
-function jolts(out, ph, t, k = 1) {
-  const s = bump(ph.magin - 0.02, ph.magin + 0.07, t), b = bump(ph.bolt - 0.01, ph.bolt + 0.075, t), r = bump(ph.bolt + 0.07, ph.bolt + 0.14, t);
-  const o = bump(ph.magout - 0.03, ph.magout + 0.05, t);
-  out.py += (s * 0.014 - o * 0.006) * k; out.rx += (s * 0.045 - o * 0.03 + b * 0.03 - r * 0.035) * k; out.pz += (b * 0.014 - r * 0.012) * k;
-}
-/** Rifles de assalto têm a mesma coreografia, com números próprios. */
-function autoRifle({ id, magRest, magRow, magGrip, boltGrip, travel, gunRows, handL, handR, port, handlePulls }) {
-  const ph = CONFIG.weapons[id].phases;
-  const rows = magRows(ph, magRest, ...magRow);
-  return (m, s, out) => {
-    const p = m.parts, t = s.action === 'reload' ? s.progress : 0, reloading = t > 0;
-    let back = cycle(s.shotAge ?? 9, 0.02, 0.05);
-    setPose(m.handR, handR); setPose(m.handL, handL);
-    p.mag.position.set(magRest[0], magRest[1], magRest[2]); p.mag.rotation.set(0, 0, 0);
-    let grab = 0;
-    if (reloading) {
-      place(p.mag, rows, t);
-      grab = pull(ph, t);
-      addRows(out, gunRows, t);
-      jolts(out, ph, t);
-    }
-    p.bolt.position.z = port + Math.max(back, grab) * travel;
-    if (p.handle) p.handle.position.z = handlePulls + grab * travel;
-    if (reloading) {
-      const w = holdMag(ph, t), v = holdBolt(ph, t);
-      attach(m.handL, p.mag, magGrip, w);
-      attach(m.handL, p.handle ?? p.bolt, boltGrip, v);
-      const arc = 4 * w * (1 - w) * 0.03 + 4 * v * (1 - v) * 0.05; // desvia do corpo da arma no caminho
-      m.handL.position.x -= arc; m.handL.position.y += 4 * v * (1 - v) * (t < ph.bolt ? 0.02 : 0.03) - 4 * w * (1 - w) * 0.02;
-    }
-    if (s.action === 'equip') { // puxão curto de "pronto" ao sacar
-      const e = s.progress;
-      out.rx += bump(0.35, 0.85, e) * 0.05; out.rz += bump(0.3, 0.9, e) * 0.06;
-    }
-  };
-}
-const GRIP_R = [0.002, -0.005, 0.029, -0.3, 0, 0];
 
 // ---------------------------------------------------------------- AK-47
 const akSight = 0.152;
@@ -207,12 +117,9 @@ const poseM4 = autoRifle({
 });
 
 // ---------------------------------------------------------------- Parafal
-const faSight = 0.156;
+const faSight = 0.156, faScope = 0.17; // massa de mira e eixo da luneta leve
 function buildParafal() {
-  const bore = 0.09, bar = (a, b, r = 0.0056) => { // tubo entre dois pontos [f,y]
-    const df = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(df, dy);
-    return cyl(r, r, l, GREY, [0, (a[1] + b[1]) / 2, -(a[0] + b[0]) / 2], [Math.atan2(dy, df), 0, 0], 8);
-  };
+  const bore = 0.09;
   const vents = [], slots = [];
   for (let i = 0; i < 5; i++) vents.push(slab(0.262 + i * 0.026, 0.278 + i * 0.026, 0.094, 0.1, 0.0372, VOID, 0, 0));
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; slots.push(box(0.003, 0.003, 0.042, VOID, [Math.cos(a) * 0.0104, bore + Math.sin(a) * 0.0104, -0.757], [0, 0, a])); }
@@ -225,7 +132,7 @@ function buildParafal() {
     slab(0.05, 0.13, 0.0965, 0.1155, 0.002, VOID, 0.0147, 0),
     pin(-0.03, 0.068, 0.0046, 0.031), pin(0.176, 0.076, 0.0048, 0.034), pin(0.03, 0.062, 0.0024, 0.0302), pin(0.006, 0.062, 0.0024, 0.0302),
     slab(-0.012, 0.014, 0.0655, 0.071, 0.0036, L, -0.0158, 0.0008), // seletor
-    prism([[-0.03, 0.122], [-0.028, 0.134], [0.012, 0.13], [0.03, 0.123]], 0.017, G, undefined, undefined, 0.002), ...peep(-0.006, faSight, 0.13), // alça de abertura
+    prism([[-0.03, 0.122], [-0.028, 0.134], [0.012, 0.13], [0.03, 0.123]], 0.017, G, undefined, undefined, 0.002), slab(-0.02, 0.16, 0.1245, 0.131, 0.014, G, 0, 0.0012), ...shortScope(-0.03, 0.125, faScope, 0.13), // trilho e luneta leve
     prism([[0.012, 0.05], [-0.024, 0.05], [-0.03, 0.03], [-0.052, -0.046], [-0.046, -0.054], [-0.019, -0.056], [-0.004, 0.012]], 0.0265, K, undefined, undefined, 0.007), // punho
     slab(-0.056, -0.038, 0.05, 0.112, 0.024, G, 0, 0.003), pin(-0.05, 0.081, 0.0055, 0.032, GREY), // dobradiça da coronha
     bar([-0.05, 0.1], [-0.288, 0.086]), bar([-0.05, 0.062], [-0.115, 0.05]), bar([-0.115, 0.05], [-0.286, -0.03]), bar([-0.2, 0.0905], [-0.215, 0.004], 0.0042), // coronha rebatível vazada
@@ -242,14 +149,14 @@ function buildParafal() {
     ...guard(-0.004, 0.064, 0.018, 0.048, 0.024), ring(0.0075, 0.0013, [-0.012, 0.084, -0.46], L, [0, PI2, 0], 8),
   ]);
   const mag = mesh([
-    prism([[0.036, 0.035], [-0.036, 0.035], [-0.034, -0.08], [0.042, -0.092]], 0.0235, MAG, undefined, undefined, 0.003, 'metal'), // reto, 20 tiros
-    ...[-0.02, 0.0, 0.02].map((d) => prism([[d - 0.0045, -0.002], [d + 0.0045, -0.002], [d + 0.0085, -0.077], [d - 0.0005, -0.0755]], 0.0258, RIB, undefined, undefined, 0, 'metal')),
-    prism([[-0.037, -0.077], [0.0445, -0.09], [0.0455, -0.098], [-0.0365, -0.085]], 0.0272, G, undefined, undefined, 0.0015),
+    prism([[0.036, 0.035], [-0.036, 0.035], [-0.032, -0.105], [0.046, -0.119]], 0.0235, MAG, undefined, undefined, 0.003, 'metal'), // quase reto, 30 tiros
+    ...[-0.02, 0.0, 0.02].map((d) => prism([[d - 0.0045, -0.002], [d + 0.0045, -0.002], [d + 0.0105, -0.102], [d + 0.0015, -0.1005]], 0.0258, RIB, undefined, undefined, 0, 'metal')),
+    prism([[-0.035, -0.103], [0.0485, -0.117], [0.0495, -0.125], [-0.0345, -0.111]], 0.0272, G, undefined, undefined, 0.0015),
     tube(0.0055, -0.026, 0.028, 0.038, PALETTE.brass, 0, 7),
   ]);
   const bolt = mesh([slab(0.054, 0.126, 0.099, 0.1135, 0.003, ST, 0.0152, 0.0008)]);
   const handle = mesh([slab(0.182, 0.202, 0.099, 0.109, 0.006, GREY, -0.0185, 0.001), loft([[0, 0, -0.013, 0.0066, 0.0066], [0, 0, 0.006, 0.0056, 0.0056], [0, 0, 0.013, 0.004, 0.004]], G, [-0.0335, 0.104, -0.193], [0, PI2, 0], 8)]);
-  return assemble({ body, mag, bolt, handle }, [0, bore, -0.795], [0.024, 0.106, -0.1], [[0, faSight, 0.006], [0, faSight, -0.489]]);
+  return assemble({ body, mag, bolt, handle }, [0, bore, -0.795], [0.024, 0.106, -0.1], [[0, faScope, 0.03], [0, faScope, -0.125]]);
 }
 const poseParafal = autoRifle({
   id: 'parafal', magRest: [0, 0.02, -0.102], port: 0, travel: 0.08, handlePulls: 0,
@@ -298,50 +205,18 @@ function buildAWP() {
   ]);
   return assemble({ body, bolt, mag }, [0, bore, -0.835], [0.026, 0.108, -0.1], [[0, S, 0.0865], [0, S, -0.2605]], false);
 }
-const AWP = CONFIG.weapons.awp;
-const awpMag = magRows(AWP.phases, [0, 0.03, -0.14], [0, -0.09, 0, 0, 0, 0], [-0.08, -0.36, 0.1, 0.3, 0, 0.3], [-0.01, -0.12, 0.01, 0.1, 0, 0.08]);
-const awpGun = [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.035, 0.02, -0.01, 0.08, 0.08, -0.26], [0.34, -0.045, 0.025, -0.01, 0.13, 0.1, -0.36], [0.52, -0.04, 0.025, -0.01, 0.11, 0.1, -0.3], [0.68, -0.09, 0.005, -0.17, 0.03, 0.1, 0.24], [0.86, -0.09, 0.005, -0.17, 0.03, 0.1, 0.22], [1, 0, 0, 0, 0, 0, 0]];
-const awpHandR = [0.002, -0.007, 0.03, -0.3, 0, 0], awpHandL = [-0.002, 0.054, -0.27, -PI2, -1.25, 0];
-const awpBoltGrip = [0.06, -0.018, 0.034, 0.5, 0.5, -0.9];
-const BOLT = [0, 0.104, 0.02];
-/** Ferrolho: up = alavanca levantada, back = puxado. a/b = instantes de abrir e fechar. */
-function boltCycle(m, out, t, a, b, w) {
-  const d = b - a;
-  const up = smooth(a - d * 0.32, a - d * 0.02, t) * (1 - smooth(b + d * 0.02, b + d * 0.32, t));
-  const back = smooth(a, a + d * 0.34, t) * (1 - smooth(b - d * 0.38, b, t));
-  m.parts.bolt.position.z = BOLT[2] + back * 0.085;
-  m.parts.bolt.rotation.z = up * 1.05;
-  attach(m.handR, m.parts.bolt, awpBoltGrip, w);
-  m.handR.position.x += 4 * w * (1 - w) * 0.03;
-  out.rx += up * 0.035 + back * 0.03 - bump(b - d * 0.1, b + d * 0.3, t) * 0.02;
-  out.rz += up * 0.05 + bump(a - d * 0.3, a + d * 0.1, t) * 0.03;
-  out.pz += back * 0.022 - bump(b - d * 0.12, b + d * 0.25, t) * 0.012;
-}
-function poseAWP(m, s, out) {
-  const p = m.parts, ph = AWP.phases, t = s.progress;
-  setPose(m.handR, awpHandR); setPose(m.handL, awpHandL);
-  p.mag.position.set(0, 0.03, -0.14); p.mag.rotation.set(0, 0, 0);
-  p.bolt.position.set(BOLT[0], BOLT[1], BOLT[2]); p.bolt.rotation.set(0, 0, 0);
-  if (s.action === 'reload' && t > 0) {
-    place(p.mag, awpMag, t);
-    addRows(out, awpGun, t);
-    jolts(out, ph, t, 0.8);
-    const w = holdMag(ph, t);
-    attach(m.handL, p.mag, [-0.006, -0.03, 0, 0.1, 0.5, 0], w);
-    m.handL.position.x -= 4 * w * (1 - w) * 0.03; m.handL.position.y -= 4 * w * (1 - w) * 0.03;
-    boltCycle(m, out, t, ph.bolt, ph.bolt + 0.13, smooth(ph.bolt - 0.13, ph.bolt - 0.045, t) * (1 - smooth(ph.bolt + 0.175, ph.bolt + 0.265, t)));
-  } else if (s.action === 'bolt' && t > 0) {
-    const { open, close } = AWP.boltPhases;
-    boltCycle(m, out, t, open, close, smooth(0.04, 0.17, t) * (1 - smooth(0.74, 0.95, t)));
-    const k = smooth(0.03, 0.24, t) * (1 - smooth(0.68, 0.98, t)); // inclina para mostrar o ciclo
-    out.rz += k * 0.2; out.ry += k * 0.07; out.px -= k * 0.06; out.py += k * 0.004; out.pz -= k * 0.15; out.rx += k * 0.05;
-  }
-  if (s.action === 'equip') { out.rx += bump(0.35, 0.9, t) * 0.04; out.rz += bump(0.3, 0.95, t) * 0.07; }
-}
+const poseAWP = boltRifle({
+  id: 'awp', magRest: [0, 0.03, -0.14], bolt: [0, 0.104, 0.02], travel: 0.085,
+  magRow: [[0, -0.09, 0, 0, 0, 0], [-0.08, -0.36, 0.1, 0.3, 0, 0.3], [-0.01, -0.12, 0.01, 0.1, 0, 0.08]],
+  magGrip: [-0.006, -0.03, 0, 0.1, 0.5, 0], boltGrip: [0.06, -0.018, 0.034, 0.5, 0.5, -0.9],
+  handR: [0.002, -0.007, 0.03, -0.3, 0, 0], handL: [-0.002, 0.054, -0.27, -PI2, -1.25, 0],
+  gunRows: [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.035, 0.02, -0.01, 0.08, 0.08, -0.26], [0.34, -0.045, 0.025, -0.01, 0.13, 0.1, -0.36], [0.52, -0.04, 0.025, -0.01, 0.11, 0.1, -0.3], [0.68, -0.09, 0.005, -0.17, 0.03, 0.1, 0.24], [0.86, -0.09, 0.005, -0.17, 0.03, 0.1, 0.22], [1, 0, 0, 0, 0, 0, 0]],
+});
 
 export const MODELS = {
+  ...LIGHT,
   ak47: { build: buildAK, pose: poseAK, hip: { p: [0.152, -0.203, -0.365], r: [0.02, 0.06, 0] }, ads: { p: [0, -akSight, -0.235], r: [0, 0, 0] } },
   m4: { build: buildM4, pose: poseM4, hip: { p: [0.152, -0.206, -0.365], r: [0.02, 0.06, 0] }, ads: { p: [0, -m4Sight, -0.32], r: [0, 0, 0] } },
-  parafal: { build: buildParafal, pose: poseParafal, hip: { p: [0.152, -0.206, -0.365], r: [0.02, 0.06, 0] }, ads: { p: [0, -faSight, -0.32], r: [0, 0, 0] } },
+  parafal: { build: buildParafal, pose: poseParafal, hip: { p: [0.152, -0.206, -0.365], r: [0.02, 0.06, 0] }, ads: { p: [0, -faScope, -0.17], r: [0, 0, 0] } },
   awp: { build: buildAWP, pose: poseAWP, hip: { p: [0.162, -0.215, -0.38], r: [0.02, 0.06, 0] }, ads: { p: [0, -awpSight, -0.24], r: [0, 0, 0] } },
 };

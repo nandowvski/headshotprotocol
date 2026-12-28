@@ -33,6 +33,11 @@ for (const a of guns) for (const b of guns) if (a < b) {
 console.log('par de tiros mais próximo', least);
 // Modo Destruição: tudo que o contrato pede existe; a C4 dura e pesa mais que a granada; o bip tem caixa e sala, não é onda pura
 for (const n of ['drop', 'fall.heavy', 'fall.light', 'fall.bomb', 'pick', 'c4.plant', 'c4.armed', 'c4.beep', 'c4.defuse', 'c4.defuse.kit', 'alert.plant', 'alert.end', 'c4.cut', 'c4.body', 'c4.tail', 'c4.debris', 'win', 'lose', 'round.start', 'round.live', 'hurt', 'hurt.head', 'die']) if (!M.has(n)) fail('falta o som ' + n);
+{ // toda arma do CONFIG tem tiro, cauda, recarga, saque e, se for de ferrolho, abrir e fechar
+  const { CONFIG } = await import('../src/config.js');
+  for (const [id, w] of Object.entries(CONFIG.weapons)) if (w.kind === 'gun') for (const n of [`shot.${id}`, `tail.${id}`, `equip.${id === 'python' ? id : w.category}`, ...['start', 'magout', 'magin', 'bolt', 'end', ...(w.boltTime ? ['open', 'close'] : [])].map((p) => `${id}.${p}`)]) if (!M.has(n)) fail('falta o som ' + n);
+}
+for (const n of ['fall.rifle', 'fall.smg']) if (!M.has(n)) fail('falta o som ' + n);
 const low = (n) => (M.get(n).bands[0] + M.get(n).bands[1]) * M.get(n).energy; if (!(M.get('c4.body').t95 > M.get('boom.body').t95 * 1.8 && low('c4.body') > low('boom.body') * 1.8)) fail('explosão da C4 menor que a da granada');
 { const b = bank.get('c4.beep')[0][0], e = (a, z) => { let s = 0; for (let i = Math.floor(a * RATE); i < z * RATE; i++) s += b[i] ** 2; return Math.sqrt(s / ((z - a) * RATE)); }, room = e(0.13, 0.3) / e(0.01, 0.08); if (!(room > 0.03 && room < 0.4)) fail(`sala do bip ${room}`); if (Math.max(...M.get('c4.beep').bands) > 0.985) fail('bip é uma onda pura'); }
 console.log(`${SOUNDS.length} sons, ${[...bank.values()].flat().length} variações, ${(bytes / 1e6).toFixed(1)} MB; síntese ${total.toFixed(0)} ms em ${calls} fatias, maior ${slowest.toFixed(1)} ms (depois de ${slow})`);

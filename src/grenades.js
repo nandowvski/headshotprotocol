@@ -33,11 +33,17 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     return d < 0.05 || !world.raycast(from, to.multiplyScalar(1 / d), d - 0.05, ray, true); // o vidro não protege
   }
 
-  /** by = quem jogou: 'player' ou o personagem. */
-  function throwOne(id, origin, direction, kind, by = 'player') {
+  // Online: a mesma jogada voa em todas as telas, a partir dos mesmos números arredondados. net = { thrown(id, origem, direção, forma, embalo) → número, boom(número, lugar) }.
+  let net = null;
+  const from = new THREE.Vector3(), way = new THREE.Vector3(), push = new THREE.Vector3();
+  const round = (v) => v.set(Math.round(v.x * 1000) / 1000, Math.round(v.y * 1000) / 1000, Math.round(v.z * 1000) / 1000);
+  /** by = quem jogou: 'player' ou o personagem. velocity: embalo de quem jogou, quando vem da rede. */
+  function throwOne(id, origin, direction, kind, by = 'player', velocity = null) {
     let g = null;
     for (const p of pool) if (p.id === id && !p.live) { g = p; break; }
     if (!g) return;
+    push.copy(velocity ?? (by === 'player' ? player.state.velocity : by.velocity));
+    if (net && by === 'player') { origin = round(from.copy(origin)); direction = round(way.copy(direction)); g.tag = net.thrown(id, origin, direction, kind, round(push)); }
     const cfg = CONFIG.weapons[id], t = mode && kind === 'long' ? mode : cfg[kind];
     // Sai um pouco à frente da mão; encostado na parede, sai antes dela.
     const room = world.raycast(origin, direction, 0.6 + RADIUS, ray) ? Math.max(ray.distance - RADIUS * 2, 0) : 0.6;
@@ -45,7 +51,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     if (kind === 'short' && !world.raycast(g.pos, dir.set(0, -1, 0), 0.4 + RADIUS, ray)) g.pos.y -= 0.35;
     g.prev.copy(g.pos);
     g.vel.copy(direction); g.vel.y += t.up;
-    g.vel.normalize().multiplyScalar(t.speed).addScaledVector(by === 'player' ? player.state.velocity : by.velocity, 0.6);
+    g.vel.normalize().multiplyScalar(t.speed).addScaledVector(push, 0.6);
     g.by = by; g.wait = !!mode && kind === 'long'; g.touched = false; g.air = 0;
     g.axis.set(-direction.z, 0.25, direction.x).normalize();
     g.spin = kind === 'long' ? -11 : -5;
@@ -101,6 +107,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     evExplode.position.copy(g.pos); evExplode.surface = g.surface;
     eye.copy(g.pos); eye.y += 0.12; // um pouco acima do chão, para a beirada de um degrau não proteger
     bus.emit('explode', evExplode);
+    if (net) { if (g.by === 'player') net.boom(g.tag, g.pos); return; } // o dano vem do servidor
     for (const c of characters.list) {
       if (!c.alive) continue;
       const p = c.position, d = Math.hypot(p.x - eye.x, p.y + 1 - eye.y, p.z - eye.z);
@@ -115,7 +122,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
       hit.point.set(p.x, p.y + 1.1, p.z);
       hit.direction.copy(hit.point).sub(eye).normalize();
       hit.distance = d;
-      characters.damage(c, amount, hit);
+      characters.damage(c, mode?.shield ? mode.shield('he', 'torso', amount, c) : amount, hit);
     }
     // Fora do treino o jogador também se machuca: com a própria granada, dano cheio; com a de aliado, metade.
     const me = player.state;
@@ -156,8 +163,10 @@ export function createGrenades({ scene, camera, world, characters, player, effec
 
   return {
     throwOne,
-    /** CONFIG.modes.destruicao.grenades, ou null para o treino. */
+    /** CONFIG.modes.destruicao.grenades, ou null para o treino. shield(weapon, part, amount, who): desconta o colete dos bots. */
     setMode(m) { mode = m; },
+    /** Liga ou desliga (null) o gancho da partida online. */
+    setNet(n) { net = n; },
     get active() { let n = 0; for (const g of pool) if (g.live) n++; return n; },
     update(dt) {
       left += dt;

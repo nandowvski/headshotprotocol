@@ -17,11 +17,13 @@ const BLEND = 0.17; // s para desfazer a diferença quando uma ação é interro
 const DROP = 0.085; // s para a arma antiga sair da tela
 const FLASH = 0.04;
 const SUN = new THREE.Vector3(-27, 44, 25).normalize(); // o mesmo sol de world.js
-const CASE_SIZE = { pistol: 0.75, rifle: 1, sniper: 1.45 };
+const CASE_SIZE = { pistol: 0.75, smg: 0.78, rifle: 1, sniper: 1.45, scout: 1.15 }; // por peso (weight) ou categoria
+const QUIET = new Set(['usp']); // silenciador: quase sem clarão
 const MAX_CASES = 14;
 // Recuo visual da arma na mão, vezes CONFIG.recoil: para trás (m), cano para cima (rad), giro (rad).
 const KICK = {
   rifle: { z: 0.024, pitch: 0.021, roll: 0.018 },
+  smg: { z: 0.02, pitch: 0.026, roll: 0.024 },
   pistol: { z: 0.014, pitch: 0.05, roll: 0.02 },
   sniper: { z: 0.026, pitch: 0.026, roll: 0.008 },
 };
@@ -39,6 +41,8 @@ const LOOK = {
   grenade: [[0, 0, 0, 0, 0, 0, 0], [0.22, -0.06, 0.04, 0, 0.1, -0.8, 0.2], [0.55, -0.06, 0.045, 0, 0.2, 0.9, -0.2], [0.8, -0.05, 0.04, 0, 0.5, 0.4, 0.3], [1, 0, 0, 0, 0, 0, 0]],
 };
 LOOK.sniper = LOOK.rifle;
+LOOK.smg = [[0, 0, 0, 0, 0, 0, 0], [0.2, -0.05, 0.045, -0.02, 0.3, -0.85, 0.42], [0.46, -0.06, 0.05, -0.02, 0.36, -0.98, 0.34], [0.62, -0.08, 0.05, -0.05, 0.3, 0.85, -0.55], [0.84, -0.08, 0.055, -0.05, 0.24, 0.98, -0.65], [1, 0, 0, 0, 0, 0, 0]];
+const heft = (cfg) => cfg?.weight ?? cfg?.category; // peso próprio da arma, senão o da categoria
 const zero = () => ({ px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 });
 
 export function createView({ viewScene, viewCamera, camera, player, weapons, bus }) {
@@ -150,7 +154,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   const rest = { action: 'idle', progress: 0, shotAge: 9, ads: 0, mag: 1, id: '', throwKind: 'long' };
   const muzzleView = new THREE.Vector3(0.1, -0.1, -0.8);
 
-  const weight = () => CONFIG.weight[CONFIG.weapons[weapons.state.id]?.category] ?? CONFIG.weight.rifle;
+  const weight = () => CONFIG.weight[heft(CONFIG.weapons[weapons.state.id])] ?? CONFIG.weight.rifle;
 
   bus.on('shot', (e) => {
     const cfg = CONFIG.weapons[e.weapon], k = cfg && KICK[cfg.category];
@@ -161,12 +165,12 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     S.kickR.kick(k.roll * s * side * a);
     S.kickY.kick(k.roll * 0.4 * s * -side * a);
     flashT = 0; flashShown = false;
-    flashSize = (cfg.category === 'sniper' ? 0.15 : cfg.category === 'pistol' ? 0.062 + s * 0.012 : 0.1) * lerp(1, 0.85, ads) * (0.9 + Math.random() * 0.25);
+    flashSize = (cfg.category === 'sniper' ? 0.15 : cfg.category === 'pistol' ? 0.062 + s * 0.012 : cfg.category === 'smg' ? 0.082 : 0.1) * (QUIET.has(e.weapon) ? 0.45 : 1) * lerp(1, 0.85, ads) * (0.9 + Math.random() * 0.25);
     flashMesh.rotation.z = Math.random() * Math.PI * 2;
     flashMat.uniforms.uSeed.value = Math.random();
-    if (e.weapon !== 'awp' && e.weapon !== 'python') eject(CASE_SIZE[cfg.category] * (e.weapon === 'deagle' ? 1.25 : 1));
+    if (!cfg.boltTime && e.weapon !== 'python') eject((CASE_SIZE[cfg.category] ?? 1) * (e.weapon === 'deagle' ? 1.25 : 1));
   });
-  bus.on('bolt', (e) => { if (e.phase === 'open' && e.weapon === shown) eject(CASE_SIZE.sniper); });
+  bus.on('bolt', (e) => { if (e.phase === 'open' && e.weapon === shown) eject(CASE_SIZE[heft(CONFIG.weapons[e.weapon])] ?? CASE_SIZE.sniper); });
   bus.on('land', (e) => { landHit = clamp01(e.impact ?? 0.5); });
 
   function show(id) {

@@ -2,6 +2,7 @@
 // Tudo que varia no tempo usa solução exata (não passo a passo), para ser igual a 30 ou 240 quadros por segundo.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { shield } from './economy.js';
 
 const P = CONFIG.player;
 const DEG = Math.PI / 180;
@@ -288,9 +289,11 @@ export function createPlayer({ camera, world, input, bus }) {
     place();
   }
 
-  /** Dano já final. Devolve true se matou. `by` = 'player' ou o personagem que causou. */
+  let gear = null; // { vest, helmet } de quem veste colete; null = o dano chega inteiro (treino e online, onde o servidor já descontou)
+  /** Dano antes do colete. Devolve true se matou. `by` = 'player' ou o personagem que causou. */
   function damage(amount, { by = null, part = 'torso', direction, weapon = '' } = {}) {
     if (!state.alive || !(amount > 0)) return false;
+    amount = shield(weapon, part, amount, gear);
     state.health = Math.max(0, state.health - amount);
     evHurt.amount = amount; evHurt.health = state.health; evHurt.by = by; evHurt.part = part; evHurt.weapon = weapon;
     if (direction) evHurt.direction.copy(direction); else evHurt.direction.set(0, 0, 0);
@@ -325,6 +328,8 @@ export function createPlayer({ camera, world, input, bus }) {
       place();
     },
     reset, damage,
+    /** Objeto com vest e helmet: damage() desconta e gasta o colete dele. */
+    setGear(g) { gear = g; },
     /** Nasce vivo e com vida cheia em {x, y, z, yaw}. */
     spawnAt(spot) { home = { x: spot.x, y: spot.y ?? 0, z: spot.z, yaw: spot.yaw ?? 0 }; revive(); },
     /** Olha e troca de arma, mas não anda nem pula. */

@@ -10,9 +10,18 @@ const MARKS = {
   awp: ['AWP   .338 MAG', 'HP-00338  ·  AÇO TEMPERADO', null, -0.0165, 0.082, -0.075, 0.125],
   r9: ['R9   9x19', 'HP-90215', 'slide', -0.0128, 0.0562, -0.072, 0.06],
   deagle: ['DESERT EAGLE', '.50  ·  HP-50077', 'slide', -0.0172, 0.0588, -0.096, 0.078],
+  galil: ['GALIL AR   5.56', 'HP-55624  ·  S · A · R', null, -0.0163, 0.0755, -0.1, 0.085],
+  sg553: ['SG 553   5.56', 'HP-55301  ·  S · 1 · 20', null, -0.0153, 0.0775, -0.108, 0.085],
+  aug: ['AUG A1   5.56', 'HP-77012', null, -0.019, 0.086, 0.02, 0.07],
+  scout: ['SCOUT   .308', 'HP-30818', null, -0.0143, 0.0865, -0.16, 0.066],
+  mac10: ['MAC-10   .45 ACP', 'HP-10450  ·  CAL .45', null, -0.0186, 0.092, -0.06, 0.085],
+  mp8: ['MP8   4.6x30', 'HP-46308  ·  SAFE · SEMI · AUTO', null, -0.0181, 0.092, -0.03, 0.08],
+  glock: ['GLOCK 18', '9x19  ·  HP-18900', 'slide', -0.0137, 0.0625, -0.06, 0.06],
+  usp: ['USP   .45 AUTO', 'HP-45120', 'slide', -0.0137, 0.0552, -0.062, 0.056],
+  fiveseven: ['FIVE-SEVEN', '5.7x28  ·  HP-57028', 'slide', -0.01345, 0.0558, -0.036, 0.054],
   python: ['PYTHON  .357', 'HP-35706', null, -0.0087, 0.0528, -0.135, 0.05],
 };
-const W = 512, H = 512, ROW = W / 8;
+const W = 512, ROW = W / 8, H = 2 ** Math.ceil(Math.log2(Object.keys(MARKS).length * ROW)); // uma linha por arma
 let material = null;
 
 function makeMaterial() {

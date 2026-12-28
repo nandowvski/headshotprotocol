@@ -1,8 +1,9 @@
 // node tools/view.shots.mjs [hip] [ads] [reload] [bolt] [misc] [aspect] [close] [side] [quality] [grenades] [throw] [world] : grava shots/view-*.png
 import fs from 'node:fs'; import { openView } from './view-open.mjs';
 const want = process.argv.slice(2), has = (k) => !want.length || want.includes(k);
-const only = want.filter((k) => ['ak47', 'm4', 'parafal', 'awp'].includes(k));
+const only = want.filter((k) => ['ak47', 'm4', 'parafal', 'awp', 'galil', 'sg553', 'aug', 'scout', 'mac10', 'mp8', 'glock', 'usp', 'fiveseven', 'r9', 'deagle'].includes(k)); // com nomes de armas, só elas; também [old]
 const { page, close, errors } = await openView();
+const NEW = ['galil', 'parafal', 'sg553', 'aug', 'mac10', 'mp8', 'scout', 'glock', 'usp', 'fiveseven'];
 const guns = only.length ? only : ['ak47', 'm4', 'parafal', 'awp'];
 const save = async (name) => {
   const url = await page.evaluate(() => T.renderer.domElement.toDataURL('image/png'));
@@ -12,7 +13,7 @@ try {
   if (has('hip')) { await page.evaluate((g) => T.sheet(2, 2, 800, 450, (i) => (g[i] ? T.equip(g[i]) : false)), guns); await save('hip'); }
   if (has('ads')) { await page.evaluate((g) => T.sheet(2, 2, 800, 450, (i) => { if (!g[i]) return false; T.equip(g[i]); T.W.ads = 1; T.run(1); }), guns); await save('ads'); }
   if (has('reload')) for (const g of guns) { await page.evaluate((g) => { T.equip(g); T.sheet(4, 4, 400, 225, (i) => T.act('reload', (i + 1) / 17)); }, g); await save('reload-' + g); }
-  if (has('bolt')) { await page.evaluate(() => { T.equip('awp'); T.sheet(4, 3, 400, 225, (i) => T.act('bolt', (i + 0.5) / 12)); }); await save('bolt'); }
+  if (has('bolt')) for (const id of ['awp', 'scout']) { await page.evaluate((id) => { T.equip(id); T.sheet(4, 3, 400, 225, (i) => T.act('bolt', (i + 0.5) / 12)); }, id); await save(id === 'awp' ? 'bolt' : 'bolt-' + id); }
   if (has('misc')) {
     await page.evaluate(() => T.sheet(4, 2, 400, 225, (i) => {
       const { P, W, bus } = T; T.equip('ak47');
@@ -67,5 +68,18 @@ try {
       T.size(900, 400); T.renderer.setViewport(0, 0, 900, 400); T.renderer.setScissorTest(false); T.renderer.setClearColor(0xa9b4b8); T.renderer.clear();
       for (const [i, id] of ['he', 'flash', 'he', 'flash'].entries()) { const m = worldModel(id); m.position.x = i * 0.13 - 0.2; if (i > 1) m.rotation.set(0.5, 2.6, 0.9); g.add(m); }
       const c = new THREE.PerspectiveCamera(30, 900 / 400, 0.01, 10); c.position.set(0, 0.12, 0.55); c.lookAt(0, 0, 0); T.renderer.render(sc, c); }); await save('world'); }
+  if (want.includes('look')) for (const g of guns) { await page.evaluate((g) => { T.equip(g); T.sheet(4, 2, 480, 270, (i) => T.act(i < 5 ? 'inspect' : 'equip', i < 5 ? (i + 1) / 6 : (i - 4) / 4)); }, g); await save('look-' + g); }
+  if (want.includes('arsenal')) { // folha das armas novas: mão, mirando, os dois lados sem mãos
+    const list = only.length ? only : NEW;
+    await page.evaluate((g) => { const { viewCamera: c } = T; T.sheet.mark = false;
+      T.sheet(4, g.length, 480, 270, (i) => { const id = g[i >> 2], k = i % 4; T.equip(id); const m = T.view.models[id]; m.handR.visible = m.handL.visible = true;
+        c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.fov = 50;
+        if (k === 1) { T.W.ads = 1; T.run(1); }
+        if (k > 1) { T.view.holder.position.set(0, 0, 0); T.view.holder.rotation.set(0, 0, 0); m.handR.visible = m.handL.visible = false; T.viewScene.updateMatrixWorld();
+          const small = T.CONFIG.weapons[id].category === 'pistol', s = k === 2 ? -1 : 1, z = small ? -0.06 : id === 'scout' ? -0.22 : T.CONFIG.weapons[id].category === 'smg' ? -0.02 : -0.18, d = small ? 0.36 : id === 'scout' ? 1.05 : T.CONFIG.weapons[id].category === 'smg' ? 0.62 : 0.95; c.position.set(d * s, small ? 0.06 : 0.16, z + (k === 3 ? 0 : 0.06)); c.lookAt(0, 0.03, z); }
+        c.updateProjectionMatrix(); c.updateMatrixWorld(); });
+      c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.updateMatrixWorld(); for (const id of g) T.view.models[id].handR.visible = T.view.models[id].handL.visible = true;
+    }, list); await save('arsenal');
+  }
   console.log('erros:', errors.length);
 } finally { await close(); }

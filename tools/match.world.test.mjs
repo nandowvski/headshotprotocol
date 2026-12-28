@@ -19,7 +19,7 @@ try {
   });
   const a = await page.evaluate(() => { // granada da Base TR ao Bomb A
     const g = __game, { THREE } = g, M = g.CONFIG.modes.destruicao, out = [];
-    const t0 = performance.now(); g.match.start('tr'); out.push(`start ${(performance.now() - t0).toFixed(0)} ms`); g.run(M.freeze + 0.1);
+    const t0 = performance.now(); g.match.start('tr'); out.push(`start ${(performance.now() - t0).toFixed(0)} ms`); g.run(g.match.state.time + 0.1);
     const sites = g.world.info.sites, spawn = g.world.info.spawns.tr[0], from = new THREE.Vector3(), dir = new THREE.Vector3(), good = { A: [], B: [] };
     for (const s of ['A', 'B']) for (const p of g.world.info.spawns.tr) {
       from.set(p.x, 1.66, p.z); const yaw = Math.atan2(-(sites[s].x - p.x), -(sites[s].z - p.z));
@@ -34,9 +34,9 @@ try {
   });
   console.log(a[0] ? 'ok   ' : 'FALHA', 'granada da Base TR cai no Bomb A:', a.slice(1).join(' | ')); if (!a[0]) process.exitCode = 1;
   await shot('freeze');
-  await page.evaluate(() => { const g = __game, s = g.world.info.sites.A; g.run(g.CONFIG.modes.destruicao.freeze + 1); for (const c of g.characters.list) if (c.side === 'ct') c.position.set(-60, 0, -40); // longe: aqui só interessa plantar
+  await page.evaluate(() => { const g = __game, s = g.world.info.sites.A; g.run(g.match.state.time + 1); for (const c of g.characters.list) if (c.side === 'ct') c.position.set(-60, 0, -40); // longe: aqui só interessa plantar
     g.player.state.position.set(s.x, s.y, s.z); g.player.state.velocity.set(0, 0, 0); g.input.simulate('use', true); g.run(2.1); }); await shot('plantando');
-  const p = await page.evaluate(() => { const g = __game; g.run(2.2); g.input.simulate('use', false); const r = [g.match.state.phase, g.match.state.bomb.site]; g.player.state.pitch = -1.05; g.weapons.select('r9'); g.run(0.1); g.weapons.drop(); g.run(1); while (g.drops.bomb.mesh.children[1].material.opacity < 0.5) g.run(1 / 60); return r; });
+  const p = await page.evaluate(() => { const g = __game; g.run(2.2); g.input.simulate('use', false); const r = [g.match.state.phase, g.match.state.bomb.site]; g.player.state.pitch = -1.05; g.weapons.select('glock'); g.run(0.1); g.weapons.drop(); g.run(1); while (g.drops.bomb.mesh.children[1].material.opacity < 0.5) g.run(1 / 60); return r; });
   console.log(p[0] === 'planted' && p[1] === 'A' ? 'ok   ' : 'FALHA', 'jogador planta no bomb A', p.join()); if (p[0] !== 'planted') process.exitCode = 1;
   await shot('plantada');
   for (const side of ['tr', 'ct']) {
@@ -48,7 +48,7 @@ try {
     }, side);
     const ok = !r.bad && r.why.length >= 3; console.log(ok ? 'ok   ' : 'FALHA', `partida de bots (${side})`, JSON.stringify(r)); if (!ok) process.exitCode = 1;
   }
-  await page.evaluate(() => { const g = __game; g.match.start('tr'); g.run(9); g.player.damage(100, { by: g.characters.list[5], weapon: 'ak47', part: 'head' }); g.run(2.5); }); await shot('assistindo');
+  await page.evaluate(() => { const g = __game; g.match.start('tr'); g.run(16); g.player.damage(100, { by: g.characters.list[5], weapon: 'ak47', part: 'head' }); g.run(2.5); }); await shot('assistindo');
   const s = await page.evaluate(() => { const g = __game; g.match.stop(); g.run(1); return [g.world.name, g.characters.list.length, g.weapons.state.id, g.player.state.alive, g.weapons.state.infinite, g.drops.items.filter((i) => i.live).length]; });
   console.log(s.join() === 'treino,' + s[1] + ',ak47,true,true,0' && s[1] > 0 ? 'ok   ' : 'FALHA', 'sair volta ao treino', s.join());
   await page.evaluate(() => { const g = __game; g.player.state.pitch = -0.5; for (let i = 0; i < 5; i++) { g.weapons.drop(); g.run(0.35); } g.run(1); }); await shot('soltas');

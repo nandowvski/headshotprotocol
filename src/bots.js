@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG as GAME } from './config.js';
 import { friendly, shotDamage } from './ballistics.js';
+import { shield } from './economy.js';
 import { createNav } from './nav.js';
 
 const CONFIG = { // dificuldade média: mexa aqui
@@ -15,7 +16,8 @@ const CONFIG = { // dificuldade média: mexa aqui
   headChance: 0.14,         // rajadas que buscam a cabeça
   burst: [3, 5], spray: [6, 12], sprayRange: 9, pause: [0.28, 0.6],
   recoil: 0.0052, control: 0.78, // subida por tiro e quanto o bot segura
-  holding: 0.55, running: 1.25, // quem espera parado no ângulo reage antes e mais certo; quem chega correndo, depois
+  holding: { ct: 0.4, tr: 0.7 }, running: 1.25, // quem espera parado no ângulo reage antes e mais certo; quem chega correndo, depois. O CT, que defende em casa, mais: é o que equilibra os lados
+  edge: { tr: 0.88, ct: 1.38 }, // acerto de equilíbrio: multiplica a habilidade dos bots de cada lado (medido com tools/bots.test.mjs)
   hearShot: 45, hearStep: 20,
   hurt: 38,                 // com menos vida que isto prefere recuar
 };
@@ -138,7 +140,7 @@ export function createBots({ world, characters, player, match, bus }) {
 
   // ---------- Rodada ----------
   const newBrain = (c, index) => ({
-    c, index, unit: null, skill: rnd(0.85, 1.2) * level, taste: 0, job: { points: [], n: 0, ready: true, ok: false }, wp: 0, goal: -1, goalKind: '', done: false, via: -1, spot: null, look: new THREE.Vector3(), holdT: 0, wait: 0, role: 'A', staged: false, stageT: 0,
+    c, index, unit: null, skill: rnd(0.85, 1.2) * level * CONFIG.edge[c.side], taste: 0, job: { points: [], n: 0, ready: true, ok: false }, wp: 0, goal: -1, goalKind: '', done: false, via: -1, spot: null, look: new THREE.Vector3(), holdT: 0, wait: 0, role: 'A', staged: false, stageT: 0,
     yaw: 0, pitch: 0, vy: 0, vp: 0, sightT: 0, trackT: 0, thinkT: 0, clearOfAllies: true,
     target: null, visible: false, point: 0, seenT: 0, react: 0.4, lost: 0, expo: new Float32Array(16), memory: Array.from({ length: 16 }, () => ({ t: -99, x: 0, y: 0, z: 0 })), noise: { t: -99, x: 0, y: 0, z: 0 },
     aim: new THREE.Vector3(), err: 0, ex: 0, ey: 0, onT: 0, kick: 0, kickY: 0, heat: 0, burst: 0, cool: 0, mag: 30, reload: 0, style: 'stand', strafe: 1, strafeT: 0, head: false, scope: 0,
@@ -296,7 +298,7 @@ export function createBots({ world, characters, player, match, bus }) {
     }
     if (best && best !== b.target) engage(b, best);
   }
-  const posture = (b) => (b.done && b.goalKind === 'hold' && !b.busy ? CONFIG.holding : b.c.move.gait === 'run' ? CONFIG.running : 1);
+  const posture = (b) => (b.done && b.goalKind === 'hold' && !b.busy ? CONFIG.holding[b.c.side] : b.c.move.gait === 'run' ? CONFIG.running : 1);
   /** 0 não vê, 1 cabeça, 2 tronco, 3 os dois. */
   function sees(from, u) {
     aimP.set(u.pos.x, u.pos.y + u.height - 0.16, u.pos.z); let r = lineOf(from, aimP) ? 1 : 0;
@@ -306,9 +308,9 @@ export function createBots({ world, characters, player, match, bus }) {
   function engage(b, u) {
     b.target = u; b.visible = true; b.seenT = clock; b.onT = 0; b.lost = 0; b.trackT = 0;
     const d = flat(u.pos, b.c.position), r = Math.random();
-    b.style = b.c.weapon === 'awp' ? 'stand' : d > 11 && r < 0.22 ? 'crouch' : r < 0.6 ? 'strafe' : 'stand';
+    b.style = GAME.weapons[b.c.weapon]?.category === 'sniper' ? 'stand' : d > 11 && r < 0.22 ? 'crouch' : r < 0.6 ? 'strafe' : 'stand';
     b.err = rnd(CONFIG.errorStart[0], CONFIG.errorStart[1]) / b.skill * posture(b); const a = Math.random() * TAU; b.ex = Math.cos(a) * b.err; b.ey = Math.sin(a) * b.err * 0.6;
-    b.aim.set(u.pos.x, u.pos.y + u.height * 0.64, u.pos.z); b.burst = 0; b.scope = b.c.weapon === 'awp' ? rnd(0.32, 0.55) : 0; b.react = rnd(CONFIG.reaction[0], CONFIG.reaction[1]) / b.skill;
+    b.aim.set(u.pos.x, u.pos.y + u.height * 0.64, u.pos.z); b.burst = 0; b.scope = GAME.weapons[b.c.weapon]?.category === 'sniper' ? rnd(0.32, 0.55) : 0; b.react = Math.max(0.12, rnd(CONFIG.reaction[0], CONFIG.reaction[1]) / b.skill);
   }
   function hear(b, p, error) { const n = b.noise; n.t = clock; n.x = p.x + rnd(-error, error); n.y = p.y; n.z = p.z + rnd(-error, error); }
   function noise(side, p, range) { for (const b of brains) if (b.c.alive && b.c.side !== side && !b.target && flat(b.c.position, p) < range) hear(b, p, 2.5); }
@@ -402,7 +404,7 @@ export function createBots({ world, characters, player, match, bus }) {
       const k = cfg.headAlways && part === 'head' ? left / (moving ? GAME.moving.factor : 1) : left, side = hit === 'player' ? me.side : body.side;
       const amount = friendly(side === c.side ? 'ally' : 'enemy', shotDamage(cfg, part, limit, k));
       info.by = c; info.part = part; info.point = end; info.distance = limit; info.weapon = c.weapon; info.moving = moving;
-      if (hit === 'player') player.damage?.(amount, info); else characters.damage(body, amount, info);
+      if (hit === 'player') player.damage?.(amount, info); else characters.damage(body, shield(c.weapon, part, amount, body), info); // o colete do jogador sai em player.damage
     }
   }
   let playerPart = '';

@@ -255,6 +255,25 @@ const GUNS = {
   awp: { peak: 0.98, len: 0.95, drive: 3.1, crack: [2700, 0.0065, 1.5], shock: [[1500, 1.6], [420, 1.3], [75, 2.2]], low: [30, 88, 0.14, 2.1], air: 12500,
     blast: [[110, 0.15, 0.75], [270, 0.115, 0.8], [700, 0.07, 0.66], [1700, 0.045, 0.52], [4200, 0.026, 0.42], [9000, 0.013, 0.28]], slap: [0.085, 0.55], room: 0.26,
     tail: { len: 2.6, d: 3, dark: 5500, far: true, low: 48 } },
+  // Segunda leva
+  galil: { peak: 0.92, len: 0.42, drive: 2.3, crack: [3000, 0.0022, 0.7], shock: [[1250, 0.8], [215, 1.1]], low: [60, 150, 0.04, 0.75], air: 9000, // seca e metálica, sem a madeira da AK
+    blast: [[300, 0.036, 0.4], [760, 0.036, 0.9], [1700, 0.022, 0.5], [3400, 0.01, 0.26]], mech: [0.044, 0.24, 1650, 1.15], room: 0.13, tail: { len: 1.35, d: 0.5, dark: 7000 } },
+  sg553: { peak: 0.93, len: 0.4, drive: 1.9, crack: [5000, 0.0042, 1], shock: [[2100, 1.1], [240, 1.1]], low: [70, 175, 0.032, 0.8], air: 13000, // cano curto: estalo largo
+    blast: [[260, 0.034, 0.42], [900, 0.022, 0.3], [2700, 0.026, 0.62], [5600, 0.018, 0.46], [10000, 0.008, 0.24]], mech: [0.04, 0.17, 2050, 1], room: 0.11, tail: { len: 1.35, d: 0.5, dark: 8500 } },
+  aug: { peak: 0.9, len: 0.38, drive: 1.6, crack: [3600, 0.0024, 0.7], shock: [[1300, 0.9], [330, 0.9]], low: [100, 240, 0.034, 0.75], air: 8200, // caixa de polímero fechada: mais redonda
+    blast: [[480, 0.032, 0.62], [1250, 0.028, 0.6], [2400, 0.013, 0.32], [5000, 0.007, 0.2]], mech: [0.046, 0.14, 1500, 0.9], room: 0.08, tail: { len: 1.3, d: 0.46, dark: 7000 } },
+  mac10: { peak: 0.88, len: 0.24, drive: 1.9, crack: [2100, 0.0015, 0.5], shock: [[820, 0.8], [260, 1]], low: [95, 230, 0.018, 0.75], air: 7000, // .45 com ferrolho aberto: pancada e lata
+    blast: [[420, 0.02, 0.62], [950, 0.017, 0.6], [2100, 0.009, 0.3], [4600, 0.005, 0.16]], mech: [0.022, 0.32, 1500, 1], room: 0.08, tail: { len: 0.9, d: 0.26, dark: 5500 } },
+  mp8: { peak: 0.88, len: 0.22, drive: 1.35, crack: [5200, 0.0019, 0.9], shock: [[2300, 1], [520, 0.6]], low: [170, 360, 0.011, 0.35], air: 15000, // calibre miúdo e rápido: estalido fino
+    blast: [[900, 0.01, 0.24], [2200, 0.011, 0.46], [4800, 0.009, 0.44], [9500, 0.005, 0.28]], mech: [0.02, 0.17, 3300, 0.6], room: 0.06, tail: { len: 0.9, d: 0.24, dark: 9500 } },
+  scout: { peak: 0.96, len: 0.75, drive: 2.4, crack: [4200, 0.005, 1.35], shock: [[1900, 1.5], [360, 1.1], [120, 1.4]], low: [52, 140, 0.07, 1.1], air: 14000, // rachada de fuzil de caça, bem menos grave que a AWP
+    blast: [[210, 0.07, 0.42], [620, 0.05, 0.5], [1600, 0.038, 0.6], [3900, 0.026, 0.5], [8500, 0.013, 0.3]], slap: [0.07, 0.4], room: 0.18, tail: { len: 2.1, d: 1.3, dark: 7500, low: 70 } },
+  glock: { peak: 0.88, len: 0.25, drive: 1.7, crack: [2700, 0.0015, 0.7], shock: [[1150, 0.9], [430, 0.9]], low: [150, 340, 0.02, 0.7], air: 9500,
+    blast: [[800, 0.018, 0.55], [1900, 0.014, 0.5], [3800, 0.007, 0.26], [7000, 0.0035, 0.14]], mech: [0.024, 0.19, 2300, 0.8], room: 0.06, tail: { len: 0.9, d: 0.26, dark: 6500 } },
+  usp: { peak: 0.7, len: 0.24, drive: 1.15, crack: [1500, 0.003, 0.16], shock: [[420, 0.55], [190, 0.7]], low: [110, 260, 0.027, 0.6], air: 3100, // silenciador: sopro abafado e o ferrolho aparecendo
+    blast: [[330, 0.024, 0.5], [800, 0.026, 0.5], [1700, 0.018, 0.26]], mech: [0.026, 0.24, 2600, 0.7], room: 0.02, tail: { len: 0.7, d: 0.16, dark: 2600 } },
+  fiveseven: { peak: 0.9, len: 0.28, drive: 1.35, crack: [6000, 0.0034, 1.15], shock: [[2600, 1.2], [600, 0.6]], low: [190, 420, 0.012, 0.35], air: 16000,
+    blast: [[1100, 0.012, 0.22], [2900, 0.016, 0.5], [6400, 0.013, 0.55], [11000, 0.007, 0.34]], mech: [0.03, 0.12, 3000, 0.65], room: 0.07, tail: { len: 1, d: 0.3, dark: 10500 } },
 };
 let dry = {}; // tiros secos guardados até a cauda ser calculada
 function* shotDry(t, id, v) {
@@ -299,6 +318,10 @@ function* shotTail(t, id, v) {
 const HANDLING = {
   ak47: { f: 1150, size: 1.3, travel: 0.13 }, m4: { f: 1800, size: 0.95, travel: 0.1 }, parafal: { f: 900, size: 1.6, travel: 0.15 },
   r9: { f: 2300, size: 0.8, travel: 0.06 }, deagle: { f: 1350, size: 1.25, travel: 0.085 }, awp: { f: 820, size: 1.8, travel: 0.17 },
+};
+const HANDLING2 = { // segunda leva; entra no fim da lista
+  galil: { f: 1050, size: 1.4, travel: 0.135 }, sg553: { f: 1500, size: 1.1, travel: 0.115 }, aug: { f: 1650, size: 1, travel: 0.105 }, scout: { f: 1250, size: 1.35, travel: 0.14 },
+  mac10: { f: 1450, size: 1.05, travel: 0.085 }, mp8: { f: 2500, size: 0.75, travel: 0.07 }, glock: { f: 2050, size: 0.8, travel: 0.058 }, usp: { f: 1850, size: 0.9, travel: 0.065 }, fiveseven: { f: 2700, size: 0.7, travel: 0.062 },
 };
 const gunParts = {
   * start(t, h) { t.cloth(0, 0.2, 0.3); t.clank(0.05, 0.3, h.f * 0.9, h.size * 0.7); yield; t.rattle(0.11, 0.14, h.f * 1.4, 3, 0.022); t.thud(0.05, 0.25, 110, 260, 0.012); },
@@ -709,13 +732,30 @@ add('die', 1.3, 2, function* (t) { // o impacto, o equipamento e o corpo no chã
   t.clank(0.49, 0.42, 850, 1.7); t.rattle(0.54, 0.24, 1400, 5, 0.045); t.cloth(0.45, 0.4, 0.3); t.noise({ at: 0.48, a: 0.05, d: 0.18, g: 0.1, f0: 500, f1: 90 }); t.soften(3600); t.press(1.7); return t.finish(0.8, 0.15);
 });
 
+// ---------- Segunda leva de armas (no fim pelo mesmo motivo) ----------
+for (const id in HANDLING2) {
+  const h = HANDLING2[id];
+  add(`shot.${id}`, GUNS[id].len, 4, (t, v) => shotDry(t, id, v));
+  add(`tail.${id}`, GUNS[id].tail.len, 2, (t, v) => shotTail(t, id, v), 2);
+  for (const part in gunParts) add(`${id}.${part}`, part === 'bolt' ? h.travel * 1.45 + 0.22 : 0.34, 1, function* (t) { yield* gunParts[part](t, h); t.press(1.7); return t.finish(PEAK[part]); });
+}
+add('scout.open', 0.32, 2, function* (t) { t.clank(0, 0.6, 1500, 1.1); t.thud(0, 0.35, 150, 380, 0.011); yield; t.clank(0.024, 0.3, 2100, 0.75); t.slide(0.045, 0.14, 0.6, 1300, 1.5); yield; t.clank(0.18, 0.8, 1100, 1.35); t.thud(0.18, 0.45, 110, 310, 0.018); t.rattle(0.2, 0.12, 2300, 3, 0.014); return t.finish(0.58); });
+add('scout.close', 0.34, 2, function* (t) { t.slide(0, 0.12, 0.6, 1600, 0.7); yield; t.clank(0.115, 0.95, 1180, 1.35); t.thud(0.115, 0.75, 100, 300, 0.021); yield; t.clank(0.165, 0.6, 1800, 0.9); t.thud(0.165, 0.3, 150, 390, 0.01); t.rattle(0.19, 0.1, 2500, 3, 0.013); return t.finish(0.64); });
+add('equip.smg', 0.36, 3, function* (t) { t.cloth(0, 0.2, 0.3); t.thud(0.1, 0.5, 115, 330, 0.015); t.clank(0.1, 0.55, 1600 * t.vary(0.08), 1); yield; t.clank(0.155, 0.36, 2300, 0.7); t.rattle(0.175, 0.13, 2500, 4, 0.017); return t.finish(0.4, 0.04); });
+for (const [id, f, size, low, hits] of [['rifle', 1150, 1.25, 100, 4], ['smg', 1350, 1.1, 120, 4]]) add(`fall.${id}`, 0.54, 2, tumble(f, size, low, hits));
+
+// As pistolas de graça são ouvidas já na primeira rodada: ficam prontas junto com as outras armas. A semente continua sendo a da posição na lista.
+const EARLY = new Set(['glock', 'usp'].flatMap((id) => [`shot.${id}`, `tail.${id}`]));
+
 export const SOUNDS = list;
 
 // Gera tudo, uma camada por `next()`. A cada som pronto, chama store(nome, variação, canais).
 export function* synthesize(store) {
   let seed = 7;
-  for (const s of list) for (let v = 0; v < s.variants; v++) {
-    store(s.name, v, yield* s.make(new Tape(s.seconds, s.channels, seed++), v));
+  const queue = list.map((s) => { const job = { s, seed }; seed += s.variants; return job; }), at = list.findIndex((s) => s.name === 'tail.python') + 1;
+  const early = queue.filter((j) => EARLY.has(j.s.name));
+  for (const { s, seed } of [...queue.slice(0, at), ...early, ...queue.slice(at).filter((j) => !early.includes(j))]) for (let v = 0; v < s.variants; v++) {
+    store(s.name, v, yield* s.make(new Tape(s.seconds, s.channels, seed + v), v));
     yield;
   }
   lab = null; dry = {};

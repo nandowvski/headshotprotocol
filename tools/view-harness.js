@@ -25,10 +25,12 @@ function sheet(cols, rows, w, h, setup, bg = 0xa9b4b8) {
     const x = (i % cols) * w, y = (rows - 1 - Math.floor(i / cols)) * h;
     renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true);
     renderer.clearDepth(); renderer.render(viewScene, viewCamera);
+    if (!sheet.mark) continue; // risco vermelho no centro da tela
     renderer.setScissor(x + w / 2 - 4, y + h / 2, 9, 1); renderer.setClearColor(0xff0000); renderer.clear(); renderer.setClearColor(bg);
   }
   renderer.setScissorTest(false);
 }
+sheet.mark = true;
 function equip(id) { Object.assign(W, { id, action: 'idle', progress: 0, shotAge: 9, ads: 0, scoped: false }); view.reset(); run(1.2); }
 /** Percorre a ação com passo pequeno até o progresso pedido (molas assentadas). */
 function act(action, progress) { W.action = action; W.progress = progress; run(0.5); }

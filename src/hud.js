@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { ACTIONS, DEFAULTS, allowed, assign, cleanKeys, keyName } from './keys.js';
+import { cash } from './info.js';
 import { createMinimap } from './minimap.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,17 +85,21 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   addEventListener('mousedown', (e) => { swallow = !!waiting; take(e, `Mouse${e.button}`); }, true);
   for (const n of ['mouseup', 'click', 'auxclick', 'contextmenu']) addEventListener(n, (e) => { if (!swallow) return; e.preventDefault(); e.stopPropagation(); if (n === 'click' || n === 'auxclick') swallow = false; }, true);
   $('keysReset').addEventListener('click', () => { settings.keys = { ...DEFAULTS }; changed(); });
-  /** Telas do menu: home, gear (equipamento), modes (lobby) e options. */
+  /** Telas do menu: home, gear (equipamento), modes, options e as de src/lobby.js (maps, login, room, friends). Avisa em `screen`; o lobby pede em `goto`. */
+  const FOCUS = { modes: 'play', maps: 'makeRoom' };
   function showScreen(name) {
-    const back = document.body.dataset.screen === 'modes' && name === 'home';
+    const from = document.body.dataset.screen;
     document.body.dataset.screen = name;
     $('toOptions').setAttribute('aria-expanded', name === 'options');
-    if (name === 'modes') $('play').focus({ preventScroll: true }); else if (back) $('toModes').focus({ preventScroll: true });
+    if (from !== name) $(name === 'modes' && from === 'maps' ? 'toMaps' : FOCUS[name] ?? (name === 'home' && from === 'modes' ? 'toModes' : ''))?.focus({ preventScroll: true });
+    document.dispatchEvent(new CustomEvent('screen', { detail: { name, from } }));
   }
+  document.addEventListener('goto', (e) => showScreen(e.detail));
   $('toOptions').addEventListener('click', () => showScreen(document.body.dataset.screen === 'options' ? 'home' : 'options'));
   $('toModes').addEventListener('click', () => showScreen('modes'));
-  for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => showScreen('home'));
-  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !waiting && document.body.dataset.mode === 'menu') showScreen('home'); });
+  $('toMaps').addEventListener('click', () => showScreen('maps'));
+  for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => showScreen(b.dataset.back || 'home'));
+  addEventListener('keydown', (e) => { const { mode, screen, room } = document.body.dataset; if (e.code === 'Escape' && !waiting && mode === 'menu') showScreen(screen === 'maps' ? 'modes' : screen === 'friends' && room ? 'room' : 'home'); });
   document.querySelectorAll('input[name=side]').forEach((r) => r.addEventListener('change', () => { settings.side = r.value; save(); }));
   document.querySelectorAll('input[name=level]').forEach((r) => r.addEventListener('change', () => { settings.level = r.value; save(); }));
   $('play').addEventListener('click', () => onPlay('treino'));
@@ -149,7 +154,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   bus.on('flash', ({ blind, time }) => { if (blind > 0.05 && time > white) { white = whiteFor = time; whiteMax = Math.min(1, blind * 1.25); } });
   let warnT = 0, warn = '';
   bus.on('noGrenade', () => { warnT = 1.8; warn = ''; });
-  bus.on('noBuy', (e) => { warnT = 1.8; warn = { pistol: 'Primeira rodada: só pistola, granadas e kit.', money: 'Dinheiro insuficiente.', side: 'O kit de desarme é só do CT.', have: 'Você já tem o kit.' }[e?.reason] ?? 'A compra só abre no começo da rodada.'; });
+  bus.on('noBuy', (e) => { warnT = 1.8; warn = { pistol: 'Rodada só de pistola: arma principal e capacete na próxima.', money: 'Dinheiro insuficiente.', side: `Isso é só do ${game.side === 'tr' ? 'CT' : 'TR'}.`, have: 'Você já tem.', free: 'Colete, capacete e kit só valem na partida.', dead: 'Você está fora desta rodada.' }[e?.reason] ?? 'A loja só abre no começo da rodada.'; });
 
   const game = createMatchHud();
 
@@ -216,13 +221,32 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       red = redShown = 0; $('hurt').style.setProperty('--red', 0); death = '';
     }
 
+    // Dinheiro: o que mudou desde o quadro passado sobe ao lado, por exemplo "+300".
+    let purse = -1, purseSide = '', purseRound = 0;
+    function money(s) {
+      if (s.money === purse) { purseSide = s.side; purseRound = s.round; return; }
+      const gain = s.money - purse, fresh = purse < 0 || s.side !== purseSide || (s.overtime && s.round !== purseRound); // partida nova ou troca de lado: recomeça sem aviso
+      purse = s.money; purseSide = s.side; purseRound = s.round;
+      text('cashNow', cash(purse));
+      if (fresh) return;
+      $('cashUp').textContent = `${gain > 0 ? '+' : '−'}${Math.abs(gain).toLocaleString('pt-BR')}`; $('cashUp').classList.toggle('down', gain < 0); replay($('cashUp'));
+    }
+    let shopAt = '';
+    function shopClock(s, alive) {
+      const b = s.buy ?? { phase: 'closed', left: 0 }, n = Math.max(0, Math.ceil(b.left - 1e-3)), k = b.phase === 'closed' || !alive ? 'shut' : b.phase === 'late' ? 'late' : 'open';
+      const is = `${k}${n}`; if (is === shopAt) return; shopAt = is;
+      text('shopTime', k === 'shut' ? 'Loja fechada' : k === 'late' ? `Loja fecha em ${n} s` : `Loja aberta: ${n} s`);
+      flag('cash', 'late', k === 'late'); flag('cash', 'closed', k === 'shut');
+    }
     function pips(id, n) { const k = `${id}.n`; if (shown.get(k) !== n) { shown.set(k, n); $(id).dataset.n = n; } }
     function prompt(key, words) { flag('prompt', 'on', !!words); if (words) { text('promptKey', label(key)); text('promptText', words); } }
 
     return {
       get canBuy() { return !on || match.state.canBuy; },
+      get side() { return on ? match.state.side : ''; },
+      get online() { return !!match?.active && !!match.state.online; },
       set(m, w, c, p) { match = m; characters = c; player = p; minimap.set(m, w, c, p); },
-      reset() { for (const r of feed) { r.t = 0; r.li.hidden = true; } wipe(); clockAt = NaN; bannerT = 0; bannerIs = ''; swapped = false; $('banner').className = ''; },
+      reset() { for (const r of feed) { r.t = 0; r.li.hidden = true; } wipe(); clockAt = NaN; bannerT = 0; bannerIs = ''; swapped = false; $('banner').className = ''; purse = -1; $('cashUp').classList.remove('go'); },
       update(dt, pl) {
         const active = !!match?.active;
         if (active !== on) { on = active; document.body.dataset.game = on ? 'destruicao' : 'treino'; if (!on) { flag('hud', 'dead', false); flag('life', 'low', false); } }
@@ -259,7 +283,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
         if (mineNow || !alive || over) prompt('use', '');
         else if (s.hint === 'plant') prompt('use', 'Segure para plantar a C4');
         else if (s.hint === 'defuse') prompt('use', 'Segure para desarmar a C4');
-        else if (s.canBuy) prompt('buy', `Comprar, você tem $ ${s.money}`);
+        else if (s.canBuy && s.phase === 'freeze') prompt('buy', 'Abrir a loja');
         else prompt('use', '');
 
         // Morto: esconde mira, vida e munição, e mostra quem está sendo assistido.
@@ -268,7 +292,9 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
           const c = s.watching; text('watchWhy', death || 'Você caiu'); flag('watch', 'alone', !c);
           text('watchName', c ? c.name : us ? '' : 'Nenhum aliado vivo'); if (c) text('watchHp', Math.ceil(c.health));
         }
-        flag('kitOn', 'on', s.kit);
+        flag('kitOn', 'on', s.kit); flag('vestOn', 'on', s.vest > 0); if (s.vest > 0) text('vest', Math.ceil(s.vest)); flag('helmetOn', 'on', !!s.helmet);
+        money(s); shopClock(s, alive);
+        flag('wait', 'on', !!s.waiting); if (s.waiting) text('wait', s.waiting === 'host' ? 'O dono da sala caiu. Esperando voltar...' : 'Você entra na próxima rodada');
         flag('life', 'low', pl.health <= 30);
 
         if (bannerT > 0 && ((bannerT -= dt) <= 0 || s.phase === 'end')) { bannerT = 0; $('banner').classList.remove('on'); }
@@ -294,7 +320,8 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     setNotice(t) { document.querySelectorAll('.notice').forEach((n) => { n.textContent = t; n.hidden = !t; }); },
     setMode(mode) {
       document.body.dataset.mode = mode;
-      waiting = null; showScreen('home'); paintKeys();
+      waiting = null; showScreen(mode === 'menu' && document.body.dataset.room ? 'room' : 'home'); paintKeys(); // na sala, sair do jogo volta para ela
+      $('restart').hidden = game.online; // online ninguém reinicia sozinho a partida da sala
       if (mode !== 'playing') $(mode === 'paused' ? 'pause' : 'menu').append($('options'));
       if (mode === 'playing') document.activeElement?.blur();
       else if (mode === 'paused') $('resume').focus({ preventScroll: true });
@@ -324,7 +351,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       flag('hint', 'on', empty || warnT > 0);
       if (warnT > 0) text('hint', warn || (game.canBuy ? `Acabou. Aperte ${label('buy')} para pegar mais.` : 'Acabou.'));
       else if (empty) text('hint', w.reserve > 0 ? `Pressione ${label('reload')} para recarregar` : 'Sem munição');
-      flag('scope', 'on', w.scoped);
+      flag('scope', 'on', w.scoped && !w.light); flag('lens', 'on', !!w.light);
       flag('cross', 'off', w.scoped || (isGun && w.ads > 0.7));
       const px = isGun ? Math.tan(w.spread) / Math.tan((camera.fov * Math.PI) / 360) * (innerHeight / 2) : 5;
       const g = Math.round(Math.min(Math.max(px, 3) * settings.crossGap, innerHeight * 0.3)); // pixel inteiro: linha sempre nítida

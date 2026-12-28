@@ -1,4 +1,4 @@
-// Personagens: bots do treino (parados e em rota), corpos dirigidos pela IA (c.move), vida, dano, morte, colisão entre corpos e hitbox.
+// Personagens: bots do treino (parados e em rota), corpos dirigidos pela IA (c.move) ou pela rede (c.net), vida, dano, morte, colisão entre corpos e hitbox.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { Rig, BONE_PART, MUZZLE, wrap, sunDirection } from './charmodel.js';
@@ -11,6 +11,7 @@ const BLIND_FADE = 0.8; // nos últimos instantes de cegueira o braço vai baixa
 const THROW = [1.45, 0.6], THROW_FAR = 8.5, DRAG = 7; // corpo jogado pela explosão: metros de perto e de longe; freio do corpo no chão
 const BRAIN_TURN = 14, SETTLED = 2.6; // IA: giro máximo do corpo (rad/s); corpo caído para de animar depois deste tempo
 const MAX_LIST = 16;
+const KEEP = 24, GUESS = 0.12; // rede: posições guardadas de cada um; s que o corpo ainda segue em frente se a próxima atrasar
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export function createCharacters({ scene, world, player, bus }) {
@@ -52,6 +53,7 @@ export function createCharacters({ scene, world, player, bus }) {
       move: { x: 0, z: 0, yaw: spot.yaw || 0, pitch: 0, gait: 'idle', jump: false, aim: undefined }, blindTime: 0, thrown: false,
       opts: { radius: CC.radius, height: CC.height, stepHeight: CONFIG.player.stepHeight, wasOnGround: true },
       onGround: true, jumped: false, jumpWait: 0, legLength: 0, stuck: 0, best: Infinity, hop: 0, shoved: 0, yawVel: 0, nudgeX: 0, nudgeZ: 0, dodge: index % 2 ? 1 : -1, crouching: false, returning: false,
+      id: spot.id ?? null, net: spot.net ? netState() : null, shown: '', assists: 0, money: 0, ping: null, vest: 0, helmet: false, kit: false,
       isBehind(p) { // arco de ~100° nas costas
         const x = p.x - position.x, z = p.z - position.z, l = Math.hypot(x, z);
         return l > 1e-4 && (x * Math.sin(c.yaw) + z * Math.cos(c.yaw)) / l >= 0.6428;
@@ -70,6 +72,7 @@ export function createCharacters({ scene, world, player, bus }) {
     c.seen = false; c.ghost = 0; c.drive.pitch = 0; c.drive.aim = c.brain ? 1 : 0;
     const m = c.move; m.x = m.z = m.pitch = 0; m.yaw = c.yaw; m.gait = 'idle'; m.jump = false; m.aim = undefined;
     c.body.active = true; c.body.height = CC.height; c.opts.height = CC.height;
+    if (c.net) { c.net.n = 0; c.net.ex = c.net.ey = c.net.ez = 0; c.net.shot = 0; }
     c.spawnAge = instant ? 9 : 0;
     c.rig.root.visible = true;
     c.rig.reset(c.drive);
@@ -162,7 +165,7 @@ export function createCharacters({ scene, world, player, bus }) {
 
   /** Corpo dirigido pela IA: obedece a c.move, com o mesmo peso (velocidade) do jogador. */
   function steer(c, dt) {
-    const m = c.move, d = c.drive, w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] || CONFIG.weight.rifle;
+    const m = c.move, d = c.drive, gun = CONFIG.weapons[c.weapon], w = CONFIG.weight[gun?.weight ?? gun?.category] || CONFIG.weight.rifle;
     c.blindTime = Math.max(0, c.blindTime - dt); c.ghost = Math.max(0, c.ghost - dt);
     const u = clamp(c.blindTime / BLIND_FADE, 0, 1); d.blind = u * u * (3 - 2 * u);
     const low = m.gait === 'crouch';
@@ -175,6 +178,65 @@ export function createCharacters({ scene, world, player, bus }) {
     if (m.jump) { m.jump = false; if (c.onGround && !c.crouching) { c.velocity.y = CONFIG.player.jumpSpeed; c.onGround = false; } }
     c.yaw = wrap(c.yaw + clamp(wrap((Number.isFinite(m.yaw) ? m.yaw : c.yaw) - c.yaw), -BRAIN_TURN * dt, BRAIN_TURN * dt)); c.yawVel = 0;
     d.pitch = clamp(m.pitch || 0, -1.3, 1.3); d.aim = m.aim ?? (m.gait === 'run' ? 0 : 1);
+  }
+
+  // ---------- Corpo de outra pessoa ----------
+  // Cada posição traz o relógio de quem mandou. O corpo é mostrado um pouco no passado (delay), entre duas posições que já chegaram,
+  // e essa folga cresce ou encolhe com o ritmo e a irregularidade da chegada. Se a próxima atrasa, segue em frente por GUESS.
+  function netState() {
+    return { n: 0, buf: Array.from({ length: KEEP }, () => ({ t: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flags: 2 })), last16: 0, offset: 0, gap: 0.05, jitter: 0.01, delay: 0.1, at: 0, px: 0, py: 0, pz: 0, ex: 0, ey: 0, ez: 0, shot: 0 };
+  }
+  let clock = 0;
+  const sample = (n, i) => n.buf[(((i % KEEP) + KEEP) % KEEP)];
+  /** Chegou uma posição de c: { time (ms, 16 bits), x, y, z, yaw, pitch, flags }. Fora de ordem é ignorada. */
+  function pose(c, q) {
+    const n = c.net; if (!n || !c.alive) return;
+    let t = 0;
+    if (n.n) {
+      const d = (q.time - n.last16) & 0xffff; if (!d || d >= 0x8000) return;
+      const last = sample(n, n.n - 1), step = d / 1000; t = last.t + step;
+      if (step < 0.35) n.gap += (step - n.gap) * 0.1;
+      if (step > n.gap * 2.5) Object.assign(sample(n, n.n++), last, { t: t - n.gap }); // estava parado: só começou a se mexer agora
+    } else { t = 1; n.at = 0; }
+    n.last16 = q.time;
+    const o = t - clock;
+    if (n.n < 1 || Math.abs(o - n.offset) > 1) { n.offset = o; n.at = t - n.delay; } else {
+      n.jitter += (Math.abs(o - n.offset) - n.jitter) * 0.08;
+      n.offset += (o - n.offset) * (o > n.offset ? 0.3 : 0.03);
+    }
+    n.delay = clamp(n.gap + 2 * n.jitter + 0.01, 0.04, 0.32);
+    const s = sample(n, n.n++); s.t = t; s.x = q.x; s.y = q.y; s.z = q.z; s.yaw = q.yaw; s.pitch = q.pitch; s.flags = q.flags;
+  }
+  function follow(c, dt) {
+    const n = c.net, d = c.drive, p = c.position, v = c.velocity;
+    c.blindTime = Math.max(0, c.blindTime - dt); const u = clamp(c.blindTime / BLIND_FADE, 0, 1); d.blind = u * u * (3 - 2 * u);
+    n.shot = Math.max(0, n.shot - dt);
+    if (!n.n) { v.set(0, 0, 0); d.aim = 1; return; }
+    const want = clock + n.offset - n.delay, off = want - n.at - dt;
+    n.at = Math.abs(off) > 0.5 ? want : n.at + dt * (1 + clamp(off * 3, -0.12, 0.3)); // o relógio dele anda um pouco mais rápido ou devagar, sem pular
+    const top = n.n - 1, low = Math.max(0, n.n - KEEP + 1); let i = top;
+    while (i > low && sample(n, i - 1).t > n.at) i--;
+    const b = sample(n, i), a = i > low ? sample(n, i - 1) : b, span = b.t - a.t;
+    let x = b.x, y = b.y, z = b.z, yaw = b.yaw, pitch = b.pitch, vx = 0, vy = 0, vz = 0;
+    if (span > 1e-4) {
+      vx = (b.x - a.x) / span; vy = (b.y - a.y) / span; vz = (b.z - a.z) / span;
+      const over = n.at - b.t; // > 0: passou da última que chegou
+      if (over <= 0) { const k = clamp(1 + over / span, 0, 1); x = a.x + (b.x - a.x) * k; y = a.y + (b.y - a.y) * k; z = a.z + (b.z - a.z) * k; yaw = a.yaw + wrap(b.yaw - a.yaw) * k; pitch = a.pitch + (b.pitch - a.pitch) * k; } else {
+        const e = Math.min(over, GUESS); if (vx * vx + vz * vz > 100) vx = vz = 0;
+        x += vx * e; z += vz * e; if (!(b.flags & 2)) y += vy * e; if (over > GUESS) vx = vy = vz = 0;
+      }
+    }
+    // O caminho mudou depois de um palpite errado: a diferença some aos poucos. Salto grande (nasceu, voltou) vai direto.
+    const jx = n.px + vx * dt - x, jy = n.py + vy * dt - y, jz = n.pz + vz * dt - z, j = jx * jx + jy * jy + jz * jz;
+    if (j > 0.0036) { if (j > 6) n.ex = n.ey = n.ez = 0; else { n.ex += jx; n.ey += jy; n.ez += jz; } }
+    const k = Math.exp(-14 * dt); n.ex *= k; n.ey *= k; n.ez *= k; n.px = x; n.py = y; n.pz = z;
+    if (n.ex * n.ex + n.ey * n.ey + n.ez * n.ez > 6) n.ex = n.ey = n.ez = 0;
+    p.set(x + n.ex, y + n.ey, z + n.ez); v.set(vx, vy, vz);
+    c.yaw = wrap(yaw); c.yawVel = 0; c.move.yaw = c.yaw; c.move.pitch = d.pitch = clamp(pitch, -1.3, 1.3);
+    const f = (n.at >= b.t ? b : a).flags, speed = Math.hypot(vx, vz);
+    c.crouching = d.crouch = !!(f & 1); c.onGround = !!(f & 2); c.opts.height = c.body.height = c.crouching ? CROUCH_HEIGHT : CC.height;
+    c.gait = speed < 0.3 ? 'idle' : c.crouching ? 'crouch' : speed > 3.6 ? 'run' : 'walk';
+    d.aim = f & 4 || n.shot > 0 || c.gait !== 'run' ? 1 : 0;
   }
 
   const playerBody = { position: player.state.position, velocity: player.state.velocity, radius: CONFIG.player.radius, height: CONFIG.player.standHeight, active: true };
@@ -206,14 +268,14 @@ export function createCharacters({ scene, world, player, bus }) {
   function separate(dt) {
     const nk = 1 - Math.exp(-9 * dt);
     for (let i = 0; i < list.length; i++) { // encostou: o bot cede devagar, com começo e fim suaves
-      const a = list[i]; if (!a.alive) continue;
+      const a = list[i]; if (!a.alive || a.net) continue; // quem vem da rede está onde a rede diz
       const x = a.position.x - playerBody.position.x, z = a.position.z - playerBody.position.z, d = Math.hypot(x, z);
       const touch = playerBody.active && d > 1e-3 && d < CC.radius + playerBody.radius + 0.05 && Math.abs(a.position.y - playerBody.position.y) < 1.5;
       a.nudgeX += ((touch ? x / d * 1.4 : 0) - a.nudgeX) * nk; a.nudgeZ += ((touch ? z / d * 1.4 : 0) - a.nudgeZ) * nk;
       if (a.nudgeX * a.nudgeX + a.nudgeZ * a.nudgeZ > 1e-3) shove(a, a.nudgeX * dt, a.nudgeZ * dt, dt);
     }
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < list.length; i++) {
-      const a = list[i]; if (!a.alive) continue;
+      const a = list[i]; if (!a.alive || a.net) continue;
       for (let j = i + 1; j <= list.length; j++) {
         const isP = j === list.length, b = isP ? null : list[j], o = isP ? playerBody : b.body;
         if (!o.active || (!isP && (!b.alive || a.ghost > 0 || b.ghost > 0))) continue;
@@ -278,14 +340,23 @@ export function createCharacters({ scene, world, player, bus }) {
     c.blindTime = Math.max(c.blindTime, seconds);
   }
 
-  function damage(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false, by = 'player' } = {}) {
-    if (!c.alive || !(amount > 0)) return false;
-    c.health = Math.max(0, c.health - amount);
-    if (c.health < 1e-6) c.health = 0;
-    const killed = c.health === 0;
+  let remote = null; // online: quem decide é o servidor, por aqui passa todo golpe local
+  /** O golpe na tela: pano, número, marcador e som. Não tira vida. */
+  function announce(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false, by = 'player' } = {}, killed = false, quiet = false) {
     if (direction) evHit.direction.copy(direction); else evHit.direction.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     if (point) evHit.point.copy(point); else evHit.point.copy(c.position).setY(c.position.y + 1.2);
     evHit.character = c; evHit.by = by; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon; evHit.walls = walls; evHit.moving = moving;
+    if (!quiet) bus.emit('hit', evHit);
+  }
+  /** info.sure: veio do servidor, com info.health = vida que sobrou; info.quiet: a tela já mostrou este golpe. */
+  function damage(c, amount, info = {}) {
+    if (!c.alive || !(amount > 0)) return false;
+    if (c.net && !info.sure) return remote ? remote(c, amount, info) : false;
+    const { part = 'torso', distance = 0, blast = false, weapon, by = 'player' } = info;
+    c.health = info.sure ? info.health : Math.max(0, c.health - amount);
+    if (c.health < 1e-6) c.health = 0;
+    const killed = c.health === 0;
+    announce(c, amount, info, killed, true);
     let dx = evHit.direction.x, dz = evHit.direction.z; const l = Math.hypot(dx, dz);
     if (l < 0.05) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
     if (killed) {
@@ -305,7 +376,7 @@ export function createCharacters({ scene, world, player, bus }) {
       const k = clamp(amount / 70, 0, 1); c.rig.blast(dx, dz, c.yaw, k);
       c.velocity.x += dx * 2.2 * k; c.velocity.z += dz * 2.2 * k; // meio passo para trás
     } else c.rig.flinch(part, dx, dz, c.yaw, amount / 45);
-    bus.emit('hit', evHit);
+    if (!info.quiet) bus.emit('hit', evHit);
     if (killed) { evDeath.character = c; evDeath.by = by; evDeath.part = part; evDeath.weapon = weapon; evDeath.position.copy(c.position); bus.emit('death', evDeath); }
     return killed;
   }
@@ -361,7 +432,7 @@ export function createCharacters({ scene, world, player, bus }) {
   }
   const muzzle = new THREE.Vector3();
   /** Boca do cano no mundo, na pose deste quadro. */
-  function muzzleOf(c, out = muzzle) { return out.fromArray(MUZZLE).applyMatrix4(c.rig.bones[13].matrixWorld); }
+  function muzzleOf(c, out = muzzle) { const m = c.rig.muzzle; return (m?.isVector3 ? out.copy(m) : out.fromArray(m ?? MUZZLE)).applyMatrix4(c.rig.bones[13].matrixWorld); }
 
   function shadows() {
     if (detail === 0) return; // Baixo: sem sombra no chão, nem os raios para achá-lo
@@ -388,11 +459,13 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   function update(dt) {
-    dt = Math.min(Math.max(dt, 0), 0.1);
+    dt = Math.min(Math.max(dt, 0), 0.1); clock += dt;
     playerBody.active = player.state.alive !== false;
     playerBody.height = CONFIG.player.standHeight + (CROUCH_HEIGHT - CONFIG.player.standHeight) * (player.state.crouch || 0);
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
+      if (c.shown !== c.weapon) { c.shown = c.weapon; c.rig.setWeapon?.(c.weapon); }
+      if (c.alive && c.net) { follow(c, dt); continue; }
       if (c.alive) { if (c.brain) steer(c, dt); else think(c, dt); move(c, dt); continue; }
       c.time += dt;
       if (c.brain && c.time > SETTLED && c.onGround) continue; // corpo parado até a próxima rodada
@@ -427,5 +500,6 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   load(world.bots);
-  return { list, bodies, load, revive, setXray, muzzle: muzzleOf, raycast, damage, blind, update, reset, setQuality };
+  return { list, bodies, load, revive, setXray, muzzle: muzzleOf, raycast, damage, blind, update, reset, setQuality,
+    pose, announce, /** fn(c, dano, info): recebe os golpes locais em quem vem da rede e devolve se mataria. */ setRemote(fn) { remote = fn; } };
 }

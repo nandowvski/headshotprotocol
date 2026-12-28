@@ -7,12 +7,13 @@ import { createPlayer } from '../src/player.js';
 import { createWeapons } from '../src/weapons.js';
 import { createDrops } from '../src/drops.js';
 import { createMatch } from '../src/match.js';
+import { armored, botShop, freezeTime, killReward, priceOf, refusal, roundPay } from '../src/economy.js';
 import { createGrenades } from '../src/grenades.js';
 import { cleanKeys, table, DEFAULTS } from '../src/keys.js';
 import { stubWorld, stubInput, box } from './player.stub.js';
 
 const M = CONFIG.modes.destruicao, V = (x, y, z) => new THREE.Vector3(x, y, z);
-const EVENTS = ['roundStart', 'roundLive', 'plantStart', 'plantStop', 'planted', 'defuseStart', 'defuseStop', 'defused', 'bombTick', 'bombExplode', 'roundEnd', 'matchEnd', 'sideSwap', 'drop', 'pick', 'dropLand', 'bombDrop', 'bombPick', 'playerHurt', 'playerDeath', 'kill', 'equip', 'reload', 'noGrenade', 'explode'];
+const EVENTS = ['roundStart', 'roundLive', 'plantStart', 'plantStop', 'planted', 'defuseStart', 'defuseStop', 'defused', 'bombTick', 'bombExplode', 'roundEnd', 'matchEnd', 'sideSwap', 'drop', 'pick', 'dropLand', 'bombDrop', 'bombPick', 'playerHurt', 'playerDeath', 'kill', 'equip', 'reload', 'noGrenade', 'noBuy', 'explode'];
 
 /** Mundo plano com caixas, bomb A em x>10 e bomb B em x<-10. */
 function makeWorld(boxes) {
@@ -47,7 +48,7 @@ function makeCharacters(bus) {
     setXray(on) { c.xray = on; }, raycast: () => false, blind() {}, update() {},
     damage(b, n, info = {}) {
       if (!b.alive) return false;
-      b.health -= n; if (b.health > 0) return false;
+      b.health -= n; bus.emit('hit', { character: b, by: info.by === undefined ? 'player' : info.by, damage: n, part: info.part, killed: b.health <= 0 }); if (b.health > 0) return false;
       b.alive = false; b.deaths++;
       bus.emit('death', { character: b, position: b.position, by: info.by === undefined ? 'player' : info.by, part: info.part, weapon: info.weapon }); return true;
     },
@@ -71,7 +72,8 @@ function game({ boxes = [], random = () => 0.99, infinite = false } = {}) {
     put(who, x, z, y = 0) { (who === 'player' ? player.state : who).position.set(x, y, z); },
     count: (e) => log.filter((l) => l[0] === e).length, last: (e) => log.filter((l) => l[0] === e).at(-1)?.[1],
     side: (s) => characters.list.filter((c) => c.side === s && c.alive), kill(c, by = null) { characters.damage(c, 999, { by, part: 'head', weapon: 'ak47' }); },
-    live(side) { match.start(side); g.run(M.freeze + 0.1); assert.equal(g.s.phase, 'live'); log.length = 0; } };
+    arm() { weapons.give('ak47'); weapons.select('ak47'); }, // rifle na mão, sem passar pela loja
+    live(side) { match.start(side); g.arm(); g.run(M.freeze + 0.1); assert.equal(g.s.phase, 'live'); log.length = 0; } };
   player.reset(); weapons.reset(); drops.update(0);
   return g;
 }
@@ -100,7 +102,7 @@ test('treino: G solta tudo até ficar de mãos vazias, e nada trava', () => {
   const g = game({ infinite: true }), ids = [];
   g.p.yaw = 0; g.run(0.5);
   for (let i = 0; i < 5; i++) { ids.push(g.w.id); g.tap('drop'); g.run(0.2); }
-  assert.deepEqual(ids, ['ak47', 'r9', 'm9', 'he', 'flash']); assert.equal(g.w.kind, 'none'); assert.equal(g.count('drop'), 5);
+  assert.deepEqual(ids, ['ak47', 'glock', 'm9', 'he', 'flash']); assert.equal(g.w.kind, 'none'); assert.equal(g.count('drop'), 5);
   g.put('player', 40, 40); g.run(1);
   for (const a of ['fire', 'alt', 'reload', 'inspect', 'drop', 'last', 'wheelUp', 'wheelDown', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'use']) { g.hold(a); g.run(0.2); g.free(a); g.run(0.1); assert.equal(g.w.kind, 'none', a); }
   assert.equal(g.count('drop'), 5); assert.equal(g.count('dropLand'), 5);
@@ -110,9 +112,9 @@ test('treino: G solta tudo até ficar de mãos vazias, e nada trava', () => {
 });
 test('munição fica guardada na arma solta; pegar de volta só depois de 0,6 s', () => {
   const g = game(); g.run(1); for (let i = 0; i < 4; i++) { g.tap('fire'); g.run(0.3); }
-  assert.equal(g.w.mag, 26); g.tap('drop'); assert.equal(g.w.id, 'r9');
+  assert.equal(g.w.mag, 26); g.tap('drop'); assert.equal(g.w.id, 'glock');
   const it = g.drops.items.find((i) => i.live); g.run(0.1); g.put('player', it.position.x, it.position.z); g.run(0.3); assert.equal(g.w.owned.primary, null, 'voltou cedo');
-  g.run(1.5); g.put('player', it.position.x, it.position.z); g.run(0.1); assert.equal(g.w.owned.primary, 'ak47'); assert.equal(g.w.id, 'r9', 'não tira a pistola da mão');
+  g.run(1.5); g.put('player', it.position.x, it.position.z); g.run(0.1); assert.equal(g.w.owned.primary, 'ak47'); assert.equal(g.w.id, 'glock', 'não tira a pistola da mão');
   g.tap('slot1'); assert.equal(g.w.mag, 26); assert.equal(g.w.reserve, 90); assert.equal(g.count('pick'), 1);
 });
 test('slot cheio: passa por cima sem pegar; E troca, com a munição de cada uma', () => {
@@ -151,16 +153,17 @@ test('itens: param no chão, não atravessam parede, igual em qualquer FPS, sem 
 
 // ---------- Partida ----------
 test('começo: 10 na partida, freeze parado, compra, C4 do jogador TR e fim da preparação', () => {
-  const g = game(); g.match.start('tr');
+  const g = game(); g.match.start('tr'); assert.equal(g.w.id, 'glock'); assert.equal(g.s.money, 800); g.arm(); g.s.money = 5000;
   assert.equal(g.characters.list.length, 9); assert.equal(g.side('tr').length, 4); assert.equal(g.side('ct').length, 5); assert.ok(g.characters.xray); assert.equal(g.world.name, 'fabrica');
   assert.equal(g.s.bomb.carrier, 'player'); assert.equal(g.w.owned.bomb, 'c4'); assert.equal(g.w.id, 'ak47'); assert.equal(g.w.infinite, false);
   const at = g.p.position.clone(); g.hold('forward'); g.hold('jump'); g.hold('fire'); g.run(4); assert.ok(at.distanceTo(g.p.position) < 0.01); assert.equal(g.w.mag, 30, 'atirou parado');
   assert.ok(g.s.canBuy && g.weapons.buy('awp')); g.free('fire'); g.until(() => g.s.phase === 'live', 12); assert.equal(g.count('roundLive'), 1); g.run(0.5); assert.ok(at.distanceTo(g.p.position) > 0.5);
-  assert.equal(g.s.canBuy, false, 'a compra fecha quando a rodada começa'); assert.equal(g.weapons.buy('m4'), false); assert.equal(g.w.id, 'awp');
+  assert.equal(g.s.money, 250); assert.equal(g.s.buy.phase, 'late'); g.free('forward'); g.free('jump'); g.run(M.buy - 0.7); assert.ok(g.s.canBuy && g.s.buy.left > 0, 'tolerância'); g.run(0.3); assert.equal(g.s.canBuy, false, 'fecha 10 s depois de liberar'); assert.deepEqual(g.s.buy, { phase: 'closed', left: 0 }); assert.equal(g.weapons.buy('r9'), false); assert.equal(g.last('noBuy').reason, 'time'); assert.equal(g.w.id, 'awp');
+  assert.ok(g.drops.items.some((i) => i.live && i.id === 'ak47'), 'a arma antiga cai no chão');
   const c = game(); c.match.start('ct'); assert.equal(c.w.owned.bomb, null); assert.equal(c.s.bomb.carrier.side, 'tr');
 });
 test('granada: uma de cada por rodada, mesmo jogando, soltando e comprando de novo', () => {
-  const g = game(); g.match.start('ct'); assert.equal(g.w.owned.he, null); assert.ok(g.weapons.buy('he')); assert.ok(g.weapons.buy('flash')); assert.equal(g.s.money, 0); g.run(M.freeze + 0.1); g.weapons.setRules({ buy: true }); g.tap('slot4'); assert.equal(g.w.mag, 1); g.run(1); g.tap('drop'); g.run(0.2); assert.equal(g.weapons.buy('he'), false); assert.equal(g.w.owned.he, null);
+  const g = game(); g.match.start('ct'); assert.equal(g.w.owned.he, null); assert.ok(g.weapons.buy('he')); assert.ok(g.weapons.buy('flash')); assert.equal(g.s.money, 0); g.s.money = 800; g.run(M.freeze + 0.1); g.tap('slot4'); assert.equal(g.w.mag, 1); g.run(1); g.tap('drop'); g.run(0.2); assert.equal(g.weapons.buy('he'), false); assert.equal(g.w.owned.he, null);
   g.tap('slot5'); g.run(1); g.tap('fire'); g.run(1.5); assert.equal(g.weapons.buy('flash'), false); assert.equal(g.w.kind, 'gun');
 });
 test('plantar: 4 s com qualquer arma na mão, em qualquer FPS; bomba sai da mão e a arma volta', () => {
@@ -189,7 +192,7 @@ test('tempo zera durante a plantada: CT vence; se termina antes, vale', () => {
 });
 /** Partida como CT com a C4 plantada por um bot no bomb A. */
 function planted(extra) { const g = game(extra); g.live('ct'); const c = g.s.bomb.carrier; g.put(c, 14, 0); g.think = () => g.match.hold(c, 'plant'); g.until(() => g.s.phase === 'planted', 6); g.think = null; for (const e of g.side('tr')) g.put(e, 0, 30); return g; }
-test('desarmar: 6 s; cancela ao soltar, andar e morrer; não atravessa parede', () => {
+test('desarmar: 8 s; cancela ao soltar, andar e morrer; não atravessa parede', () => {
   for (const dt of DTS) { const g = planted(); g.put('player', 13.2, 0.4); g.step(dt); assert.equal(g.s.hint, 'defuse'); g.hold('use'); const t = g.until(() => g.s.phase === 'over', 12, dt); assert.ok(Math.abs(t - M.defuse) <= dt + 1e-6); assert.equal(g.s.reason, 'defuse'); assert.equal(g.s.bomb.state, 'defused'); g.free('use'); g.run(3, dt); assert.equal(g.count('bombExplode'), 0); }
   let g = planted(); g.put('player', 13.2, 0.4); g.hold('use'); g.run(3); const mag = g.w.mag; g.hold('fire'); g.run(0.3); assert.equal(g.w.mag, mag, 'atirou desarmando'); g.free('use'); g.run(0.2); assert.equal(g.count('defuseStop'), 1); assert.ok(g.w.mag < mag);
   g = planted(); g.put('player', 13.2, 0.4); g.hold('use'); g.run(3); g.hold('left'); g.run(1); assert.equal(g.s.action, null); assert.equal(g.s.phase, 'planted');
@@ -223,7 +226,7 @@ test('morte: larga a principal e a C4, TR bot pega, câmera assiste aliado e cli
   const m = g.side('tr')[1]; g.put(m, g.s.bomb.position.x, g.s.bomb.position.z); g.step(); assert.equal(g.s.bomb.carrier, m); assert.equal(g.last('bombPick').who, m); g.kill(m, foe); g.run(0.2); assert.equal(g.s.bomb.state, 'dropped');
   const ct = g.side('ct')[1]; g.run(1); g.put(ct, g.s.bomb.position.x, g.s.bomb.position.z); g.run(0.5); assert.equal(g.s.bomb.state, 'dropped', 'CT não pega');
   g.kill(g.s.watching, foe); g.step(); assert.ok(g.s.watching.alive); for (const c of g.side('tr')) g.kill(c, foe); assert.equal(g.s.reason, 'kills'); const cam = g.camera.position.clone(); g.run(0.5); assert.equal(g.s.watching, null); assert.ok(cam.distanceTo(g.camera.position) < 0.3);
-  g.until(() => g.s.round === 2, 6); assert.ok(g.p.alive && g.p.health === 100 && g.s.watching === null && g.w.owned.primary); g.run(0.2); assert.ok(Math.abs(g.camera.position.y - 1.66) < 0.05);
+  g.until(() => g.s.round === 2, 6); assert.ok(g.p.alive && g.p.health === 100 && g.s.watching === null); assert.deepEqual([g.w.owned.primary, g.w.owned.pistol], [null, 'glock']); g.run(0.2); assert.ok(Math.abs(g.camera.position.y - 1.66) < 0.05);
 });
 test('jogador TR solta a C4 com G e pega de volta; jogador CT não pega', () => {
   const g = game(); g.live('tr'); g.tap('slot6'); assert.equal(g.w.id, 'c4'); g.run(0.7); g.hold('fire'); g.run(0.3); g.free('fire'); g.tap('drop'); assert.equal(g.s.bomb.state, 'dropped'); assert.equal(g.s.bomb.carrier, null); g.run(1.5);
@@ -247,18 +250,81 @@ test('troca de lado depois da 6ª rodada, placar acompanha o time, vence quem fa
   assert.equal(swaps, 1); assert.equal(g.s.phase, 'end'); assert.deepEqual(g.s.score, { ct: 7, tr: 2 }); assert.equal(g.last('matchEnd').won, true); assert.equal(g.s.me.kills, 35); assert.equal(g.characters.list[0].name, keep); assert.equal(g.characters.list[0].deaths, 2, 'placar de cada um sobrevive à troca');
   g.hold('forward'); g.run(2); assert.equal(g.s.phase, 'end'); g.free('forward'); g.match.start('ct'); assert.deepEqual(g.s.score, { tr: 0, ct: 0 }); assert.equal(g.s.round, 1); assert.equal(g.s.me.kills, 0);
 });
-test('primeira rodada: só pistola e uma granada; a segunda volta ao normal, para bots também', () => {
-  M.pistolRounds = [1]; const g = game(); g.match.start('ct'); assert.equal(g.w.owned.primary, null); assert.equal(g.w.id, 'r9'); assert.equal(g.w.owned.he, null); assert.equal(g.w.owned.flash, null);
-  assert.equal(g.weapons.buy('ak47'), false); assert.ok(g.weapons.buy('deagle')); assert.ok(g.weapons.buy('flash')); assert.ok(g.match.buyKit()); assert.equal(g.s.money, 0); assert.equal(g.weapons.buy('he'), false); assert.ok(g.characters.list.every((c) => ['r9', 'deagle', 'python'].includes(c.weapon)));
-  g.run(M.freeze + 0.1); for (const c of g.side('tr')) g.kill(c); g.until(() => g.s.round === 2, 8); assert.equal(g.w.owned.primary, 'ak47'); assert.ok(g.characters.list.every((c) => ['ak47', 'm4', 'awp'].includes(c.weapon))); assert.equal(g.characters.list.filter((c) => c.weapon === 'awp').length, 2); M.pistolRounds = [];
+test('rodadas de pistola 1 e 7: sem arma principal nem capacete, 15 s de preparação', () => {
+  M.pistolRounds = [1, 7]; const g = game({ random: () => 0.3 }); g.match.start('ct'); assert.equal(g.w.id, 'usp'); assert.equal(g.w.owned.primary, null); assert.equal(g.s.time, M.freezeFirst); assert.ok(g.s.pistol);
+  g.s.money = 5000; for (const id of ['m4', 'mp8', 'awp', 'scout', 'helmet']) { assert.equal(g.weapons.buy(id), false, id); assert.equal(g.last('noBuy').reason, 'pistol'); }
+  g.s.money = 800; assert.equal(g.weapons.buy('ak47'), false); assert.equal(g.last('noBuy').reason, 'side'); assert.ok(g.weapons.buy('vest')); assert.equal(g.s.vest, 100); assert.equal(g.s.money, 150); assert.equal(g.weapons.buy('r9'), false); assert.equal(g.last('noBuy').reason, 'money'); assert.equal(g.w.id, 'usp');
+  assert.ok(g.characters.list.every((c) => CONFIG.weapons[c.weapon].category === 'pistol' && !c.helmet));
+  for (let n = 2; n <= 7; n++) { g.until(() => g.s.phase === 'live', 20); for (const c of g.side('tr')) g.kill(c); g.until(() => g.s.round === n, 8); assert.equal(g.s.pistol, n === 7); assert.equal(g.s.time > 14, n === 7); }
+  assert.equal(g.s.side, 'tr'); assert.equal(g.s.money, 800); assert.deepEqual([g.w.owned.primary, g.w.owned.pistol, g.s.vest, g.s.helmet, g.s.kit], [null, 'glock', 0, false, false], 'troca de lado zera');
+  assert.ok(g.characters.list.every((c) => c.money <= 800 && CONFIG.weapons[c.weapon].category === 'pistol')); M.pistolRounds = [];
 });
-test('dinheiro: 800 por rodada; kit só CT, desarma em 4 s; quem vive guarda kit e granada, quem morre perde', () => {
-  let g = game(); g.match.start('tr'); assert.equal(g.s.money, 800); assert.equal(g.match.buyKit(), false); assert.ok(g.weapons.buy('he') && g.weapons.buy('flash')); assert.equal(g.s.money, 0);
-  g = game(); g.match.start('ct'); assert.ok(g.match.buyKit()); assert.equal(g.match.buyKit(), false); assert.ok(g.weapons.buy('he')); assert.equal(g.weapons.buy('flash'), false); assert.equal(g.w.owned.flash, null);
-  assert.equal(g.characters.list.filter((c) => c.kit).length, 2); assert.ok(g.side('tr').every((c) => !c.kit && c.nades.he + c.nades.flash >= 1));
-  g.run(M.freeze + 0.1); assert.equal(g.match.buyKit(), false); for (const c of g.side('tr')) g.kill(c); g.until(() => g.s.round === 2, 8); assert.ok(g.s.kit && g.w.owned.he && !g.w.owned.flash); assert.equal(g.s.money, 800);
+test('contas puras: preço, recusa, prêmio, bônus de derrota e tempos', () => {
+  const who = { side: 'ct', money: 16000, vest: 0, helmet: false, kit: false, given: { he: 0, flash: 0 } };
+  assert.equal(refusal('ak47', who), 'side'); assert.equal(refusal('m4', who), ''); assert.equal(refusal('m4', who, true), 'pistol'); assert.equal(refusal('kit', { ...who, side: 'tr' }), 'side'); assert.equal(refusal('he', { ...who, given: { he: 1 } }), 'have'); assert.equal(refusal('awp', { ...who, money: 4749 }), 'money'); assert.equal(refusal('awp', { ...who, money: 4750 }), '');
+  assert.deepEqual([priceOf('helmet', { vest: 0 }), priceOf('helmet', { vest: 100, helmet: false }), priceOf('helmet', { vest: 60, helmet: true })], [1100, 450, 1100]);
+  assert.deepEqual(['mac10', 'mp8', 'ak47', 'usp', 'awp', 'karambit', 'he', 'c4', ''].map(killReward), [400, 400, 300, 300, 300, 600, 300, 0, 0]);
+  const L = { tr: 0, ct: 0 }, lost = []; for (let i = 0; i < 6; i++) lost.push(roundPay('tr', 'kills', L).ct); assert.deepEqual(lost, [1400, 1900, 2400, 2900, 3400, 3400]); assert.deepEqual(roundPay('ct', 'defuse', L), { tr: 1400, ct: 3250 }); assert.equal(roundPay('tr', 'bomb', L).ct, 1400);
+  assert.equal(freezeTime(2, { tr: 1, ct: 0 }, 7), 10); assert.equal(freezeTime(15, { tr: 7, ct: 7 }, 8), 8);
+});
+test('dinheiro da partida: kill, vitória, derrota, plantar, desarmar, teto e aliado', () => {
+  let g = game(); g.live('ct'); g.s.money = 0; const [a, b] = g.side('tr'); g.characters.damage(a, 999, { part: 'head', weapon: 'mp8' }); assert.equal(g.s.money, 400); g.characters.damage(b, 999, { weapon: 'm9' }); assert.equal(g.s.money, 1000);
+  const ally = g.side('ct')[0], before = ally.money; g.kill(g.side('tr')[0], ally); assert.equal(ally.money, before + 300);
+  g.kill(ally, 'player'); assert.equal(g.s.money, 700, 'aliado custa 300'); for (const c of g.side('tr')) g.kill(c); assert.equal(g.s.money, 700 + 3500); assert.equal(ally.money, before + 300 + 3500, 'morto também recebe');
+  const foe = g.characters.list.find((c) => c.side === 'tr'), had = foe.money; assert.ok(had >= 1400); g.s.money = 15900; g.until(() => g.s.phase === 'live', 20); for (const c of g.side('tr')) g.kill(c, 'player'); assert.equal(g.s.money, 16000, 'teto');
+  g = planted(); const t = g.last('planted').who; assert.equal(t.money, t.money | 0); g.s.money = 0; g.put('player', 13.2, 0.4); g.hold('use'); g.until(() => g.s.phase === 'over', 9); assert.equal(g.s.money, 300 + 3250); g.free('use');
+  g = game(); g.live('tr'); g.s.money = 0; g.put('player', 14, 0); g.hold('use'); g.until(() => g.s.phase === 'planted', 5); assert.equal(g.s.money, 300); g.free('use'); g.put('player', 0, -40); g.until(() => g.s.phase === 'over', 40); assert.equal(g.s.money, 300 + 3250);
+  g = game(); g.live('ct'); g.s.money = 100; g.player.damage(200, { by: g.side('ct')[0], weapon: 'm4' }); assert.ok(g.characters.list[0].money >= 0); for (const c of g.side('ct')) g.kill(c); assert.equal(g.s.money, 100 + 1400);
+});
+test('quem vive guarda tudo, com munição cheia; quem morre volta com a pistola do lado', () => {
+  const g = game(); g.match.start('ct'); g.s.money = 16000; for (const id of ['m4', 'deagle', 'karambit', 'he', 'helmet', 'kit']) assert.ok(g.weapons.buy(id), id);
+  assert.equal(g.s.money, 16000 - 3100 - 700 - 400 - 1100 - 400); assert.equal(g.weapons.buy('m4'), false); assert.equal(g.last('noBuy').reason, 'have'); assert.equal(g.weapons.buy('kit'), false); assert.equal(g.match.buyKit(), false);
+  g.tap('slot1'); g.until(() => g.s.phase === 'live', 20); g.hold('fire'); g.run(1); g.free('fire'); assert.ok(g.w.mag < 30); g.player.damage(40, { by: g.side('tr')[0], part: 'torso', weapon: 'ak47' }); const vest = g.s.vest; assert.ok(vest < 100);
+  for (const c of g.side('tr')) g.kill(c); g.until(() => g.s.round === 2, 8); assert.deepEqual([g.w.owned.primary, g.w.owned.pistol, g.w.owned.knife, g.w.owned.he, g.w.owned.flash], ['m4', 'deagle', 'karambit', 'he', null]); assert.equal(g.w.id, 'm4'); assert.equal(g.w.mag, 30); assert.deepEqual([g.s.vest, g.s.helmet, g.s.kit], [vest, true, true]);
+  assert.equal(g.weapons.buy('he'), false, 'já tem a da rodada passada'); assert.ok(g.weapons.buy('flash'));
+  g.until(() => g.s.phase === 'live', 20); g.player.damage(999, { weapon: 'awp' }); assert.deepEqual([g.s.vest, g.s.helmet, g.s.kit], [0, false, false]); for (const c of g.side('tr')) g.kill(c); g.until(() => g.s.round === 3, 8);
+  assert.deepEqual([g.w.owned.primary, g.w.owned.pistol, g.w.owned.knife, g.w.owned.he], [null, 'usp', 'm9', null]);
+});
+test('arma do outro lado: não compra, mas pega do chão e guarda', () => {
+  const g = game(); g.match.start('ct'); g.s.money = 16000; assert.equal(g.weapons.buy('ak47'), false); assert.equal(g.last('noBuy').reason, 'side'); assert.equal(g.s.money, 16000);
+  g.until(() => g.s.phase === 'live', 20); g.drops.spawn('ak47', V(3, 0.5, 3), null); g.run(1); g.put('player', 3, 3); g.run(0.2); assert.equal(g.w.owned.primary, 'ak47'); for (const c of g.side('tr')) g.kill(c); g.until(() => g.s.round === 2, 8); assert.equal(g.w.id, 'ak47');
+});
+test('colete e capacete: tabela, desgaste, jogador, bot, HE e C4', () => {
+  const full = { vest: 100, helmet: true }, bare = { vest: 0, helmet: false };
+  assert.deepEqual(armored('ak47', 'torso', 35, full), { damage: 25, vest: 95 }); assert.deepEqual(armored('ak47', 'head', 100, full), { damage: 100, vest: 100 }); assert.equal(armored('glock', 'head', 100, full).damage, 70); assert.equal(armored('glock', 'head', 100, { vest: 100, helmet: false }).damage, 100); assert.equal(armored('deagle', 'head', 100, full).damage, 100);
+  assert.equal(armored('ak47', 'leg', 22, full).damage, 22, 'canela não tem colete'); assert.equal(armored('m9', 'torso', 65, full).damage, 65); assert.deepEqual(armored('awp', 'torso', 120, { vest: 2, helmet: false }), { damage: 116, vest: 0 });
+  for (const id of ['mac10', 'mp8']) assert.ok(CONFIG.weapons[id].head < 100); for (const id in CONFIG.weapons) { const w = CONFIG.weapons[id]; if (w.kind === 'gun' && !w.strong) assert.ok(armored(id, 'head', w.head, full).damage < 100, id); for (const part of ['head', 'torso', 'arm', 'leg']) assert.equal(armored(id, part, 50, bare).damage, 50); }
+  const g = game(); g.live('ct'); const foe = g.side('tr')[0]; Object.assign(g.s, full); g.player.damage(35, { by: foe, part: 'torso', weapon: 'ak47' }); assert.equal(g.p.health, 75); assert.equal(g.last('playerHurt').amount, 25); assert.equal(g.s.vest, 95); g.player.damage(100, { by: foe, part: 'head', weapon: 'glock' }); assert.equal(g.p.health, 5);
+  // tiro do jogador em bot com colete
+  const hit = (gear) => { const g = game(); g.live('ct'); const c = g.side('tr')[0]; Object.assign(c, gear); g.characters.raycast = (o, d, max, out) => { out.character = c; out.part = 'torso'; out.distance = 5; out.point.copy(o).addScaledVector(d, 5); out.normal.set(0, 0, 1); return true; }; g.tap('fire'); return [100 - c.health, c.vest]; };
+  assert.deepEqual(hit(full), [25, 95]); assert.deepEqual(hit(bare), [35, 0]);
+  const he = (gear) => { const g = game(); g.live('ct'); const c = g.side('tr')[0]; Object.assign(c, gear); g.put(c, 3, 0); g.put('player', 0, 30); g.grenades.throwOne('he', V(0, 0.5, 0), V(0, -1, 0), 'short'); g.until(() => g.count('explode'), 5); return 100 - c.health; }; const [n0, n1] = [he(bare), he(full)]; assert.ok(n1 < n0 * 0.6 && n1 > 0, `${n0} ${n1}`);
+  const c4 = (gear) => { const g = planted(); const c = g.side('ct')[0]; Object.assign(c, gear); g.put(c, g.s.bomb.position.x + 9, 0); g.put('player', 0, -40); g.until(() => g.s.phase === 'over', 40); return 100 - c.health; }; const [m0, m1] = [c4(bare), c4(full)]; assert.ok(m1 < m0 && m1 > 0, `${m0} ${m1}`);
+  return `HE ${n0} sem, ${n1} com; C4 a 9 m ${m0} sem, ${m1} com`;
+});
+test('assistência: 40 de dano numa vítima que um aliado abateu', () => {
+  const g = game(); g.live('ct'); const [a, b, c, d] = g.side('tr'), [x, y] = g.side('ct'), dmg = (v, n, by) => g.characters.damage(v, n, { by, part: 'torso', weapon: 'm4' });
+  dmg(a, 40, 'player'); g.kill(a, x); assert.equal(g.s.me.assists, 1); dmg(b, 39, 'player'); g.kill(b, x); assert.equal(g.s.me.assists, 1, '39 não conta'); dmg(c, 30, y); dmg(c, 30, y); g.kill(c, 'player'); assert.equal(y.assists, 1); assert.equal(g.s.me.assists, 1, 'quem mata não ganha assistência');
+  dmg(d, 60, 'player'); g.kill(d, null); assert.equal(g.s.me.assists, 1, 'C4 ou queda não'); dmg(x, 50, 'player'); g.kill(x, g.side('tr')[0]); assert.equal(g.s.me.assists, 1, 'dano em aliado não');
+  const e = g.side('tr')[0]; g.player.damage(45, { by: a, weapon: 'ak47' }); g.player.damage(999, { by: e, weapon: 'ak47' }); assert.equal(a.assists, 1);
+});
+test('bots compram com o próprio dinheiro: eco, compra cheia, no máximo uma AWP, só armas do lado', () => {
+  let seed = 3; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, plans = {}; let awps = 0, vests = 0, full = 0;
+  const team = (side, money) => Array.from({ length: 5 }, () => ({ side, money, vest: 0, helmet: false, kit: false, given: { he: 0, flash: 0 }, guns: { primary: null, pistol: M.start[side] } }));
+  for (let i = 0; i < 600; i++) {
+    const side = i % 2 ? 'tr' : 'ct', money = [800, 1900, 2600, 3500, 5500, 12000][i % 6], pistol = money === 800, l = team(side, money);
+    const plan = botShop(l, { pistol, random: R }, (c, id) => { if (refusal(id, c, pistol)) return false; c.money -= priceOf(id, c); if (id === 'vest' || id === 'helmet') { c.vest = 100; c.helmet ||= id === 'helmet'; } else if (id === 'kit') c.kit = true; else c.guns[CONFIG.slots.primary.includes(id) ? 'primary' : 'pistol'] = id; return true; });
+    (plans[money] ??= {})[plan] = (plans[money][plan] ?? 0) + 1;
+    for (const c of l) { assert.ok(c.money >= 0); for (const id of Object.values(c.guns)) if (id) assert.ok(!CONFIG.weapons[id].side || CONFIG.weapons[id].side === side, id); if (plan === 'eco') assert.ok(!c.guns.primary && c.money >= 900); if (plan === 'full') { full++; vests += c.vest > 0; assert.ok(c.guns.primary); } }
+    const n = l.filter((c) => CONFIG.weapons[c.guns.primary]?.category === 'sniper').length; assert.ok(n <= 1); awps += n; assert.ok(l.filter((c) => c.kit).length <= 2 || pistol);
+  }
+  assert.ok(awps > 20 && vests === full); assert.deepEqual(Object.keys(plans[1900]), ['eco']); assert.deepEqual(Object.keys(plans[5500]), ['full']); return JSON.stringify(plans);
+});
+test('kit: só CT, desarma em 4 s; dinheiro do bot que sobrevive acumula e a arma fica', () => {
+  let g = game(); g.match.start('tr'); assert.equal(g.match.buyKit(), false); assert.equal(g.last('noBuy').reason, 'side');
+  g = game(); g.match.start('ct'); assert.ok(g.match.buyKit()); assert.equal(g.s.money, 400); g.until(() => g.s.phase === 'live', 20); g.run(M.buy + 0.1); assert.equal(g.match.buyKit(), false);
+  const mate = g.side('ct')[0]; mate.guns.primary = 'awp'; mate.vest = 100; mate.money = 0; for (const c of g.side('tr')) g.kill(c); g.until(() => g.s.round === 2, 8); assert.equal(mate.weapon, 'awp'); assert.equal(mate.vest, 100); assert.ok(g.s.kit);
   const c = g.s.bomb.carrier; g.until(() => g.s.phase === 'live', 20); g.put(c, 14, 0); g.think = () => g.match.hold(c, 'plant'); g.until(() => g.s.phase === 'planted', 5); g.think = null; g.put(c, 0, 30); g.put('player', 13.2, 0.4); g.hold('use'); const t = g.until(() => g.s.phase === 'over', 9); assert.ok(Math.abs(t - 4) < 0.05, `${t}`); g.free('use');
-  g.until(() => g.s.phase === 'live', 30); g.player.damage(200, {}); for (const e of g.side('tr')) g.kill(e); g.until(() => g.s.phase === 'freeze', 8); assert.ok(!g.s.kit && !g.w.owned.he);
 });
 test('matar aliado: 5, 10 e 15 s parado na rodada seguinte; o quarto expulsa; outra partida começa limpa', () => {
   const g = game(); g.live('ct');
@@ -269,7 +335,7 @@ test('matar aliado: 5, 10 e 15 s parado na rodada seguinte; o quarto expulsa; ou
 test('6 a 6: melhor de 3, trocando de lado; vence quem faz 2 primeiro', () => {
   for (const [wins, end] of [[[1, 1], 14], [[1, 0, 1], 15], [[0, 1, 0], 15]]) {
     const g = game(); g.match.start('tr');
-    while (g.s.phase !== 'end') { const r = g.s.round; g.until(() => g.s.phase === 'live', 20); const mine = r <= 12 ? r % 2 === 1 : !!wins[r - 13], foe = g.s.side === 'tr' ? 'ct' : 'tr'; for (const c of g.side(mine ? foe : g.s.side)) g.kill(c); if (!mine) g.player.damage(100, {}); assert.equal(g.s.phase, 'over'); g.until(() => g.s.phase !== 'over', 6); if (r === 12) { assert.ok(g.s.overtime); assert.deepEqual(g.s.score, { tr: 6, ct: 6 }); } }
+    while (g.s.phase !== 'end') { const r = g.s.round; g.until(() => g.s.phase === 'live', 20); const mine = r <= 12 ? r % 2 === 1 : !!wins[r - 13], foe = g.s.side === 'tr' ? 'ct' : 'tr'; for (const c of g.side(mine ? foe : g.s.side)) g.kill(c); if (!mine) g.player.damage(100, {}); assert.equal(g.s.phase, 'over'); g.until(() => g.s.phase !== 'over', 6); if (r === 12) { assert.ok(g.s.overtime); assert.deepEqual(g.s.score, { tr: 6, ct: 6 }); } if (r >= 12 && g.s.phase !== 'end') { assert.equal(g.s.money, 10000); assert.ok(g.characters.list.every((c) => c.guns.primary && c.vest > 0 && c.money < 10000)); assert.equal(g.w.owned.primary, null); } }
     assert.equal(g.s.round, end); assert.equal(g.last('matchEnd').won, !!wins.at(-1)); assert.equal(Math.max(g.s.score.tr, g.s.score.ct), 8);
   }
 });
@@ -278,7 +344,7 @@ test('reiniciar e sair no meio de tudo: volta ao treino sem deixar nada', () => 
   for (const [name, make] of Object.entries(cases)) {
     let g = make(); g.match.start('tr'); assert.equal(g.s.round, 1, name); assert.equal(g.s.action, null); assert.equal(g.s.bomb.carrier, 'player'); assert.equal(g.drops.items.filter((i) => i.live).length, 0); g.run(0.5); assert.equal(g.s.phase, 'freeze');
     g = make(); g.match.stop(); g.free('use'); g.free('jump'); assert.equal(g.match.active, false); assert.equal(g.world.name, 'treino'); assert.equal(g.w.infinite, true); assert.equal(g.w.id, 'ak47'); assert.ok(g.p.alive && g.p.health === 100 && !g.characters.xray); assert.equal(g.drops.items.filter((i) => i.live).length, 0);
-    const at = g.p.position.clone(); g.run(1); g.hold('forward'); g.run(1); assert.ok(at.distanceTo(g.p.position) > 2, `${name}: travou`); g.free('forward'); g.tap('fire'); assert.equal(g.w.mag, 29, name); assert.ok(g.weapons.buy('m4')); g.log.length = 0; g.run(60, 0.05); assert.equal(g.log.filter((l) => /round|bomb|plant|match/.test(l[0])).length, 0); g.match.stop();
+    const at = g.p.position.clone(); g.run(1); g.hold('forward'); g.run(1); assert.ok(at.distanceTo(g.p.position) > 2, `${name}: travou`); g.free('forward'); g.tap('fire'); assert.equal(g.w.mag, 29, name); assert.deepEqual([g.s.money, g.s.vest, g.s.canBuy], [0, 0, false]); assert.ok(g.weapons.buy('m4')); g.player.damage(35, { part: 'torso', weapon: 'ak47' }); assert.equal(g.p.health, 65, 'sem colete no treino'); g.log.length = 0; g.run(60, 0.05); assert.equal(g.log.filter((l) => /round|bomb|plant|match/.test(l[0])).length, 0); g.match.stop();
   }
 });
 test('granada do modo: lance longo atravessa o mapa e só explode depois de encostar; fere quem jogou; treino igual', () => {
@@ -288,7 +354,7 @@ test('granada do modo: lance longo atravessa o mapa e só explode depois de enco
   return `treino ${a.toFixed(0)} m em ${ta.toFixed(1)} s, Destruição ${b.toFixed(0)} m em ${tb.toFixed(1)} s`;
 });
 test('maratona: 60 mil quadros ao acaso com bots plantando, desarmando e morrendo', () => {
-  let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = game({ random: R }), acts = ['use', 'drop', 'fire', 'alt', 'reload', 'forward', 'left', 'jump', 'crouch', 'slot1', 'slot3', 'slot5', 'slot6', 'last', 'wheelDown', 'inspect'];
+  let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = game({ random: R }), acts = ['use', 'drop', 'fire', 'alt', 'reload', 'forward', 'left', 'jump', 'crouch', 'slot1', 'slot3', 'slot5', 'slot6', 'last', 'wheelDown', 'inspect'];
   g.match.start('tr'); let ends = 0, rounds = 0; const why = {}; g.bus.on('roundEnd', (e) => { rounds++; why[e.reason] = (why[e.reason] || 0) + 1; });
   g.think = () => {
     if (R() < 0.01) for (const c of g.characters.list) if (c.alive && R() < 0.5) g.put(c, 14 + R() * 2, R() * 2);
@@ -296,7 +362,8 @@ test('maratona: 60 mil quadros ao acaso com bots plantando, desarmando e morrend
     if (R() < 0.0025) { const l = g.characters.list.filter((c) => c.alive); if (l.length) g.kill(l[Math.floor(R() * l.length)], R() < 0.3 ? 'player' : null); }
     if (R() < 0.0008) g.player.damage(R() * 90, { by: g.characters.list[Math.floor(R() * 9)] });
     if (R() < 0.004) g.put('player', R() < 0.5 ? 14 : R() * 30 - 15, R() * 4 - 2);
-    if (R() < 0.01) g.weapons.buy(['ak47', 'awp', 'deagle', 'he', 'karambit'][Math.floor(R() * 5)]);
+    if (R() < 0.01) g.weapons.buy(['ak47', 'm4', 'awp', 'deagle', 'he', 'karambit', 'vest', 'helmet', 'kit'][Math.floor(R() * 9)]);
+    for (const m of [g.s, ...g.characters.list]) assert.ok(m.money >= 0 && m.money <= 16000 && m.vest >= 0 && m.vest <= 100);
     if (R() < 0.0002) g.match.start(R() < 0.5 ? 'tr' : 'ct');
   };
   for (let i = 0; i < 60000; i++) {

@@ -7,10 +7,15 @@ const CHANNELS = 48, RESERVE = 14; // canais guardados para os tiros do próprio
 const PRIORITY = { casing: 0, step: 1, normal: 2, bot: 2.5, shot: 3, feedback: 4 };
 const SHOT = { // volume do disparo seco e da cauda
   ak47: [0.8, 0.5], m4: [0.82, 0.46], parafal: [0.88, 0.58], r9: [0.8, 0.46], deagle: [1, 0.66], python: [0.88, 0.64], awp: [1.1, 1.1],
+  galil: [0.82, 0.5], sg553: [0.84, 0.5], aug: [0.8, 0.46], mac10: [0.72, 0.4], mp8: [0.7, 0.38], scout: [0.98, 0.85], glock: [0.76, 0.42], usp: [0.42, 0.13], fiveseven: [0.78, 0.44], // usp: silenciador
 };
 // Tiro na cabeça: a cauda destas armas dá passagem ao som do acerto (quanto do tiro fica) e volta logo depois.
-const YIELD = { ak47: 0.6, parafal: 0.3, deagle: 0.4, python: 0.4, awp: 0.2 };
-const FALL = { c4: 'bomb', ak47: 'heavy', m4: 'heavy', parafal: 'heavy', awp: 'heavy' }; // o resto é leve
+const YIELD = { ak47: 0.6, parafal: 0.3, deagle: 0.4, python: 0.4, awp: 0.2, galil: 0.55, sg553: 0.6, scout: 0.3 };
+const HUSH = { usp: 0.45 }; // com silenciador o tiro dos outros some bem mais cedo (fração do alcance)
+const FALL = { c4: 'bomb', ak47: 'heavy', m4: 'heavy', parafal: 'heavy', awp: 'heavy', galil: 'heavy', sg553: 'rifle', aug: 'rifle', scout: 'rifle', mac10: 'smg', mp8: 'smg' }; // o resto é leve
+const FALL_RATE = { awp: 0.88, deagle: 0.88, python: 0.88, galil: 1.06, sg553: 1.05, aug: 0.95, scout: 0.9, mac10: 0.92, mp8: 1.12, glock: 1.06, usp: 0.95, fiveseven: 1.14 };
+const EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1.05, aug: 1.14, mac10: 0.92, mp8: 1.1, scout: 1.16, glock: 1.05, usp: 0.94, fiveseven: 1.12 };
+const SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 }; // passo de quem usa Shift ou Ctrl, ouvido por outros: metros e volume
 const STEP_GAIN = { run: 0.3, walk: 0, crouch: 0.055 }; // andar com Shift é silencioso
 const PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
 const STREAK_GAIN = [0.45, 0.6, 0.55, 0.52, 0.72];
@@ -266,13 +271,13 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     fadeTag(`shot.${weapon}`, 0.028); fadeTag(`tail.${weapon}`, 0.07); // o tiro anterior da mesma arma abre espaço
     play(`shot.${weapon}`, { group: 'own', gain: g[0], priority: PRIORITY.shot, tag: `shot.${weapon}`, wobble: 0.02 });
     play(`tail.${weapon}`, { group: 'own', gain: g[1], priority: PRIORITY.shot, tag: `tail.${weapon}`, wobble: 0.04 });
-    if (weapon !== 'python' && weapon !== 'awp') casing(0.42 + Math.random() * 0.1);
+    if (weapon !== 'python' && !weaponOf(weapon).boltTime) casing(0.42 + Math.random() * 0.1);
   });
   on('dryfire', ({ weapon }) => weaponOf(weapon)?.kind !== 'grenade' && play('dry', { gain: 0.6, rate: weaponOf(weapon)?.category === 'pistol' ? 1.12 : 0.92 }));
   const equipSound = (id) => {
     const w = weaponOf(id); if (!w) return;
     play(w.kind === 'knife' || w.kind === 'grenade' ? `equip.${id}` : id === 'python' ? 'equip.python' : `equip.${w.category}`,
-      { gain: id === 'karambit' ? 1.7 : 1, tag: 'handling', rate: { m4: 1.1, parafal: 0.88, deagle: 0.85 }[id] || 1, wobble: 0.015 });
+      { gain: id === 'karambit' ? 1.7 : 1, tag: 'handling', rate: EQUIP_RATE[id] || 1, wobble: 0.015 });
   };
   on('inspect', ({ weapon }) => { // o mesmo som do saque, baixinho e no ritmo da volta
     const w = CONFIG.weapons[weapon], own = w.kind !== 'gun';
@@ -367,7 +372,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   on('noGrenade', () => play('denied', { gain: 0.6, tag: 'denied', wobble: 0.01 }));
   on('buy', ({ weapon }) => {
     fadeTag('buy', 0.015);
-    play('buy', { group: 'feedback', gain: 0.6, rate: { rifle: 0.94, sniper: 0.86, grenade: 1.1, knife: 1.14 }[weaponOf(weapon)?.category] || 1, priority: PRIORITY.feedback, tag: 'buy', wobble: 0.01 });
+    play('buy', { group: 'feedback', gain: 0.6, rate: { rifle: 0.94, smg: 1.04, sniper: 0.86, grenade: 1.1, knife: 1.14 }[weaponOf(weapon)?.category] || 1, priority: PRIORITY.feedback, tag: 'buy', wobble: 0.01 });
   });
   on('chat', ({ team }) => play('chat', { group: 'ui', gain: 0.5, rate: team ? 0.84 : 1, wobble: 0 }));
 
@@ -375,17 +380,17 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   // Tiro de bot: a mesma arma, no lugar dela. De longe o estalo se perde antes da cauda.
   on('botShot', ({ character, weapon, origin, end, hit, surface }) => {
     const g = SHOT[weapon]; if (!g || !origin || !live()) return;
-    const who = character || weapon;
+    const who = character || weapon, hush = HUSH[weapon] || 1;
     for (const v of voices) if (v.tag === who) fade(v, v.tail ? 0.07 : 0.028);
     const o = { group: 'bots', priority: PRIORITY.bot, travel: true, tag: who };
-    playAt(`shot.${weapon}`, origin, { ...o, gain: g[0] * 1.1, near: 6.5, air: 0.17, wobble: 0.03 });
-    playAt(`tail.${weapon}`, origin, { ...o, gain: g[1] * 0.95, near: 10, air: 0.2, solid: 0.6, tail: true, wobble: 0.05 });
+    playAt(`shot.${weapon}`, origin, { ...o, gain: g[0] * 1.1, near: 6.5 * hush, air: 0.17 / hush, wobble: 0.03 });
+    playAt(`tail.${weapon}`, origin, { ...o, gain: g[1] * 0.95, near: 10 * hush, air: 0.2 / hush, solid: 0.6, tail: true, wobble: 0.05 });
     if (hit === 'world' && end) impact(end, surface);
   });
   // Quem fez: o som do jogador fica no centro, o dos outros no lugar deles.
   const doer = (name, who, o) => (mine(who) ? play(name, o) : playAt(name, who.position, { near: 7, ...o }));
-  on('drop', ({ id, position }) => playAt('drop', position, { gain: 0.6, rate: FALL[id] === 'heavy' ? 0.9 : 1.1 }));
-  on('dropLand', ({ id, position }) => playAt(`fall.${FALL[id] || 'light'}`, position, { gain: 0.7, near: 5, rate: id === 'awp' ? 0.88 : id === 'deagle' || id === 'python' ? 0.88 : 1, wobble: 0.05 }));
+  on('drop', ({ id, position }) => playAt('drop', position, { gain: 0.6, rate: FALL[id] === 'heavy' ? 0.9 : FALL[id] ? 1 : 1.1 }));
+  on('dropLand', ({ id, position }) => playAt(`fall.${FALL[id] || 'light'}`, position, { gain: 0.7, near: 5, rate: FALL_RATE[id] || 1, wobble: 0.05 }));
   let pickAt = -1, dealAt = -1, blastAt = -9, hurtAt = -1;
   on('pick', ({ id, position }) => { pickAt = now(); playAt('pick', position, { gain: 0.8, rate: id === 'c4' ? 0.8 : FALL[id] ? 0.95 : 1.12 }); });
   on('bombPick', ({ who }) => { if (now() - pickAt > 0.05 && now() - dealAt > 0.3) doer('pick', who, { gain: 0.8, rate: 0.8 }); }); // a C4 entregue no início da rodada não faz barulho
@@ -457,19 +462,23 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   });
   // Bots da IA: a mesma passada do jogador, medida na velocidade real do corpo. Andar devagar é silencioso para todos.
   const strides = new Float32Array(32), down = { x: 0, y: -1, z: 0 }, sole = { x: 0, y: 0, z: 0 }, floor = {};
+  /** De -1 (esquerda) a 1 (direita), para sons colados em quem ouve. */
+  const side = (p, e) => { const x = p.x - e[12], z = p.z - e[14], l = Math.hypot(x, z); return l > 0.05 ? ((x * e[0] + z * e[2]) / l) * 0.6 : 0; };
   function walkers(dt) {
     const e = camera.matrixWorld.elements, list = characters.list, n = Math.min(list.length, strides.length);
     for (let i = 0; i < n; i++) {
       const c = list[i], v = c.velocity;
       if (!c.alive || !c.brain || !c.onGround) { strides[i] = 0.5; continue; }
-      const speed = Math.hypot(v.x, v.z), gait = c.crouching ? 'crouch' : 'run';
-      if (speed < (c.crouching ? 0.8 : 3.7)) { strides[i] = 0.5; continue; }
+      const speed = Math.hypot(v.x, v.z), gait = c.crouching || speed < 3.7 ? 'soft' : 'run'; // soft: Shift ou Ctrl
+      if (speed < 0.8) { strides[i] = 0.5; continue; }
       const before = strides[i], after = before + speed * dt / (0.75 + 0.2 * speed); strides[i] = after % 2;
       if (Math.floor(after) === Math.floor(before)) continue;
-      const p = c.position; if (Math.hypot(p.x - e[12], p.y - e[13], p.z - e[14]) > 30) continue;
+      const p = c.position, near = Math.hypot(p.x - e[12], p.z - e[14]); if (near > (gait === 'run' ? 30 : SOFT.far) || Math.abs(p.y + 1.6 - e[13]) > (gait === 'run' ? 30 : 1.5)) continue;
       sole.x = p.x; sole.y = p.y + 0.3; sole.z = p.z;
       const surface = world.raycast(sole, down, 0.8, floor) ? floor.surface : 'concrete';
-      step(p, bank.has(`step.${surface}.L`) ? surface : 'concrete', gait, Math.floor(after) % 2 ? 'L' : 'R');
+      const ground = bank.has(`step.${surface}.L`) ? surface : 'concrete', foot = Math.floor(after) % 2 ? 'L' : 'R';
+      if (gait === 'run') step(p, ground, gait, foot); // passo leve: só quem está a 2 m escuta, baixinho; a 1 m, um pouco mais
+      else play(`step.${ground}.${foot}`, { gain: SOFT.low + (SOFT.high - SOFT.low) * Math.min(Math.max((SOFT.far - near) / (SOFT.far - SOFT.close), 0), 1), pan: side(p, e), cutoff: 5000, priority: PRIORITY.normal, wobble: 0.05 });
     }
   }
   on('jump', ({ position, surface }) => { ground = known(surface); feet(`jump.${ground}`, position, { gain: 0.24, wobble: 0.06, priority: PRIORITY.step }); });

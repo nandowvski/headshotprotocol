@@ -11,18 +11,18 @@ const inside = (list) => page.evaluate((list) => { // quem aparece não pode sai
   for (const [s, a] of r) { if (a.left < 0 || a.top < 0 || a.right > innerWidth + 0.5 || a.bottom > innerHeight + 0.5) bad.push(`${s} fora`); for (const [q, b] of r) if (s < q && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(`${s} sobre ${q}`); }
   return bad.join(', ');
 }, list);
-const PARTS = ['#match', '#feed', '#work', '#prompt', '#watch', '#c4', '#map', '#life', '#ammo', '#kills', '#fps', '#banner', '#hint', '#chat'];
+const PARTS = ['#match', '#feed', '#work', '#prompt', '#watch', '#c4', '#map', '#life', '#ammo', '#kills', '#fps', '#banner', '#hint', '#chat', '#cash', '#wait'];
 await page.waitForTimeout(500);
 
 // ---------- Lobby ----------
 await page.click('#toModes');
-ok(await page.isEnabled('#play') && await page.isEnabled('#playBomb') && await page.locator('.mode:disabled').count() === 3, 'Treino e Destruição jogáveis, três em breve');
-await page.click('input[name=side][value=ct] + span');
+ok(await page.isEnabled('#play') && await page.isEnabled('#toMaps') && await page.locator('.mode:disabled').count() === 3, 'Treino e Destruição jogáveis, três em breve');
+await page.click('#toMaps'); await page.click('input[name=side][value=ct] + span');
 ok(await page.evaluate(() => __game.hud.settings.side === 'ct' && JSON.parse(localStorage.getItem('headshot-protocol-settings')).side === 'ct'), 'lado escolhido fica salvo');
 ok(!await page.evaluate(() => [...document.querySelectorAll('.modes,.mode,.mode *')].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display === 'block' || (e.classList.contains('modes') && e.parentElement.scrollHeight > e.parentElement.clientHeight + 1))), 'lobby cabe sem rolar');
 await shot('lobby');
 await page.click('input[name=side][value=tr] + span');
-await page.click('[data-back]'); await shot('inicio');
+await page.click('#maps [data-back]'); await page.click('#modes [data-back]'); await shot('inicio');
 await page.click('#toModes'); await page.click('#play'); await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 9000 });
 await step(0.5);
 ok(!await seen('#match') && !await seen('#map') && !await seen('#c4') && !await seen('#prompt'), 'treino sem nada da partida');
@@ -43,9 +43,9 @@ await page.evaluate(() => {
   };
   const world = { info, bounds: {} }, list = g.characters.list; list.splice(9); g.characters.bodies.length = Math.min(g.characters.bodies.length, 9);
   const names = ['Bruno', 'Caio', 'Duda', 'Léo', 'Rafa', 'Sombra', 'Toni', 'Vítor', 'Zeca'], spots = [[700, 640], [590, 640], [660, 420], [1000, 560], [650, 230], [820, 330], [1100, 200], [200, 300], [560, 100]];
-  list.forEach((c, i) => { c.name = names[i]; c.team = i < 4 ? 'ally' : 'enemy'; c.alive = true; c.kills = i % 4; c.deaths = i % 3; c.route = null; Object.assign(c.position, at(...spots[i])); });
+  list.forEach((c, i) => { c.name = names[i]; c.team = i < 4 ? 'ally' : 'enemy'; c.alive = true; c.kills = i % 4; c.deaths = i % 3; Object.assign(c, { assists: i % 2, money: 1000 + i * 100, ping: null }); c.route = null; Object.assign(c.position, at(...spots[i])); });
   const p = g.player.state; Object.assign(p, { alive: true }); const V0 = at(640, 560); g.fakeAt = () => { p.position.set(V0.x, 0, V0.z); };
-  const s = { side: 'tr', phase: 'freeze', time: 7.4, round: 3, score: { tr: 2, ct: 0 }, need: 7, canBuy: true, winner: null, reason: null, bomb: { state: 'carried', carrier: 'player', position: new V(), site: null, left: 0 }, action: null, hint: null, watching: null, me: { kills: 4, deaths: 1 }, money: 800, kit: false, prices: { he: 400, flash: 400, kit: 400 } };
+  const s = { side: 'tr', phase: 'freeze', time: 7.4, round: 3, score: { tr: 2, ct: 0 }, need: 7, canBuy: true, winner: null, reason: null, bomb: { state: 'carried', carrier: 'player', position: new V(), site: null, left: 0 }, action: null, hint: null, watching: null, me: { kills: 4, deaths: 1, assists: 2, ping: null }, money: 800, kit: false, vest: 0, helmet: false, given: { he: 0, flash: 0 }, pistol: false, buy: { phase: 'open', left: 7.4 }, online: false, waiting: '', selfName: '', prices: { he: 400, flash: 400, kit: 400 } };
   const m = g.fake = { active: true, state: s }; const set = (o, b) => { Object.assign(s, o); Object.assign(s.bomb, b); };
   // mapa real por perto: o jogador fica no treino, só o minimapa usa o de mentira
   const pl = { state: { position: new V(V0.x, 0, V0.z), get yaw() { return p.yaw; }, get alive() { return p.alive; }, get health() { return p.health; } } };
@@ -61,10 +61,29 @@ ok(await text('#c4Who') === 'Você está com a C4' && await text('#promptKey') =
 ok((await text('#bannerTitle')) === 'Rodada 3', 'faixa de começo'); ok(!await inside(PARTS), 'nada se cobre: ' + await inside(PARTS));
 await shot('preparacao');
 await page.evaluate(() => { __game.input.simulate('buy', true); __game.step(1 / 60); __game.input.simulate('buy', false); __game.step(1 / 60); });
-ok(await seen('#buy') && (await text('#buyRule')).includes('começo da rodada') && (await text('#kitBuy [data-id=he] small')).includes('$ 400'), 'compra com o texto da partida'); await shot('compra');
-await page.evaluate(() => __game.set({ canBuy: false, phase: 'live', time: 88.2 })); await step(); ok(!await seen('#buy'), 'compra fecha sozinha');
-await page.evaluate(() => { __game.input.simulate('buy', true); __game.step(1 / 60); __game.input.simulate('buy', false); __game.step(1 / 60); }); ok(!await seen('#buy') && (await text('#hint')).startsWith('A compra só abre'), 'compra fora de hora avisa');
-await step(4); ok(await text('#clock') === '1:29' && await text('#phase') === 'Rodada 3' && !await seen('#banner'), 'relógio da rodada');
+ok(await seen('#buy') && await text('#shopState') === 'Aberta: a rodada começa em 8 s' && await text('#money') === '$ 800' && await text('#shopCols [data-id=he] b') === '$ 400', 'loja: ' + await text('#shopState')); await shot('compra');
+// Loja: só armas do lado, recusas com motivo, números, dinheiro descontado, e nada sai da tela.
+const wares = () => page.evaluate(() => [...document.querySelectorAll('#shopCols section')].filter((e) => !e.hidden).map((g) => [g.querySelector('h3').lastChild.textContent, [...g.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.dataset.id)]));
+const digit = (...l) => page.evaluate((l) => { for (const n of l) __game.bus.emit('uiDigit', { n }); __game.step(0.02); }, l), card = (id) => page.evaluate((id) => { const b = document.querySelector(`#shopCols [data-id=${id}]`); return [b.className.replace(/hover|no|\s/g, ''), b.querySelector('small').textContent]; }, id);
+await page.evaluate(async () => { const g = __game, s = g.fake.state, { refusal, priceOf } = await import('/src/economy.js'); g.weapons.setInventory({ pistol: 'glock', knife: 'm9' }); g.weapons.setRules({ nades: 1, pay: (id) => { const why = refusal(id, s, s.pistol); if (why) return why; s.money -= priceOf(id, s); if (id === 'vest') s.vest = 100; if (id === 'helmet') { s.vest = 100; s.helmet = true; } if (id in s.given) s.given[id]++; return ''; } }); }); await step();
+ok(JSON.stringify(await wares()) === JSON.stringify([['Submetralhadoras', ['mac10']], ['Rifles', ['ak47', 'galil', 'sg553']], ['Snipers', ['scout', 'awp']], ['Pistolas', ['glock', 'r9', 'deagle', 'python']], ['Facas', ['m9', 'karambit', 'butterfly']], ['Granadas', ['he', 'flash']], ['Equipamento', ['vest', 'helmet']]]), 'loja TR por tipo, só do lado');
+ok((await card('ak47')).join() === 'off,faltam $ 1.900' && (await card('glock')).join() === 'have,você já tem' && (await card('vest')).join() === ',', 'apagado o que não dá para pagar: ' + await card('ak47'));
+await digit(2, 1); ok(await page.evaluate(() => __game.weapons.state.id === 'glock' && __game.fake.state.money === 800) && await seen('#buy') && await text('#hint') === 'Dinheiro insuficiente.', 'sem dinheiro não compra e diz por quê');
+await digit(7, 1); ok(await page.evaluate(() => __game.fake.state.vest === 100) && await text('#money') === '$ 150' && await text('#vest') === '100' && (await card('vest'))[0] === 'have', 'números 7 e 1: colete, e a loja continua aberta');
+await page.evaluate(() => __game.set({ money: 5000, pistol: true, round: 1 })); await step(0.2); ok((await card('helmet')).join() === 'off,libera na 2ª rodada' && (await card('ak47')).join() === 'off,libera na 2ª rodada', 'rodada de pistola: ' + await card('helmet'));
+await page.evaluate(() => __game.set({ pistol: false, round: 3 })); await digit(1); ok(await page.evaluate(() => __game.weapons.state.id) === 'mac10', 'tipo com uma arma só compra direto'); await digit(2, 1); ok(await page.evaluate(() => __game.weapons.state.id === 'ak47' && __game.fake.state.money === 5000 - 1050 - 2700 && __game.drops.items.some((i) => i.live && i.id === 'mac10')), 'AK comprada, a MAC-10 cai no chão');
+await digit(7, 2); ok(await page.evaluate(() => __game.fake.state.helmet && __game.fake.state.money === 800), 'capacete com colete inteiro: só a diferença, $ 450');
+for (const [width, height] of sizes) for (const side of ['tr', 'ct']) { // cada ficha, nos dois tamanhos: nada rola nem sai da tela
+  await page.setViewportSize({ width, height }); await page.waitForFunction((w) => innerWidth === w, width);
+  const bad = await page.evaluate((side) => { const g = __game, out = []; g.set({ side }); for (let i = 0; i < 12; i++) g.step(1 / 60); const buy = document.getElementById('buy'); for (const b of document.querySelectorAll('#shopCols button')) { if (b.hidden) continue; const r = b.getBoundingClientRect(), c = document.getElementById('cursor').getBoundingClientRect(); g.bus.emit('uiMove', { x: r.x + 20 - c.x, y: r.y + 20 - c.y }); const q = buy.getBoundingClientRect(); if (q.top < 0 || q.bottom > innerHeight || buy.scrollHeight > buy.clientHeight + 1 || [...buy.querySelectorAll('.sheet,.wares button')].some((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) out.push(b.dataset.id); } return out; }, side);
+  ok(!bad.length, `loja ${side} inteira em ${width}x${height} ${bad}`);
+}
+await page.setViewportSize({ width: 1366, height: 768 }); ok((await wares()).flatMap((g) => g[1]).join() === 'mp8,m4,parafal,aug,scout,awp,usp,r9,fiveseven,deagle,python,m9,karambit,butterfly,he,flash,vest,helmet,kit', 'loja CT com kit e armas do CT');
+await page.evaluate(() => { __game.set({ side: 'tr', money: 800, phase: 'live', buy: { phase: 'late', left: 4.2 } }); }); await step(0.2); ok((await text('#shopState')).includes('fecha em 5 s') && await text('#shopTime') === 'Loja fecha em 5 s', 'tolerância: ' + await text('#shopState'));
+await page.evaluate(() => __game.set({ canBuy: false, phase: 'live', time: 88.2, buy: { phase: 'closed', left: 0 } })); await step(); ok(!await seen('#buy') && await text('#shopTime') === 'Loja fechada', 'loja fecha sozinha');
+await page.evaluate(() => { __game.fake.state.money += 300; }); await step(0.3); ok(await text('#cashNow') === '$ 1.100' && await text('#cashUp') === '+300' && await page.evaluate(() => document.getElementById('cashUp').classList.contains('go')), 'dinheiro no HUD com +300'); ok(await seen('#vestOn') && await seen('#helmetOn'), 'colete e capacete junto da vida'); await shot('dinheiro');
+await page.evaluate(() => { __game.input.simulate('buy', true); __game.step(1 / 60); __game.input.simulate('buy', false); __game.step(1 / 60); }); ok(!await seen('#buy') && (await text('#hint')).startsWith('A loja só abre'), 'compra fora de hora avisa');
+await step(4); ok(['1:28', '1:29'].includes(await text('#clock')) && await text('#phase') === 'Rodada 3' && !await seen('#banner'), 'relógio da rodada');
 
 // Só mortes e acertos do jogador contam; lista de mortes com todos.
 await page.evaluate(() => {
@@ -103,8 +122,15 @@ await page.evaluate(() => { __game.set({ watching: null }); }); await step(); ok
 // Fim de rodada, troca de lado, Tab
 await page.evaluate(() => { const g = __game; g.set({ phase: 'over', winner: 'ct', reason: 'defuse', score: { tr: 2, ct: 1 } }, { state: 'defused' }); g.bus.emit('roundEnd', { winner: 'ct', reason: 'defuse', won: true }); }); await step(); ok(await text('#bannerTitle') === 'Rodada vencida' && await text('#bannerSub') === 'A C4 foi desarmada.', 'vitória na rodada'); await shot('rodada-vencida');
 await page.evaluate(() => { const g = __game; g.player.state.alive = true; g.characters.list.forEach((c) => { c.alive = true; c.seen = false; }); g.set({ side: 'tr', phase: 'freeze', time: 8, round: 7, canBuy: true }, { state: 'carried', carrier: g.characters.list[1] }); g.bus.emit('sideSwap', { side: 'tr' }); g.bus.emit('roundStart', { round: 7 }); }); await step(); ok((await text('#bannerSub')).startsWith('Troca de lado. Agora você é TR') && await text('#c4Who') === 'Caio' && await text('#killCount') === '0' && !await seen('#watch'), 'troca de lado');
-await page.evaluate(() => { __game.characters.list[6].alive = false; __game.input.simulate('score', true); }); await step(0.3); ok(await page.locator('#scoreTables tbody tr').count() === 10 && (await text('#scoreAlly tr')).startsWith('Você41') && await page.evaluate(() => __game.overlays.me.kills) === 1, 'placar com os 10'); await shot('placar');
-await page.evaluate(() => { __game.input.simulate('score', false); });
+await page.evaluate(() => { __game.characters.list[6].alive = false; __game.input.simulate('score', true); }); await step(0.3); ok(await page.locator('#scoreTables tbody tr').count() === 10 && await text('#scoreAlly tr.me') === 'Você421$ 1.100–' && (await text('#scoreAlly')).includes('bot') && (await text('#scoreEnemy')).includes('oculto') && !(await text('#scoreEnemy')).includes('$') && await page.evaluate(() => __game.overlays.me.kills) === 1, 'placar com os 10'); await shot('placar');
+await page.evaluate(() => { __game.set({ phase: 'over' }); }); await step(0.4); ok((await text('#scoreEnemy')).includes('$ 1.500') && !(await text('#scoreEnemy')).includes('oculto'), 'no fim da rodada o dinheiro do inimigo aparece');
+await page.evaluate(() => { const g = __game, c = g.characters.list[0]; g.nome = c.name; c.name = '<img src=x onerror=alert(1)>'; c.ping = 42; g.set({ phase: 'freeze', selfName: 'Nando' }); g.fake.state.me.ping = 31; }); await step(0.4); ok(await page.locator('#score img').count() === 0 && (await text('#scoreAlly')).includes('<img src=x') && (await text('#scoreAlly')).includes('42 ms') && (await text('#scoreAlly tr.me')).startsWith('Nando (você)'), 'nome de estranho é só texto, e o ping de gente aparece');
+await page.evaluate(() => { const g = __game; g.characters.list[0].name = g.nome; g.characters.list[0].ping = null; g.set({ selfName: '' }); g.input.simulate('score', false); });
+// Chat: o que chega é texto, e o que sai leva o texto
+await page.evaluate(() => { const g = __game; g.sent = []; g.bus.on('chat', (e) => g.sent.push({ ...e })); g.bus.emit('chatIn', { name: '<b>Ana</b>', text: '<img src=x> bora A', team: true, side: 'tr' }); }); ok(await page.locator('#chatLog img').count() === 0 && await text('#chatLog li:last-child') === '[Equipe] <b>Ana</b>: <img src=x> bora A', 'chat de fora: ' + await text('#chatLog li:last-child'));
+await page.evaluate(() => { const g = __game; g.input.simulate('chatAll', true); g.step(0.02); g.input.simulate('chatAll', false); }); await page.fill('#chatText', 'oi'); await page.press('#chatText', 'Enter'); ok(JSON.stringify(await page.evaluate(() => __game.sent)) === '[{"text":"oi","team":false}]', 'chat sai com o texto');
+await page.evaluate(() => __game.set({ waiting: 'spectate' })); await step(); ok(await seen('#wait') && await text('#wait') === 'Você entra na próxima rodada', 'entrou no meio: espera'); await page.evaluate(() => __game.set({ waiting: '' })); await step(); ok(!await seen('#wait'), 'aviso some');
+await page.evaluate(() => { const g = __game; g.weapons.give('galil'); g.weapons.select('galil'); g.weapons.setScopeToggle(false); g.input.simulate('alt', true); }); await step(1.4); ok(await seen('#lens') && !await seen('#scope') && await page.evaluate(() => document.getElementById('cross').classList.contains('off')), 'luneta leve com retículo próprio'); await shot('luneta'); await page.evaluate(() => { const g = __game; g.weapons.select('awp'); g.weapons.give('awp'); g.weapons.select('awp'); }); await step(1.6); ok(!await seen('#lens') && await seen('#scope'), 'AWP com a forte'); await page.evaluate(() => { const g = __game; g.input.simulate('alt', false); g.weapons.select('m9'); g.weapons.setScopeToggle(true); }); await step(0.5);
 // Zoom do minimapa
 await page.evaluate(() => { const e = document.getElementById('mapZoom'); for (const v of [0.5, 2]) { e.value = v; e.dispatchEvent(new Event('input')); __game.step(0.05); } }); ok(await text('#mapZoomOut') === '200%' && await page.evaluate(() => __game.hud.settings.mapZoom) === 2, 'zoom do minimapa'); await shot('zoom2');
 await page.evaluate(() => { const e = document.getElementById('mapZoom'); e.value = 0.5; e.dispatchEvent(new Event('input')); }); await shot('zoom05'); await page.evaluate(() => { const e = document.getElementById('mapZoom'); e.value = 1; e.dispatchEvent(new Event('input')); });
@@ -113,6 +139,9 @@ const cost = await page.evaluate(async () => { const g = __game; for (let i = 0;
 ok(cost.n === 0 && cost.ms < 0.5, `parado não toca no DOM (${cost.n}), ${cost.ms.toFixed(3)} ms por quadro com o minimapa`);
 // Fim de partida
 await page.evaluate(() => { const g = __game; g.set({ phase: 'end', score: { tr: 7, ct: 4 }, canBuy: false }); g.bus.emit('matchEnd', { won: true, score: g.fake.state.score }); }); await step(); ok(await seen('#end') && await text('#endTitle') === 'Vitória' && await text('#endScore') === '7 a 4' && await page.locator('#end tbody tr').count() === 10, 'tela de fim'); await shot('fim');
+await page.evaluate(() => { const g = __game; g.fake.state.online = true; g.fake.active = false; g.step(0.02); g.fake.active = true; g.step(0.02); }); ok(await seen('#backRoom') && !await seen('#again') && !await seen('#leave'), 'online: só "Voltar para a sala"');
+await page.evaluate(() => __game.pause()); ok(!await seen('#restart') && await seen('#exit'), 'online: pausa sem Reiniciar'); await page.evaluate(() => __game.play()); await page.waitForFunction(() => __game.mode === 'playing', null, { timeout: 9000 });
+await page.evaluate(() => { const g = __game; g.fake.state.online = false; g.fake.active = false; g.step(0.02); g.fake.active = true; g.step(0.02); }); ok(await seen('#again') && !await seen('#backRoom'), 'contra bots: jogar de novo');
 ok(await page.evaluate(() => { const r = document.getElementById('end').getBoundingClientRect(); return r.top >= 0 && document.getElementById('end').scrollHeight <= document.getElementById('end').clientHeight; }), 'fim cabe na tela');
 // Pausa por cima do fim e volta
 await page.evaluate(() => __game.pause()); ok(!await seen('#end') && await seen('#pause'), 'pausa esconde o fim'); await shot('pausa');

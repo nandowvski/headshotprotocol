@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Social: teste</title>
+<!-- O menu de dev.html com o HUD de verdade e sem o jogo, só para testar conta, sala e amigos. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Barlow:wght@500;700&display=swap">
+<link rel="stylesheet" href="../css/style.css">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","@supabase/supabase-js":"./social.supabase.js"}}</script></head>
+<body data-mode="menu" data-screen="home"><script type="module">
+const doc = new DOMParser().parseFromString(await (await fetch('../dev.html')).text(), 'text/html');
+doc.querySelectorAll('script').forEach((s) => s.remove());
+document.body.append(...doc.body.childNodes);
+const [{ createHud }, { createBus }, { createAccount }, { createLobby }] = await Promise.all([import('../src/hud.js'), import('../src/bus.js'), import('../src/net/account.js'), import('../src/lobby.js')]);
+const log = (window.log = []), nada = () => {};
+const hud = createHud({ bus: createBus(), camera: { fov: 60 }, onPlay: (k) => log.push(['play', k]), onRestart: nada, onExit: nada, onSettings: nada });
+const account = createAccount();
+const lobby = createLobby({ account, onMatch: (m) => log.push(['match', { ...m, client: !!m.client }]), onLeave: () => log.push(['leave']) });
+lobby.on('room', (r) => log.push(['room', r]));
+hud.start(); hud.setMode('menu');
+Object.assign(window, { hud, account, lobby });
+</script></body></html>

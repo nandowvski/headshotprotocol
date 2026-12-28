@@ -11,7 +11,7 @@ ok(await mode() === 'playing' && await page.evaluate(() => document.pointerLockE
 await page.keyboard.down('KeyW'); await page.mouse.move(500, 300); await page.mouse.move(700, 280, { steps: 5 }); await page.waitForTimeout(700);
 await page.mouse.down(); await page.waitForTimeout(900); await page.mouse.up(); await page.keyboard.up('KeyW');
 ok(Number(await page.textContent('#mag')) < 30, 'atirou: ' + await page.textContent('#mag'));
-await page.keyboard.press('Digit2'); await page.waitForTimeout(400); ok(await page.textContent('#wname') === 'R9', 'tecla 2');
+await page.keyboard.press('Digit2'); await page.waitForTimeout(400); ok(await page.textContent('#wname') === 'Glock', 'tecla 2');
 await page.evaluate(() => document.exitPointerLock()); await page.waitForTimeout(300); // o Esc de verdade é tratado pelo navegador; o efeito é este
 ok(await mode() === 'paused', 'pausa');
 await page.click('#resume'); await page.waitForFunction(() => document.body.dataset.mode === 'playing', null, { timeout: 8000 }).catch(() => {});

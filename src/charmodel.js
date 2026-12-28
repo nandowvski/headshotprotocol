@@ -1,6 +1,7 @@
 // Soldado semirrealista: geometria, esqueleto rígido e animação procedural.
 // Cada triângulo pertence a UM osso só. Os mesmos triângulos são desenhados e testados pelo tiro, então a hitbox é o próprio modelo.
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 import { TEAM, matte } from './look.js';
 
 export const BONES = { pelvis: 0, chest: 1, head: 2, upArmL: 3, foreArmL: 4, upArmR: 5, foreArmR: 6, thighL: 7, shinL: 8, footL: 9, thighR: 10, shinR: 11, footR: 12, rifle: 13 };
@@ -12,8 +13,28 @@ export const BONE_PART = ['torso', 'torso', 'head', 'torso', 'arm', 'torso', 'ar
 const THIGH = 0.43, SHIN = 0.42, ANKLE = 0.085, TOE = 0.13, HEEL = 0.055, HIP_X = 0.095, HIP_Y = 0.93;
 const UPARM = 0.29, FOREARM = 0.315, SHOULDER_X = 0.19, SHOULDER_Y = 0.415, WAIST = 0.1, NECK = 0.46;
 const LEG = THIGH + SHIN - 0.002;
-const SUPPORT_HAND = [0, 0.018, -0.29], TRIGGER_HAND = [0, -0.035, 0.018]; // mãos no rifle
-export const MUZZLE = [0, 0.06, -0.55]; // boca do cano no espaço do rifle
+const SUPPORT_HAND = [0, 0.018, -0.29], TRIGGER_HAND = [0, -0.035, 0.018]; // mãos no rifle; a do gatilho vale para todas as armas
+export const MUZZLE = [0, 0.06, -0.55]; // boca do cano do rifle, no espaço do osso da arma (o de cada tipo está em rig.muzzle)
+/**
+ * Jeito de segurar cada tipo de arma. muzzle e support no espaço da arma (origem no punho, cano para -Z).
+ * aim = punho em relação à cabeça ao mirar; carry = desvio da posição de descanso; turn = quanto a arma cruza o corpo no descanso;
+ * free = mão esquerda solta, nesse ponto do tronco (faca, granada e C4).
+ */
+const HOLD = {
+  rifle: { muzzle: MUZZLE, support: SUPPORT_HAND, aim: [0.07, 0.02, -0.3], carry: [0, 0, 0], turn: 1 },
+  smg: { muzzle: [0, 0.058, -0.31], support: [0, -0.02, -0.135], aim: [0.07, 0.015, -0.34], carry: [-0.01, 0.015, -0.03], turn: 0.85 },
+  sniper: { muzzle: [0, 0.064, -0.86], support: [0, 0.01, -0.27], aim: [0.07, 0, -0.29], carry: [0, 0, 0], turn: 1 },
+  pistol: { muzzle: [0, 0.056, -0.17], support: [-0.03, -0.045, 0.004], aim: [0.035, 0, -0.49], carry: [-0.04, 0.02, -0.09], turn: 0.5 },
+  knife: { muzzle: [0, 0.03, -0.24], support: SUPPORT_HAND, aim: [0.17, -0.2, -0.36], carry: [0.07, 0.03, -0.07], turn: 0.55, free: [-0.17, 0.22, -0.3] },
+  item: { muzzle: [0, 0.05, -0.08], support: SUPPORT_HAND, aim: [0.16, -0.14, -0.33], carry: [0.05, 0.05, -0.06], turn: 0.4, free: [-0.18, 0.18, -0.27] },
+  none: { muzzle: [0, 0, -0.05], support: SUPPORT_HAND, aim: [0.17, -0.3, -0.24], carry: [0.08, -0.05, 0], turn: 0.4, free: [-0.2, 0.1, -0.24] },
+};
+HOLD.grenade = { ...HOLD.item }; HOLD.bomb = { ...HOLD.item, lie: 0.11 }; delete HOLD.item; // lie: altura em que a arma descansa no chão
+for (const k in HOLD) { const h = HOLD[k]; h.blend = new Float64Array([...h.aim, ...h.carry, h.turn, ...h.support, h.free ? 1 : 0, ...(h.free ?? [-0.18, 0.2, -0.28])]); }
+/** Tipos de arma que o boneco sabe segurar. */
+export const GUN_KINDS = Object.keys(HOLD);
+const kindOf = {}; // id -> tipo, resolvido uma vez
+for (const id in CONFIG.weapons) { const w = CONFIG.weapons[id]; kindOf[id] = w.kind === 'gun' ? (HOLD[w.category] ? w.category : 'rifle') : HOLD[w.kind] ? w.kind : 'none'; }
 /** Medidas usadas pelos testes. */
 export const SIZE = { ANKLE, TOE, FOREARM, REACH: UPARM + FOREARM, SHOULDER_X, SHOULDER_Y, SUPPORT_HAND, HEAD_Y: 0.16, HEAD_TOP: 0.33 };
 
@@ -143,12 +164,12 @@ function warp(g, fn) {
 }
 
 function parts() {
-  const list = [], B = BONES;
+  const list = [], B = BONES; let kind = null; // tipo de arma a que a peça pertence (null = corpo)
   /** opções: rot; ink=false tira do contorno; camo=true usa a estampa; ao=(x,y,z) -> sombra pintada 0..1 */
   const add = (bone, color, geo, pos = [0, 0, 0], { rot, ink = true, camo = false, ao } = {}) => {
     if (rot) { geo.rotateX(rot[0]); geo.rotateY(rot[1]); geo.rotateZ(rot[2]); }
     geo.translate(...pos);
-    list.push({ bone, color, geo, ink, camo, ao });
+    list.push({ bone, color, geo, ink, camo, ao, kind });
   };
   const flat = { ink: false };
   // ----- Quadril -----
@@ -227,8 +248,9 @@ function parts() {
   add(B.thighR, 'gun', box(0.026, 0.075, 0.042), [0.096, -0.05, 0.022], { rot: [0.3, 0, 0.05] });
   add(B.thighR, 'strap', loft([[-0.185, 0.084, 0.089], [-0.16, 0.086, 0.091]], 8), undefined, flat);
   add(B.thighL, 'pouch', pocket(0.11, 0.13, 0.07, 0.01), [-0.064, -0.2, 0.0], { rot: [0, Math.PI / 2, -0.05] });
-  // ----- Carabina: origem no punho, cano para -Z. Não registra nem bloqueia tiro. -----
+  // ----- Armas: origem no punho, cano para -Z. Não registram nem bloqueiam tiro. Só o tipo em uso entra no índice desenhado. -----
   const R = B.rifle;
+  kind = 'rifle';
   add(R, 'gun', box(0.036, 0.062, 0.2), [0, 0.052, -0.06]);
   add(R, 'gun', box(0.028, 0.105, 0.038), [0, -0.028, 0.022], { rot: [0.32, 0, 0] });
   add(R, 'gun', box(0.033, 0.05, 0.062), [0, 0.008, -0.098]);
@@ -244,6 +266,45 @@ function parts() {
   add(R, 'gun', tube(0.014, 0.12, 5), [0, 0.06, 0.155]);
   add(R, 'gun2', warp(box(0.032, 0.1, 0.15), (v) => { if (v.y < 0) v.y *= v.z > 0 ? 1.15 : 0.35; else v.y *= 0.62; }), [0, 0.05, 0.2]);
   add(R, 'metal', patch(0.05, 0.018), [0.0185, 0.062, -0.06], { rot: [0, -Math.PI / 2, 0], ink: false });
+  kind = 'smg'; // caixa curta e alta, pente comprido saindo do punho, coronha de arame
+  add(R, 'gun', chamfer(0.042, 0.072, 0.24, 0.006), [0, 0.055, -0.055]);
+  add(R, 'gun', box(0.034, 0.1, 0.044), [0, -0.025, 0.018], { rot: [0.12, 0, 0] });
+  add(R, 'gun2', box(0.024, 0.13, 0.034), [0, -0.125, 0.006], { rot: [0.05, 0, 0] });
+  add(R, 'gun2', box(0.028, 0.075, 0.03), [0, -0.012, -0.142]);
+  add(R, 'metal', tube(0.0135, 0.075, 6), [0, 0.058, -0.17]);
+  add(R, 'gun', tube(0.017, 0.06, 6), [0, 0.058, -0.25]);
+  add(R, 'gun', box(0.02, 0.022, 0.018), [0, 0.1, -0.15]); add(R, 'gun', box(0.024, 0.024, 0.02), [0, 0.1, 0.04]);
+  add(R, 'metal', box(0.03, 0.012, 0.15), [0, 0.075, 0.135]); add(R, 'gun2', box(0.036, 0.09, 0.018), [0, 0.045, 0.212]);
+  add(R, 'metal', patch(0.05, 0.02), [0.0215, 0.066, -0.05], { rot: [0, -Math.PI / 2, 0], ink: false });
+  kind = 'sniper'; // coronha verde inteira, cano longo com freio e luneta grande
+  add(R, 'vest', chamfer(0.042, 0.055, 0.36, 0.01), [0, 0.03, -0.14]);
+  add(R, 'vest', box(0.03, 0.1, 0.04), [0, -0.03, 0.022], { rot: [0.35, 0, 0] });
+  add(R, 'vest', warp(chamfer(0.04, 0.13, 0.24, 0.012), (v) => { if (v.y < 0 && v.z < 0) v.y *= 0.2; }), [0, 0.018, 0.2]);
+  add(R, 'strap', box(0.04, 0.125, 0.02), [0, 0.014, 0.327]);
+  add(R, 'gun', chamfer(0.036, 0.04, 0.28, 0.006), [0, 0.068, -0.1]);
+  add(R, 'gun2', box(0.026, 0.05, 0.075), [0, -0.012, -0.12]);
+  add(R, 'metal', tube(0.0125, 0.52, 6), [0, 0.064, -0.24]);
+  add(R, 'gun', tube(0.019, 0.075, 6), [0, 0.064, -0.76]);
+  add(R, 'gun', tube(0.0165, 0.24, 7), [0, 0.13, 0.05]); add(R, 'gun', tube(0.027, 0.07, 7), [0, 0.13, -0.16]); add(R, 'gun', loft([[0, 0.022, 0.022], [0.05, 0.022, 0.022]], 7, 3).rotateX(-Math.PI / 2), [0, 0.13, 0.085]);
+  for (const z of [0.0, -0.13]) add(R, 'gun', box(0.018, 0.045, 0.02), [0, 0.1, z]);
+  add(R, 'glass', patch(0.028, 0.028), [0, 0.13, 0.087], { rot: [0, Math.PI, 0], ink: false }); add(R, 'metal', box(0.05, 0.012, 0.012), [0.035, 0.06, 0.02]);
+  kind = 'pistol';
+  add(R, 'gun', chamfer(0.031, 0.036, 0.205, 0.004), [0, 0.056, -0.058]);
+  add(R, 'gun2', box(0.028, 0.02, 0.15), [0, 0.03, -0.055]);
+  add(R, 'gun2', box(0.03, 0.105, 0.05), [0, -0.024, 0.022], { rot: [0.2, 0, 0] });
+  add(R, 'gun2', box(0.01, 0.008, 0.055), [0, -0.006, -0.032]); add(R, 'metal', tube(0.0085, 0.014, 5), [0, 0.056, -0.158]);
+  add(R, 'gun', box(0.006, 0.012, 0.01), [0, 0.079, -0.145], flat); add(R, 'gun', box(0.018, 0.012, 0.01), [0, 0.079, 0.032], flat);
+  kind = 'knife';
+  add(R, 'gun', loft([[0, 0.014, 0.018], [0.05, 0.0165, 0.02], [0.115, 0.014, 0.018]], 6, 3).rotateX(-Math.PI / 2), [0, -0.03, 0.06]);
+  add(R, 'gun2', box(0.018, 0.06, 0.012), [0, -0.028, -0.06]);
+  add(R, 'metal', warp(box(0.007, 0.036, 0.19), (v) => { if (v.z < 0) { v.x *= 0.2; v.y = v.y < 0 ? 0.004 : v.y; } }), [0, -0.026, -0.16]);
+  kind = 'grenade';
+  add(R, 'boot', loft([[-0.046, 0.02, 0.02], [-0.024, 0.037, 0.037], [0.024, 0.037, 0.037], [0.05, 0.018, 0.018]], 8, 3), [0, 0.05, -0.034]);
+  add(R, 'metal', loft([[0, 0.014, 0.014], [0.028, 0.014, 0.014]], 6, 2), [0, 0.098, -0.034]); add(R, 'metal', box(0.014, 0.075, 0.007), [0.02, 0.088, -0.062], { rot: [-0.25, 0, 0] });
+  kind = 'bomb'; // blocos amarrados com o aparelho na frente
+  add(R, 'pouch', chamfer(0.15, 0.1, 0.06, 0.008), [-0.03, 0.012, -0.045]);
+  for (const x of [-0.075, 0.015]) add(R, 'strap', box(0.014, 0.104, 0.064), [x, 0.012, -0.045], flat);
+  add(R, 'gun', box(0.075, 0.055, 0.02), [-0.03, 0.022, -0.082]); add(R, 'glass', patch(0.045, 0.018), [-0.03, 0.034, -0.0925], flat);
   return list;
 }
 
@@ -273,6 +334,12 @@ function camoTexture(tones) {
 }
 
 let shared = null;
+/** Uma geometria por tipo de arma: mesmos atributos (um envio só para a placa), índice próprio. Trocar de arma é trocar a referência. */
+function byKind(from, indexes) {
+  const out = {};
+  for (const k of GUN_KINDS) { const g = out[k] = new THREE.BufferGeometry(); g.setIndex(indexes[k]); for (const name in from.attributes) g.setAttribute(name, from.attributes[name]); }
+  return out;
+}
 function buildShared() {
   const list = parts();
   // O corpo vem antes do rifle no índice: os testes usam só os primeiros hitCount.
@@ -282,6 +349,7 @@ function buildShared() {
   for (const p of list) nv += p.geo.attributes.position.count;
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), shade = new Float32Array(nv), surf = new Float32Array(nv * 4);
   const skin = new Uint8Array(nv * 4), weight = new Uint8Array(nv * 4), idx = [];
+  const each = () => Object.fromEntries(GUN_KINDS.map((k) => [k, []])), gunIdx = each(), gunLine = each(), gunLow = each(); // triângulos de cada arma: desenho, contorno e nível Baixo
   const hull = { pos: [], nor: [], skin: [], weight: [], idx: [], body: [], hit: 0, color: [], camo: [], shade: [] }; // contorno: vértices soldados, normal única por ponto
   const tris = Array.from({ length: BONE_COUNT }, () => []);
   const ranges = [];
@@ -308,9 +376,9 @@ function buildShared() {
     };
     for (let i = 0; i < gi.count; i += 3) {
       const l = [gi.getX(i), gi.getX(i + 1), gi.getX(i + 2)], t = l.map((j) => j + v0);
+      if (isGun(p)) { gunIdx[p.kind].push(...t); if (plain) { const w = l.map(weld); gunLow[p.kind].push(...w); if (p.ink) gunLine[p.kind].push(...w); } continue; }
       idx.push(...t);
-      if (plain) { const w = l.map(weld); hull.body.push(...w); if (p.ink) hull.idx.push(...w); if (!isGun(p)) hull.hit += 3; }
-      if (isGun(p)) continue;
+      if (plain) { const w = l.map(weld); hull.body.push(...w); if (p.ink) hull.idx.push(...w); hull.hit += 3; }
       const q = t.map((j) => V3(pos[j * 3], pos[j * 3 + 1], pos[j * 3 + 2])), e1 = q[1].clone().sub(q[0]), e2 = q[2].clone().sub(q[0]);
       hitCount += 3; tris[p.bone].push(...q[0], ...e1, ...e2);
     }
@@ -322,16 +390,20 @@ function buildShared() {
     g.setIndex(A(new Uint16Array(index), 1)); g.setAttribute('position', p); g.setAttribute('normal', n); g.setAttribute('skinIndex', s); g.setAttribute('skinWeight', w);
     return g;
   };
+  const indexes = Object.fromEntries(GUN_KINDS.map((k) => [k, A(new Uint16Array([...idx, ...gunIdx[k]]), 1)])); // corpo + uma arma; os vértices são os mesmos para todas
   const base = make(idx, A(pos, 3), A(nor, 3), A(skin, 4), A(weight, 4, true)), teams = {};
-  const outline = make(hull.idx, A(new Float32Array(hull.pos), 3), A(new Float32Array(hull.nor), 3), A(new Uint8Array(hull.skin), 4), A(new Uint8Array(hull.weight), 4, true));
+  const outlineBase = make(hull.idx, A(new Float32Array(hull.pos), 3), A(new Float32Array(hull.nor), 3), A(new Uint8Array(hull.skin), 4), A(new Uint8Array(hull.weight), 4, true));
   base.setAttribute('uv', A(uv, 2));
+  const outlines = byKind(outlineBase, Object.fromEntries(GUN_KINDS.map((k) => [k, A(new Uint16Array([...hull.idx, ...gunLine[k]]), 1)])));
+  const outline = outlines.rifle;
   for (const team in KITS) {
     const kit = KITS[team], g = new THREE.BufferGeometry(), col = new Float32Array(nv * 3), c = new THREE.Color();
-    g.setIndex(base.index); for (const name in base.attributes) g.setAttribute(name, base.attributes[name]);
+    for (const name in base.attributes) g.setAttribute(name, base.attributes[name]);
     for (const [s, n, name] of ranges) { c.setHex(kit[name] ?? COMMON[name]); for (let i = s; i < s + n; i++) { col[i * 3] = c.r * shade[i]; col[i * 3 + 1] = c.g * shade[i]; col[i * 3 + 2] = c.b * shade[i]; } }
     g.setAttribute('color', A(col, 3));
     // Desenhado depois do cenário e do próprio contorno (ver outlineMaterial): transparent só muda a ordem, não mistura nada.
-    teams[team] = { kit, geometry: g, material: matte(0xffffff, { unique: true, vertexColors: true, map: camoTexture(kit.camo), transparent: true, blending: THREE.NoBlending }), outline: outlineMaterial(TEAM[team]) };
+    const geometries = byKind(g, indexes);
+    teams[team] = { kit, geometry: geometries.rifle, geometries, material: matte(0xffffff, { unique: true, vertexColors: true, map: camoTexture(kit.camo), transparent: true, blending: THREE.NoBlending }), outline: outlineMaterial(TEAM[team]) };
   }
   const hit = tris.map((t) => {
     const a = new Float64Array(t), bb = new THREE.Box3(), v = V3(0, 0, 0), e = V3(0, 0, 0), pts = [];
@@ -341,7 +413,9 @@ function buildShared() {
     for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (pts.length && (x || y || z)) far.add(pts.reduce((b, q) => (q.x * x + q.y * y + q.z * z > b.x * x + b.y * y + b.z * z + 1e-9 ? q : b)));
     return { tris: a, x: s.center.x, y: s.center.y, z: s.center.z, r: s.radius, support: new Float64Array([...far].flatMap((q) => q.toArray())) };
   });
-  shared = { teams, outline, hit, hitCount, lowHitCount: hull.hit, hull, ranges, shade, surf: A(surf, 4), lowTriangles: hull.body.length / 3, lowVertices: hull.pos.length / 3, vertices: nv, triangles: idx.length / 3, hullTriangles: hull.idx.length / 3 };
+  const total = (o, k) => o.length + k.rifle.length;
+  shared = { teams, outline, outlines, indexes, lowIndexes: Object.fromEntries(GUN_KINDS.map((k) => [k, A(new Uint16Array([...hull.body, ...gunLow[k]]), 1)])), hit, hitCount, lowHitCount: hull.hit, hull, ranges, shade, surf: A(surf, 4), lowTriangles: total(hull.body, gunLow) / 3, lowVertices: hull.pos.length / 3, vertices: nv, triangles: total(idx, gunIdx) / 3, hullTriangles: total(hull.idx, gunLine) / 3,
+    guns: Object.fromEntries(GUN_KINDS.map((k) => [k, gunIdx[k].length / 3])) };
 }
 /** Corpo de um time num nível de qualidade. 0 e 2 são feitos na primeira vez que alguém pede e ficam guardados (sem vazamento). */
 export function teamLook(team, level) {
@@ -365,7 +439,7 @@ function lowLook(g, kit) {
     col[i * 4] = Math.min(255, c.r * s * m[0]); col[i * 4 + 1] = Math.min(255, c.g * s * m[1]); col[i * 4 + 2] = Math.min(255, c.b * s * m[2]); col[i * 4 + 3] = 255;
   }
   for (const name in outline.attributes) geo.setAttribute(name, outline.attributes[name]);
-  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(hull.body), 1)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
   if (!lowMaterial) {
     lowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.NoBlending });
     lowMaterial.onBeforeCompile = (s) => {
@@ -377,7 +451,8 @@ function lowLook(g, kit) {
     };
     lowMaterial.customProgramCacheKey = () => 'boneco-baixo';
   }
-  return { geometry: geo, material: lowMaterial };
+  const geometries = byKind(geo, g.lowIndexes);
+  return { geometry: geometries.rifle, geometries, material: lowMaterial };
 }
 
 // ---------- Nível Alto: trama, dobras, costuras, fitas, desgaste, brilho por material e luz de borda ----------
@@ -406,7 +481,7 @@ function detailTexture() {
 }
 function highLook(g, team) {
   const geo = new THREE.BufferGeometry(), pos = team.geometry.attributes.position, col = new Float32Array(team.geometry.attributes.color.array), dust = new THREE.Color(0xa88f68);
-  geo.setIndex(team.geometry.index); for (const name in team.geometry.attributes) geo.setAttribute(name, team.geometry.attributes[name]);
+  for (const name in team.geometry.attributes) geo.setAttribute(name, team.geometry.attributes[name]);
   for (const [s, n, , bone] of g.ranges) for (let i = s; i < s + n; i++) { // poeira do chão nas botas e na barra da calça
     const k = 0.24 * ss(0.5, 0.02, REST_Y[bone] + pos.getY(i)) * g.shade[i];
     col[i * 3] = lerp(col[i * 3], dust.r * 0.8, k); col[i * 3 + 1] = lerp(col[i * 3 + 1], dust.g * 0.8, k); col[i * 3 + 2] = lerp(col[i * 3 + 2], dust.b * 0.8, k);
@@ -469,7 +544,8 @@ function highLook(g, team) {
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'boneco-alto';
-  return { geometry: geo, material: m };
+  const geometries = byKind(geo, g.indexes);
+  return { geometry: geometries.rifle, geometries, material: m };
 }
 
 /**
@@ -564,11 +640,20 @@ const newFoot = (side) => ({ side, x: 0, y: 0, z: 0, yaw: 0, sx: 0, sy: 0, sz: 0
 /**
  * Boneco animado. drive (preenchido por characters.js): position, yaw, velocity, onGround, crouch (bool),
  * ground(x,y,z,out) -> altura e normal do chão naquele ponto.
+ *
+ * ARMA NA MÃO (para characters.js):
+ *   rig.setWeapon(id)  id do CONFIG (ou null = mãos vazias). Troca corpo, contorno e raio-x para a geometria que já tem aquela silhueta
+ *                      (rifle, smg, sniper, pistol, knife, grenade, bomb, none). Só troca referências: não aloca, não recompila, não muda a
+ *                      quantidade de desenhos nem a hitbox. Pode ser chamado todo quadro; com o mesmo tipo volta na hora.
+ *                      As mãos deslizam sozinhas para o novo jeito de segurar. Id desconhecido vira rifle.
+ *   rig.muzzle         [x, y, z] da boca do cano da arma atual no espaço de bones[13]. No mundo:
+ *                      out.fromArray(rig.muzzle).applyMatrix4(rig.bones[13].matrixWorld)
+ *   rig.kind           tipo atual (um de GUN_KINDS).
  */
 export class Rig {
   constructor(team = 'enemy') {
     const g = sharedModel(), look = g.teams[team];
-    this.team = team;
+    this.team = team; this.kind = 'rifle'; this.muzzle = HOLD.rifle.muzzle; this.level = 1; this.hold = new Float64Array(HOLD.rifle.blend);
     this.root = new THREE.Group(); this.root.name = 'personagem'; this.root.matrixAutoUpdate = false;
     this.bones = Array.from({ length: BONE_COUNT }, (_, i) => { const b = new THREE.Bone(); b.name = Object.keys(BONES)[i]; b.matrixAutoUpdate = false; return b; });
     this.skeleton = new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4()));
@@ -596,13 +681,21 @@ export class Rig {
   /** Troca só a aparência do corpo; ossos, contorno e hitbox são os mesmos nos três níveis. */
   setDetail(level) {
     const look = teamLook(this.team, level);
-    this.mesh.geometry = look.geometry; this.mesh.material = look.material;
+    this.level = level; this.mesh.geometry = look.geometries[this.kind]; this.mesh.material = look.material;
+  }
+  /** Troca a silhueta da arma (ver o topo da classe). */
+  setWeapon(id) {
+    const kind = id ? kindOf[id] ?? 'rifle' : 'none';
+    if (kind === this.kind) return;
+    this.kind = kind; this.muzzle = HOLD[kind].muzzle;
+    this.mesh.geometry = teamLook(this.team, this.level).geometries[kind];
+    this.outline.geometry = shared.outlines[kind]; if (this.xray) this.xray.geometry = shared.outlines[kind];
   }
 
   /** Ligado só para aliado. Desenhado antes de todos os corpos: enxerga apenas a profundidade do cenário. */
   setXray(on) {
     on = on && this.team === 'ally';
-    if (on && !this.xray) { this.xray = this.make(shared.outline, xrayMaterial()); this.xray.name = 'atraves'; this.xray.renderOrder = -1.5; this.xray.raycast = () => {}; this.xray.updateMatrixWorld(true); }
+    if (on && !this.xray) { this.xray = this.make(shared.outlines[this.kind], xrayMaterial()); this.xray.name = 'atraves'; this.xray.renderOrder = -1.5; this.xray.raycast = () => {}; this.xray.updateMatrixWorld(true); }
     if (this.xray) this.xray.visible = on;
     this.seeThrough = on;
   }
@@ -612,6 +705,7 @@ export class Rig {
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) { s.x = 0; s.v = 0; }
     this.slope = 0; this.speed = 0; this.phase = 0; this.air = 0; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
     if (this.xray) this.xray.visible = this.seeThrough;
+    this.hold.set(HOLD[this.kind].blend);
     this.wasGround = true; this.vy = 0; this.lastSpeed = 0; this.move = 0; this.fallSide = 0; this.fallDir.set(0, 0, 0);
     if (!drive) return;
     this.visY = this.lastVis = drive.position.y; this.lastX = drive.position.x; this.lastZ = drive.position.z; this.lastYaw = drive.yaw;
@@ -813,20 +907,22 @@ export class Rig {
       q2.premultiply(Qc); Qh.slerp(q2, limp);
     }
 
-    // ----- rifle nas duas mãos, preso ao tronco -----
-    const swing = c1 * gait;
+    // ----- arma nas mãos, presa ao tronco. hold: 0-2 mira, 3-5 descanso, 6 giro, 7-9 mão de apoio, 10 mão solta, 11-13 ponto dela -----
+    const swing = c1 * gait, hold = this.hold, goal = HOLD[this.kind].blend, hk = k(16);
+    for (let i = 0; i < 14; i++) hold[i] += (goal[i] - hold[i]) * hk;
     rp.set(lerp(0.1, 0.09, run) + swing * lerp(0.008, 0.035, run), lerp(lerp(0.225, 0.17, run), 0.29, cr * aim) + gait * Math.cos(2 * TAU * (ph - duty / 2) - 0.7) * lerp(0.008, -0.018, run) + br * 0.004 + this.air * 0.05, lerp(-0.25, -0.24, run) + this.acc.x * 0.002);
+    rp.x += hold[3]; rp.y += hold[4]; rp.z += hold[5];
     rp.x += bl * 0.05; rp.y -= bl * 0.05; rp.z += bl * 0.03;
-    qe(q1, lerp(lerp(-0.3, 0.26, run), 0.1, cr * aim) + br * 0.012 + air * 0.15 - this.fx.x * 0.4 - bl * 0.38, lerp(lerp(0.52, 0.95, run), 0.3, cr * aim) + swing * lerp(0.03, 0.14, run), lerp(-0.12, -0.3, run) + swing * 0.05);
+    qe(q1, lerp(lerp(-0.3, 0.26, run), 0.1, cr * aim) + br * 0.012 + air * 0.15 - this.fx.x * 0.4 - bl * 0.38, lerp(lerp(0.52, 0.95, run), 0.3, cr * aim) * hold[6] + swing * lerp(0.03, 0.14, run), lerp(-0.12, -0.3, run) + swing * 0.05);
     rp.applyQuaternion(Qc).add(C);
     Qr.copy(Qc).multiply(q1);
     if (ar > 0 && !this.dead) { // no ombro direito, mira logo abaixo dos olhos
-      qe(q2, ap, 0, 0); tmp.set(0.07, 0.02 - 0.02 * cr, -0.3).applyQuaternion(q2).add(H); tmp.y += this.fx.x * 0.05;
+      qe(q2, ap, 0, 0); tmp.set(hold[0], hold[1] - 0.02 * cr, hold[2]).applyQuaternion(q2).add(H); tmp.y += this.fx.x * 0.05;
       rp.lerp(tmp, ar); Qr.slerp(q2, ar);
     }
     if (this.dead) { // o rifle escapa e cai ao lado
       const u = clamp((this.deadT - 0.04) / 0.6, 0, 1), g = u * u, f = this.fallDir, sd = this.fallSide || 1;
-      tmp.set(f.x * 0.75 + -f.z * 0.42 * sd, 0.034, f.z * 0.75 + f.x * 0.42 * sd);
+      tmp.set(f.x * 0.75 + -f.z * 0.42 * sd, HOLD[this.kind].lie ?? 0.034, f.z * 0.75 + f.x * 0.42 * sd);
       if (Math.abs(f.x) > 0.6) tmp.z -= 0.3;
       rp.lerp(tmp, g); rp.y += Math.sin(Math.PI * u) * 0.08;
       qe(q2, 0, 0.6 + sd * 0.8, Math.PI / 2 * sd); Qr.slerp(q2, ss(0, 1, u));
@@ -838,9 +934,10 @@ export class Rig {
     for (let i = 0; i < 2; i++) { // braços
       const sd = i ? 1 : -1;
       A.set(sd * (SHOULDER_X - (sd === this.fallSide ? 0.09 * limp * Math.abs(this.fallDir.x) : 0)), SHOULDER_Y, i ? 0.005 : -0.01).applyQuaternion(Qc).add(C);
-      T.fromArray(i ? TRIGGER_HAND : SUPPORT_HAND);
+      if (i) T.fromArray(TRIGGER_HAND); else T.set(hold[7], hold[8], hold[9]);
       if (!this.dead) {
         T.applyQuaternion(Qr).add(rp);
+        if (!i && hold[10] > 0.001) { gripL.set(hold[11], hold[12], hold[13]).applyQuaternion(Qc).add(C); T.lerp(gripL, hold[10]); } // faca, granada, C4: a esquerda fica solta à frente do peito
         if (!i && bl > 0) { // mão de apoio solta o rifle e sobe por fora até a frente dos olhos
           gripL.set(0.05, 0.215, -0.19 - 0.1 * Math.sin(Math.PI * bl)).applyQuaternion(Qh).add(H);
           T.lerp(gripL, bl);

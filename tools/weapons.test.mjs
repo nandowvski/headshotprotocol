@@ -9,7 +9,7 @@ import { gunDamage } from '../src/ballistics.js';
 
 const { createPlayer } = await import('../src/player.js').catch(() => ({}));
 const W = CONFIG.weapons, ALL = Object.keys(W).filter((i) => !['none', 'bomb'].includes(W[i].kind)), GUNS = ALL.filter((i) => W[i].kind === 'gun'), KNIVES = ALL.filter((i) => W[i].kind === 'knife');
-const catOf = (id) => CONFIG.weapons[id].category;
+const catOf = (id) => CONFIG.weapons[id].category, weightOf = (id) => W[id].weight ?? W[id].category, strongScope = (id) => W[id].scope && !W[id].light, SMGS = GUNS.filter((i) => catOf(i) === 'smg');
 
 function rig(infinite) {
   const down = new Set(), press = new Set(), bus = createBus(), log = [];
@@ -36,7 +36,7 @@ function rig(infinite) {
   for (const e of ['shot', 'dryfire', 'equip', 'reload', 'bolt', 'ads', 'swing', 'knifeHit', 'impact', 'pin', 'throw', 'buy', 'noGrenade']) bus.on(e, (d) => log.push([e, d.phase ?? d.active ?? d.heavy ?? d.weapon, d.direction?.clone()]));
   const thrown = [], grenades = { throwOne: (id, o, d, kind) => thrown.push([id, kind]) };
   const w = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite });
-  const g = { w, thrown, s: w.state, down, press, log, camera, target, player, t: 0,
+  const g = { w, thrown, bus, s: w.state, down, press, log, camera, target, player, t: 0,
     step(dt) { w.update(dt); press.clear(); g.t += dt; },
     run(sec, dt = 1 / 120) { for (let i = Math.round(sec / dt); i > 0; i--) g.step(dt); },
     tap(a, dt = 1 / 120) { press.add(a); g.step(dt); },
@@ -74,7 +74,7 @@ test('tabela de dano por arma, parte e distância', () => {
     g.tap('fire');
     const [d] = g.target.damage; assert.equal(g.target.damage.length, 1);
     const c = W[id], base = part === 'torso' ? c.torso : c.limb;
-    if (part === 'head') assert.equal(d, id === 'r9' ? 95 : 100, id); // R9: 95, não mata com um tiro
+    if (part === 'head') { assert.equal(d, c.head, id); assert.equal(d < 100, SMGS.includes(id), id); } // só a submetralhadora não mata de uma vez na cabeça
     else {
       assert.ok(Number.isInteger(d));
       if (!c.falloff || dist <= c.falloff[0]) assert.equal(d, base);
@@ -110,7 +110,7 @@ test('varar: caminho longo por dentro só com a sniper, e sem matar', () => {
   for (const id of GUNS) for (const surface of ['glass', 'metal', 'wood', 'concrete']) for (const part of ['head', 'torso', 'leg']) {
     const [thin, corner, long] = [0.05, 0.6, 2.4].map((t) => one(id, surface, t, part));
     assert.ok(thin >= corner && corner > 0, `${id} ${surface} ${part} ${thin}/${corner}`);
-    if (catOf(id) !== 'sniper') assert.equal(long, 0, `${id} varou 2,4 m`); else if (surface !== 'glass') assert.ok(long >= 45 && long < 100, `sniper ${surface} ${part} ${long}`);
+    if (catOf(id) !== 'sniper') assert.equal(long, 0, `${id} varou 2,4 m`); else if (surface !== 'glass') assert.ok(long >= (id === 'awp' ? 45 : 25) && long < 100, `sniper ${surface} ${part} ${long}`);
   }
   for (const id of GUNS) { const [g, m, c] = ['glass', 'metal', 'concrete'].map((s) => one(id, s, 0.05)); assert.ok(g > m && m > c, `${id} ${g}/${m}/${c}`); }
   for (const id of ['deagle', 'awp']) for (const s of ['metal', 'wood', 'concrete']) for (const t of [0.05, 0.38, 1.2]) { assert.ok(one(id, s, t, 'head') < 100, `${id} matou pelo meio`); if (t > 1) assert.ok(one(id, s, t, 'head', true) < 100, `${id} matou em caminho longo`); if (t < 1) assert.equal(one(id, s, t, 'head', true), 100, `${id} no canto`); }
@@ -138,7 +138,7 @@ test('fogo amigo: aliado leva metade, no máximo 50; inimigo não muda', () => {
   for (const id of GUNS) for (const part of ['head', 'torso', 'arm', 'leg']) for (const dist of [2, 40, 100]) {
     const o = { part, dist }, full = gunDamage(W[id], part, dist), ally = one(id, o, 'ally');
     assert.equal(one(id, o, 'enemy'), full); assert.equal(one(id, o, undefined), full);
-    assert.equal(ally, half(full)); assert.ok(ally > 0 && ally <= 50); if (part === 'head') assert.equal(ally, id === 'r9' ? 48 : 50);
+    assert.equal(ally, half(full)); assert.ok(ally > 0 && ally <= 50); if (part === 'head') assert.equal(ally, half(W[id].head));
   }
   for (const id of KNIVES) for (const key of ['fire', 'alt']) for (const behind of [false, true]) {
     const o = { dist: 1.2, behind }, full = (key === 'alt' ? 65 : 40) * (behind ? 2 : 1);
@@ -148,8 +148,8 @@ test('fogo amigo: aliado leva metade, no máximo 50; inimigo não muda', () => {
   for (const id of GUNS) {
     const g = rig(); g.take(id); g.target.who.team = 'ally'; Object.assign(g.target, { on: true, wide: true, part: 'head' });
     const hp = () => g.target.damage.reduce((h, d) => h - d, CONFIG.character.health);
-    g.tap('fire'); assert.equal(hp(), id === 'r9' ? 52 : 50, id); g.run(2); g.tap('fire'); assert.ok(hp() <= 4, id);
-    assert.equal(one(id, { part: 'head' }, 'enemy') >= CONFIG.character.health, id !== 'r9');
+    g.tap('fire'); assert.equal(hp(), 100 - half(W[id].head), id); g.run(2); g.tap('fire'); assert.equal(hp(), 100 - 2 * half(W[id].head), id);
+    assert.equal(one(id, { part: 'head' }, 'enemy') >= CONFIG.character.health, !SMGS.includes(id));
   }
 });
 
@@ -181,7 +181,7 @@ test('vazia: só R recarrega, um clique seco por aperto', () => {
 });
 
 test('semiautomática: um tiro por clique, com folga de 0,1 s', () => {
-  for (const id of ['r9', 'deagle', 'python', 'awp']) {
+  for (const id of GUNS.filter((i) => !W[i].auto)) {
     const g = rig(); g.take(id); g.press.add('fire'); g.down.add('fire'); g.run(3); assert.equal(g.count('shot'), 1);
     g.down.clear(); const gap = 60 / W[id].rpm;
     g.tap('fire'); g.run(gap - 0.08); g.tap('fire'); g.run(0.5); assert.equal(g.count('shot'), 3, id);
@@ -189,11 +189,11 @@ test('semiautomática: um tiro por clique, com folga de 0,1 s', () => {
   }
 });
 
-test('sniper: ferrolho, luneta abaixa e volta, último tiro também cicla', () => {
+test('sniper: ferrolho, luneta fecha no tiro e só abre com outro clique, último tiro também cicla', () => {
   const g = rig(); g.take('awp'); g.down.add('alt'); g.run(0.5); assert.ok(g.s.scoped); assert.ok(g.s.spread < 0.0003);
   for (let n = 5; n > 0; n--) {
     g.log.length = 0; g.tap('fire'); assert.equal(g.s.action, 'bolt'); g.run(0.3); assert.equal(g.s.scoped, false); g.press.add('fire');
-    g.run(0.87); assert.equal(g.s.action, 'bolt'); g.run(0.31); assert.ok(g.s.scoped); assert.equal(g.s.action, 'idle');
+    g.run(0.87); assert.equal(g.s.action, 'bolt'); g.run(0.31); assert.ok(!g.s.scoped, 'segurar não reabre'); assert.equal(g.s.action, 'idle'); g.down.delete('alt'); g.run(0.05); g.down.add('alt'); g.run(0.3); assert.ok(g.s.scoped, 'outro clique abre');
     assert.deepEqual(g.log.filter((l) => l[0] === 'bolt').map((l) => l[1]), ['open', 'close']); assert.equal(g.count('shot'), 1);
   }
   g.log.length = 0; const h = rig(); h.take('awp'); h.tap('fire'); h.run(0.2); h.tap('reload'); assert.equal(h.s.action, 'bolt'); h.run(1.1); assert.equal(h.s.action, 'reload');
@@ -224,10 +224,10 @@ test('espalhamento', () => {
   for (const id of GUNS) {
     const c = W[id], v = {};
     const at = (o, alt) => { const g = rig(); g.take(id); Object.assign(g.player.state, o); if (alt) g.down.add('alt'); g.run(1); return g.s.spread; };
-    const run = CONFIG.weight[catOf(id)].run, walk = CONFIG.weight[catOf(id)].walk;
+    const run = CONFIG.weight[weightOf(id)].run, walk = CONFIG.weight[weightOf(id)].walk;
     v.parado = at({}); v.mira = at({}, 1); v.agachado = at({ crouch: 1 }); v.anda = at({ speed: walk }); v.corre = at({ speed: run }); v.miraAnda = at({ speed: walk * 0.6 }, 1); v.pulo = at({ onGround: false });
-    assert.ok(Math.abs(v.mira - c.spreadAds) < 1e-9 && v.mira < 0.0016); assert.ok(Math.abs(v.parado - c.spreadHip) < 1e-9);
-    if (c.scope) assert.ok(v.agachado > 0.05); else assert.equal(v.agachado, 0); assert.equal(at({ crouch: 1 }, 1), 0); // agachado: bala no centro exato da mira
+    assert.ok(Math.abs(v.mira - c.spreadAds) < 1e-9 && v.mira < (SMGS.includes(id) ? 0.008 : 0.0025)); assert.ok(Math.abs(v.parado - c.spreadHip) < 1e-9);
+    if (strongScope(id)) assert.ok(v.agachado > 0.05); else assert.equal(v.agachado, 0); assert.equal(at({ crouch: 1 }, 1), 0); // agachado: bala no centro exato da mira
     assert.ok(v.agachado <= v.parado && v.parado < v.anda && v.anda < v.corre && v.corre < v.pulo && v.miraAnda < v.anda && v.miraAnda > v.mira);
     rows.push(`\n     ${id.padEnd(8)}` + Object.entries(v).map(([k, x]) => `${k} ${(x * 57.3).toFixed(2)}°`).join('  '));
   }
@@ -243,7 +243,7 @@ test('espalhamento', () => {
 
 test('recuo total e padrão fixo', () => {
   const out = [];
-  for (const id of ['ak47', 'm4', 'parafal']) {
+  for (const id of GUNS.filter((i) => W[i].auto)) {
     const go = () => { const g = rig(); g.take(id); g.press.add('fire'); g.down.add('fire'); g.run(4); return g.player.kicks; };
     const a = go(); assert.deepEqual(a, go()); let p = 0, y = 0, lo = 0, hi = 0; for (const k of a) { p += k[0]; y += k[1]; lo = Math.min(lo, y); hi = Math.max(hi, y); }
     out.push(`${id} ${(p * 57.3).toFixed(1)}° (lado ${(lo * 57.3).toFixed(1)}..${(hi * 57.3).toFixed(1)})`);
@@ -275,14 +275,38 @@ test('recarga automática: liga, desliga e volta ao trocar', () => {
   g.w.setAutoReload(true); g.run(0.1); assert.equal(g.s.action, 'reload'); g.tap('slot1'); g.run(1); g.tap('slot2'); g.run(0.6); assert.equal(g.s.action, 'reload');
 });
 
-test('luneta por clique: abre, fica, volta depois do ferrolho, fecha; troca e recarga fecham', () => {
+test('luneta por clique: abre, fica, fecha no tiro sem voltar sozinha; troca e recarga fecham', () => {
   const g = rig(); g.w.setScopeToggle(true); g.take('awp');
-  g.tap('alt'); g.run(3); assert.ok(g.s.scoped); g.tap('fire'); g.run(0.4); assert.ok(!g.s.scoped); g.run(1.4); assert.ok(g.s.scoped);
+  g.tap('alt'); g.run(3); assert.ok(g.s.scoped); g.tap('fire'); g.run(0.4); assert.ok(!g.s.scoped); g.run(1.4); assert.ok(!g.s.scoped, 'não volta sozinha'); g.tap('alt'); g.run(0.5); assert.ok(g.s.scoped);
   g.tap('alt'); g.run(0.5); assert.ok(!g.s.scoped && g.s.ads === 0);
   g.tap('alt'); g.run(0.5); assert.ok(g.s.scoped); g.tap('slot2'); g.tap('slot1'); g.run(1.5); assert.ok(!g.s.scoped);
   g.tap('alt'); g.run(0.5); g.tap('reload'); g.run(4); assert.ok(!g.s.scoped);
   g.w.setScopeToggle(false); g.down.add('alt'); g.run(0.5); assert.ok(g.s.scoped); g.down.clear(); g.run(0.5); assert.ok(!g.s.scoped);
   g.w.setScopeToggle(true); g.take('ak47'); g.down.add('alt'); g.press.add('alt'); g.run(0.5); assert.equal(g.s.ads, 1); g.down.clear(); g.run(0.5); assert.equal(g.s.ads, 0); // as outras armas continuam segurando
+});
+
+test('luneta leve: zoom marcado como light (sem tela de sniper), no automático e com espalhamento de rifle; só AWP e Scout têm a forte', () => {
+  assert.deepEqual(GUNS.filter(strongScope).sort(), ['awp', 'scout']); assert.deepEqual(GUNS.filter((i) => W[i].light).sort(), ['galil', 'parafal']);
+  for (const id of GUNS.filter((i) => W[i].light)) {
+    const g = rig(); g.take(id); g.down.add('alt'); g.run(0.6); assert.ok(g.s.light && g.s.scoped, id); assert.equal(g.player.ads[2], false); assert.ok(g.player.ads[1] < 0.6 && g.player.ads[1] > W.scout.adsFov); assert.ok(g.s.spread >= W.m4.spreadAds * 2);
+    g.press.add('fire'); g.down.add('fire'); g.run(1); assert.ok(g.count('shot') >= 9 && g.s.light, `${id} atirou ${g.count('shot')}`); g.down.clear(); g.run(0.5); assert.ok(!g.s.light);
+    const h = rig(); h.take(id); assert.ok(h.s.spread < 0.02, 'sem luneta continua sendo rifle');
+  }
+  const s = rig(); s.take('scout'); assert.equal(s.player.cat, 'scout'); assert.ok(CONFIG.weight.scout.run > CONFIG.weight.sniper.run); s.down.add('alt'); s.run(0.6); assert.ok(s.s.scoped && !s.s.light);
+});
+
+test('comprar na partida: cobra, recusa com motivo e joga a antiga no chão; no treino é de graça', () => {
+  const g = rig(), paid = [], no = [], floor = []; g.bus.on('noBuy', (e) => no.push([e.id, e.reason])); g.w.setDrops({ spawn: (id, a, b, ammo) => floor.push([id, ammo.mag]), nearest: () => null });
+  assert.ok(g.w.buy('awp')); assert.equal(floor.length, 0); g.w.setInventory({ primary: 'ak47', pistol: 'glock', knife: 'm9' }); g.run(1); g.tap('fire'); let why = 'money';
+  g.w.setRules({ nades: 1, pay: (id) => { paid.push(id); return why; } }); assert.equal(g.w.buy('awp'), false); assert.equal(g.s.id, 'ak47'); assert.deepEqual(no.at(-1), ['awp', 'money']); assert.equal(floor.length, 0);
+  why = ''; assert.ok(g.w.buy('awp')); assert.equal(g.s.id, 'awp'); assert.deepEqual(floor, [['ak47', 29]]); assert.equal(g.w.buy('awp'), false); assert.deepEqual(no.at(-1), ['awp', 'have']); assert.deepEqual(paid, ['awp', 'awp']);
+  assert.ok(g.w.buy('vest')); assert.equal(g.s.id, 'awp'); assert.ok(g.w.buy('he')); assert.equal(g.s.mag, 1); assert.equal(floor.length, 1); g.w.setRules({ buy: false }); assert.equal(g.w.buy('m4'), false); assert.deepEqual(no.at(-1), ['m4', 'time']);
+  g.w.setRules(); assert.ok(g.w.buy('m4')); assert.equal(floor.length, 1); assert.equal(g.w.buy('vest'), false); assert.deepEqual(no.at(-1), ['vest', 'free']);
+  g.w.setInventory({ pistol: 'usp', knife: 'karambit' }); assert.equal(g.s.id, 'usp'); assert.equal(g.s.owned.primary, null); g.w.setInventory(); assert.equal(g.s.id, 'ak47');
+});
+
+test('colete do alvo: rules.shield recebe arma, parte e dano, depois do fogo amigo', () => {
+  const g = rig(), got = []; g.take('ak47'); g.target.who.team = 'ally'; Object.assign(g.target, { on: true, wide: true }); g.w.setRules({ shield: (...a) => { got.push(a); return 7; } }); g.tap('fire'); assert.deepEqual(got, [['ak47', 'torso', 18, g.target.who]]); assert.deepEqual(g.target.damage, [7]);
 });
 
 test('treino: munição reserva e granadas infinitas, pente gasta', () => {
@@ -340,7 +364,7 @@ test('80 mil passos aleatórios sem quebrar invariantes', () => {
     }
     if (c.kind === 'gun') { assert.ok(s.mag >= 0 && s.mag <= c.mag && s.reserve >= 0 && s.reserve <= c.reserve); assert.equal(s.mag + s.reserve + (total[s.id] || 0), c.mag + c.reserve); }
     assert.ok(s.progress >= 0 && s.progress <= 1 && s.ads >= 0 && s.ads <= 1 && Number.isFinite(s.spread) && s.spread >= 0 && s.spread < 0.35);
-    assert.ok(!s.scoped || s.id === 'awp'); assert.equal(g.player.cat, s.category); assert.equal(catOf(s.id), s.category);
+    assert.ok(!s.scoped || strongScope(s.id) || s.light); assert.ok(!s.light || W[s.id].light); assert.equal(g.player.cat, weightOf(s.id)); assert.equal(catOf(s.id), s.category);
     age = s.action === prev && s.id === prevId && s.action !== 'idle' && s.action !== 'hold' && !g.count('throw') && !g.count('pin') && !g.count('swing') && !g.count('equip') && !n && !g.count('reload', 'start') ? age + dt : 0; assert.ok(s.action === 'hold' || age < 3.5, `travou em ${s.action}`);
   }
   return `${shots} tiros`;

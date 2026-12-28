@@ -26,6 +26,7 @@ import { PALETTE } from '../look.js';
 const FINISH = {
   metal: [0.6, 0.45, 0, 0.4, 1.9], steel: [0.92, 0.3, 0, 0.35, 1.1], brass: [0.95, 0.3, 0, 0.3, 1.15], polymer: [0, 0.55, 0, 0.25, 1.5], paint: [0.05, 0.5, 0, 0.3, 1],
   wood: [0, 0.42, 1, 0.25, 0.8], cloth: [0, 0.95, 2, 0.12, 0.78], rubber: [0, 0.8, 0, 0.12, 1.3], glass: [0.3, 0.06, 0, 0, 1],
+  glow: [0, 1, 0, 0, 5], // ponto das miras: cor acima de 1, parece aceso
 };
 const BY_COLOR = [
   ['gun', 'metal'], ['gunLight', 'metal'], ['metal', 'steel'], ['steel', 'steel'], ['brass', 'brass'], ['black', 'polymer'], ['wood', 'wood'], ['woodDark', 'wood'], ['rust', 'wood'],

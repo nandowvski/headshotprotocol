@@ -1,6 +1,7 @@
 // Lógica das armas: máquina de estados, munição, espalhamento, recuo, tiro, faca e arremesso de granada. Não cria nenhum modelo 3D.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { EXTRAS } from './economy.js';
 import { BALLISTICS, MAX_RANGE, createShot, friendly, pierced, shotDamage } from './ballistics.js';
 
 const DEG = Math.PI / 180;
@@ -26,10 +27,41 @@ const PATTERNS = {
     [0.25, 0.18], [0.23, 0.26], [0.21, 0.3], [0.2, 0.32], [0.19, 0.28], [0.19, 0.2], [0.2, 0.08], [0.2, -0.06], [0.19, -0.18], [0.18, -0.26],
     [0.17, -0.3], [0.17, -0.28], [0.17, -0.2], [0.18, -0.08], [0.18, 0.06], [0.17, 0.16], [0.16, 0.22], [0.16, 0.2], [0.16, 0.12], [0.16, 0.02],
   ],
-  // Parafal: coice grande em cada tiro, em ziguezague.
+  // Parafal: menos coice que antes, ainda em ziguezague; depois do 12º tiro varre largo para os dois lados.
   parafal: [
-    [0.4, 0], [0.48, 0.08], [0.52, -0.1], [0.54, 0.06], [0.52, -0.16], [0.48, -0.2], [0.44, -0.12], [0.38, 0.16], [0.34, 0.3], [0.3, 0.32],
-    [0.28, 0.22], [0.27, -0.06], [0.26, -0.28], [0.26, -0.36], [0.25, -0.3], [0.25, -0.1], [0.25, 0.18], [0.24, 0.3], [0.24, 0.24], [0.24, 0.08],
+    [0.34, 0], [0.42, 0.06], [0.46, -0.08], [0.48, 0.05], [0.47, -0.12], [0.44, -0.16], [0.4, -0.1], [0.35, 0.12], [0.31, 0.24], [0.28, 0.28],
+    [0.26, 0.22], [0.25, 0.04], [0.24, -0.18], [0.23, -0.3], [0.22, -0.32], [0.21, -0.2], [0.21, 0.02], [0.21, 0.22], [0.2, 0.32], [0.19, 0.3],
+    [0.19, 0.16], [0.19, -0.04], [0.19, -0.22], [0.18, -0.3], [0.18, -0.28], [0.18, -0.14], [0.18, 0.06], [0.17, 0.2], [0.17, 0.24], [0.17, 0.12],
+  ],
+  // Galil: tão difícil quanto a Parafal, com o desenho virado para o outro lado e uma varrida longa no fim do pente de 35.
+  galil: [
+    [0.33, 0], [0.41, -0.05], [0.46, 0.07], [0.49, 0.09], [0.48, 0.14], [0.44, 0.13], [0.39, 0.03], [0.35, -0.14], [0.31, -0.25], [0.28, -0.3],
+    [0.26, -0.26], [0.25, -0.1], [0.24, 0.12], [0.23, 0.27], [0.22, 0.33], [0.21, 0.27], [0.21, 0.08], [0.2, -0.14], [0.2, -0.28], [0.19, -0.33],
+    [0.19, -0.27], [0.19, -0.1], [0.18, 0.1], [0.18, 0.25], [0.18, 0.31], [0.18, 0.26], [0.18, 0.12], [0.17, -0.06], [0.17, -0.2], [0.17, -0.28],
+    [0.17, -0.28], [0.17, -0.18], [0.17, -0.02], [0.17, 0.12], [0.17, 0.16],
+  ],
+  // SG 553: sobe firme e deriva para a direita; os primeiros dez tiros são os mais retos dos rifles do TR.
+  sg553: [
+    [0.25, 0], [0.34, 0.02], [0.41, 0.03], [0.45, 0.05], [0.46, 0.06], [0.45, 0.08], [0.42, 0.11], [0.38, 0.15], [0.33, 0.21], [0.29, 0.27],
+    [0.26, 0.3], [0.24, 0.27], [0.22, 0.17], [0.21, 0.02], [0.21, -0.15], [0.2, -0.28], [0.19, -0.35], [0.18, -0.36], [0.18, -0.3], [0.18, -0.18],
+    [0.18, -0.02], [0.18, 0.14], [0.18, 0.25], [0.17, 0.3], [0.17, 0.28], [0.17, 0.2], [0.17, 0.08], [0.16, -0.06], [0.16, -0.14], [0.16, -0.08],
+  ],
+  // AUG: a mais mansa das de luneta; balanço curto e regular.
+  aug: [
+    [0.21, 0], [0.31, -0.02], [0.38, -0.02], [0.42, 0.03], [0.43, 0.07], [0.41, 0.11], [0.38, 0.14], [0.34, 0.12], [0.3, 0.04], [0.27, -0.08],
+    [0.25, -0.19], [0.23, -0.26], [0.21, -0.29], [0.2, -0.27], [0.19, -0.18], [0.19, -0.04], [0.19, 0.11], [0.19, 0.22], [0.18, 0.28], [0.17, 0.28],
+    [0.17, 0.21], [0.17, 0.09], [0.17, -0.05], [0.17, -0.16], [0.17, -0.22], [0.16, -0.21], [0.16, -0.13], [0.16, -0.01], [0.16, 0.08], [0.16, 0.03],
+  ],
+  // Submetralhadoras: coice pequeno por tiro, mas a cadência abre o spray e joga a arma de um lado para o outro.
+  mac10: [
+    [0.3, 0], [0.38, 0.08], [0.44, -0.1], [0.47, -0.16], [0.46, -0.24], [0.43, -0.2], [0.39, 0.04], [0.35, 0.28], [0.32, 0.42], [0.3, 0.46],
+    [0.28, 0.38], [0.27, 0.14], [0.26, -0.18], [0.25, -0.42], [0.25, -0.52], [0.24, -0.48], [0.24, -0.28], [0.24, 0.04], [0.23, 0.34], [0.23, 0.5],
+    [0.23, 0.52], [0.22, 0.36], [0.22, 0.06], [0.22, -0.26], [0.22, -0.46], [0.22, -0.48], [0.22, -0.3], [0.22, 0], [0.21, 0.26], [0.21, 0.3],
+  ],
+  mp8: [
+    [0.28, 0], [0.36, -0.06], [0.42, 0.06], [0.45, 0.13], [0.44, 0.2], [0.41, 0.19], [0.37, 0.04], [0.33, -0.18], [0.3, -0.33], [0.28, -0.38],
+    [0.27, -0.34], [0.26, -0.18], [0.25, 0.08], [0.24, 0.31], [0.23, 0.42], [0.23, 0.42], [0.23, 0.28], [0.22, 0.04], [0.22, -0.22], [0.22, -0.38],
+    [0.21, -0.42], [0.21, -0.32], [0.21, -0.1], [0.21, 0.16], [0.21, 0.34], [0.2, 0.38], [0.2, 0.26], [0.2, 0.04], [0.2, -0.16], [0.2, -0.2],
   ],
 };
 const KICK_SIDE = [0.1, -0.13, 0.05, -0.06, 0.14, -0.1]; // desvio lateral dos tiros únicos (fração da subida)
@@ -62,20 +94,23 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     action: 'idle', progress: 0,
     shotAge: 99, // segundos desde o último tiro
     shotIndex: 0, // quantos tiros já saíram nesta rajada
-    ads: 0, scoped: false, spread: 0,
+    ads: 0, scoped: false, light: false, spread: 0, // scoped: luneta aberta (a arma some da tela); light: e é a leve, com retículo próprio em vez da tela de sniper
     throwKind: 'long', infinite,
     owned: chosen, // o que há em cada slot: { primary, pistol, knife, he, flash, bomb } com id ou null
     turn: 0, raise: 0, // inspeção: quantas voltas já deu nesta e o quanto a arma está erguida (0 a 1)
   };
   /** Limites da partida; o treino usa sempre estes. O match muda e devolve com setRules(). */
-  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pistol: false, pay: null }; // locked: não atira; use: E pega do chão; bomb: pode pegar a C4; nades > 0: quantas de cada granada por rodada, compradas; pay(id): cobra e diz se o dinheiro deu
-  const rules = { ...FREE }, given = { he: 0, flash: 0 };
+  // locked: não atira; use: E pega do chão; bomb: pode pegar a C4; nades > 0: quantas de cada granada, compradas
+  // pay(id): cobra e devolve '' ou o motivo da recusa (só na partida); shield(arma, parte, dano, quem): desconta o colete de quem levou (no online quem faz isso é o servidor)
+  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pay: null, shield: null };
+  const rules = { ...FREE };
   let resume = ''; // o que estava na mão antes de começar a plantar
   let cfg = null;
   let time = 0, duration = 0; // ação atual
   let cool = 0; // > 0: falta esse tempo para poder atirar; < 0: já está pronta há esse tempo
   let click = 0, altClick = 0, held = 0, altHeld = 0; // cliques guardados e há quanto tempo o gatilho está apertado
   let autoReload = false, scopeToggle = false, scopeOn = false; // scopeToggle: um clique abre a luneta, outro fecha
+  let reaim = false; // atirou de ferrolho: segurar o botão não reabre a luneta
   let dried = false, wantReload = false, struck = false;
   let aim = 0, aiming = false;
   let again = false; // F apertado de novo durante a inspeção
@@ -129,7 +164,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     state.id = id; state.name = cfg.name; state.kind = cfg.kind; state.slot = slotOf[id] ?? 'primary'; state.category = cfg.category;
     state.mag = ammo[id]?.mag ?? 0; state.reserve = ammo[id]?.reserve ?? 0;
     state.action = 'idle'; state.progress = 0; state.shotAge = 99; state.shotIndex = 0;
-    state.ads = 0; state.scoped = false; state.turn = 0; state.raise = 0; again = false;
+    state.ads = 0; state.scoped = state.light = false; state.turn = 0; state.raise = 0; again = false;
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
     dried = wantReload = struck = scopeOn = false;
     if (state.kind !== 'none') {
@@ -137,9 +172,10 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
       recent.splice(recent.indexOf(state.slot), 1); recent.unshift(state.slot);
       if (state.kind !== 'grenade' && state.kind !== 'bomb') previous = id;
     }
-    player.setCategory(state.category);
+    player.setCategory(weightOf(cfg));
   }
 
+  const weightOf = (w) => w.weight ?? w.category;
   const isNade = (id) => CONFIG.weapons[id].kind === 'grenade';
   /** Tem algo que se possa usar neste slot? */
   const has = (slot) => !!chosen[slot] && !(isNade(chosen[slot]) && ammo[chosen[slot]].mag <= 0);
@@ -261,20 +297,22 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function updateAim(dt) {
     const can = state.kind === 'gun' && (state.action === 'idle');
     if (scopeToggle && cfg.scope && input.pressed('alt') && state.action !== 'reload') scopeOn = !scopeOn;
-    setAiming(can && (scopeToggle && cfg.scope ? scopeOn : input.isDown('alt')));
+    if (!input.isDown('alt') || input.pressed('alt')) reaim = false;
+    setAiming(can && (scopeToggle && cfg.scope ? scopeOn : input.isDown('alt') && !reaim));
     if (state.kind === 'gun') {
       const step = dt / cfg.adsTime;
       aim = aiming ? Math.min(aim + step, 1) : Math.max(aim - step, 0);
     } else aim = 0;
     state.ads = smooth(aim);
-    state.scoped = !!cfg.scope && state.ads > SCOPED_AT;
-    player.setAds(state.ads, state.kind === 'gun' ? cfg.adsFov : 1, state.scoped);
+    const open = !!cfg.scope && state.ads > SCOPED_AT;
+    state.scoped = open; state.light = open && !!cfg.light;
+    player.setAds(state.ads, state.kind === 'gun' ? cfg.adsFov : 1, open && !cfg.light);
   }
 
   /** Cone real do próximo tiro: é também o que a mira do HUD mostra. */
   function updateSpread(dt) {
     const p = player.state;
-    const runSpeed = CONFIG.weight[state.category].run;
+    const runSpeed = CONFIG.weight[weightOf(cfg)].run;
     const target = Math.pow(clamp01((p.speed / runSpeed - 0.1) / 0.9), 1.2);
     moving += (target - moving) * (1 - Math.exp(-dt / (target > moving ? 0.05 : 0.08)));
     airborne += ((p.onGround ? 0 : 1) - airborne) * (1 - Math.exp(-dt / (p.onGround ? 0.09 : 0.03)));
@@ -284,11 +322,11 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     const cooling = Math.min(Math.max(state.shotAge - wait, 0), dt);
     if (cooling > 0) heat *= Math.exp(-cooling / (cfg.recoilRecover * 0.45));
     if (state.shotAge > cfg.recoilRecover && state.shotAge > interval[state.id] * 1.25) state.shotIndex = 0;
-    // A sniper só fica precisa com a luneta aberta de verdade.
-    const focus = cfg.scope ? clamp01((state.ads - 0.7) / 0.3) : state.ads;
+    // A sniper só fica precisa com a luneta aberta de verdade. A luneta leve é mira de rifle.
+    const sniper = cfg.scope && !cfg.light, focus = sniper ? clamp01((state.ads - 0.7) / 0.3) : state.ads;
     // Agachado no chão a bala sai exatamente no centro da mira, até na rajada (o recuo continua mexendo a mira).
     // A sniper sem luneta é a exceção.
-    const low = clamp01(p.crouch) * (1 - airborne), exact = low * (cfg.scope ? focus : 1);
+    const low = clamp01(p.crouch) * (1 - airborne), exact = low * (sniper ? focus : 1);
     const cone = (lerp(cfg.spreadHip, cfg.spreadAds, focus) + heat * lerp(1, 0.45, focus)) * (1 - exact)
       + cfg.spreadMove * moving * lerp(1, 0.6, focus) * lerp(1, 0.35, low)
       + cfg.spreadAir * airborne;
@@ -327,7 +365,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
       player.addRecoil(cfg.recoil * DEG, cfg.recoil * side * DEG, cfg.recoilRecover);
     }
     heat += cfg.spreadPerShot * Math.max(1 - heat / cfg.spreadMax, 0);
-    if (cfg.boltTime) begin('bolt', cfg.boltTime, late);
+    if (cfg.boltTime) { scopeOn = false; reaim = true; begin('bolt', cfg.boltTime, late); } // a luneta fecha no tiro e só abre com outro clique
   }
 
   /** Uma bala até o fim: vara obstáculos perdendo dano e atravessa a cabeça de quem ela mata. */
@@ -372,6 +410,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function hurt(body, amount, walls = 0, moving = false) {
     hitInfo.weapon = state.id; hitInfo.walls = walls; hitInfo.moving = moving;
     amount = friendly(body.character.team, amount);
+    if (rules.shield) amount = rules.shield(state.id, body.part, amount, body.character);
     hitInfo.part = body.part; hitInfo.point = body.point; hitInfo.distance = body.distance;
     return characters.damage(body.character, amount, hitInfo);
   }
@@ -519,14 +558,13 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     drops.take(it, 'player');
     give(id, spare);
   }
-  /** Morreu: larga a principal e a C4 e fica de mãos vazias. */
+  /** Morreu: larga a principal (ou a pistola, se só tinha ela) e a C4 e fica de mãos vazias. */
   function die() {
-    for (const slot of ['primary', 'bomb']) if (chosen[slot]) launchItem(chosen[slot], 1.2, 1.5);
+    for (const slot of [chosen.primary ? 'primary' : 'pistol', 'bomb']) if (chosen[slot]) launchItem(chosen[slot], 1.2, 1.5);
     setInventory({});
   }
-  /** Começo de rodada: o inventário inteiro, cheio, com a primeira arma na mão. Slot que faltar fica vazio. Sem argumento, vale a escolha do menu. */
-  function setInventory(items = loadout, keep = null) {
-    if (rules.nades && items === loadout) items = { primary: rules.pistol ? null : loadout.primary, pistol: loadout.pistol, knife: loadout.knife, ...keep }; // na partida granada se compra; keep: as que sobraram
+  /** Começo de rodada: o inventário inteiro { slot: id }, cheio, com a primeira arma na mão. Slot que faltar fica vazio. Sem argumento, vale a escolha do menu. */
+  function setInventory(items = loadout) {
     if (state.action === 'reload') reloadEvent('cancel');
     state.action = 'idle';
     for (const slot of SLOTS) {
@@ -534,7 +572,6 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
       chosen[slot] = id && slotOf[id] === slot ? id : null;
       if (chosen[slot]) fill(id);
     }
-    for (const id in given) given[id] = chosen[id] ? 1 : 0;
     recent.splice(0, recent.length, ...SLOTS);
     previous = resume = '';
     draw(best());
@@ -565,16 +602,25 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     ammo[id].mag = w.kind === 'grenade' ? rules.nades || w.count : w.mag ?? 1;
     ammo[id].reserve = w.reserve ?? 0;
   }
-  /** Compra: vem cheia e já na mão. Devolve false se agora não pode. */
+  const evNo = { reason: '', id: '' };
+  function refuse(id, reason) { evNo.id = id; evNo.reason = reason; bus.emit('noBuy', evNo); return false; }
+  /**
+   * Compra: a arma vem cheia e já na mão. No treino é de graça e troca a do slot; na partida quem cobra é rules.pay, e a antiga cai no chão.
+   * Devolve false se não deu; o motivo sai em noBuy { reason, id }.
+   */
   function buy(id) {
-    const slot = slotOf[id];
-    if (!slot || slot === 'bomb' || !rules.buy || player.state.alive === false || state.action === 'plant') return false;
-    if (rules.pistol && slot === 'primary') { bus.emit('noBuy', { reason: 'pistol' }); return false; }
-    if (rules.nades && isNade(id)) { // uma de cada por rodada, mesmo depois de jogar ou soltar
-      if (given[id] >= 1) { if (has(slot)) pickSlot(slot); else { evOne.weapon = id; bus.emit('noGrenade', evOne); } return false; }
-      if (rules.pay && !rules.pay(id)) { bus.emit('noBuy', { reason: 'money' }); return false; }
-      given[id]++;
+    const slot = slotOf[id], extra = EXTRAS.includes(id);
+    if (!extra && (!slot || slot === 'bomb')) return false;
+    if (!rules.buy || player.state.alive === false || state.action === 'plant') return refuse(id, 'time');
+    if (extra && !rules.pay) return refuse(id, 'free'); // colete, capacete e kit só servem na partida
+    if (rules.pay) {
+      if (slot && !isNade(id) && chosen[slot] === id) return refuse(id, 'have');
+      const why = rules.pay(id);
+      if (why) return refuse(id, why);
     }
+    if (extra) { if (id !== 'kit') { evOne.weapon = id; bus.emit('buy', evOne); } return true; }
+    const old = chosen[slot];
+    if (rules.pay && old && old !== id && !isNade(old) && slot !== 'knife') { launchItem(old, 2.2, 1.2); chosen[slot] = null; if (previous === old) previous = ''; }
     fill(id);
     draw(id);
     evOne.weapon = id; bus.emit('buy', evOne);
@@ -587,7 +633,6 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function reset() {
     for (const id in ammo) fill(id);
     for (const slot of SLOTS) chosen[slot] = loadout[slot] ?? null;
-    for (const id in given) given[id] = 1;
     moving = airborne = 0;
     previous = resume = '';
     recent.splice(0, recent.length, ...SLOTS);
@@ -598,7 +643,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   reset();
 
   return {
-    state, update, reset, select, buy, setLoadout, setAutoReload, setScopeToggle,
+    state, loadout, update, reset, select, buy, setLoadout, setAutoReload, setScopeToggle,
     drop, give, die, plant, clearSlot, has, setInventory, setInfinite, setRules, rules,
     /** Liga os itens do chão (createDrops), quando não vieram na criação. */
     setDrops(d) { drops = d; },

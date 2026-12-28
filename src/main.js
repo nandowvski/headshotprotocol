@@ -15,6 +15,10 @@ import { createOverlays } from './overlays.js';
 import { createDrops } from './drops.js';
 import { createMatch } from './match.js';
 import { createBots } from './bots.js';
+import { createOnline } from './net/client.js';
+import { createLocal, createRtc, localSignal, openTransport } from './net/transport.js';
+import { createAccount } from './net/account.js';
+import { createLobby } from './lobby.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
@@ -45,15 +49,22 @@ const view = createView({ viewScene, viewCamera, camera, player, weapons, bus })
 effects.setMuzzleSource(view.muzzleWorld);
 const drops = createDrops({ scene, world, bus });
 weapons.setDrops(drops);
-const match = createMatch({ bus, world, player, weapons, characters, drops, input, camera, grenades });
-const bots = createBots({ world, characters, player, match, bus, effects });
-match.onLoad = bots.load;
+const parts = { bus, world, player, weapons, characters, drops, input, camera, grenades };
+const botMatch = createMatch(parts), online = createOnline(parts); // contra bots e pela rede: mesma interface, só um ligado por vez
+const bots = createBots({ world, characters, player, match: botMatch, bus, effects });
+botMatch.onLoad = bots.load;
+let current = botMatch;
+/** O que HUD e telas enxergam: a partida ligada agora, seja qual for. */
+const match = {
+  get state() { return current.state; }, get active() { return current.active; }, get buyLeft() { return current.buyLeft; }, get planter() { return current.planter; },
+  stop: () => current.stop(), update: (dt) => current.update(dt), hold: (who, kind) => current.hold(who, kind), buy: (id) => current.buy(id), buyKit: () => current.buyKit(), defuseTime: (who) => current.defuseTime(who),
+};
 const audio = createAudio({ bus, camera, world, characters });
 const hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
 const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c), openGear: () => hud.showScreen('gear'), onRestart: restart, onExit: exit });
 hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
-bus.on('roundStart', () => { bots.reset(); effects.reset(); });
+bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); });
 
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
@@ -70,8 +81,10 @@ async function play(kind, team) {
   entering = false;
   hud.setNotice('');
   if (!ok) { hud.setNotice('O navegador não liberou o mouse. Espere um segundo e clique de novo no botão.'); return; }
-  const fresh = mode === 'menu';
-  if (fresh) { if (kind) { game = kind; side = team ?? side; } begin(); }
+  if (mode === 'menu' && session) { input.release(); return; } // ainda conectando
+  const fresh = mode === 'menu' || (!!session && !session.entered);
+  if (session) session.entered = true;
+  else if (fresh) { if (kind) { game = kind; side = team ?? side; } begin(); }
   mode = 'playing';
   hud.setMode(mode);
   bus.emit('ui', { kind: fresh ? 'start' : 'resume' });
@@ -87,12 +100,101 @@ function pause() {
 function resetGame() { input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); effects.reset(); drops.reset(); hud.reset(); overlays.reset(); }
 function begin() {
   match.stop(); resetGame();
-  if (game === 'destruicao') { bots.setLevel(hud.settings.level); match.start(side); }
+  if (game === 'destruicao') { bots.setLevel(hud.settings.level); botMatch.start(side); }
   view.reset();
 }
-function restart() { begin(); if (mode === 'playing') { hud.setMode(mode); return; } play(); }
-function exit() { match.stop(); resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); }
+function restart() {
+  if (session) return; // online ninguém reinicia sozinho
+  begin(); if (mode === 'playing') { hud.setMode(mode); return; } play();
+}
+function exit() {
+  if (session) { backToRoom(); return; }
+  home();
+}
+function home() { match.stop(); resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); }
 bus.on('releaseInput', pause); // Esc, perda do mouse ou da janela
+
+// ---------- Partida online ----------
+let session = null; // { code, matchNo, self, owner, entered }: a partida em que estou agora
+let ending = 0; // relógio que leva todos de volta para a sala
+const $ = (id) => document.getElementById(id);
+const words = { exit: $('exit').textContent, resume: $('resume').textContent };
+const wire = document.createElement('p'); wire.id = 'wire'; wire.setAttribute('role', 'status'); wire.hidden = true;
+wire.style.cssText = 'position:fixed;z-index:60;left:50%;top:140px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:80vw;background:#15171ae6;color:#f4f4f0;font-weight:700;border-left:4px solid #ffb02e;pointer-events:none';
+document.body.append(wire);
+let flash = '', flashFor = 0, wireText = '';
+/** Aviso curto da conexão, por cima de tudo. */
+function say(text, seconds = 5) { flash = text; flashFor = seconds; showWire(0); }
+function showWire(dt) {
+  if (flashFor > 0) flashFor -= dt;
+  const s = current === online && online.active ? online.state : null;
+  const text = flashFor > 0 ? flash : !s || s.phase === 'end' ? '' : !online.linked && !s.waiting ? 'Conectando com o dono da sala...' : s.empty > 0 ? `Esperando adversário. Sem ninguém, a partida acaba em ${s.empty} s.` : ''; // o resto do que é espera o HUD já diz
+  if (text === wireText) return;
+  wireText = wire.textContent = text; wire.hidden = !text;
+}
+bus.on('net', (e) => { if (e.kind === 'lost') say('A conexão caiu. Tentando voltar...', 4); else if (e.kind === 'back') say('Conexão de volta.', 2); else if (e.kind === 'fail') say(e.text, 6); else if (e.kind === 'host') say(e.self ? 'O dono saiu. Agora a partida roda no seu computador.' : 'O dono saiu. A rodada vai recomeçar com o novo dono.', 5); });
+
+/** A partida da sala começou, ou a pessoa clicou em entrar. transport: só nos testes. */
+async function enterOnline({ code, matchNo, self, owner, members, client, clicked, transport }) {
+  if (session?.code === code && session.matchNo === matchNo) { if (clicked && online.active) play(); return; }
+  if (session) closeOnline();
+  const mine = session = { code, matchNo, self, owner, members, entered: false };
+  if (mode === 'playing') { overlays.close(true); input.release(); }
+  const click = clicked || navigator.userActivation?.isActive ? input.capture() : null; // o mouse só pode ser preso logo depois de um clique
+  audio.unlock(); say('Entrando na partida...', 20);
+  let link = transport;
+  try { link ??= await openTransport({ client, code, self: self.id, host: owner, players: members.length }); } catch (e) {
+    if (session === mine) { closeOnline(); say(e.message, 9); }
+    return;
+  }
+  if (session !== mine) { link.close(); return; }
+  botMatch.stop(); resetGame(); current = online;
+  online.join({ transport: link, self, members: mine.members, owner: mine.owner, matchNo });
+  if (link.host !== mine.owner) link.setHost(mine.owner);
+  view.reset(); flashFor = 0; mode = 'paused'; hud.setMode(mode); label(); keepAwake(true);
+  $('resume').textContent = 'Entrar na partida';
+  if (click && await click && session === mine) play();
+}
+/** Fecha a partida aqui, sem mexer na sala. */
+function closeOnline() {
+  if (!session) return;
+  session = null; clearTimeout(ending); ending = 0; keepAwake(false); flashFor = 0;
+  overlays.close(true); input.release();
+  if (current === online) { online.stop(); current = botMatch; }
+  for (const id in words) $(id).textContent = words[id];
+  home(); showWire(0);
+}
+/** O dono encerra para todos; os outros só saem da partida e ficam na sala. */
+function backToRoom() {
+  const owner = session?.owner === session?.self.id; closeOnline();
+  if (owner) lobby.finish().catch((e) => say(e.message));
+}
+function label() {
+  if (!session) return;
+  $('exit').textContent = session.owner === session.self.id ? 'Encerrar a partida para todos' : 'Sair da partida e voltar para a sala';
+}
+const closeSoon = () => { if (session && session.owner === session.self.id && !online.state.expelled && !ending) ending = setTimeout(backToRoom, 20000); }; // dá tempo de ver o placar
+bus.on('matchEnd', closeSoon); bus.on('net', (e) => { if (e.kind === 'host' && e.self && online.state.phase === 'end') closeSoon(); });
+const account = createAccount();
+const lobby = createLobby({ account, onMatch: enterOnline, onLeave: closeOnline });
+lobby.on('room', (r) => {
+  if (!session || r.code !== session.code) return;
+  if (r.phase !== 'match' || r.matchNo !== session.matchNo) { closeOnline(); return; }
+  session.members = r.members; session.owner = r.owner; label();
+  if (online.active) online.room({ members: r.members, owner: r.owner });
+});
+addEventListener('pagehide', () => { if (session) online.transport?.close(); }); // avisa na hora que saiu
+
+// Aba escondida: o navegador para os quadros, mas a partida dos outros depende desta aba. Um relógio num Worker continua batendo.
+let awake = null;
+function keepAwake(on) {
+  if (!on) { awake?.terminate(); awake = null; return; }
+  if (awake || testing) return;
+  try {
+    const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }));
+    awake = new Worker(url); awake.onmessage = () => { const now = performance.now(); if (now - last > 90 || document.hidden) advance(now); }; URL.revokeObjectURL(url);
+  } catch { /* sem Worker: joga enquanto a aba estiver na frente */ }
+}
 
 let quality = null, keysFor = '';
 function applySettings(s) {
@@ -114,12 +216,14 @@ function applySettings(s) {
   }
 }
 
+/** Online o jogo não para na pausa: ela só solta o mouse. */
+const running = () => mode === 'playing' || (mode === 'paused' && current === online);
 function step(dt) {
-  if (mode === 'playing') {
+  if (running()) {
     player.update(dt);
     bots.update(dt);
     characters.update(dt);
-    overlays.update(dt);
+    if (mode === 'playing') overlays.update(dt);
     weapons.update(dt);
     grenades.update(dt);
     drops.update(dt);
@@ -137,6 +241,7 @@ function step(dt) {
   camera.updateMatrixWorld();
   audio.update(dt);
   hud.update(dt, weapons.state, player.state);
+  if (session || wireText) showWire(dt);
   input.endFrame();
 }
 
@@ -163,16 +268,19 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const t0 = performance.now();
-  const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05);
-  last = now;
-  if (mode !== 'paused') { step(dt); render(); }
+  if (mode !== 'paused' || running()) { advance(now); render(); } else last = now;
   hud.frame(now, performance.now() - t0);
+}
+/** Até `now`. Online, atraso grande vira vários passos, para o relógio da partida não ficar para trás. */
+function advance(now) {
+  let left = Math.min(Math.max(now - last, 0) / 1000, current === online ? 1 : 0.05); last = now;
+  do { const dt = Math.min(left, 0.05); step(dt); left -= dt; } while (left > 1e-6);
 }
 hud.start();
 resize();
 hud.setMode('menu');
 overlays.start();
 if (testing) {
-  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match, bots, overlays, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, localSignal, bots, overlays, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);

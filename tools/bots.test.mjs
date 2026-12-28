@@ -6,6 +6,7 @@ import { createBus } from '../src/bus.js';
 import { createWorld } from '../src/world.js';
 import { createCharacters } from '../src/characters.js';
 import { createDrops } from '../src/drops.js';
+import { shield } from '../src/economy.js';
 import { createMatch } from '../src/match.js';
 import { createBots } from '../src/bots.js';
 const ROUNDS = Number(process.argv[2] || 24), VERBOSE = process.argv[3] === 'v', DT = 1 / 60, EYE = CONFIG.player.eyeOffset;
@@ -15,11 +16,11 @@ let seed = Number(process.env.SEED || 5); Math.random = () => { seed = (seed * 1
 const bus = createBus(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), world = createWorld({ scene, bus });
 const ps = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, crouch: 0, alive: true, health: 100, onGround: true, speed: 0 };
 const player = {
-  state: ps, setFrozen() {}, setBodies() {}, reset() { ps.alive = true; ps.health = 100; },
+  state: ps, gear: null, setGear(g) { this.gear = g; }, setFrozen() {}, setBodies() {}, reset() { ps.alive = true; ps.health = 100; },
   spawnAt(p) { ps.position.set(p.x, p.y, p.z); ps.yaw = p.yaw; ps.alive = true; ps.health = 100; },
-  damage(n, { by, part, weapon, direction }) { if (!ps.alive) return; ps.health = Math.max(0, ps.health - n); bus.emit('playerHurt', { amount: n, health: ps.health, direction, by, part }); if (!ps.health) { ps.alive = false; bus.emit('playerDeath', { by, part, weapon }); } },
+  damage(n, { by, part, weapon, direction }) { if (!ps.alive) return; n = shield(weapon, part, n, this.gear); ps.health = Math.max(0, ps.health - n); bus.emit('playerHurt', { amount: n, health: ps.health, direction, by, part }); if (!ps.health) { ps.alive = false; bus.emit('playerDeath', { by, part, weapon }); } },
 };
-const no = () => {}, weapons = { state: { owned: {} }, setInfinite: no, setRules: no, setInventory: no, plant: no, clearSlot: no, has: () => false, reset: no, give: no, die() { if (match.state.bomb.carrier === 'player') drops.spawn('c4', new THREE.Vector3().copy(ps.position).setY(ps.position.y + 1), new THREE.Vector3(0, 1, 0)); } };
+const no = () => {}, weapons = { loadout: { knife: 'm9' }, state: { owned: {} }, setInfinite: no, setRules: no, setInventory: no, plant: no, clearSlot: no, has: () => false, reset: no, give: no, die() { if (match.state.bomb.carrier === 'player') drops.spawn('c4', new THREE.Vector3().copy(ps.position).setY(ps.position.y + 1), new THREE.Vector3(0, 1, 0)); } };
 const input = { isDown: () => false, pressed: () => false };
 const characters = createCharacters({ scene, world, player, bus }), drops = createDrops({ scene, world, bus });
 const match = createMatch({ bus, world, player, weapons, characters, drops, input, camera });
@@ -37,6 +38,9 @@ bus.on('hit', (e) => { if (e.by?.brain && !clear(eyeOf(e.by), e.point.x, e.point
 let roundT = 0, live = 0, slow = 0; bus.on('roundLive', () => { roundT = 0; if (live++ % 4) { const foes = characters.list.filter((c) => c.team === 'enemy'); characters.damage(foes[live % 5], 999, { by: null }); player.damage(999, { by: null }); } });
 
 match.onLoad = bots.load; bus.on('roundStart', bots.reset);
+// Economia: dinheiro sempre dentro do limite, cada um só com arma do lado, e quanto se gastou por rodada.
+const E = { plans: {}, bad: 0, armor: 0, awp: 0, guns: {}, n: 0, lens: new Set() };
+bus.on('roundStart', () => { E.lens.add(match.state.time); let double = { tr: 0, ct: 0 }; for (const c of characters.list) { E.n++; const w = CONFIG.weapons[c.weapon]; E.guns[c.weapon] = (E.guns[c.weapon] || 0) + 1; if (c.vest > 0) E.armor++; if (c.weapon === 'awp') double[c.side]++; if (c.money < 0 || c.money > 16000 || (w.side && w.side !== c.side) || (match.state.pistol && w.category !== 'pistol')) E.bad++; } E.awp = Math.max(E.awp, double.tr, double.ct); });
 let blindShots = 0, covers = 0, holds = 0, moves = 0, flashAt = 0; const kinds = new Map();
 bus.on('botShot', (e) => { if (e.character.blindTime > 0.25) blindShots++; });
 const track = new Map(); let botMs = 0, charMs = 0, frames = 0, worst = 0;
@@ -64,6 +68,10 @@ for (let g = 0; played < ROUNDS; g++) {
 const S = bots.stats, avg = (l) => l.reduce((s, v) => s + v, 0) / (l.length || 1);
 console.log(JSON.stringify({ rodadas: played, tr: R.tr, ct: R.ct, motivos: R.why, plantou: R.plants, noA: R.siteA, desarmou: R.defuses, duracao: +avg(R.len).toFixed(1), mortes: R.kills, cabeca: R.head, distancia: +avg(R.dist).toFixed(1), 'tr x ct': R.short, tiros: S.shots, acertos: +(S.hits / S.shots).toFixed(3) }));
 const ms = botMs / frames;
+console.log(JSON.stringify({ comColete: +(E.armor / E.n).toFixed(2), armas: E.guns, assistencias: characters.list.reduce((s, c) => s + c.assists, 0) }));
+ok(E.bad === 0 && E.awp <= 1, 'dinheiro no limite, armas do lado, pistola na rodada de pistola, uma AWP por time', JSON.stringify([E.bad, E.awp]));
+ok(E.lens.has(15) && E.lens.has(10), 'preparação de 15 e 10 s', [...E.lens].join());
+ok(Object.keys(E.guns).length >= 8 && E.armor > E.n * 0.4, 'compras variadas e com colete');
 ok(S.nav < 300, 'navegação montada (ms)', JSON.stringify({ nav: +S.nav.toFixed(0), tudo: +S.load.toFixed(0), pontos: S.nodes }));
 ok(ms < 0.6, 'custo da IA por quadro (ms)', JSON.stringify({ media: +ms.toFixed(3), pior: +worst.toFixed(1), acimaDe4ms: slow, quadros: frames }));
 ok(R.nan === 0, 'nenhum NaN', R.nan);
