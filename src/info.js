@@ -1,7 +1,7 @@
 // Ficha do item escolhido: preço, dano por parte do corpo com e sem colete, números da arma e a animação das granadas.
 // Tudo sai de CONFIG e das mesmas contas do jogo (ballistics.js e economy.js): mudou lá, mudou aqui.
 import { CONFIG } from './config.js';
-import { EXTRAS, armored, killReward, priceOf } from './economy.js';
+import { EXTRAS, armored, carryMax, killReward, priceOf } from './economy.js';
 import { blastDamage, flashStrength, shotDamage, pierced } from './ballistics.js';
 
 const n = (v, d = 0) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
@@ -85,13 +85,15 @@ export function createInfo(root) {
       row('Alcance', `${n(w.reach, 1)} m`, w.reach / 2.5); row('Velocidade correndo', `${n(CONFIG.weight.knife.run, 1)} m/s`, CONFIG.weight.knife.run / TOP.run);
       row('Colete', 'não segura faca');
     } else {
-      figure.replaceChildren(film.canvas); film.play(id);
+      figure.replaceChildren(film.canvas); film.play(id); const S = CONFIG.smoke;
       money(id);
       if (id === 'he') {
         for (const d of [0, 4]) row(d ? 'Dano a 4 m' : 'Dano no centro', `${n(hurtAt(d))}, com colete ${n(armored('he', 'torso', hurtAt(d), FULL).damage)}`, hurtAt(d) / w.damage);
         row('Alcance da explosão', `${n(w.radius, 1)} m`);
+      } else if (id === 'smoke') {
+        row('Dura', `${n(S.life, 0)} s`, 1); row('Tamanho', 'uns 7 m, mais comprida em corredor'); row('Tiro', 'abre um furo que fecha em 1,5 s'); row('Explosiva', `abre um rombo e a fumaça volta em ${n(S.blast.hold + S.blast.close, 0)} s`);
       } else { row('Cegueira de frente', `até ${n(w.blind * flashStrength(0, 1), 1)} s`, 1); row('Cegueira de costas', `até ${n(w.blind * flashStrength(0, -1), 1)} s`, flashStrength(0, -1)); row('Alcance da luz', `${w.radius} m`); }
-      row('Explode em', `${n(free ? w.fuse : M.grenades.fuse[id], 1)} s`); row('Quantidade', free ? 'infinita no treino' : '1 por rodada');
+      row('Explode em', `${n(free ? w.fuse : M.grenades.fuse[id], 1)} s`); row('Quantidade', free ? 'infinita no treino' : `${carryMax(id)} por rodada`);
     }
   }
   function extra(id) {
@@ -142,10 +144,18 @@ function createFilm() {
     const fall = Math.min(t / LAND, 1), hop = t > LAND ? Math.abs(Math.sin((t - LAND) / (BOOM - LAND) * Math.PI * 2)) * 12 * (1 - (t - LAND) / (BOOM - LAND)) : 0;
     const x = CX - 95 * (1 - fall), y = CY - (1 - fall * fall) * 120 - hop;
     g.fillStyle = 'rgb(0 0 0/.35)'; oval(x, CY, 4 + 3 * fall); g.fill();
-    g.save(); g.translate(x, y - 5); g.rotate(t * 9 * (fall < 1 ? 1 : 0.3)); g.fillStyle = id === 'he' ? '#5d7040' : '#b8bdc0'; g.strokeStyle = '#15171a'; g.lineWidth = 1.5;
+    g.save(); g.translate(x, y - 5); g.rotate(t * 9 * (fall < 1 ? 1 : 0.3)); g.fillStyle = id === 'he' ? '#5d7040' : id === 'smoke' ? '#6d7873' : '#b8bdc0'; g.strokeStyle = '#15171a'; g.lineWidth = 1.5;
     g.beginPath(); g.roundRect(-4.5, -6, 9, 12, 3.5); g.fill(); g.stroke(); g.fillStyle = '#c39a45'; g.fillRect(-2.5, -9, 5, 3.5); g.restore();
   }
 
+  /** Nuvem crescendo; no meio da volta um tiro passa e abre um furo. */
+  function fog(after) {
+    const grow = 1 - (1 - Math.min(after / 0.7, 1)) ** 3, shot = after - 1.15, open = shot > 0 ? Math.min(shot / 0.05, 1) * (1 - Math.max(0, Math.min((shot - 0.3) / 0.6, 1))) : 0;
+    g.save(); g.beginPath(); g.rect(0, 0, W, CY - 34 - open * 7); g.rect(0, CY - 34 + open * 7, W, H); g.clip();
+    for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * 66 * grow, x = CX + Math.cos(a) * r + Math.sin(after * 1.3 + i) * 3, y = CY - 26 * grow - Math.abs(Math.sin(a)) * r * 0.62 + Math.cos(after + i * 2) * 2; g.fillStyle = i % 3 ? 'rgb(168 173 174/.85)' : 'rgb(196 200 200/.85)'; g.beginPath(); g.arc(x, y, 6 + 19 * grow, 0, 7); g.fill(); }
+    g.restore();
+    if (shot > 0 && shot < 0.12) { g.fillStyle = '#ffe08a'; g.fillRect(0, CY - 35, W, 2); }
+  }
   function draw(sec) {
     const turn = Math.floor(sec / END), t = sec % END, after = t - BOOM;
     g.setTransform(2, 0, 0, 2, 0, 0); g.fillStyle = '#33342f'; g.fillRect(0, 0, W, H);
@@ -168,6 +178,9 @@ function createFilm() {
         write(`-${dmg}`, Math.min(x, W - 24), CY - 60 - up * 8, 30, '#ff5a48');
         write(d ? `A ${n(d, 1)} m do centro` : 'No centro do círculo', 10, 22, 17, '#e6e4dc', 'left');
       } else write('Quanto mais no centro, mais dano', 10, 22, 17, '#e6e4dc', 'left');
+    } else if (id === 'smoke') {
+      person(CX + 104, CY + 6, '#8d9a6c', 0, false); if (after > 0) fog(after);
+      write(after > 1.15 ? 'O tiro abre um furo e ela fecha' : 'Tampa a visão dos dois lados', 10, 22, 17, '#e6e4dc', 'left');
     } else {
       const front = FLASH[turn % 2] === 1, k = flashStrength(4, front ? 1 : -1), x = CX + 74;
       person(x, CY + 6, after > 0 && front ? '#f4f4f0' : '#8d9a6c', 0, !front);

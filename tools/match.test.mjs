@@ -101,11 +101,11 @@ test('teclas novas, também para quem já tinha teclas salvas', () => {
 test('treino: G solta tudo até ficar de mãos vazias, e nada trava', () => {
   const g = game({ infinite: true }), ids = [];
   g.p.yaw = 0; g.run(0.5);
-  for (let i = 0; i < 5; i++) { ids.push(g.w.id); g.tap('drop'); g.run(0.2); }
-  assert.deepEqual(ids, ['ak47', 'glock', 'm9', 'he', 'flash']); assert.equal(g.w.kind, 'none'); assert.equal(g.count('drop'), 5);
+  for (let i = 0; i < 6; i++) { ids.push(g.w.id); g.tap('drop'); g.run(0.2); }
+  assert.deepEqual(ids, ['ak47', 'glock', 'm9', 'he', 'flash', 'smoke']); assert.equal(g.w.kind, 'none'); assert.equal(g.count('drop'), 6);
   g.put('player', 40, 40); g.run(1);
   for (const a of ['fire', 'alt', 'reload', 'inspect', 'drop', 'last', 'wheelUp', 'wheelDown', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'use']) { g.hold(a); g.run(0.2); g.free(a); g.run(0.1); assert.equal(g.w.kind, 'none', a); }
-  assert.equal(g.count('drop'), 5); assert.equal(g.count('dropLand'), 5);
+  assert.equal(g.count('drop'), 6); assert.equal(g.count('dropLand'), 6);
   for (const it of g.drops.items) if (it.live) assert.ok(it.rest && it.position.y > 0 && it.position.y < 0.06, `${it.id} ${it.position.y}`);
   // comprar enche o slot vazio; reiniciar devolve tudo
   assert.ok(g.weapons.buy('m4')); assert.equal(g.w.id, 'm4'); g.weapons.reset(); g.drops.reset(); assert.equal(g.w.id, 'ak47'); assert.ok(g.w.owned.flash);
@@ -140,7 +140,7 @@ test('soltar no meio de recarga, mira, inspeção, ferrolho e granada', () => {
 test('troca: slot vazio não faz nada; Q, roda e fim das granadas pulam o que não existe', () => {
   const g = game(); g.run(1); g.tap('slot2'); g.run(0.6); g.tap('drop'); g.run(0.5); assert.equal(g.w.id, 'ak47');
   g.put('player', 50, 0); g.tap('slot2'); assert.equal(g.w.id, 'ak47');
-  g.tap('slot3'); g.tap('last'); assert.equal(g.w.id, 'ak47'); g.tap('wheelDown'); assert.equal(g.w.id, 'm9'); g.tap('wheelUp'); g.tap('wheelUp'); assert.equal(g.w.id, 'flash');
+  g.tap('slot3'); g.tap('last'); assert.equal(g.w.id, 'ak47'); g.tap('wheelDown'); assert.equal(g.w.id, 'm9'); g.tap('wheelUp'); g.tap('wheelUp'); assert.equal(g.w.id, 'smoke');
   g.weapons.setInventory({ he: 'he' }); g.weapons.setRules({ nades: 1 }); g.run(1); for (let i = 0; i < 3; i++) { g.tap('fire'); g.run(1.5); } assert.equal(g.w.kind, 'none'); assert.equal(g.w.owned.he, null); g.run(3);
   g.tap('slot4'); assert.ok(g.count('noGrenade') > 0);
 });
@@ -162,9 +162,9 @@ test('começo: 10 na partida, freeze parado, compra, C4 do jogador TR e fim da p
   assert.ok(g.drops.items.some((i) => i.live && i.id === 'ak47'), 'a arma antiga cai no chão');
   const c = game(); c.match.start('ct'); assert.equal(c.w.owned.bomb, null); assert.equal(c.s.bomb.carrier.side, 'tr');
 });
-test('granada: uma de cada por rodada, mesmo jogando, soltando e comprando de novo', () => {
+test('granada: uma explosiva e duas flashbangs por rodada, mesmo jogando, soltando e comprando de novo', () => {
   const g = game(); g.match.start('ct'); assert.equal(g.w.owned.he, null); assert.ok(g.weapons.buy('he')); assert.ok(g.weapons.buy('flash')); assert.equal(g.s.money, 0); g.s.money = 800; g.run(M.freeze + 0.1); g.tap('slot4'); assert.equal(g.w.mag, 1); g.run(1); g.tap('drop'); g.run(0.2); assert.equal(g.weapons.buy('he'), false); assert.equal(g.w.owned.he, null);
-  g.tap('slot5'); g.run(1); g.tap('fire'); g.run(1.5); assert.equal(g.weapons.buy('flash'), false); assert.equal(g.w.kind, 'gun');
+  assert.ok(g.weapons.buy('flash')); assert.equal(g.w.id, 'flash'); assert.equal(g.w.mag, 2); g.run(1); g.tap('fire'); g.run(1.5); assert.equal(g.w.id, 'flash'); g.tap('fire'); g.run(1.5); assert.equal(g.weapons.buy('flash'), false); assert.equal(g.w.kind, 'gun');
 });
 test('plantar: 4 s com qualquer arma na mão, em qualquer FPS; bomba sai da mão e a arma volta', () => {
   for (const dt of DTS) {

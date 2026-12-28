@@ -1,4 +1,4 @@
-// Granadas em primeira pessoa (he e flash) e o modelo leve que voa pelo mapa.
+// Granadas em primeira pessoa (he, flash e smoke) e o modelo leve que voa pelo mapa.
 // O eixo da granada é Y, com a espoleta em cima; a mão direita a fecha pelo lado +X e a argola fica do lado -X, ao alcance da esquerda.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
@@ -8,9 +8,9 @@ import { piece, box, cyl, prism, turn, loft, mesh, mergePieces, place, setPose, 
 import { soft } from './pistols.js';
 
 const UP = [Math.PI / 2, 0, 0], PI = Math.PI; // UP: gira o torneado (eixo -Z) para +Y
-const OLIVE = 0x59633b, OLIVE_DARK = 0x444c2f, YELLOW = 0xd9a92e, STEEL = 0x9aa3ab, DARK = 0x3a3e43, HOLE = 0x101214, GREY = 0x7d878f, GREY_LIGHT = 0x9aa4ab, BLUE = 0x2f8fc4;
+const OLIVE = 0x59633b, OLIVE_DARK = 0x444c2f, YELLOW = 0xd9a92e, STEEL = 0x9aa3ab, DARK = 0x3a3e43, HOLE = 0x101214, GREY = 0x7d878f, GREY_LIGHT = 0x9aa4ab, BLUE = 0x2f8fc4, SMOKE = 0x6d7873, SMOKE_DARK = 0x4a5350, WHITE = 0xdfe3e0;
 const R_HE = 0.0298, H_HE = 0.0365; // meio diâmetro e meia altura do corpo
-const TOP = { he: 0.034, flash: 0.047 }; // onde a espoleta começa
+const TOP = { he: 0.034, flash: 0.047, smoke: 0.046 }; // onde a espoleta começa
 
 /** Corpo ovalado da explosiva: raio na altura y. */
 const oval = (y) => R_HE * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(y / H_HE), 2.5)), 1 / 2.1);
@@ -66,7 +66,19 @@ function flashBody(low) {
   }
   return p;
 }
-const BODY = { he: heBody, flash: flashBody };
+/** Fumaça: lata lisa, larga, cinza-esverdeada, com faixa clara e furos de saída no topo. */
+function smokeBody(low) {
+  const n = low ? 9 : 16, r = 0.0262, p = [
+    lathe(low ? [[-0.05, 0.0001], [-0.05, r + 0.001], [-0.045, r + 0.001], [-0.045, r]] : [[-0.0515, 0.0001], [-0.0515, r - 0.003], [-0.0495, r + 0.0012], [-0.0455, r + 0.0012], [-0.044, r]], SMOKE_DARK, n, 'metal'),
+    lathe([[-0.045, r], [0.037, r]], SMOKE, n, 'paint'),
+    lathe(low ? [[0.037, r], [0.041, r + 0.001], [0.0445, r - 0.004], [0.047, 0.0001]] : [[0.037, r], [0.0375, r + 0.0012], [0.0405, r + 0.0012], [0.0435, r - 0.002], [0.046, 0.017], [0.047, 0.0001]], SMOKE_DARK, n, 'metal'),
+    lathe([[0.012, r + 0.0003], [0.0215, r + 0.0003]], WHITE, n, 'paint'),
+  ];
+  if (!low) p.push(lathe([[-0.0265, r + 0.0003], [-0.0245, r + 0.0003]], WHITE, n, 'paint'));
+  for (let i = 0; i < (low ? 4 : 6); i++) { const a = (i + 0.5) / (low ? 4 : 6) * PI * 2; p.push(piece(new THREE.CircleGeometry(0.0042, low ? 5 : 8), HOLE, [Math.cos(a) * (r + 0.0005), 0.0305, Math.sin(a) * (r + 0.0005)], [0, PI / 2 - a, 0], undefined, 'rubber')); }
+  return p;
+}
+const BODY = { he: heBody, flash: flashBody, smoke: smokeBody };
 
 /** Argola com o pino; origem no centro da argola, pino para +X. */
 function ringPieces() {
@@ -141,6 +153,7 @@ function pose(m, s) {
 const hip = { p: [0.135, -0.125, -0.36], r: [0, 0, 0] };
 export const MODELS = {
   he: { build: () => build('he'), hip, ads: null, pose, freeze: true },
+  smoke: { build: () => build('smoke'), hip, ads: null, pose, freeze: true },
   flash: { build: () => build('flash'), hip, ads: null, pose, freeze: true }, // freeze: ao guardar, para no gesto em que estava (a mão vazia não volta cheia)
 };
 

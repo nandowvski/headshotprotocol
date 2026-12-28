@@ -384,7 +384,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   on('bounce', ({ weapon, position, surface, speed = 4 }) => {
     if (!(speed > 0.35)) return; // já está só rolando
     const k = Math.min(1, speed / 11);
-    playAt(`bounce.${known(surface)}`, position, { gain: 0.16 + 0.72 * k ** 0.8, near: 6, bright: 0.25 + 0.75 * k, rate: (weapon === 'flash' ? 1.16 : 0.96) * (0.95 + 0.08 * k), priority: PRIORITY.step, wobble: 0.05 });
+    playAt(`bounce.${known(surface)}`, position, { gain: 0.16 + 0.72 * k ** 0.8, near: 6, bright: 0.25 + 0.75 * k, rate: (weapon === 'flash' ? 1.16 : weapon === 'smoke' ? 1.05 : 0.96) * (0.95 + 0.08 * k), priority: PRIORITY.step, wobble: 0.05 });
   });
   on('explode', ({ position }) => {
     if (!live()) return;
@@ -401,6 +401,10 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     playAt('flash.crack', position, { ...o, gain: 1.05, near: 11, air: 0.09 });
     playAt('flash.tail', position, { ...o, gain: 0.9, near: 18, air: 0.12 });
     deafen(blind, time);
+  });
+  on('smoke', ({ position }) => {
+    playAt('smoke.pop', position, { group: 'guns', gain: 0.8, near: 8, air: 0.1, travel: true, tag: 'smoke', wobble: 0.04 });
+    playAt('smoke.gas', position, { group: 'guns', gain: 0.75, near: 5, air: 0.12, tag: 'smoke', wobble: 0.04 });
   });
   on('noGrenade', () => play('denied', { gain: 0.6, tag: 'denied', wobble: 0.01 }));
   on('buy', ({ weapon }) => {

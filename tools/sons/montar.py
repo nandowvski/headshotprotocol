@@ -161,11 +161,22 @@ add('swing.quick', *[mix(340, (cut(f, r), 0, 30), (cut(g, r * .8, 1800), -7, 24)
 add('swing.heavy', *[mix(620, (cut(f, r), 0, 120), (cut(g, .56, 1500), -4, 150), (air(n, .8, 60, 2000), -9, 40)) for f, g, r, n in (('sabre-swing-2', 'katana-swing-1', .78, ''), ('sabre-swing-3', 'katana-swing-3', .74, '2'), ('sabre-swing-4', 'katana-swing-2', .8, ''))], rms=.15, peak=.56, r=140)
 add('throw', *[mix(460, ((cloth(k * 2, 380)), -2, 0), (norm(syn('throw', k)), 0, 0)) for k in range(3)], rms=.14, peak=.5)
 add('pin', *[mix(560, (L(SC, 44, 200, rate=1.5 + .06 * k), -2, 0), (norm(eq(L(MW + 'keys_0%d.ogg' % (4 + k), 50, 330), ('hp', 1500))), -5, 110), (norm(L(MW + 'metal_spring_02.ogg', 0, 300, rate=1.1)), -9, 190)) for k in range(3)], rms=.085, peak=.5)
-for w, r in (('he', .9), ('flash', 1.15)): add(f'equip.{w}', *[mix(400, ((cloth(k + 2, 340)), -3, 0), (norm(L(KI + f'impactMetal_light_00{k}.ogg', rate=r)), -8, 110), (thud(k, r), -5, 100)) for k in range(2)], rms=.085, peak=.4)
+for w, r in (('he', .9), ('flash', 1.15), ('smoke', 1.02)): add(f'equip.{w}', *[mix(400, ((cloth(k + 2, 340)), -3, 0), (norm(L(KI + f'impactMetal_light_00{k}.ogg', rate=r)), -8, 110), (thud(k, r), -5, 100)) for k in range(2)], rms=.085, peak=.4)
 steel = lambda f, a, b, r=1: norm(eq(L(SW + f, a, b, rate=r), ('hp', 700)))
 add('equip.m9', *[mix(520, ((cloth(k, 300)), -9, 0), (steel('shing/dagger-draw-fast-%d.flac' % (1 + k), 60, 300), 0, 40), (steel('shing/sabre-draw-fast-3.flac', 230, 640, 1.2), -13, 80)) for k in range(2)], rms=.1, peak=.42)
-add('equip.karambit', *[mix(900, (steel('shing/sabre-draw-fast-3.flac', 230, 800, 1.1 + .05 * k), -3, 30), (norm(syn('equip.karambit', k)), 0, 0)) for k in range(2)], rms=.1, peak=.42)
+# Karambit: leve, sem nada raspando. Um saque curto de lâmina fina, o aço cantando baixinho e o anel dando um toque a cada volta.
+def ting(fs, dur, t60): t = np.arange(ms(dur)) / SR; return norm(decay(sum(np.sin(2 * np.pi * f * t + i) * .7 ** i for i, f in enumerate(fs)), t60))
+add('equip.karambit', *[mix(760, ((cloth(k, 200)), -15, 0), (norm(adsr(eq(L('oga/150*/*/01_combat_melee/draw_knife%d_48*' % (1, 3)[k], onset=True, b=170, rate=1.3), ('hp', 1500), ('lp', 7500)), 2, 90)), -7, 20), (ting((3150 + 90 * k, 5230, 7940), 520, 420), -5, 40),
+    *[(ting((4100 + 260 * j, 6900), 90, 80), -13 - 2 * j, 150 + 125 * j) for j in range(3)], (norm(L(MW + 'metal_hit_02.ogg', b=70, rate=1.7)), -14, 560)) for k in range(2)], rms=.055, peak=.36, r=120)
 add('equip.butterfly', *[mix(1120, (norm(syn('equip.butterfly', k)), 0, 0), *[(norm(L(MW + 'metal_hit_02.ogg', b=130, rate=1.2 + .1 * j)), -10 - j % 2, 60 + 190 * j) for j in range(5)]) for k in range(2)], rms=.07, peak=.45)
+
+# ---------- Fumaça ----------
+# Estalo abafado da lata e o gás saindo: forte no começo, some em uns 4 s.
+def gas(dur, seed, top):
+    r = np.random.default_rng(seed); n = ms(dur); t = np.arange(n) / SR; x = r.standard_normal(n) * .3; w = np.interp(np.arange(n), np.arange(0, n + 2400, 2400), r.random(len(np.arange(0, n + 2400, 2400)))) # sopro irregular
+    return norm(eq(x, ('hp', 420), ('pk', 1500, 5, 1.2), ('lp', top), ('lp', top)) * (.55 + .45 * w) * np.minimum(1, t / .05) * np.exp(-t / 1.25))
+add('smoke.pop', *[mix(420, (thud(k, 1.1), 0, 0), (norm(L(KI + f'impactMetal_light_00{k}.ogg', rate=.7)), -7, 0), (norm(eq(L(MUFF, onset=True, b=300, rate=1.7), ('lp', 1800))), -4, 4)) for k in range(2)], rms=.15, peak=.6, r=90)
+add('smoke.gas', *[gas(4200, 21 + k, 4200) for k in range(2)], rms=.075, peak=.45, r=900)
 
 # ---------- Acertos: capacete é metal, sem capacete é osso e carne ----------
 punch = lambda k: norm(L(KI + f'impactPunch_medium_00{k}.ogg', onset=True))

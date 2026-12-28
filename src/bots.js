@@ -35,7 +35,7 @@ const wrap = (a) => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Ma
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-export function createBots({ world, characters, player, match, bus }) {
+export function createBots({ smoke = null, world, characters, player, match, bus }) {
   const nav = createNav(world, { crouchHeight: CROUCH });
   const brains = [], units = []; // units: todos que podem ser vistos, com o jogador no fim
   const me = { c: null, isPlayer: true, index: 0, side: 'tr', alive: false, pos: player.state.position, vel: player.state.velocity, height: STAND, noisy: 0 };
@@ -53,7 +53,7 @@ export function createBots({ world, characters, player, match, bus }) {
   const info = { by: null, part: '', point: null, direction: dir, distance: 0, weapon: '', moving: false };
   const lineOf = (a, b) => { // nada opaco entre dois pontos (vidro não esconde)
     dir.subVectors(b, a); const l = dir.length(); if (l < 0.05) return true;
-    return !world.raycast(a, dir.multiplyScalar(1 / l), l - 0.02, hitW, true);
+    return !world.raycast(a, dir.multiplyScalar(1 / l), l - 0.02, hitW, true) && !smoke?.blocks(a, b);
   };
   const heightOf = (c) => (c.crouching ? CROUCH : STAND);
   const eyeOf = (u, out) => out.set(u.pos.x, u.pos.y + u.height - EYE, u.pos.z);

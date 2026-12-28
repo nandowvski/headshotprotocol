@@ -2,6 +2,7 @@
 import { CONFIG } from './config.js';
 
 const M = CONFIG.modes.destruicao, A = CONFIG.armor;
+export const carryMax = (id) => M.grenades.carry[id] ?? 0; // granadas de cada tipo por rodada
 export const EXTRAS = ['vest', 'helmet', 'kit']; // o que se compra e não é arma
 
 export const clampMoney = (v) => Math.min(Math.max(Math.round(v), 0), M.money.max);
@@ -15,7 +16,7 @@ export function priceOf(id, gear) {
 }
 /**
  * Por que não dá para comprar: '' (dá), 'side', 'pistol', 'have' ou 'money'. Tempo e estar vivo ficam com quem chama.
- * who = { side, money, vest, helmet, kit, given: { he, flash } }; pistol = rodada de pistola.
+ * who = { side, money, vest, helmet, kit, given: { he, flash, smoke } }; pistol = rodada de pistola.
  */
 export function refusal(id, who, pistol) {
   if (!allowedFor(id, who.side)) return 'side';
@@ -23,7 +24,7 @@ export function refusal(id, who, pistol) {
   if (id === 'vest' && who.vest >= 100) return 'have';
   if (id === 'helmet' && who.helmet && who.vest >= 100) return 'have';
   if (id === 'kit' && who.kit) return 'have';
-  if ((id === 'he' || id === 'flash') && who.given?.[id] >= 1) return 'have';
+  if (carryMax(id) && who.given?.[id] >= carryMax(id)) return 'have';
   return priceOf(id, who) > who.money ? 'money' : '';
 }
 /** Prêmio por eliminação. C4 e queda não pagam. */

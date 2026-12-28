@@ -1,12 +1,13 @@
 // Telas por cima do jogo: equipamento da tela inicial, loja (B), placar (Tab) e chat (Y e T).
 // Na compra o mouse continua preso ao jogo: o cursor é desenhado aqui, e nada precisa ser recapturado ao fechar.
 import { CONFIG } from './config.js';
-import { EXTRAS, allowedFor, priceOf, refusal } from './economy.js';
+import { EXTRAS, allowedFor, carryMax, priceOf, refusal } from './economy.js';
 import { cash, createInfo, itemName } from './info.js';
 
 const $ = (id) => document.getElementById(id);
 const SLOTS = Object.keys(CONFIG.slots);
-const NAMES = { primary: 'Principal', pistol: 'Pistola', knife: 'Faca', he: 'Explosiva', flash: 'Flashbang' };
+const isNade = (id) => CONFIG.weapons[id]?.kind === 'grenade';
+const NAMES = { primary: 'Principal', pistol: 'Pistola', knife: 'Faca', he: 'Explosiva', flash: 'Flashbang', smoke: 'Fumaça' };
 const CHAT_TIME = 9, CHAT_MAX = 6;
 // Loja: tipos na ordem dos números do teclado, em três colunas.
 const kindOf = (id) => CONFIG.weapons[id].category, sold = Object.values(CONFIG.slots).flat();
@@ -32,7 +33,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     const slotEls = SLOTS.map((s, i) => {
       const b = el('button'); b.type = 'button'; b.dataset.slot = s;
       const name = el('strong'), pic = el('span', 'pic');
-      b.append(el('kbd', '', i + 1), el('small', '', NAMES[s]), name, pic); list.append(b);
+      b.append(el('kbd', '', isNade(CONFIG.slots[s][0]) ? 4 : i + 1), el('small', '', NAMES[s]), name, pic); list.append(b);
       return { s, b, name, pic, id: '' };
     });
     const itemEls = {};
@@ -92,9 +93,10 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
         G.now = G.ids.filter((id) => !m || allowedFor(id, m.side)); G.g.hidden = !G.now.length; G.g.classList.toggle('on', t === type);
         for (const id of G.ids) {
           const c = cards[id], at = G.now.indexOf(id), side = CONFIG.weapons[id]?.side, extra = EXTRAS.includes(id), price = priceOf(id, m);
-          const why = !m ? (extra ? 'free' : owned(id) && !['he', 'flash'].includes(id) ? 'have' : '') : owned(id) ? 'have' : refusal(id, m, m.pistol);
+          const why = !m ? (extra ? 'free' : owned(id) && !isNade(id) ? 'have' : '') : owned(id) && !isNade(id) ? 'have' : refusal(id, m, m.pistol);
           const tag = !m ? (extra ? '' : 'grátis') : price ? cash(price) : 'grátis';
-          const note = why === 'have' ? 'você já tem' : why === 'pistol' ? `libera na ${m.round + 1}ª rodada` : why === 'money' ? `faltam ${cash(price - m.money)}` : !m && extra ? 'só vale na partida' : !m && side ? `só ${side.toUpperCase()}` : '';
+          const many = m && carryMax(id) > 1 ? `${Math.min(m.given[id], carryMax(id))} de ${carryMax(id)}` : '';
+          const note = many && (!why || why === 'have') ? many : why === 'have' ? 'você já tem' : why === 'pistol' ? `libera na ${m.round + 1}ª rodada` : why === 'money' ? `faltam ${cash(price - m.money)}` : !m && extra ? 'só vale na partida' : !m && side ? `só ${side.toUpperCase()}` : '';
           const is = `${at}|${why}|${tag}|${note}`; if (c.was === is) continue;
           c.was = is; c.b.hidden = at < 0; c.key.textContent = at + 1; c.price.textContent = tag; c.note.textContent = note;
           c.b.className = why === 'have' ? 'have' : why ? 'off' : ''; if (c.b === hovered) c.b.classList.add('hover');

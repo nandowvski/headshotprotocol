@@ -15,7 +15,7 @@ const rest = { action: 'idle', progress: 0, shotAge: 9, ads: 0, mag: 1, throwKin
 export function worldItem(id) {
   let w = cache[id];
   if (w) return w;
-  if (id === 'he' || id === 'flash') {
+  if (id === 'he' || id === 'flash' || id === 'smoke') {
     const m = worldModel(id), g = m.geometry.clone().rotateX(Math.PI / 2);
     g.computeBoundingBox();
     return cache[id] = { geometry: g, material: m.material, half: (g.boundingBox.max.y - g.boundingBox.min.y) / 2 };

@@ -20,7 +20,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     side: 'tr', phase: 'end', time: 0, round: 0, score: { tr: 0, ct: 0 }, need: M.need, canBuy: false, winner: null, reason: null,
     bomb, action: null, hint: null, watching: null, me: { kills: 0, deaths: 0, assists: 0, teamKills: 0, ping: null },
     overtime: false, pistol: false, expelled: false, penalty: 0, // penalty: s que o jogador ainda fica parado por matar aliado
-    money: 0, kit: false, vest: 0, helmet: false, given: { he: 0, flash: 0 }, prices: M.prices, buy: { phase: 'closed', left: 0 }, // given: granadas que já teve nesta rodada
+    money: 0, kit: false, vest: 0, helmet: false, given: { he: 0, flash: 0, smoke: 0 }, prices: M.prices, buy: { phase: 'closed', left: 0 }, // given: granadas que já teve nesta rodada
     online: false, waiting: '', selfName: '',
   };
   let active = false;
@@ -68,7 +68,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     characters.load(spotsFor(state.side));
     characters.setXray?.(true);
     characters.list.forEach((c, i) => {
-      Object.assign(c, { assists: 0, ping: null, money: 0, vest: 0, helmet: false, kit: false, given: { he: 0, flash: 0 }, guns: { primary: null, pistol: M.start[c.side] } });
+      Object.assign(c, { assists: 0, ping: null, money: 0, vest: 0, helmet: false, kit: false, given: { he: 0, flash: 0, smoke: 0 }, guns: { primary: null, pistol: M.start[c.side] } });
       if (kept) [c.kills, c.deaths, c.assists] = kept[i];
     });
   }
@@ -113,7 +113,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   // ---------- Rodada ----------
   function startRound() {
     // Quem sobrevive guarda tudo; quem morreu volta com a pistola do lado.
-    const had = state.round > 0 && player.state.alive ? { ...weapons.state.owned } : null;
+    const had = state.round > 0 && player.state.alive ? { ...weapons.state.owned, count: weapons.counts?.() } : null;
     if (!had) strip(state);
     for (const c of characters.list) if (!c.alive) strip(c);
     clear();
@@ -129,7 +129,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
       bus.emit('sideSwap', { side: state.side });
     }
     state.phase = 'freeze'; state.time = freezeTime(state.round, state.score, state.need);
-    for (const id in state.given) state.given[id] = keep[id] ? 1 : 0;
+    for (const id in state.given) state.given[id] = keep[id] ? keep.count?.[id] ?? 1 : 0;
     supply();
     const spots = world.info.spawns[state.side], foes = world.info.spawns[other(state.side)], turn = state.round - 1;
     player.spawnAt(spots[turn % 5]);
@@ -139,8 +139,8 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
       const p = c.team === 'ally' ? spots[++a % 5] : foes[++b % 5];
       characters.revive(c, spot.set(p.x, p.y, p.z), p.yaw);
     }
-    weapons.setRules({ locked: true, use: true, buy: true, bomb: state.side === 'tr', nades: M.grenades.count, pay: buy, shield });
-    weapons.setInventory({ primary: keep.primary, pistol: keep.pistol ?? M.start[state.side], knife: keep.knife ?? weapons.loadout?.knife ?? CONFIG.slots.knife[0], he: keep.he, flash: keep.flash });
+    weapons.setRules({ locked: true, use: true, buy: true, bomb: state.side === 'tr', nades: M.grenades.carry, pay: buy, shield });
+    weapons.setInventory({ primary: keep.primary, pistol: keep.pistol ?? M.start[state.side], knife: keep.knife ?? weapons.loadout?.knife ?? CONFIG.slots.knife[0], he: keep.he, flash: keep.flash, smoke: keep.smoke, count: keep.count });
     // C4: na primeira rodada de TR vai para o jogador; depois, sorteio.
     const first = state.side === 'tr' && (state.round === 1 || state.round === M.swapAfter + 1);
     const tr = characters.list.filter((c) => c.side === 'tr');
@@ -158,7 +158,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   function allMoney(amount) { state.money = amount; for (const c of characters.list) c.money = amount; losses.tr = losses.ct = 0; }
   /** Perde colete, capacete, kit e armas (o jogador guarda as armas em weapons.js). */
   function strip(who) {
-    who.kit = who.helmet = false; who.vest = 0; who.given.he = who.given.flash = 0;
+    who.kit = who.helmet = false; who.vest = 0; who.given.he = who.given.flash = who.given.smoke = 0;
     if (who.guns) { who.guns.primary = null; who.guns.pistol = M.start[who.side]; }
   }
   /** Horário da loja: 'open' antes de liberar, 'late' na tolerância. */

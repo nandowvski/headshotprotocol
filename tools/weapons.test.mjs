@@ -204,8 +204,8 @@ test('troca: teclas, Q, roda, memória e reset', () => {
   g.tap('slot1'); assert.equal(g.count('equip'), 0);
 g.w.select('m4'); assert.equal(g.s.action, 'equip'); g.tap('fire'); g.run(0.3); assert.equal(g.count('shot'), 0);
   g.tap('slot3'); assert.equal(g.s.id, 'm9'); g.w.select('karambit');
-  g.tap('wheelDown'); assert.equal(g.s.id, 'he'); g.tap('wheelDown'); assert.equal(g.s.id, 'flash'); g.tap('wheelDown'); assert.equal(g.s.id, 'm4'); g.w.select('awp'); assert.equal(g.player.cat, 'sniper');
-  g.tap('wheelUp'); g.tap('wheelUp'); g.tap('wheelUp'); assert.equal(g.s.id, 'karambit'); assert.equal(g.player.cat, 'knife');
+  g.tap('wheelDown'); assert.equal(g.s.id, 'he'); g.tap('wheelDown'); assert.equal(g.s.id, 'flash'); g.tap('wheelDown'); assert.equal(g.s.id, 'smoke'); g.tap('wheelDown'); assert.equal(g.s.id, 'm4'); g.w.select('awp'); assert.equal(g.player.cat, 'sniper');
+  for (let i = 0; i < 4; i++) g.tap('wheelUp'); assert.equal(g.s.id, 'karambit'); assert.equal(g.player.cat, 'knife');
   g.w.reset(); assert.equal(g.s.id, 'ak47'); g.tap('fire'); g.tap('slot2'); g.tap('slot1'); assert.equal(g.s.mag, 29); g.tap('slot3'); assert.equal(g.s.id, 'm9');
 });
 
@@ -226,9 +226,9 @@ test('espalhamento', () => {
     const at = (o, alt) => { const g = rig(); g.take(id); Object.assign(g.player.state, o); if (alt) g.down.add('alt'); g.run(1); return g.s.spread; };
     const run = CONFIG.weight[weightOf(id)].run, walk = CONFIG.weight[weightOf(id)].walk;
     v.parado = at({}); v.mira = at({}, 1); v.agachado = at({ crouch: 1 }); v.anda = at({ speed: walk }); v.corre = at({ speed: run }); v.miraAnda = at({ speed: walk * 0.6 }, 1); v.pulo = at({ onGround: false });
-    assert.ok(Math.abs(v.mira - c.spreadAds) < 1e-9 && v.mira < (SMGS.includes(id) ? 0.008 : 0.0025)); assert.ok(Math.abs(v.parado - c.spreadHip) < 1e-9);
+    const aims = !!(c.scope || c.optic); if (!aims) assert.equal(v.mira, v.parado); else assert.ok(Math.abs(v.mira - c.spreadAds) < 1e-9 && v.mira < (SMGS.includes(id) ? 0.008 : 0.0025)); assert.ok(Math.abs(v.parado - c.spreadHip) < 1e-9);
     if (strongScope(id)) assert.ok(v.agachado > 0.05); else assert.equal(v.agachado, 0); assert.equal(at({ crouch: 1 }, 1), 0); // agachado: bala no centro exato da mira
-    assert.ok(v.agachado <= v.parado && v.parado < v.anda && v.anda < v.corre && v.corre < v.pulo && v.miraAnda < v.anda && v.miraAnda > v.mira);
+    assert.ok(v.agachado <= v.parado && v.parado < v.anda && v.anda < v.corre && v.corre < v.pulo && (!aims || v.miraAnda < v.anda) && v.miraAnda > v.mira);
     rows.push(`\n     ${id.padEnd(8)}` + Object.entries(v).map(([k, x]) => `${k} ${(x * 57.3).toFixed(2)}°`).join('  '));
   }
   // cone real e uniforme no disco
@@ -259,7 +259,7 @@ test('granadas: pino, segurar, soltar, contagem, acabar, cancelar e comprar', ()
   g.tap('slot4'); g.run(1); assert.equal(g.s.mag, 2);
   for (let i = 0; i < 2; i++) { g.tap('alt'); g.run(2); }
   assert.deepEqual(g.thrown.map((t) => t[1]), ['long', 'short', 'short']); assert.equal(g.s.id, 'm4'); // acabou: volta a arma de antes
-  g.tap('slot4'); assert.equal(g.s.id, 'm4'); assert.equal(g.count('noGrenade'), 1);
+  g.w.select('he'); assert.equal(g.s.id, 'm4'); assert.equal(g.count('noGrenade'), 1); g.tap('slot4'); assert.equal(g.s.id, 'flash'); g.tap('slot1'); g.run(1); // sem explosiva, o 4 vai para a próxima
   g.tap('wheelDown'); g.tap('wheelDown'); g.tap('wheelDown'); assert.equal(g.s.id, 'flash');
   g.w.buy('he'); assert.equal(g.s.id, 'he'); assert.equal(g.s.mag, 3);
   g.w.setLoadout({ primary: 'awp', knife: 'karambit' }); g.w.reset(); assert.equal(g.s.id, 'awp'); g.tap('slot3'); assert.equal(g.s.id, 'karambit'); g.tap('slot4'); assert.equal(g.s.mag, 3);
@@ -283,7 +283,7 @@ test('luneta por clique: abre, fica, fecha no tiro sem voltar sozinha; troca e r
   g.tap('alt'); g.run(0.5); assert.ok(g.s.scoped); g.tap('slot2'); g.tap('slot1'); g.run(1.5); assert.ok(!g.s.scoped);
   g.tap('alt'); g.run(0.5); g.tap('reload'); g.run(4); assert.ok(!g.s.scoped);
   g.w.setScopeToggle(false); g.down.add('alt'); g.run(0.5); assert.ok(g.s.scoped); g.down.clear(); g.run(0.5); assert.ok(!g.s.scoped);
-  g.w.setScopeToggle(true); g.take('ak47'); g.down.add('alt'); g.press.add('alt'); g.run(0.5); assert.equal(g.s.ads, 1); g.down.clear(); g.run(0.5); assert.equal(g.s.ads, 0); // as outras armas continuam segurando
+  g.w.setScopeToggle(true); g.take('ak47'); g.down.add('alt'); g.press.add('alt'); g.run(0.5); assert.equal(g.s.ads, 0); g.down.clear(); // sem luneta, o botão direito não mira
 });
 
 test('luneta leve: zoom marcado como light (sem tela de sniper), no automático e com espalhamento de rifle; só AWP e Scout têm a forte', () => {

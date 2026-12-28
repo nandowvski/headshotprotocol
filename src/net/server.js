@@ -3,7 +3,7 @@
 // Quem atira decide se acertou; aqui se confere de leve e se aplica colete, vida, morte, dinheiro, C4, itens, tempo e placar.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { armored, clampMoney, freezeTime, killReward, priceOf, refusal, roundPay } from '../economy.js';
+import { armored, carryMax, clampMoney, freezeTime, killReward, priceOf, refusal, roundPay } from '../economy.js';
 import { blastDamage } from '../ballistics.js';
 import { F, clean, isObject, newer, num, own, packDown, r2, r3, readUp, str, vec, weapon } from './wire.js';
 
@@ -18,7 +18,7 @@ const EMPTY = 30, FIRST = 60; // s esperando um lado vazio; FIRST: ninguém dess
 const MAX_ITEMS = 26, STATS = 0.25, SYNC = 5; // s entre um aviso do que mudou e outro; s entre um estado inteiro e outro
 const other = (side) => (side === 'tr' ? 'ct' : 'tr');
 const slotOf = (id) => (id === 'c4' ? 'bomb' : SLOTS.find((s) => CONFIG.slots[s].includes(id)));
-const emptyBag = () => ({ primary: null, pistol: null, knife: null, he: null, flash: null, bomb: null });
+const emptyBag = () => ({ primary: null, pistol: null, knife: null, he: null, flash: null, smoke: null, bomb: null });
 
 export function createServer({ world, send, random = Math.random }) {
   const people = new Map();
@@ -45,7 +45,7 @@ export function createServer({ world, send, random = Math.random }) {
     const p = {
       id: m.id, name: clean(m.name, 24) || 'Jogador', slot, side: flipped ? other(m.side) : m.side, member: true, on: false, seen: false, session: '',
       in: false, alive: false, hp: 0, pos: new THREE.Vector3(), yaw: 0, ground: true, spot: 0, deadAt: -9, goneIn: 0,
-      money: M.money.start, vest: 0, helmet: false, kit: false, given: { he: 0, flash: 0 }, inv: emptyBag(), knife: CONFIG.slots.knife[0], loose: new Map(),
+      money: M.money.start, vest: 0, helmet: false, kit: false, given: { he: 0, flash: 0, smoke: 0 }, inv: emptyBag(), left: { he: 0, flash: 0, smoke: 0 }, knife: CONFIG.slots.knife[0], loose: new Map(),
       kills: 0, deaths: 0, assists: 0, teamKills: 0, owed: 0, kicked: false, ping: null, want: '', from: new Map(), guns: new Map(), shot: -1, struck: new Set(), nades: new Map(), chatAt: -9, shed: false, pose: null, poseAt: -1, fresh: false,
     };
     people.set(p.id, p);
@@ -92,10 +92,12 @@ export function createServer({ world, send, random = Math.random }) {
     p.want = ''; p.from.clear(); p.nades.clear(); p.loose.clear(); p.fresh = false; p.pose = null; p.goneIn = 0;
     p.inv.pistol ??= M.start[p.side];
     p.inv.knife = p.knife; p.inv.bomb = null;
-    for (const id in p.given) p.given[id] = p.inv[id] ? 1 : 0;
+    for (const id in p.left) p.given[id] = p.left[id] = p.inv[id] ? Math.max(p.left[id], 1) : 0;
   }
   /** Fica sem nada, como quem morreu. */
-  function strip(p) { p.vest = 0; p.helmet = p.kit = false; p.inv = emptyBag(); }
+  function strip(p) { p.vest = 0; p.helmet = p.kit = false; p.inv = emptyBag(); for (const id in p.left) p.left[id] = 0; }
+  /** Granadas na mão: soma ou tira, e o slot acompanha. */
+  function hand(p, id, by) { p.left[id] = Math.min(Math.max(p.left[id] + by, 0), 9); p.inv[id] = p.left[id] ? id : null; }
 
   // ---------- O que cada um precisa saber ----------
   const row = (p) => ({ id: p.id, n: p.slot, nm: p.name, s: p.side, on: p.on, in: p.in, al: p.alive, hp: Math.ceil(p.hp), m: p.money, v: p.vest, h: p.helmet, kt: p.kit, K: p.kills, D: p.deaths, A: p.assists, T: p.teamKills, pg: p.ping });
@@ -107,7 +109,7 @@ export function createServer({ world, send, random = Math.random }) {
     b: { st: bomb.state, c: bomb.carrier?.id ?? null, s: bomb.site, l: r3(bomb.left), p: [r3(bomb.pos.x), r3(bomb.pos.y), r3(bomb.pos.z)], y: r3(bomb.yaw), u: bomb.item, by: planter },
     all: !list, a: action ? { id: action.p.id, a: action.kind, t: action.time, s: r3(action.spent) } : null, pl: list ?? all().map(row),
   });
-  const bag = (p) => ({ k: 'bag', inv: { ...p.inv }, given: { ...p.given }, m: p.money, v: p.vest, h: p.helmet, kt: p.kit });
+  const bag = (p) => ({ k: 'bag', inv: { ...p.inv }, n: { ...p.left }, given: { ...p.given }, m: p.money, v: p.vest, h: p.helmet, kt: p.kit });
   const sync = () => { dirty = false; statsIn = STATS; if (syncIn <= 0) { syncIn = SYNC; told.clear(); } const whole = !told.size, list = news(); shout({ k: 's', ...full(whole ? null : list) }); };
 
   // ---------- Rodadas ----------
@@ -272,7 +274,7 @@ export function createServer({ world, send, random = Math.random }) {
       p.money -= priceOf(id, p);
       if (extra) { if (id === 'kit') p.kit = true; else { p.vest = 100; if (id === 'helmet') p.helmet = true; } } else {
         if (p.inv[slot] && p.inv[slot] !== id) p.loose.set(p.inv[slot], clock + 2); // a arma antiga pode cair no chão agora
-        p.inv[slot] = id; if (id in p.given) p.given[id]++;
+        if (id in p.given) { p.given[id]++; hand(p, id, 1); } else p.inv[slot] = id;
       }
       touch();
     }
@@ -292,7 +294,7 @@ export function createServer({ world, send, random = Math.random }) {
   function onDrop(p, m) {
     const id = str(m.id, 20), slot = id && slotOf(id), at = vec(m.p), v = vec(m.v, 20);
     if (!slot || !at || !v || !p.in || (phase === 'end')) return;
-    if (p.inv[slot] === id) p.inv[slot] = null; else if (p.loose.has(id)) p.loose.delete(id); else { tell(p, { k: 'gone', t: m.t }); return; }
+    if (p.inv[slot] === id) { if (id in p.left) hand(p, id, -1); else p.inv[slot] = null; } else if (p.loose.has(id)) p.loose.delete(id); else { tell(p, { k: 'gone', t: m.t }); return; }
     if (id === 'c4' && bomb.carrier !== p) return;
     if (Math.hypot(at[0] - p.pos.x, at[2] - p.pos.z) > 6) at.splice(0, 3, r3(p.pos.x), r3(p.pos.y + 1), r3(p.pos.z));
     if (!p.alive && id !== 'c4') p.shed = true; // morto larga uma arma só
@@ -311,18 +313,18 @@ export function createServer({ world, send, random = Math.random }) {
   function onPick(p, m) {
     const it = items.get(m.u), no = () => tell(p, { k: 'nopick', u: num(m.u) ?? 0, id: it?.id ?? null, bag: bag(p) });
     const slot = it && slotOf(it.id);
-    if (!it || !p.in || !p.alive || p.inv[slot] || (it.id === 'c4' && p.side !== 'tr') || Math.hypot(it.p[0] - p.pos.x, it.p[2] - p.pos.z) > 16) return no();
-    items.delete(it.u); p.inv[slot] = it.id;
+    if (!it || !p.in || !p.alive || (it.id in p.left ? p.left[it.id] >= carryMax(it.id) : p.inv[slot]) || (it.id === 'c4' && p.side !== 'tr') || Math.hypot(it.p[0] - p.pos.x, it.p[2] - p.pos.z) > 16) return no();
+    items.delete(it.u); if (it.id in p.left) hand(p, it.id, 1); else p.inv[slot] = it.id;
     if (it.id === 'c4') carry(p);
     shout({ k: 'pick', u: it.u, by: p.id, id: it.id });
   }
 
   // ---------- Granadas ----------
   function onNade(p, m) {
-    const id = m.id === 'he' || m.id === 'flash' ? m.id : null, o = vec(m.o), d = vec(m.d, 1.01), v = vec(m.v, 25), g = num(m.g, 1, 1e9);
+    const id = carryMax(m.id) ? m.id : null, o = vec(m.o), d = vec(m.d, 1.01), v = vec(m.v, 25), g = num(m.g, 1, 1e9);
     if (!id || !o || !d || !v || !g || !p.in || (!p.alive && clock - p.deadAt > GRACE) || phase === 'end' || phase === 'freeze' || p.inv[id] !== id) return;
     if (Math.hypot(o[0] - p.pos.x, o[2] - p.pos.z) > 5) return;
-    p.inv[id] = null; if (id === 'he') p.nades.set(g, { at: clock, o });
+    hand(p, id, -1); if (id === 'he') p.nades.set(g, { at: clock, o });
     shout({ k: 'nade', by: p.id, g, id, o, d, v, l: m.l === 1 ? 1 : 0 });
   }
   function onBoom(p, m) {
@@ -469,7 +471,7 @@ export function createServer({ world, send, random = Math.random }) {
   // ---------- Guardar e retomar ----------
   const KEEP = ['id', 'name', 'slot', 'side', 'money', 'vest', 'helmet', 'kit', 'knife', 'kills', 'deaths', 'assists', 'teamKills', 'owed', 'kicked'];
   /** Estado no começo da rodada: quem assumir recomeça a rodada daqui. */
-  function snapshot() { return { v: 1, done: phase === 'over', round, need, overtime, flipped, score: { ...score }, losses: { ...losses }, people: all().map((p) => ({ ...Object.fromEntries(KEEP.map((k) => [k, p[k]])), inv: { ...p.inv, bomb: null }, up: p.in && p.alive })) }; }
+  function snapshot() { return { v: 1, done: phase === 'over', round, need, overtime, flipped, score: { ...score }, losses: { ...losses }, people: all().map((p) => ({ ...Object.fromEntries(KEEP.map((k) => [k, p[k]])), inv: { ...p.inv, bomb: null }, left: { ...p.left }, up: p.in && p.alive })) }; }
   /** Retoma numa partida nova (antes de start). Devolve false se o estado não presta. */
   function restore(s) {
     if (started || !isObject(s) || s.v !== 1 || !num(s.round, 1, 99) || !num(s.need, 1, 99) || !isObject(s.score) || !Array.isArray(s.people)) return false;
@@ -483,6 +485,7 @@ export function createServer({ world, send, random = Math.random }) {
       for (const k of ['kills', 'deaths', 'assists', 'teamKills']) p[k] = num(q[k], 0, 9999) ?? 0;
       if (CONFIG.slots.knife.includes(q.knife)) p.knife = q.knife;
       for (const slot of SLOTS) p.inv[slot] = CONFIG.slots[slot].includes(q.inv?.[slot]) ? q.inv[slot] : null;
+      for (const id in p.left) p.left[id] = p.inv[id] ? num(q.left?.[id], 1, 9) ?? 1 : 0;
     }
     started = true;
     if (s.done === true) { for (const q of s.people) { const p = isObject(q) && people.get(q.id); if (p) p.in = p.alive = q.up === true; } nextRound(); } else open(false); // a rodada já tinha acabado: segue da próxima

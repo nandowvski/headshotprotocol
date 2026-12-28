@@ -2,7 +2,7 @@
 // Quem atira vê o acerto na hora; vida, morte, dinheiro, C4 e placar só valem quando o servidor confirma. O dono da sala roda o servidor aqui dentro.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { EXTRAS, armored, priceOf, refusal } from '../economy.js';
+import { EXTRAS, armored, carryMax, priceOf, refusal } from '../economy.js';
 import { SLOTS, createServer } from './server.js';
 import { ACT, F, clean, isObject, num, own, pack3, packUp, readDown, r3, str, vec, weapon } from './wire.js';
 
@@ -17,7 +17,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   const state = {
     side: 'tr', phase: 'end', time: 0, round: 0, score: { tr: 0, ct: 0 }, need: M.need, canBuy: false, winner: null, reason: null,
     bomb, action: null, hint: null, watching: null, me: { kills: 0, deaths: 0, assists: 0, teamKills: 0, ping: null },
-    overtime: false, pistol: false, expelled: false, penalty: 0, money: 0, kit: false, vest: 0, helmet: false, given: { he: 0, flash: 0 }, prices: M.prices, buy: { phase: 'closed', left: 0 },
+    overtime: false, pistol: false, expelled: false, penalty: 0, money: 0, kit: false, vest: 0, helmet: false, given: { he: 0, flash: 0, smoke: 0 }, prices: M.prices, buy: { phase: 'closed', left: 0 },
     online: true, waiting: '', selfName: '', empty: 0, // empty: s até acabar por falta de adversário
   };
   let active = false, transport = null, server = null, self = null, members = [], owner = '', saved = null, off = [];
@@ -111,7 +111,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     bomb.state = 'carried'; bomb.carrier = null; bomb.site = null; bomb.left = 0; tick = 0;
     weapons.clearSlot('bomb'); drops.reset(); grenades?.reset();
   }
-  function strip() { state.vest = 0; state.helmet = state.kit = false; state.given.he = state.given.flash = 0; }
+  function strip() { state.vest = 0; state.helmet = state.kit = false; state.given.he = state.given.flash = state.given.smoke = 0; }
 
   // ---------- Estado que vem do servidor ----------
   const ALLOWED = new Set(['tr', 'ct']);
@@ -240,6 +240,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     bag(m) {
       if (!isObject(m.inv)) return;
       const inv = {}; for (const s of SLOTS) inv[s] = CONFIG.slots[s].includes(m.inv[s]) ? m.inv[s] : null;
+      inv.count = {}; for (const id in state.given) inv.count[id] = num(m.n?.[id], 0, 9) ?? 1;
       buying = 0; gear(m);
       if (needBag) { needBag = false; if (playing) weapons.setInventory(inv); }
       if (playing && m.inv.bomb === 'c4' && !weapons.state.owned.bomb) weapons.give('c4');
@@ -249,7 +250,8 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
       if (!m.why) { if (!buying) gear(m); return; }
       const id = str(m.id, 20), slot = id && slotOf(id), b = isObject(m.bag) ? m.bag : null; if (!b) return;
       gear(b);
-      if (slot && weapons.state.owned[slot] === id && b.inv?.[slot] !== id) { weapons.clearSlot(slot); if (CONFIG.slots[slot].includes(b.inv?.[slot])) weapons.give(b.inv[slot]); }
+      if (slot && carryMax(id)) weapons.setCount(id, num(b.n?.[id], 0, 9) ?? 0);
+      else if (slot && weapons.state.owned[slot] === id && b.inv?.[slot] !== id) { weapons.clearSlot(slot); if (CONFIG.slots[slot].includes(b.inv?.[slot])) weapons.give(b.inv[slot]); }
       bus.emit('noBuy', { reason: ['time', 'side', 'pistol', 'have', 'money'].includes(m.why) ? m.why : 'time', id });
     },
     hurt: onHurt,
@@ -264,10 +266,11 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     },
     nopick(m) { // outro chegou antes, ou não podia
       const id = picked.get(m.u), slot = id && slotOf(id); picked.delete(m.u);
-      if (slot && weapons.state.owned[slot] === id && m.bag?.inv?.[slot] !== id) weapons.clearSlot(slot);
+      if (slot && carryMax(id)) weapons.setCount(id, num(m.bag?.n?.[id], 0, 9) ?? 0);
+      else if (slot && weapons.state.owned[slot] === id && m.bag?.inv?.[slot] !== id) weapons.clearSlot(slot);
     },
     nade(m) {
-      const w = who(m.by), id = m.id === 'he' || m.id === 'flash' ? m.id : null; if (w === 'player' || !w || !id || !vec(m.o) || !vec(m.d, 1.01) || !vec(m.v, 25)) return;
+      const w = who(m.by), id = carryMax(m.id) ? m.id : null; if (w === 'player' || !w || !id || !vec(m.o) || !vec(m.d, 1.01) || !vec(m.v, 25)) return;
       grenades?.throwOne(id, eye.set(...m.o), dir.set(...m.d), m.l === 1 ? 'long' : 'short', w, v1.set(...m.v));
       w.net.shot = 0.4;
     },
@@ -293,7 +296,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
       bus.emit('matchEnd', { won: false, expelled: true, score: state.score });
     },
   };
-  function gear(m) { state.money = num(m.m, 0, 1e5) ?? state.money; state.vest = num(m.v, 0, 100) ?? 0; state.helmet = m.h === true; state.kit = m.kt === true; if (isObject(m.given)) { state.given.he = m.given.he ? 1 : 0; state.given.flash = m.given.flash ? 1 : 0; } }
+  function gear(m) { state.money = num(m.m, 0, 1e5) ?? state.money; state.vest = num(m.v, 0, 100) ?? 0; state.helmet = m.h === true; state.kit = m.kt === true; if (isObject(m.given)) for (const id in state.given) state.given[id] = num(m.given[id], 0, 9) ?? 0; }
 
   function onHurt(m) {
     const v = who(m.v), by = m.by === null ? null : who(m.by), d = num(m.d, 0, 1000), hp = num(m.hp, 0, 100), gun = weapon(m.w) ? m.w : '', part = str(m.p, 8) ?? 'torso'; if (!v || d === null || hp === null) return;

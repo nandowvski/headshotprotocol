@@ -537,6 +537,9 @@ add('scope.out', 0.2, 2, function* (t) { t.clank(0.01, 0.32, 1700, 0.75); t.clot
 // ---------- Granadas, compra e janelas ----------
 add('equip.he', 0.38, 2, function* (t) { t.cloth(0, 0.22, 0.3); t.thud(0.12, 0.65, 100, 290, 0.018); t.clank(0.12, 0.5, 1150 * t.vary(0.07), 1.25); yield; t.clank(0.185, 0.24, 2200, 0.6); t.rattle(0.2, 0.09, 2300, 3, 0.018); return t.finish(0.4, 0.04); });
 add('equip.flash', 0.36, 2, function* (t) { t.cloth(0, 0.19, 0.28); t.thud(0.1, 0.4, 140, 380, 0.012); t.clank(0.1, 0.46, 1750 * t.vary(0.07), 0.95); yield; t.clank(0.16, 0.24, 2700, 0.55); t.rattle(0.175, 0.08, 2900, 3, 0.016); return t.finish(0.36, 0.04); });
+add('equip.smoke', 0.38, 2, function* (t) { t.cloth(0, 0.2, 0.28); t.thud(0.11, 0.5, 120, 330, 0.014); t.clank(0.11, 0.48, 1400 * t.vary(0.07), 1.1); yield; t.clank(0.17, 0.24, 2400, 0.58); return t.finish(0.38, 0.04); });
+add('smoke.pop', 0.3, 2, function* (t) { t.thud(0, 0.9, 90, 300, 0.02); t.clank(0, 0.35, 1000 * t.vary(0.07), 1); yield; return t.finish(0.6, 0.05); });
+add('smoke.gas', 3.4, 1, function* (t) { t.noise({ a: 0.05, d: 1.3, g: 0.5, type: 'bp', f0: 1500, f1: 900, q: 0.5 }); yield; return t.finish(0.3, 0.6); });
 add('pin', 0.5, 3, function* (t) { // argola mexe, pino raspa e salta, alavanca estala
   const k = t.vary(0.05); for (let i = 0; i < 3; i++) t.strike({ at: 0.004 + i * 0.024 + t.rnd() * 0.008, g: 0.2 - i * 0.04, lo: 2700 * k, hi: 12500, n: 12, d: 0.02, dur: 0.0002, grit: 0.6, tilt: 0.05 }); yield;
   t.slide(0.08, 0.115, 0.55, 2100, 1.6); t.clank(0.195, 0.75, 2100 * k, 0.85); yield;

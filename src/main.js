@@ -6,6 +6,8 @@ import { createWorld } from './world.js';
 import { createPlayer } from './player.js';
 import { createCharacters } from './characters.js';
 import { createEffects } from './effects.js';
+import { createSmoke } from './smoke.js';
+import { createGearbar } from './gearbar.js';
 import { createGrenades } from './grenades.js';
 import { createWeapons } from './weapons.js';
 import { createView } from './view/rig.js';
@@ -46,6 +48,7 @@ const player = createPlayer({ camera, world, input, bus });
 const characters = createCharacters({ scene, world, player, bus });
 player.setBodies(characters.bodies);
 const effects = createEffects({ scene, camera, world, bus });
+const smoke = createSmoke({ scene, camera, world, bus, renderer });
 const grenades = createGrenades({ scene, camera, world, characters, player, effects, bus });
 const weapons = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite: CONFIG.training.infinite });
 const view = createView({ viewScene, viewCamera, camera, player, weapons, bus });
@@ -54,7 +57,7 @@ const drops = createDrops({ scene, world, bus });
 weapons.setDrops(drops);
 const parts = { bus, world, player, weapons, characters, drops, input, camera, grenades };
 const botMatch = createMatch(parts), online = createOnline(parts); // contra bots e pela rede: mesma interface, só um ligado por vez
-const bots = createBots({ world, characters, player, match: botMatch, bus, effects });
+const bots = createBots({ world, characters, player, match: botMatch, bus, effects, smoke });
 botMatch.onLoad = bots.load;
 let current = botMatch;
 /** O que HUD e telas enxergam: a partida ligada agora, seja qual for. */
@@ -73,9 +76,10 @@ bus.on('soundBlocked', () => {
 });
 const hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
 const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c), openGear: () => hud.showScreen('gear'), onRestart: restart, onExit: exit });
+const gearbar = createGearbar({ weapons, drawIcon: (id, c) => view.drawIcon(renderer, id, c, true) });
 hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
-bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); });
+bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); smoke.reset(); });
 
 let updater = null; // atualização sozinha, só fora dos testes
 let mode = 'menu'; // menu | playing | paused
@@ -110,7 +114,7 @@ function pause() {
   hud.setMode(mode);
   bus.emit('ui', { kind: 'pause' });
 }
-function resetGame() { killcam.stop(); input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); effects.reset(); drops.reset(); hud.reset(); overlays.reset(); }
+function resetGame() { killcam.stop(); input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); smoke.reset(); effects.reset(); drops.reset(); hud.reset(); overlays.reset(); }
 function begin() {
   match.stop(); resetGame();
   if (game === 'destruicao') { bots.setLevel(hud.settings.level); botMatch.start(side); }
@@ -222,7 +226,7 @@ function applySettings(s) {
     quality = s.quality;
     const q = CONFIG.quality[quality];
     renderer.shadowMap.enabled = q.shadows;
-    world.setQuality(q); effects.setQuality(q); characters.setQuality(q); view.setQuality(q);
+    world.setQuality(q); effects.setQuality(q); smoke.setQuality(q); characters.setQuality(q); view.setQuality(q);
     scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     renderer.shadowMap.needsUpdate = true;
     resize();
@@ -239,6 +243,7 @@ function step(dt) {
     if (mode === 'playing') overlays.update(dt);
     weapons.update(dt);
     grenades.update(dt);
+    smoke.update(dt);
     drops.update(dt);
     match.update(dt);
     killcam.update(dt, match.active);
@@ -255,12 +260,14 @@ function step(dt) {
   camera.updateMatrixWorld();
   audio.update(dt);
   hud.update(dt, weapons.state, player.state);
+  if (running()) gearbar.update();
   if (session || wireText) showWire(dt);
   input.endFrame();
 }
 
 function render() {
   renderer.info.reset();
+  if (mode !== 'menu') smoke.prepare();
   renderer.clear();
   renderer.render(scene, camera);
   if (mode !== 'menu' && (killcam.on ? !killcam.scoped : !weapons.state.scoped && player.state.alive !== false)) { renderer.clearDepth(); renderer.render(viewScene, viewCamera); }
@@ -296,6 +303,6 @@ resize();
 hud.setMode('menu');
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { music, THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke, gearbar, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);

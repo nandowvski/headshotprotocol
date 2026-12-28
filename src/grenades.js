@@ -14,7 +14,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const dir = new THREE.Vector3(), to = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
   const pool = [];
-  for (const id of ['he', 'flash']) for (let i = 0; i < MAX; i++) {
+  for (const id of ['he', 'flash', 'smoke']) for (let i = 0; i < MAX; i++) {
     const mesh = worldModel(id);
     mesh.name = 'granada'; mesh.visible = false;
     scene.add(mesh);
@@ -23,7 +23,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
   let mode = null; // regras próprias do modo (CONFIG.modes.destruicao.grenades); null = treino
   let left = 0; // sobra de tempo menor que um passo
   const evBounce = { weapon: '', position: null, surface: '', speed: 0 };
-  const evExplode = { position: new THREE.Vector3(), surface: '' }, evFlash = { position: new THREE.Vector3(), blind: 0, time: 0 };
+  const evExplode = { position: new THREE.Vector3(), surface: '' }, evSmoke = { position: new THREE.Vector3() }, evFlash = { position: new THREE.Vector3(), blind: 0, time: 0 };
   const hit = { part: 'torso', point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, blast: true, weapon: 'he', by: 'player' };
 
   /** Vê o alvo a partir do ponto? */
@@ -99,7 +99,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
 
   function detonate(g) {
     g.live = false; g.mesh.visible = false;
-    if (g.id === 'he') explode(g); else dazzle(g);
+    if (g.id === 'he') explode(g); else if (g.id === 'flash') dazzle(g); else { evSmoke.position.copy(g.pos); bus.emit('smoke', evSmoke); }
   }
 
   function explode(g) {

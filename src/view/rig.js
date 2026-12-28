@@ -409,13 +409,14 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   }
   /** Desenha a arma de lado, sem as mãos, num canvas 2D (cartões do inventário). */
   const side = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10), box = new THREE.Box3(), part = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3(), clearColor = new THREE.Color();
-  function drawIcon(renderer, id, canvas) {
+  function drawIcon(renderer, id, canvas, bare = false) { // bare: sem fundo
     const m = models[id], w = canvas.width, h = canvas.height, seen = viewScene.children.map((o) => o.visible), roots = Object.values(models).map((o) => o.root.visible);
     const homes = m.hands.map((x) => { const p = x.o.parent; p.remove(x.o); return p; });
     for (const o of viewScene.children) if (!o.isLight && !o.children.includes(holder) && o !== holder) o.visible = false;
     for (const k in models) models[k].root.visible = k === id;
     holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0); m.root.position.set(0, 0, 0); m.root.rotation.set(0, 0, 0);
     m.def.pose(m, rest, zero()); // peças no lugar (pente encaixado), mesmo que a arma nunca tenha sido sacada ou esteja recarregando
+    if (CONFIG.weapons[id].kind === 'knife') { m.parts.swing.rotation.set(0, 0, 0); m.parts.swing.position.set(0, 0, 0); if (m.parts.finger) m.parts.finger.visible = false; } // de perfil, sem a inclinação da mão
     sun.position.set(-0.55, 0.75, -0.2);
     holder.updateMatrixWorld(true);
     box.makeEmpty();
@@ -425,14 +426,25 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     side.top = half; side.bottom = -half; side.right = half * w / h; side.left = -side.right; side.updateProjectionMatrix();
     side.position.set(mid.x - 3, mid.y, mid.z); side.lookAt(mid);
     const ratio = renderer.getPixelRatio(), alpha = renderer.getClearAlpha(), full = renderer.getSize(new THREE.Vector2());
-    renderer.getClearColor(clearColor); renderer.setClearColor(0x2a2d31, 1);
+    renderer.getClearColor(clearColor); renderer.setClearColor(bare ? 0xff00ff : 0x2a2d31, 1);
     renderer.setViewport(0, 0, w / ratio, h / ratio);
     renderer.clear(); renderer.render(viewScene, side);
     canvas.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - h, w, h, 0, 0, w, h);
+    if (bare) mask(canvas);
+    if (m.parts.finger) m.parts.finger.visible = true;
     renderer.setViewport(0, 0, full.x, full.y); renderer.setClearColor(clearColor, alpha);
     m.hands.forEach((x, i) => homes[i].add(x.o));
     viewScene.children.forEach((o, i) => { o.visible = seen[i]; });
     Object.values(models).forEach((o, i) => { o.root.visible = roots[i]; });
+  }
+  /** Silhueta clara: o canvas principal não guarda transparência, então o fundo é uma cor que nenhuma arma tem. */
+  function mask(canvas) {
+    const g = canvas.getContext('2d'), im = g.getImageData(0, 0, canvas.width, canvas.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const away = Math.min(1, Math.max(0, 1 - (Math.min(d[i], d[i + 2]) - d[i + 1]) / 200)), tone = 150 + 105 * Math.min(1, (d[i + 1] / 255) * 1.7); // o volume continua legível
+      d[i] = d[i + 1] = d[i + 2] = tone; d[i + 3] = away * away * 255;
+    }
+    g.putImageData(im, 0, 0);
   }
   /** Opcional: direção (para o sol) usada no cenário. */
   function setSun(direction) { sunDir.copy(direction).normalize(); }

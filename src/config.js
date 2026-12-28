@@ -15,7 +15,7 @@ export const CONFIG = {
     destruicao: {
       map: 'fabrica', need: 7, swapAfter: 6, freeze: 10, freezeFirst: 15, freezeLast: 8, buy: 10, round: 150, pause: 5, // freeze: compra antes de liberar (First: 1ª de cada metade; Last: rodada decisiva); buy: tolerância de compra depois de liberar; pause: entre rodadas
       overtime: 2, // empate em need-1: melhor de 3, vence quem fizer 2, trocando de lado a cada rodada
-      prices: { he: 400, flash: 400, kit: 400, vest: 650, helmet: 1100, refit: 450 }, // helmet = colete + capacete; refit = só o capacete, para quem já tem colete inteiro. Preço das armas: price em weapons
+      prices: { he: 400, flash: 400, smoke: 300, kit: 400, vest: 650, helmet: 1100, refit: 450 }, // helmet = colete + capacete; refit = só o capacete, para quem já tem colete inteiro. Preço das armas: price em weapons
       // Economia do CS com os ajustes do Nando (submetralhadora 400, faca 600). loss: bônus por derrotas seguidas.
       money: { start: 800, max: 16000, overtime: 10000, win: 3250, winKills: 3500, loss: [1400, 1900, 2400, 2900, 3400], plant: 300, defuse: 300, teamKill: -300, reward: { pistol: 300, smg: 400, rifle: 300, sniper: 300, knife: 600, grenade: 300 } },
       start: { tr: 'glock', ct: 'usp' }, assist: 40, // assist: dano mínimo num inimigo que um aliado abateu
@@ -23,8 +23,8 @@ export const CONFIG = {
       plant: 4, defuse: 8, defuseKit: 4, bomb: 30, slip: 0.5, defuseReach: 1.5, // slip: quanto dá para sair do lugar plantando antes de cancelar
       blast: { damage: 150, full: 6, radius: 12 }, // C4: dano cheio até full, some em radius
       deathCam: 1.1, // antes de assistir um aliado
-      // HE e flash: 1 de cada. Arremesso longo atravessa o mapa: o pavio espera a granada encostar em algo (touch = tempo mínimo depois disso; limit = teto no ar).
-      grenades: { count: 1, speed: 30, up: 0.12, fuse: { he: 1.9, flash: 1.6 }, touch: 0.35, limit: 6 },
+      // carry: quantas de cada por rodada. Arremesso longo atravessa o mapa: o pavio espera a granada encostar em algo (touch = tempo mínimo depois disso; limit = teto no ar).
+      grenades: { carry: { he: 1, flash: 2, smoke: 1 }, speed: 30, up: 0.12, fuse: { he: 1.9, flash: 1.6, smoke: 1.5 }, touch: 0.35, limit: 6 },
     },
   },
   player: {
@@ -58,9 +58,13 @@ export const CONFIG = {
   pierce: { keep: { glass: 0.9, wood: 0.65, metal: 0.6, concrete: 0.4, sand: 0.4 }, power: { rifle: 1, smg: 1.4, sniper: 0.5, pistol: 1.4 }, reach: 0.9, fade: { rifle: 0.5, smg: 0.5, sniper: 0.2, pistol: 0.5 }, deep: { sniper: true }, corner: 0.25, max: 4 },
   // Fogo amigo: o aliado leva metade do dano, nunca mais que meia vida por golpe (cabeça = 50).
   ally: { factor: 0.5, max: 50 },
+  // Fumaça. Metros e segundos. cells: quantas células enche (volume); reach: até onde vai num corredor; squash: achata a bola; thick: opacidade por metro; blind: metros de fumaça que tampam a visão.
+  smoke: { cell: 0.4, cells: 1500, reach: 6.8, squash: 1.18, max: 10, grow: 2, life: 18, fade: 2.5, thick: 5.5, blind: 0.7,
+    hole: { open: 0.05, hold: 0.45, close: 1, pistol: 0.22, smg: 0.22, rifle: 0.29, sniper: 0.42 }, // furo da bala: raio por tipo de arma
+    blast: { radius: 4.3, open: 0.14, hold: 1.5, close: 2.4 } }, // explosiva: abre, segura e a fumaça volta
   // Colete e capacete. keep = parte do dano que passa; wear = quanto do dano segurado gasta o colete; o capacete só segura o que está em helmet.
   armor: { keep: { pistol: 0.75, smg: 0.8, rifle: 0.72, sniper: 0.92, grenade: 0.55, c4: 0.8 }, wear: 0.5, parts: ['torso', 'thigh', 'arm'], helmet: { smg: 0.65, pistol: 0.7 } },
-  slots: { primary: ['ak47', 'm4', 'galil', 'parafal', 'sg553', 'aug', 'mac10', 'mp8', 'scout', 'awp'], pistol: ['glock', 'usp', 'r9', 'fiveseven', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'], he: ['he'], flash: ['flash'] },
+  slots: { primary: ['ak47', 'm4', 'galil', 'parafal', 'sg553', 'aug', 'mac10', 'mp8', 'scout', 'awp'], pistol: ['glock', 'usp', 'r9', 'fiveseven', 'deagle', 'python'], knife: ['m9', 'karambit', 'butterfly'], he: ['he'], flash: ['flash'], smoke: ['smoke'] },
   // Fases da recarga em fração do tempo total; lógica, som e animação usam estes mesmos números.
   weapons: {
     // side: só esse lado compra (sem side, os dois). price em dólares. strong: na cabeça mata mesmo com capacete.
@@ -88,6 +92,7 @@ export const CONFIG = {
     butterfly: knife({ name: 'Butterfly', inspect: 0.8, equip: 1.0 }),
     he: grenade({ name: 'Granada explosiva', count: 3, fuse: 1.7, damage: 120, radius: 8.5 }),
     flash: grenade({ name: 'Flashbang', count: 3, fuse: 1.5, radius: 32, blind: 3.6 }), // blind: segundos no pior caso
+    smoke: grenade({ name: 'Granada de fumaça', count: 3, fuse: 1.5 }), // tamanho, tempo e furos em CONFIG.smoke
     none: { kind: 'none', category: 'knife', name: 'Mãos vazias', auto: false, equip: 0.2 },
     // C4: fases do plantio em fração do tempo; taps = instantes das teclas; arm = quando a luz acende e ela desce para o chão.
     c4: { kind: 'bomb', category: 'knife', name: 'C4', auto: false, equip: 0.6, inspect: 2.4, plantPhases: { taps: [0.16, 0.25, 0.34, 0.43, 0.52, 0.61, 0.7], arm: 0.8 } },
