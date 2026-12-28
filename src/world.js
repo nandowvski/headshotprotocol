@@ -1445,7 +1445,7 @@ function skyMaterial(t, sunDir, rich) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: { tCloud: { value: t }, uLow: { value: new THREE.Color(PALETTE.horizon) }, uHigh: { value: new THREE.Color(PALETTE.sky) }, uSun: { value: sunDir } },
-    vertexShader: 'varying vec3 p; varying vec2 vUv2; void main(){ p = position; vUv2 = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'varying vec3 p; varying vec2 vUv2; void main(){ p = position; vUv2 = uv; vec4 q = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = vec4(q.xy, q.w * 0.999999, q.w); }', // gira com a câmera, mas não se afasta dela: nunca passa do alcance do desenho
     fragmentShader: `uniform sampler2D tCloud; uniform vec3 uLow, uHigh, uSun; varying vec3 p; varying vec2 vUv2;
       void main(){
         vec3 n = normalize(p); float h = max(n.y, 0.0), s = max(dot(n, uSun), 0.0);

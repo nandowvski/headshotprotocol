@@ -32,7 +32,7 @@ renderer.autoClear = false;
 renderer.info.autoReset = false;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 160);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 260);
 camera.rotation.order = 'YXZ';
 // A arma é desenhada numa segunda passada, para nunca atravessar parede.
 const viewScene = new THREE.Scene();
