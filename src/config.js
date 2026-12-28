@@ -10,6 +10,19 @@ const grenade = (o) => ({ kind: 'grenade', category: 'grenade', auto: false, ins
   long: { speed: 19, up: 0.12 }, short: { speed: 8.5, up: 0.22 }, ...o });
 
 export const CONFIG = {
+  // Destruição (beta). Tempos em segundos, distâncias em metros. O treino não lê nada daqui.
+  modes: {
+    destruicao: {
+      map: 'fabrica', need: 7, swapAfter: 6, freeze: 15, round: 150, buy: 0, pause: 5, // buy: s de compra depois do freeze; pause: entre rodadas
+      overtime: 2, // empate em need-1: melhor de 3, vence quem fizer 2, trocando de lado a cada rodada
+      pistolRounds: [1], teamKill: [5, 10, 15], // rodadas só de pistola; s parado na rodada seguinte por aliado morto (o próximo expulsa)
+      plant: 4, defuse: 6, bomb: 30, slip: 0.5, defuseReach: 1.5, // slip: quanto dá para sair do lugar plantando antes de cancelar
+      blast: { damage: 150, full: 6, radius: 12 }, // C4: dano cheio até full, some em radius
+      deathCam: 1.1, // antes de assistir um aliado
+      // HE e flash: 1 de cada. Arremesso longo atravessa o mapa: o pavio espera a granada encostar em algo (touch = tempo mínimo depois disso; limit = teto no ar).
+      grenades: { count: 1, speed: 30, up: 0.12, fuse: { he: 1.9, flash: 1.6 }, touch: 0.35, limit: 6 },
+    },
+  },
   player: {
     radius: 0.36, standHeight: 1.8, crouchHeight: 1.25, eyeOffset: 0.14, // olho = altura - eyeOffset
     crouchTime: 0.16, crouchFactor: 0.65, adsFactor: 0.85, scopeFactor: 0.65,
@@ -54,6 +67,9 @@ export const CONFIG = {
     butterfly: knife({ name: 'Butterfly', inspect: 0.8, equip: 1.0 }),
     he: grenade({ name: 'Granada explosiva', count: 3, fuse: 1.7, damage: 120, radius: 8.5 }),
     flash: grenade({ name: 'Flashbang', count: 3, fuse: 1.5, radius: 32, blind: 3.6 }), // blind: segundos no pior caso
+    none: { kind: 'none', category: 'knife', name: 'Mãos vazias', auto: false, equip: 0.2 },
+    // C4: fases do plantio em fração do tempo; taps = instantes das teclas; arm = quando a luz acende e ela desce para o chão.
+    c4: { kind: 'bomb', category: 'knife', name: 'C4', auto: false, equip: 0.6, inspect: 2.4, plantPhases: { taps: [0.16, 0.25, 0.34, 0.43, 0.52, 0.61, 0.7], arm: 0.8 } },
   },
   quality: { // detail = nível das texturas e dos modelos; pr = teto da resolução interna; shadows = mapa de sombra estático (desenhado uma vez)
     baixo: { detail: 0, pr: 0.7, shadows: false, shadowSize: 512, particles: 0.4 },

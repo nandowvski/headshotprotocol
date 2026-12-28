@@ -20,10 +20,11 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     scene.add(mesh);
     pool.push({ id, mesh, live: false, rest: false, fuse: 0, rolled: 0, surface: 'sand', pos: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), axis: new THREE.Vector3(1, 0, 0), spin: 0 });
   }
+  let mode = null; // regras próprias do modo (CONFIG.modes.destruicao.grenades); null = treino
   let left = 0; // sobra de tempo menor que um passo
   const evBounce = { weapon: '', position: null, surface: '', speed: 0 };
   const evExplode = { position: new THREE.Vector3(), surface: '' }, evFlash = { position: new THREE.Vector3(), blind: 0, time: 0 };
-  const hit = { part: 'torso', point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, blast: true, weapon: 'he' };
+  const hit = { part: 'torso', point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, blast: true, weapon: 'he', by: 'player' };
 
   /** Vê o alvo a partir do ponto? */
   function sees(from, x, y, z) {
@@ -32,27 +33,30 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     return d < 0.05 || !world.raycast(from, to.multiplyScalar(1 / d), d - 0.05, ray, true); // o vidro não protege
   }
 
-  function throwOne(id, origin, direction, kind) {
+  /** by = quem jogou: 'player' ou o personagem. */
+  function throwOne(id, origin, direction, kind, by = 'player') {
     let g = null;
     for (const p of pool) if (p.id === id && !p.live) { g = p; break; }
     if (!g) return;
-    const cfg = CONFIG.weapons[id], t = cfg[kind];
+    const cfg = CONFIG.weapons[id], t = mode && kind === 'long' ? mode : cfg[kind];
     // Sai um pouco à frente da mão; encostado na parede, sai antes dela.
     const room = world.raycast(origin, direction, 0.6 + RADIUS, ray) ? Math.max(ray.distance - RADIUS * 2, 0) : 0.6;
     g.pos.copy(origin).addScaledVector(direction, room);
     if (kind === 'short' && !world.raycast(g.pos, dir.set(0, -1, 0), 0.4 + RADIUS, ray)) g.pos.y -= 0.35;
     g.prev.copy(g.pos);
     g.vel.copy(direction); g.vel.y += t.up;
-    g.vel.normalize().multiplyScalar(t.speed).addScaledVector(player.state.velocity, 0.6);
+    g.vel.normalize().multiplyScalar(t.speed).addScaledVector(by === 'player' ? player.state.velocity : by.velocity, 0.6);
+    g.by = by; g.wait = !!mode && kind === 'long'; g.touched = false; g.air = 0;
     g.axis.set(-direction.z, 0.25, direction.x).normalize();
     g.spin = kind === 'long' ? -11 : -5;
-    g.fuse = cfg.fuse; g.rest = false; g.live = true; g.rolled = 0;
+    g.fuse = mode?.fuse[id] ?? cfg.fuse; g.rest = false; g.live = true; g.rolled = 0;
     g.mesh.visible = true; g.mesh.position.copy(g.pos); g.mesh.quaternion.identity();
   }
 
   function move(g) {
     g.prev.copy(g.pos);
-    g.fuse -= STEP;
+    g.fuse -= STEP; g.air += STEP;
+    if (g.wait && !g.touched && g.fuse < mode.touch && g.air < mode.limit) g.fuse = mode.touch; // lance longo: não explode antes de chegar
     if (g.fuse <= 0) { detonate(g); return; }
     if (g.rest) return;
     g.vel.y -= GRAVITY * STEP;
@@ -71,6 +75,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
       if (gap < RADIUS) g.pos.addScaledVector(ray.normal, RADIUS - gap);
       time -= Math.max(free, 0) / speed;
       g.surface = ray.surface;
+      g.touched = true;
       if (into <= 0) { g.pos.addScaledVector(ray.normal, 0.002); continue; }
       const back = into > 0.9 ? BOUNCE[ray.surface] ?? 0.4 : 0;
       const slide = into > 0.9 ? SLIDE : Math.exp(-STEP * (ray.surface === 'sand' ? 7 : 2.6)); // quique ou rolagem
@@ -103,13 +108,27 @@ export function createGrenades({ scene, camera, world, characters, player, effec
       let seen = 0;
       for (const h of HEIGHTS) if (sees(eye, p.x, p.y + h, p.z)) seen++;
       if (!seen) continue;
-      const amount = friendly(c.team, Math.round(blastDamage(cfg, d) * (seen === HEIGHTS.length ? 1 : 0.7)));
+      const mate = (g.by === 'player' ? 'ally' : g.by.team) === c.team && c !== g.by;
+      const amount = friendly(mate ? 'ally' : 'enemy', Math.round(blastDamage(cfg, d) * (seen === HEIGHTS.length ? 1 : 0.7)));
       if (amount < 1) continue;
+      hit.by = g.by;
       hit.point.set(p.x, p.y + 1.1, p.z);
       hit.direction.copy(hit.point).sub(eye).normalize();
       hit.distance = d;
       characters.damage(c, amount, hit);
     }
+    // Fora do treino o jogador também se machuca: com a própria granada, dano cheio; com a de aliado, metade.
+    const me = player.state;
+    if (!mode || me.alive === false) return;
+    const p = me.position, d = Math.hypot(p.x - eye.x, p.y + 1 - eye.y, p.z - eye.z);
+    if (d >= cfg.radius) return;
+    let seen = 0;
+    for (const h of HEIGHTS) if (sees(eye, p.x, p.y + h, p.z)) seen++;
+    if (!seen) return;
+    const amount = friendly(g.by !== 'player' && g.by.team === 'ally' ? 'ally' : 'enemy', Math.round(blastDamage(cfg, d) * (seen === HEIGHTS.length ? 1 : 0.7)));
+    if (amount < 1) return;
+    hit.point.set(p.x, p.y + 1.1, p.z); hit.direction.copy(hit.point).sub(eye).normalize(); hit.distance = d; hit.by = g.by;
+    player.damage(amount, hit);
   }
 
   function dazzle(g) {
@@ -117,7 +136,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     eye.copy(g.pos); eye.y += 0.1;
     const cam = camera.position;
     let blind = 0;
-    if (sees(eye, cam.x, cam.y, cam.z)) {
+    if (player.state.alive !== false && sees(eye, cam.x, cam.y, cam.z)) {
       look.set(0, 0, -1).applyQuaternion(camera.quaternion);
       to.copy(eye).sub(cam); const d = to.length();
       blind = flashStrength(d, d > 0.01 ? look.dot(to) / d : 1);
@@ -137,6 +156,8 @@ export function createGrenades({ scene, camera, world, characters, player, effec
 
   return {
     throwOne,
+    /** CONFIG.modes.destruicao.grenades, ou null para o treino. */
+    setMode(m) { mode = m; },
     get active() { let n = 0; for (const g of pool) if (g.live) n++; return n; },
     update(dt) {
       left += dt;

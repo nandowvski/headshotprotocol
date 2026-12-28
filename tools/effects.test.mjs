@@ -37,6 +37,16 @@ try {
     out.holes = {}; for (const d of [5, 25, 35, 45]) { E.reset(); T.step(1 / 60, 5); T.camera.position.set(-4, 1.8, -47.8 + d); T.camera.lookAt(-4, 1.8, -47.8); const at = T.v(-4, 1.8, -47.8); T.render(); const s = d < 10 ? 24 : 12, clean = lum(...spot(at, s)); T.shot(-4, 1.8, -47.8, T.v(0, 0, 1)); T.step(1 / 60, 90); T.render(); const l = lum(...spot(at, s)), drop = l.map((v, i) => clean[i] - v); out.holes[d] = { drop: Math.max(...drop), pixels: drop.filter((v) => v > 25).length }; }
     // o alvo atrás da explosão volta a aparecer
     out.hidden = {}; for (const q of ['baixo', 'medio', 'alto']) for (const s of [3, 9]) { fresh(q, s); const at = T.v(1.2, 0.9, -13); T.render(); const clean = lum(...spot(at, 8)); T.camera.lookAt(0, 1.2, -9); T.boom(0.8, 0.08, -9); const h = []; for (const t of [0.4, 0.7, 0.3]) { T.step(1 / 60, Math.round(t * 60)); T.render(); const l = lum(...spot(at, 8)); h.push(l.reduce((k, v, i) => k + Math.abs(v - clean[i]), 0) / l.length); } out.hidden[q + s] = h.map((v) => +v.toFixed(1)); }
+    // C4: mais alta, larga e longa que a HE, no mesmo lote; treme mais longe e volta ao repouso
+    const blast = (event, d = 20) => { fresh('alto'); T.bus.emit(event, { position: T.v(0, 0.05, -d), surface: 'sand' }); let top = 0, wide = 0, area = 0, most = 0, last = 0, shook = 0; const m = all.clouds.instanceMatrix.array; for (let i = 0; i < 300; i++) { T.step(1 / 60); shook = Math.max(shook, Math.abs(E.shake.x)); let a = 0; for (let k = 0; k < all.clouds.count; k++) { const s = Math.hypot(m[k * 16], m[k * 16 + 1], m[k * 16 + 2]); a += s * s; top = Math.max(top, m[k * 16 + 13] + s); wide = Math.max(wide, Math.abs(m[k * 16 + 12]) + s); } if (all.clouds.count) last = i / 60; most = Math.max(most, all.clouds.count); area = Math.max(area, a); } return { top, wide, most, last, shook, end: all.clouds.count, still: E.shake.x === 0 }; };
+    out.c4 = [blast('explode'), blast('bombExplode')]; out.c4Far = [blast('explode', 45).shook, blast('bombExplode', 45).shook]; out.c4Bad = all.clouds.instanceMatrix.array.some((v) => !Number.isFinite(v));
+    // tiro de bot: sai da arma dele, clarão curto, marca só perto, e a guerra inteira cabe nos lotes sem objeto novo
+    const bot = {}, fire = (o, e, weapon = 'ak47') => T.bus.emit('botShot', { character: bot, weapon, origin: o, direction: T.v(0, 0, 1), end: e, hit: 'world', normal: T.v(0, 0, 1), surface: 'concrete' });
+    fresh(); fire(T.v(2, 1.4, -30), T.v(-2, 1.4, -8)); T.step(1 / 60); const tm = all.tracers.instanceMatrix.array; out.bot = { tracers: all.tracers.count, from: [tm[12], tm[13], tm[14]], glow: all.clouds.count, hole: all.holes.count }; T.step(1 / 60, 8); out.bot.after = all.clouds.count;
+    fresh(); fire(T.v(2, 1.4, -45), T.v(-2, 1.4, -35)); T.step(1 / 60); out.bot.farHole = all.holes.count; T.bus.emit('botShot', {}); T.bus.emit('botShot', { origin: T.v(NaN, 0, 0), end: T.v(0, 0, 0) }); T.bus.emit('botShot', { character: bot, weapon: 'xx', origin: T.v(0, 1, -5), end: T.v(0, 1, -9), hit: 'player' });
+    fresh('alto'); const kids2 = T.scene.children.length, w0 = performance.now(); let spent = 0; for (let i = 0; i < 180; i++) { for (let b = 0; b < 9; b++) if ((i + b) % 6 === 0) fire(T.v(b * 2 - 9, 1.4, -20), T.v(b - 4, 1.2, -9.5)); if (i === 60) T.bus.emit('bombExplode', { position: T.v(0, 0.05, -12) }); const t = performance.now(); T.step(1 / 60); spent = Math.max(spent, performance.now() - t); }
+    out.war = { ms: (performance.now() - w0) / 180, worst: spent, grew: T.scene.children.length - kids2, bad: Object.values(all).some((m) => m.instanceMatrix.array.some((v) => !Number.isFinite(v))), clouds: all.clouds.count };
+    T.step(1 / 60, 300); out.warRest = ['clouds', 'tracers', 'sparks', 'puffs', 'bits'].map((k) => all[k].count);
     out.createMs = T.createMs; return out;
   });
   console.log(JSON.stringify(r, null, 1));
@@ -51,5 +61,8 @@ try {
   assert.equal(r.air, 0); assert.equal(r.crate[0], 1); assert.ok(r.crate[1] < 0.65);
   for (const d of [25, 35, 45]) assert.ok(r.holes[d].drop > 60 && r.holes[d].pixels >= 4, `furo a ${d} m`);
   for (const k in r.hidden) assert.ok(r.hidden[k][2] < 12, `alvo coberto: ${k}`);
+  const [he, c4] = r.c4; assert.ok(c4.top > he.top * 1.7 && c4.wide > he.wide * 1.7 && c4.last > he.last * 1.4 && c4.last < 4.5, 'C4 maior e mais longa'); assert.ok(c4.most < he.most * 1.4, 'C4 sem multiplicar nuvens'); assert.ok(c4.end === 0 && c4.still && !r.c4Bad); assert.ok(r.c4Far[0] === 0 && r.c4Far[1] > 0 && c4.shook < 0.08);
+  assert.equal(r.bot.tracers, 1); assert.ok(Math.hypot(r.bot.from[0] - 2, r.bot.from[1] - 1.4, r.bot.from[2] + 30) < 6 && r.bot.glow === 2 && r.bot.after === 0 && r.bot.hole === 1 && r.bot.farHole === 0, 'tiro de bot');
+  assert.ok(r.war.ms < 1.5 && r.war.grew === 0 && !r.war.bad, 'nove armas e a C4'); assert.deepEqual(r.warRest, [0, 0, 0, 0, 0]);
   assert.deepEqual(errors, []); console.log('TUDO CERTO');
 } finally { await close(); }

@@ -3,11 +3,14 @@ import { CONFIG } from './config.js';
 import { SOUNDS, RATE, synthesize } from './sounds.js';
 
 const MAX_VOICES = 26; // vozes audíveis ao mesmo tempo; as que sobram terminam o sumiço das roubadas
-const CHANNELS = 36;
-const PRIORITY = { casing: 0, step: 1, normal: 2, shot: 3, feedback: 4 };
+const CHANNELS = 48, RESERVE = 14; // canais guardados para os tiros do próprio jogador e os avisos
+const PRIORITY = { casing: 0, step: 1, normal: 2, bot: 2.5, shot: 3, feedback: 4 };
 const SHOT = { // volume do disparo seco e da cauda
   ak47: [0.8, 0.5], m4: [0.82, 0.46], parafal: [0.88, 0.58], r9: [0.8, 0.46], deagle: [1, 0.66], python: [0.88, 0.64], awp: [1.1, 1.1],
 };
+// Tiro na cabeça: a cauda destas armas dá passagem ao som do acerto (quanto do tiro fica) e volta logo depois.
+const YIELD = { ak47: 0.6, parafal: 0.3, deagle: 0.4, python: 0.4, awp: 0.2 };
+const FALL = { c4: 'bomb', ak47: 'heavy', m4: 'heavy', parafal: 'heavy', awp: 'heavy' }; // o resto é leve
 const STEP_GAIN = { run: 0.3, walk: 0, crouch: 0.055 }; // andar com Shift é silencioso
 const PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
 const STREAK_GAIN = [0.45, 0.6, 0.55, 0.52, 0.72];
@@ -18,6 +21,8 @@ const RING = [[3950, 0.62], [3957, 0.38], [7912, 0.1]]; // zumbido: duas notas q
 const RECOVER = [[0.35, 0.05], [0.5, 0.14], [0.65, 0.35], [0.8, 1]]; // [fração do tempo, quanto da audição já voltou]
 const openEar = (ctx) => Math.min(20000, ctx.sampleRate * 0.49);
 
+// `own` são os tiros do jogador (a única torneira que abaixa num headshot); `bots` são os tiros dos outros, com um
+// compressor só deles: nove armas juntas se apertam entre si, sem empurrar para baixo o resto do jogo.
 // Mestre: compressor -> limitador suave (a curva nunca passa de 0,98) -> volume. `feedback` não passa pelo compressor,
 // para o tiro na cabeça continuar claro por cima do disparo. `guns` (tiros e explosões) já traz o eco do pátio gravado na cauda;
 // o que passa por `world` ganha o eco num convolver curto (`echo`, que recebe a resposta quando ela fica pronta). `muffle` e `duck` abafam o jogo todo depois de uma flashbang; só o zumbido
@@ -26,9 +31,10 @@ function buildMaster(ctx) {
   const world = ctx.createGain(), feedback = ctx.createGain(), ui = ctx.createGain();
   const comp = ctx.createDynamicsCompressor(), trim = ctx.createGain(), pre = ctx.createGain(), limit = ctx.createWaveShaper(), volume = ctx.createGain();
   const muffle = ctx.createBiquadFilter(), duck = ctx.createGain(), ring = ctx.createGain();
-  const guns = ctx.createGain(), send = ctx.createGain(), echo = ctx.createConvolver(), back = ctx.createGain(), air = ctx.createGain();
+  const guns = ctx.createGain(), own = ctx.createGain(), bots = ctx.createGain(), crowd = ctx.createDynamicsCompressor(), send = ctx.createGain(), echo = ctx.createConvolver(), back = ctx.createGain(), air = ctx.createGain();
   muffle.type = 'lowpass'; muffle.Q.value = 0; muffle.frequency.value = openEar(ctx); ring.gain.value = 0;
   comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 3.4; comp.attack.value = 0.005; comp.release.value = 0.16; // cola a mixagem sem engolir o ataque
+  crowd.threshold.value = -18; crowd.knee.value = 8; crowd.ratio.value = 8; crowd.attack.value = 0.003; crowd.release.value = 0.12;
   trim.gain.value = 0.95; pre.gain.value = 0.25;
   const n = 4097, curve = new Float32Array(n), knee = 0.6, top = 0.98;
   for (let i = 0; i < n; i++) {
@@ -36,22 +42,26 @@ function buildMaster(ctx) {
     curve[i] = Math.sign(x) * (a < knee ? a : knee + (top - knee) * Math.tanh((a - knee) / (top - knee)));
   }
   limit.curve = curve;
-  for (const g of [world, guns, back, feedback, air]) g.gain.value = 0;
+  for (const g of [world, guns, bots, back, feedback, air]) g.gain.value = 0;
   send.gain.value = 0.5;
-  world.connect(comp); guns.connect(comp); world.connect(send); send.connect(echo); echo.connect(back); back.connect(comp); air.connect(muffle); comp.connect(trim); trim.connect(muffle); feedback.connect(muffle); muffle.connect(duck); duck.connect(pre); ring.connect(pre); ui.connect(pre);
+  world.connect(comp); guns.connect(comp); own.connect(guns); bots.connect(crowd); crowd.connect(comp); world.connect(send); send.connect(echo); echo.connect(back); back.connect(comp); air.connect(muffle); comp.connect(trim); trim.connect(muffle); feedback.connect(muffle); muffle.connect(duck); duck.connect(pre); ring.connect(pre); ui.connect(pre);
   pre.connect(limit); limit.connect(volume); volume.connect(ctx.destination);
-  return { world, guns, feedback, ui, volume, muffle, duck, ring, echo, back, air };
+  return { world, guns, own, bots, feedback, ui, volume, muffle, duck, ring, echo, back, air };
 }
 
+let shared = null; // testes: os sons prontos servem a todos os contextos da página
+
+// `world` (opcional) abafa atrás de parede os sons do Destruição; o treino fica como sempre foi.
 // `context` só é usado pelos testes (OfflineAudioContext), que ligam o ambiente só quando querem medi-lo.
-export function createAudio({ bus, camera, context = null, ambience = !context }) {
+// `characters` (opcional): os bots da IA andam sem avisar; é daqui que saem os passos deles.
+export function createAudio({ bus, camera, world = null, characters = null, context = null, ambience = !context }) {
   const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (typeof AudioBuffer !== 'function' || (!Context && !context)) return SILENT;
 
   // ---------- Preparação dos sons em fatias pequenas ----------
   const bank = new Map(); // nome -> { buffers, last }
-  for (const s of SOUNDS) bank.set(s.name, { buffers: [], last: -1 });
-  let ready = 0;
+  for (const s of SOUNDS) bank.set(s.name, { buffers: (context && shared?.get(s.name)) || [], last: -1 });
+  let ready = context && shared ? SOUNDS.length : 0;
   const maker = synthesize((name, v, channels) => {
     const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: RATE });
     channels.forEach((data, c) => buffer.copyToChannel(data, c));
@@ -79,13 +89,13 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
         const filter = ctx.createBiquadFilter(), gain = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
         filter.type = 'lowpass'; filter.frequency.value = 20000; filter.Q.value = 0;
         filter.connect(gain); if (pan) gain.connect(pan);
-        voices.push({ filter, gain, pan, out: pan || gain, group: null, source: null, start: 0, end: 0, fading: false, priority: 0, tag: '' });
+        voices.push({ filter, gain, pan, out: pan || gain, group: null, source: null, start: 0, end: 0, fading: false, priority: 0, tag: '', tail: false });
       }
       setEcho();
     } catch (e) { console.warn('Áudio indisponível', e); ctx = null; voices.length = 0; }
   }
   const work = () => { if (!prepare(document.hidden ? 40 : playing ? 3 : 5)) setTimeout(work, 6); };
-  if (context) prepare(Infinity); else setTimeout(work, 60);
+  if (context) { if (!shared) { prepare(Infinity); shared = new Map([...bank].map(([name, s]) => [name, s.buffers])); } } else setTimeout(work, 60);
   // O convolver exige a taxa do contexto; numa resposta de ruído, tocar as amostras um pouco mais devagar não muda nada.
   function setEcho() {
     const from = bank.get('space').buffers[0];
@@ -131,19 +141,19 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
 
   // Canal livre; com vozes demais, some com a menos importante (e mais antiga).
   function claim(priority) {
-    const t = ctx.currentTime; let free = null, busy = 0, weakest = null;
+    const t = ctx.currentTime; let free = null, open = 0, busy = 0, weakest = null;
     for (const v of voices) {
-      if (v.end <= t) { free ||= v; continue; }
+      if (v.end <= t) { free ||= v; open++; continue; }
       if (v.fading) continue;
       busy++;
       if (!weakest || v.priority < weakest.priority || (v.priority === weakest.priority && v.start < weakest.start)) weakest = v;
     }
-    if (!free) return null;
+    if (!free || (open <= RESERVE && priority < PRIORITY.shot)) return null;
     if (busy >= MAX_VOICES) { if (weakest.priority > priority) return null; fade(weakest, 0.006); }
     return free;
   }
 
-  function play(name, { gain = 1, rate = 1, pan = 0, cutoff = 20000, delay = 0, priority = PRIORITY.normal, group = 'world', tag = '', wobble = 0.03 } = {}) {
+  function play(name, { gain = 1, rate = 1, pan = 0, cutoff = 20000, delay = 0, priority = PRIORITY.normal, group = 'world', tag = '', wobble = 0.03, tail = false } = {}) {
     if (!live() || (group !== 'ui' && !playing)) return;
     const sound = bank.get(name), count = sound ? sound.buffers.length : 0;
     if (!count || gain < 0.004) return;
@@ -163,16 +173,33 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
     source.connect(voice.filter);
     source.start(t);
     voice.source = source; voice.start = t; voice.end = t + source.buffer.duration / source.playbackRate.value;
-    voice.fading = false; voice.priority = priority; voice.tag = tag;
+    voice.fading = false; voice.priority = priority; voice.tag = tag; voice.tail = tail;
+  }
+
+  // Quanto a parede tampa: 0 livre, 0,6 só o caminho direto, 1 também por cima. Vidro não conta.
+  const arena = () => !!world && !!world.name && world.name !== 'treino';
+  const ear = { x: 0, y: 0, z: 0 }, ray = { x: 0, y: 0, z: 0 };
+  function wall(x, y, z, d) {
+    if (d < 1.5 || !arena()) return 0;
+    const e = camera.matrixWorld.elements; let hidden = 0;
+    for (let i = 0; i < 2; i++) {
+      const up = i * 2.2, dy = y - up, long = Math.hypot(x, dy, z), k = 1 / long;
+      ear.x = e[12]; ear.y = e[13] + up; ear.z = e[14]; ray.x = x * k; ray.y = dy * k; ray.z = z * k;
+      if (!world.raycast(ear, ray, long - 0.5, null, true)) return hidden;
+      hidden = i ? 1 : 0.6;
+    }
+    return hidden;
   }
 
   // Espacialização barata: lado pelo eixo direito da câmera, volume e brilho pela distância.
   // `air` = quanto o ar abafa por metro, `bright` = brilho de saída, `travel` = o som demora a chegar (343 m/s).
-  function playAt(name, p, { near = 4, gain = 1, air = 0.06, bright = 1, travel = false, ...rest } = {}) {
+  function playAt(name, p, { near = 4, gain = 1, air = 0.06, bright = 1, travel = false, solid = 1, ...rest } = {}) {
     if (!p) return play(name, { gain, ...rest });
     const e = camera.matrixWorld.elements, x = p.x - e[12], y = p.y - e[13], z = p.z - e[14], d = Math.hypot(x, y, z);
     if (!(d < 200)) return;
     const inv = 1 / Math.max(d, 0.001), side = (x * e[0] + y * e[1] + z * e[2]) * inv, behind = (x * e[8] + y * e[9] + z * e[10]) * inv;
+    const shut = solid * wall(x, y, z, d); // `solid` = quanto a parede segura este som (explosão atravessa mais)
+    gain *= 1 - 0.5 * shut; bright *= 1 - 0.84 * shut;
     if (travel) rest.delay = (rest.delay || 0) + Math.min(0.3, d / 343);
     play(name, { ...rest, gain: gain * near / (near + Math.max(0, d - 1)) * (behind > 0 ? 1 - behind * 0.15 : 1),
       pan: side * 0.8 * Math.min(1, d / 1.5), cutoff: bright * 20000 / (1 + d * air) * (behind > 0 ? 1 - behind * 0.35 : 1) });
@@ -180,7 +207,7 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
 
   // ---------- Atordoamento da flashbang: zumbido + jogo abafado que volta aos poucos ----------
   let ringing = [], deafEnd = 0, deafSpan = 1, deafForce = 0;
-  function deafen(force, time) {
+  function deafen(force, time, wait = 0.05) { // wait = quanto do estrondo ainda passa inteiro
     if (!live() || !playing || !(force > 0.15) || !(time > 0)) return;
     const t = ctx.currentTime, left = deafEnd - t;
     force = Math.min(1, force); time = Math.min(8, Math.max(0.3, time));
@@ -188,7 +215,7 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
     const { muffle, duck, ring } = master, ear = openEar(ctx), low = 420 + (1 - force) * 3500, soft = 1 - 0.8 * force;
     for (const p of [muffle.frequency, duck.gain, ring.gain]) p.cancelScheduledValues(t);
     // o estalo passa inteiro; o abafamento entra logo depois
-    muffle.frequency.setTargetAtTime(low, t + 0.05, 0.03); duck.gain.setTargetAtTime(soft, t + 0.05, 0.03);
+    muffle.frequency.setTargetAtTime(low, t + wait, 0.03); duck.gain.setTargetAtTime(soft, t + wait, 0.03);
     for (const [at, back] of RECOVER) {
       muffle.frequency.setTargetAtTime(low * (ear / low) ** back, t + at * time, time * 0.06);
       duck.gain.setTargetAtTime(soft + (1 - soft) * Math.sqrt(back), t + at * time, time * 0.06);
@@ -219,16 +246,26 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
   // ---------- Eventos ----------
   const weaponOf = (id) => CONFIG.weapons[id];
   const known = (s) => (bank.has(`impact.${s}`) ? s : 'concrete');
-  let ground = 'concrete', lastEquip = null, knifeAt = -1, hitAt = -1, headAt = -1, killAt = -1, boomAt = -1;
+  const now = () => (ctx ? ctx.currentTime : 0);
+  const mine = (by) => !by || by === 'player';
+  let ground = 'concrete', lastEquip = null, shotAt = -1, shotOf = '', farHit = -1, knifeAt = -1, hitAt = -1, headAt = -1, killAt = -1, boomAt = -1;
   // Um erro de som nunca pode derrubar o jogo.
   const on = (name, fn) => bus.on(name, (e) => { try { fn(e); } catch (err) { console.warn('Áudio:', name, err); } });
 
   const casing = (delay) => play('casing', { gain: ground === 'sand' ? 0.05 : 0.13, delay, pan: 0.35, priority: PRIORITY.casing, wobble: 0.06, cutoff: ground === 'sand' ? 2500 : 20000 });
+  // O estalo do tiro passa inteiro; só o corpo e a cauda recuam enquanto o acerto soa. O tiro seguinte volta cheio.
+  function giveWay() {
+    const keep = YIELD[shotOf]; if (!keep || !live()) return;
+    const t = ctx.currentTime, g = master.own.gain;
+    g.cancelScheduledValues(t); g.setValueAtTime(1, t); g.setTargetAtTime(keep, t + 0.026, 0.007); g.setTargetAtTime(1, t + 0.24, 0.11);
+  }
+  function takeBack() { const g = master.own.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(1, t, 0.002); }
   on('shot', ({ weapon }) => {
     const g = SHOT[weapon]; if (!g) return;
+    if (ctx) { shotAt = ctx.currentTime; shotOf = weapon; if (shotAt - headAt < 0.02) giveWay(); else if (shotAt - headAt < 0.7) takeBack(); }
     fadeTag(`shot.${weapon}`, 0.028); fadeTag(`tail.${weapon}`, 0.07); // o tiro anterior da mesma arma abre espaço
-    play(`shot.${weapon}`, { group: 'guns', gain: g[0], priority: PRIORITY.shot, tag: `shot.${weapon}`, wobble: 0.02 });
-    play(`tail.${weapon}`, { group: 'guns', gain: g[1], priority: PRIORITY.shot, tag: `tail.${weapon}`, wobble: 0.04 });
+    play(`shot.${weapon}`, { group: 'own', gain: g[0], priority: PRIORITY.shot, tag: `shot.${weapon}`, wobble: 0.02 });
+    play(`tail.${weapon}`, { group: 'own', gain: g[1], priority: PRIORITY.shot, tag: `tail.${weapon}`, wobble: 0.04 });
     if (weapon !== 'python' && weapon !== 'awp') casing(0.42 + Math.random() * 0.1);
   });
   on('dryfire', ({ weapon }) => weaponOf(weapon)?.kind !== 'grenade' && play('dry', { gain: 0.6, rate: weaponOf(weapon)?.category === 'pistol' ? 1.12 : 0.92 }));
@@ -250,6 +287,12 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
     if (phase === 'cancel') return fadeTag('handling', 0.02);
     play(`${weapon}.${phase}`, { gain: PART_GAIN[phase], tag: 'handling', wobble: 0.015 });
   });
+  // Recarga dos outros: só se ouve de perto, uns 12 m, e cada peça no tempo dela.
+  on('botReload', ({ character, weapon }) => {
+    const w = weaponOf(weapon), e = camera.matrixWorld.elements, p = character.position;
+    if (!w?.phases || Math.hypot(p.x - e[12], p.y - e[13], p.z - e[14]) > 12) return;
+    for (const part of ['magout', 'magin', 'bolt']) playAt(`${weapon}.${part}`, p, { gain: 0.6, near: 2.5, air: 0.12, delay: w.phases[part] * w.reload, wobble: 0.02 });
+  });
   on('bolt', ({ weapon, phase }) => {
     play(`${weapon}.${phase}`, { gain: 0.9, tag: 'handling', wobble: 0.015 });
     if (phase === 'open') casing(0.5);
@@ -263,11 +306,19 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
   });
   on('impact', ({ point, surface }) => {
     if (ctx && ctx.currentTime === knifeAt) return; // a faca já tem o som dela
-    playAt(`impact.${known(surface)}`, point, { gain: 0.45, near: 6, delay: 0.012, wobble: 0.07 });
+    impact(point, surface);
   });
-  on('hit', ({ part, killed }) => {
+  function impact(point, surface) {
+    if (arena()) { // nove armas atirando: de longe, um impacto por vez
+      const e = camera.matrixWorld.elements, t = now();
+      if (Math.hypot(point.x - e[12], point.y - e[13], point.z - e[14]) > 14) { if (t - farHit < 0.07) return; farHit = t; }
+    }
+    playAt(`impact.${known(surface)}`, point, { gain: 0.45, near: 6, delay: 0.012, wobble: 0.07 });
+  }
+  on('hit', ({ part, killed, by }) => {
+    if (!mine(by)) return; // acerto dos outros não é retorno para o jogador
     const o = { group: 'feedback', priority: PRIORITY.feedback };
-    if (part === 'head') { if (ctx && Math.abs(ctx.currentTime - headAt) < 0.03) return; if (ctx) headAt = ctx.currentTime; } // duas cabeças com uma bala: um som só, o streak marca a segunda
+    if (part === 'head') { if (ctx && Math.abs(ctx.currentTime - headAt) < 0.03) return; if (ctx) { headAt = ctx.currentTime; if (headAt - shotAt < 0.02) giveWay(); } } // duas cabeças com uma bala: um som só, o streak marca a segunda
     if (part === 'head') play('ding', { ...o, gain: 1.012, delay: 0.03, wobble: 0.008 });
     else if (!ctx || Math.abs(ctx.currentTime - hitAt) > 0.03) { // uma explosão acerta vários no mesmo instante: um tique só
       if (ctx) hitAt = ctx.currentTime;
@@ -320,17 +371,105 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
   });
   on('chat', ({ team }) => play('chat', { group: 'ui', gain: 0.5, rate: team ? 0.84 : 1, wobble: 0 }));
 
+  // ---------- Modo Destruição ----------
+  // Tiro de bot: a mesma arma, no lugar dela. De longe o estalo se perde antes da cauda.
+  on('botShot', ({ character, weapon, origin, end, hit, surface }) => {
+    const g = SHOT[weapon]; if (!g || !origin || !live()) return;
+    const who = character || weapon;
+    for (const v of voices) if (v.tag === who) fade(v, v.tail ? 0.07 : 0.028);
+    const o = { group: 'bots', priority: PRIORITY.bot, travel: true, tag: who };
+    playAt(`shot.${weapon}`, origin, { ...o, gain: g[0] * 1.1, near: 6.5, air: 0.17, wobble: 0.03 });
+    playAt(`tail.${weapon}`, origin, { ...o, gain: g[1] * 0.95, near: 10, air: 0.2, solid: 0.6, tail: true, wobble: 0.05 });
+    if (hit === 'world' && end) impact(end, surface);
+  });
+  // Quem fez: o som do jogador fica no centro, o dos outros no lugar deles.
+  const doer = (name, who, o) => (mine(who) ? play(name, o) : playAt(name, who.position, { near: 7, ...o }));
+  on('drop', ({ id, position }) => playAt('drop', position, { gain: 0.6, rate: FALL[id] === 'heavy' ? 0.9 : 1.1 }));
+  on('dropLand', ({ id, position }) => playAt(`fall.${FALL[id] || 'light'}`, position, { gain: 0.7, near: 5, rate: id === 'awp' ? 0.88 : id === 'deagle' || id === 'python' ? 0.88 : 1, wobble: 0.05 }));
+  let pickAt = -1, dealAt = -1, blastAt = -9, hurtAt = -1;
+  on('pick', ({ id, position }) => { pickAt = now(); playAt('pick', position, { gain: 0.8, rate: id === 'c4' ? 0.8 : FALL[id] ? 0.95 : 1.12 }); });
+  on('bombPick', ({ who }) => { if (now() - pickAt > 0.05 && now() - dealAt > 0.3) doer('pick', who, { gain: 0.8, rate: 0.8 }); }); // a C4 entregue no início da rodada não faz barulho
+  on('plantStart', ({ who }) => { fadeTag('plant', 0.02); doer('c4.plant', who, { gain: 0.95, tag: 'plant', wobble: 0 }); });
+  on('plantStop', () => fadeTag('plant', 0.03));
+  on('planted', ({ position }) => { fadeTag('plant', 0.03); playAt('c4.armed', position, { gain: 1, near: 14, priority: PRIORITY.shot, wobble: 0 }); });
+  on('bombTick', ({ position }) => {
+    yieldTag('tick', 0.03); // no fim os bips quase se encostam: a reverberação do anterior sai da frente
+    playAt('c4.beep', position, { gain: 0.8, near: 8, air: 0.05, solid: 0.85, priority: PRIORITY.shot, tag: 'tick', wobble: 0 });
+  });
+  on('defuseStart', ({ who }) => { fadeTag('defuse', 0.02); doer('c4.defuse', who, { gain: 1, tag: 'defuse', wobble: 0 }); });
+  on('defuseStop', () => fadeTag('defuse', 0.03));
+  on('defused', ({ who }) => { fadeTag('defuse', 0.03); fadeTag('tick', 0.02); doer('c4.cut', who, { gain: 1, near: 12, priority: PRIORITY.shot, wobble: 0 }); });
+  on('bombExplode', ({ position }) => {
+    if (!live() || !position) return;
+    blastAt = now();
+    fadeTag('tick', 0.01); fadeTag('defuse', 0.01); for (const v of voices) if (v.group === 'bots') fade(v, 0.08); // nada compete com ela
+    const o = { group: 'guns', priority: PRIORITY.feedback, travel: true, tag: 'c4', wobble: 0, solid: 0.35 };
+    playAt('c4.body', position, { ...o, gain: 2, near: 34, air: 0.12 });
+    playAt('boom.crack', position, { ...o, gain: 1.5, near: 14, air: 0.2, rate: 0.72 });
+    playAt('c4.tail', position, { ...o, gain: 2.1, near: 60, air: 0.1, rate: 0.82 });
+    playAt('c4.debris', position, { ...o, gain: 0.9, near: 20, air: 0.05, delay: 0.45, solid: 0.8 });
+    const e = camera.matrixWorld.elements, d = Math.hypot(position.x - e[12], position.y - e[13], position.z - e[14]);
+    deafen(0.7 * (1 - d / 22), 3.4, 1.1);
+  });
+  on('roundStart', () => {
+    dealAt = now();
+    for (const tag of ['plant', 'defuse', 'tick', 'verdict']) fadeTag(tag, 0.05);
+    fadeTag('c4', 0.3);
+    play('round.start', { group: 'feedback', gain: 0.55, wobble: 0 });
+  });
+  on('roundLive', () => play('round.live', { group: 'feedback', gain: 0.6, wobble: 0 }));
+  // O resultado espera o estrondo da C4 baixar; o fim da partida troca o da rodada por um mais pesado.
+  const verdict = (won, big) => {
+    if (!live()) return;
+    fadeTag('verdict', 0.02);
+    play(won ? 'win' : 'lose', { group: 'feedback', priority: PRIORITY.feedback, gain: big ? 0.95 : 0.7, rate: big ? 0.84 : 1, delay: Math.max(0.12, blastAt + 1.5 - now()), tag: 'verdict', wobble: 0 });
+  };
+  on('roundEnd', ({ won }) => verdict(won, false));
+  on('matchEnd', ({ won }) => verdict(won, true));
+  // Levar tiro: soco grave, do lado de onde a bala veio.
+  on('playerHurt', ({ amount = 20, part, direction }) => {
+    if (!live() || (hurtAt >= 0 && now() - hurtAt < 0.03)) return;
+    hurtAt = now();
+    const e = camera.matrixWorld.elements, long = direction ? Math.hypot(direction.x, direction.y, direction.z) : 0;
+    const side = long > 0 ? -(direction.x * e[0] + direction.y * e[1] + direction.z * e[2]) / long : 0, head = part === 'head';
+    play(head ? 'hurt.head' : 'hurt', { group: 'feedback', priority: PRIORITY.feedback, pan: side * 0.6 || 0, gain: head ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
+  });
+  on('playerDeath', () => { fadeTag('handling', 0.02); fadeTag('plant', 0.02); fadeTag('defuse', 0.02); play('die', { group: 'feedback', priority: PRIORITY.feedback, gain: 0.85, delay: 0.03 }); });
+
   // Passos do próprio jogador ficam no centro; longe da câmera (outros personagens), são posicionados.
   const feet = (name, position, o) => {
     const e = camera.matrixWorld.elements;
-    if (position && Math.hypot(position.x - e[12], position.z - e[14]) > 1.5) playAt(name, position, o); else play(name, o);
+    if (!position || Math.hypot(position.x - e[12], position.z - e[14]) <= 1.5) return play(name, o);
+    if (!arena()) return playAt(name, position, o);
+    const d = Math.hypot(position.x - e[12], position.y - e[13], position.z - e[14]); // no Destruição o passo dos outros é informação: mais alto, e perto ganha de um impacto qualquer
+    if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.6, near: 6, priority: d < 14 ? PRIORITY.normal : o.priority });
   };
+  function step(position, surface, gait, foot) {
+    const f = foot === 'R' ? 'R' : 'L';
+    feet(`step.${surface}.${f}`, position, { gain: STEP_GAIN[gait], rate: gait === 'run' ? 0.96 : 1.02, cutoff: gait === 'crouch' ? 3200 : 20000, pan: f === 'L' ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 });
+  }
   on('footstep', ({ position, surface, gait, foot }) => {
     if (!STEP_GAIN[gait]) return;
     ground = known(surface);
-    const f = foot === 'R' ? 'R' : 'L';
-    feet(`step.${ground}.${f}`, position, { gain: STEP_GAIN[gait], rate: gait === 'run' ? 0.96 : 1.02, cutoff: gait === 'crouch' ? 3200 : 20000, pan: f === 'L' ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 });
+    step(position, ground, gait, foot);
   });
+  // Bots da IA: a mesma passada do jogador, medida na velocidade real do corpo. Andar devagar é silencioso para todos.
+  const strides = new Float32Array(32), down = { x: 0, y: -1, z: 0 }, sole = { x: 0, y: 0, z: 0 }, floor = {};
+  function walkers(dt) {
+    const e = camera.matrixWorld.elements, list = characters.list, n = Math.min(list.length, strides.length);
+    for (let i = 0; i < n; i++) {
+      const c = list[i], v = c.velocity;
+      if (!c.alive || !c.brain || !c.onGround) { strides[i] = 0.5; continue; }
+      const speed = Math.hypot(v.x, v.z), gait = c.crouching ? 'crouch' : 'run';
+      if (speed < (c.crouching ? 0.8 : 3.7)) { strides[i] = 0.5; continue; }
+      const before = strides[i], after = before + speed * dt / (0.75 + 0.2 * speed); strides[i] = after % 2;
+      if (Math.floor(after) === Math.floor(before)) continue;
+      const p = c.position; if (Math.hypot(p.x - e[12], p.y - e[13], p.z - e[14]) > 30) continue;
+      sole.x = p.x; sole.y = p.y + 0.3; sole.z = p.z;
+      const surface = world.raycast(sole, down, 0.8, floor) ? floor.surface : 'concrete';
+      step(p, bank.has(`step.${surface}.L`) ? surface : 'concrete', gait, Math.floor(after) % 2 ? 'L' : 'R');
+    }
+  }
   on('jump', ({ position, surface }) => { ground = known(surface); feet(`jump.${ground}`, position, { gain: 0.24, wobble: 0.06, priority: PRIORITY.step }); });
   on('land', ({ position, surface, impact = 0.3 }) => {
     ground = known(surface); const k = Math.min(1, Math.max(0, impact));
@@ -343,8 +482,9 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
     if (!value) { stopAll(); stopAir(); }
     clearDeaf();
     if (!ctx) return;
+    takeBack();
     const t = ctx.currentTime;
-    for (const g of [master.world.gain, master.guns.gain, master.back.gain, master.feedback.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(value ? 1 : 0, t, value ? 0.004 : 0.015); }
+    for (const g of [master.world.gain, master.guns.gain, master.bots.gain, master.back.gain, master.feedback.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(value ? 1 : 0, t, value ? 0.004 : 0.015); }
     if (value) startAir();
   }
   on('releaseInput', () => { if (playing && !overlay) open(false); }); // com a compra ou o chat abertos, soltar o mouse não é pausa
@@ -379,7 +519,7 @@ export function createAudio({ bus, camera, context = null, ambience = !context }
       master.volume.gain.setTargetAtTime(loudness(v), ctx.currentTime, 0.03);
       if (!playing && ctx.currentTime - tick > 0.11) { tick = ctx.currentTime; play('uiTick', { group: 'ui', wobble: 0 }); } // amostra do volume na pausa
     },
-    update() {},
+    update(dt) { if (characters && playing && live() && arena()) walkers(dt); },
     stats: () => ({ state: ctx ? ctx.state : 'locked', ready, playing, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 }),
   };
 }

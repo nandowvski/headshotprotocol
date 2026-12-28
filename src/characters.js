@@ -1,7 +1,7 @@
-// Personagens de teste: bots parados e em rota, vida, dano, morte, renascimento, colisão entre corpos e hitbox.
+// Personagens: bots do treino (parados e em rota), corpos dirigidos pela IA (c.move), vida, dano, morte, colisão entre corpos e hitbox.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { Rig, BONE_PART, wrap, sunDirection } from './charmodel.js';
+import { Rig, BONE_PART, MUZZLE, wrap, sunDirection } from './charmodel.js';
 
 const CC = CONFIG.character, GRAVITY = CONFIG.player.gravity;
 const GAIT = { idle: 0, walk: 2.1, run: 4.9, crouch: 1.35, jump: 4.6 }; // m/s dos bots
@@ -9,6 +9,8 @@ const JUMP_SPEED = 6.2, CROUCH_HEIGHT = CONFIG.player.crouchHeight, SHRINK = 0.4
 const REACH = 0.55; // distância para considerar o ponto da rota alcançado
 const BLIND_FADE = 0.8; // nos últimos instantes de cegueira o braço vai baixando
 const THROW = [1.45, 0.6], THROW_FAR = 8.5, DRAG = 7; // corpo jogado pela explosão: metros de perto e de longe; freio do corpo no chão
+const BRAIN_TURN = 14, SETTLED = 2.6; // IA: giro máximo do corpo (rad/s); corpo caído para de animar depois deste tempo
+const MAX_LIST = 16;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export function createCharacters({ scene, world, player, bus }) {
@@ -25,13 +27,13 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   // Sombra redonda barata: uma chamada de desenho para todos.
-  const spots = world.bots || [], named = { enemy: 0, ally: 0 };
-  let detail = 1;
+  const named = { enemy: 0, ally: 0 }, spare = { enemy: [], ally: [] }; // spare: bonecos guardados para a próxima troca
+  let detail = 1, xray = false;
   const blobGeo = new THREE.RingGeometry(0, 1.25, 20, 4).rotateX(-Math.PI / 2), bpos = blobGeo.attributes.position;
   const fade = new Float32Array(bpos.count * 4).fill(1); // borda macia: alfa por vértice
   for (let i = 0; i < bpos.count; i++) { const k = 1 - Math.hypot(bpos.getX(i), bpos.getZ(i)) / 1.25; fade[i * 4 + 3] = clamp(k * k * (3 - 2 * k) * 1.25, 0, 1); }
   blobGeo.setAttribute('color', new THREE.BufferAttribute(fade, 4));
-  const blob = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x15171a, vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, spots.length * 3)); // corpo + dois pés (só no Alto)
+  const blob = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x15171a, vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MAX_LIST * 3); // corpo + dois pés (só no Alto)
   blob.frustumCulled = false; blob.raycast = () => {}; blob.name = 'sombras'; blob.renderOrder = -2; blob.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(blob);
   const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), bp = new THREE.Vector3(), bs = new THREE.Vector3(), upV = new THREE.Vector3(0, 1, 0), bn = new THREE.Vector3(), by = new THREE.Quaternion();
@@ -40,15 +42,16 @@ export function createCharacters({ scene, world, player, bus }) {
   function make(spot, index) {
     const position = new THREE.Vector3(), velocity = new THREE.Vector3();
     const body = { position, velocity, radius: CC.radius, height: CC.height, active: true };
-    const team = spot.team === 'ally' ? 'ally' : 'enemy', rig = new Rig(team);
-    group.add(rig.root);
+    const team = spot.team === 'ally' ? 'ally' : 'enemy', rig = spare[team].pop() || new Rig(team);
+    rig.setDetail(detail); rig.setXray(xray); group.add(rig.root);
     const c = {
       index, team, position, velocity, body, rig, yaw: 0, health: CC.health, alive: true, state: 'alive', time: 0, spawnAge: 9,
       home: new THREE.Vector3().copy(spot.position), homeYaw: spot.yaw || 0, route: spot.route?.length ? spot.route : null, waypoint: 0, gait: 'idle',
-      drive: { position, velocity, yaw: 0, onGround: true, crouch: false, blind: 0, ground },
-      name: `${team === 'ally' ? 'Aliado' : 'Inimigo'} ${++named[team]}`, deaths: 0, blindTime: 0, thrown: false,
+      drive: { position, velocity, yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 0, brain: !!spot.brain, ground },
+      name: spot.name || `${team === 'ally' ? 'Aliado' : 'Inimigo'} ${++named[team]}`, deaths: 0, kills: 0, side: spot.side || null, weapon: spot.weapon || (spot.side === 'ct' ? 'm4' : 'ak47'), brain: !!spot.brain, seen: false, ghost: 0,
+      move: { x: 0, z: 0, yaw: spot.yaw || 0, pitch: 0, gait: 'idle', jump: false, aim: undefined }, blindTime: 0, thrown: false,
       opts: { radius: CC.radius, height: CC.height, stepHeight: CONFIG.player.stepHeight, wasOnGround: true },
-      onGround: true, jumped: false, jumpWait: 0, legLength: 0, stuck: 0, best: Infinity, hop: 0, shoved: 0, yawVel: 0, nudgeX: 0, nudgeZ: 0, side: index % 2 ? 1 : -1, crouching: false, returning: false,
+      onGround: true, jumped: false, jumpWait: 0, legLength: 0, stuck: 0, best: Infinity, hop: 0, shoved: 0, yawVel: 0, nudgeX: 0, nudgeZ: 0, dodge: index % 2 ? 1 : -1, crouching: false, returning: false,
       isBehind(p) { // arco de ~100° nas costas
         const x = p.x - position.x, z = p.z - position.z, l = Math.hypot(x, z);
         return l > 1e-4 && (x * Math.sin(c.yaw) + z * Math.cos(c.yaw)) / l >= 0.6428;
@@ -64,6 +67,8 @@ export function createCharacters({ scene, world, player, bus }) {
     c.yaw = c.homeYaw; c.health = CC.health; c.alive = true; c.state = 'alive'; c.time = 0; c.yawVel = c.nudgeX = c.nudgeZ = 0;
     c.waypoint = c.route ? nearestAhead(c) : 0; c.jumped = false; c.stuck = 0; c.best = Infinity; c.hop = 0; c.jumpWait = 0; c.legLength = 0; c.shoved = 0; c.returning = false; c.blindTime = c.drive.blind = 0; c.thrown = false;
     c.onGround = c.opts.wasOnGround = c.drive.onGround = true; c.crouching = c.drive.crouch = false; c.drive.yaw = c.yaw;
+    c.seen = false; c.ghost = 0; c.drive.pitch = 0; c.drive.aim = c.brain ? 1 : 0;
+    const m = c.move; m.x = m.z = m.pitch = 0; m.yaw = c.yaw; m.gait = 'idle'; m.jump = false; m.aim = undefined;
     c.body.active = true; c.body.height = CC.height; c.opts.height = CC.height;
     c.spawnAge = instant ? 9 : 0;
     c.rig.root.visible = true;
@@ -113,7 +118,7 @@ export function createCharacters({ scene, world, player, bus }) {
       if (!c.legLength) c.legLength = Math.max(d, 0.1);
       tx = w.x; tz = w.z; gait = GAIT[w.gait] ? w.gait : 'walk'; want = GAIT[gait];
       if (d < c.best - 0.05) { c.best = d; c.stuck = 0; } else c.stuck += dt;
-      if (c.stuck > 1.6 && c.hop <= 0) { c.hop = 1.6; c.side = -c.side; recover(c); }
+      if (c.stuck > 1.6 && c.hop <= 0) { c.hop = 1.6; c.dodge = -c.dodge; recover(c); }
       if (c.stuck > 9 && !nearPlayer(c, 3)) { respawnAt(c); return; } // último recurso, nunca na cara do jogador
       c.hop -= dt;
       // pulo no meio do trecho, com uma agachadinha antes
@@ -136,7 +141,7 @@ export function createCharacters({ scene, world, player, bus }) {
         if (od > range || od < 1e-3 || Math.abs(o.position.y - c.position.y) > 1.6 || od > l + 0.3) continue;
         const ahead = (ox * dx + oz * dz) / od;
         if (ahead < 0.2) continue;
-        const cross = dx * oz - dz * ox, s = Math.abs(cross) > 0.12 ? -Math.sign(cross) : c.side, k = clamp((range - od) / (range - 0.7), 0, 1) * ahead * 1.6;
+        const cross = dx * oz - dz * ox, s = Math.abs(cross) > 0.12 ? -Math.sign(cross) : c.dodge, k = clamp((range - od) / (range - 0.7), 0, 1) * ahead * 1.6;
         dx += -dz * s * k; dz += dx * s * k; const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
       }
     }
@@ -155,6 +160,23 @@ export function createCharacters({ scene, world, player, bus }) {
     c.opts.height = c.body.height = c.crouching ? CROUCH_HEIGHT : CC.height;
   }
 
+  /** Corpo dirigido pela IA: obedece a c.move, com o mesmo peso (velocidade) do jogador. */
+  function steer(c, dt) {
+    const m = c.move, d = c.drive, w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] || CONFIG.weight.rifle;
+    c.blindTime = Math.max(0, c.blindTime - dt); c.ghost = Math.max(0, c.ghost - dt);
+    const u = clamp(c.blindTime / BLIND_FADE, 0, 1); d.blind = u * u * (3 - 2 * u);
+    const low = m.gait === 'crouch';
+    if (low !== c.crouching && (low || world.canStand(c.position, CC.radius, CC.height))) c.crouching = low;
+    d.crouch = c.crouching; c.opts.height = c.body.height = c.crouching ? CROUCH_HEIGHT : CC.height;
+    const top = m.gait === 'idle' ? 0 : c.crouching ? w.walk * CONFIG.player.crouchFactor : m.gait === 'run' ? w.run : w.walk;
+    c.gait = m.gait;
+    const l = Math.hypot(m.x, m.z), s = l > 1 ? top / l : top, tx = m.x * s || 0, tz = m.z * s || 0;
+    if (c.onGround) { const k = 1 - Math.exp(-(tx || tz ? 11 : 16) * dt); c.velocity.x += (tx - c.velocity.x) * k; c.velocity.z += (tz - c.velocity.z) * k; }
+    if (m.jump) { m.jump = false; if (c.onGround && !c.crouching) { c.velocity.y = CONFIG.player.jumpSpeed; c.onGround = false; } }
+    c.yaw = wrap(c.yaw + clamp(wrap((Number.isFinite(m.yaw) ? m.yaw : c.yaw) - c.yaw), -BRAIN_TURN * dt, BRAIN_TURN * dt)); c.yawVel = 0;
+    d.pitch = clamp(m.pitch || 0, -1.3, 1.3); d.aim = m.aim ?? (m.gait === 'run' ? 0 : 1);
+  }
+
   const playerBody = { position: player.state.position, velocity: player.state.velocity, radius: CONFIG.player.radius, height: CONFIG.player.standHeight, active: true };
   const nearPlayer = (c, r) => Math.hypot(c.position.x - playerBody.position.x, c.position.z - playerBody.position.z) < r && Math.abs(c.position.y - playerBody.position.y) < 2;
 
@@ -169,7 +191,7 @@ export function createCharacters({ scene, world, player, bus }) {
       const rx = (c.position.x - x) / dt, rz = (c.position.z - z) / dt;
       if (rx * rx + rz * rz < vx * vx + vz * vz) { c.velocity.x = rx; c.velocity.z = rz; }
     }
-    if (c.position.y < -8) respawnAt(c);
+    if (c.position.y < -8) { if (c.brain) { c.position.copy(c.home); c.velocity.set(0, 0, 0); } else respawnAt(c); }
   }
 
   /** Tira a sobreposição dos corpos; a parte do jogador é resolvida também em player.js. */
@@ -186,7 +208,7 @@ export function createCharacters({ scene, world, player, bus }) {
     for (let i = 0; i < list.length; i++) { // encostou: o bot cede devagar, com começo e fim suaves
       const a = list[i]; if (!a.alive) continue;
       const x = a.position.x - playerBody.position.x, z = a.position.z - playerBody.position.z, d = Math.hypot(x, z);
-      const touch = d > 1e-3 && d < CC.radius + playerBody.radius + 0.05 && Math.abs(a.position.y - playerBody.position.y) < 1.5;
+      const touch = playerBody.active && d > 1e-3 && d < CC.radius + playerBody.radius + 0.05 && Math.abs(a.position.y - playerBody.position.y) < 1.5;
       a.nudgeX += ((touch ? x / d * 1.4 : 0) - a.nudgeX) * nk; a.nudgeZ += ((touch ? z / d * 1.4 : 0) - a.nudgeZ) * nk;
       if (a.nudgeX * a.nudgeX + a.nudgeZ * a.nudgeZ > 1e-3) shove(a, a.nudgeX * dt, a.nudgeZ * dt, dt);
     }
@@ -194,7 +216,7 @@ export function createCharacters({ scene, world, player, bus }) {
       const a = list[i]; if (!a.alive) continue;
       for (let j = i + 1; j <= list.length; j++) {
         const isP = j === list.length, b = isP ? null : list[j], o = isP ? playerBody : b.body;
-        if (!o.active || (!isP && !b.alive)) continue;
+        if (!o.active || (!isP && (!b.alive || a.ghost > 0 || b.ghost > 0))) continue;
         if (a.position.y >= o.position.y + o.height || o.position.y >= a.position.y + a.body.height) continue;
         let dx = a.position.x - o.position.x, dz = a.position.z - o.position.z; const d = Math.hypot(dx, dz), min = CC.radius + o.radius;
         if (d >= min) continue;
@@ -213,7 +235,7 @@ export function createCharacters({ scene, world, player, bus }) {
 
   // ---------- Vida ----------
   const free = (p, self) => {
-    if (Math.hypot(p.x - playerBody.position.x, p.z - playerBody.position.z) < 1.5 && Math.abs(p.y - playerBody.position.y) < 2.2) return false;
+    if (playerBody.active && Math.hypot(p.x - playerBody.position.x, p.z - playerBody.position.z) < 1.5 && Math.abs(p.y - playerBody.position.y) < 2.2) return false;
     for (const o of list) if (o !== self && o.alive && Math.hypot(p.x - o.position.x, p.z - o.position.z) < 0.8 && Math.abs(p.y - o.position.y) < 1.9) return false;
     return true;
   };
@@ -233,8 +255,22 @@ export function createCharacters({ scene, world, player, bus }) {
     return true;
   }
 
-  const evHit = { character: null, part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
-  const evDeath = { character: null, position: new THREE.Vector3() }, evRespawn = { character: null };
+  /** Recoloca um personagem inteiro, sem animação de nascer. Também funciona com quem está vivo. */
+  function revive(c, position, yaw = c.homeYaw) { c.home.copy(position); c.homeYaw = yaw; place(c, c.home, true); }
+
+  /** Troca todos os personagens. `list` e `bodies` são sempre os mesmos arrays; os bonecos são reaproveitados. */
+  function load(spots = []) {
+    for (const c of list) { group.remove(c.rig.root); spare[c.team].push(c.rig); }
+    list.length = bodies.length = 0; named.enemy = named.ally = 0;
+    spots.slice(0, MAX_LIST).forEach(make);
+    blob.count = detail === 2 ? list.length * 3 : list.length;
+    shadows();
+  }
+  /** Contorno azul dos aliados através da parede (só no Destruição). Inimigo nunca. */
+  function setXray(on) { xray = !!on; for (const c of list) c.rig.setXray(xray); }
+
+  const evHit = { character: null, by: 'player', part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
+  const evDeath = { character: null, by: 'player', part: '', weapon: undefined, position: new THREE.Vector3() }, evRespawn = { character: null };
 
   /** Granada de luz. Repetir vale o maior tempo restante; morte e reinício limpam. */
   function blind(c, seconds) {
@@ -242,14 +278,14 @@ export function createCharacters({ scene, world, player, bus }) {
     c.blindTime = Math.max(c.blindTime, seconds);
   }
 
-  function damage(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false } = {}) {
+  function damage(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false, by = 'player' } = {}) {
     if (!c.alive || !(amount > 0)) return false;
     c.health = Math.max(0, c.health - amount);
     if (c.health < 1e-6) c.health = 0;
     const killed = c.health === 0;
     if (direction) evHit.direction.copy(direction); else evHit.direction.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     if (point) evHit.point.copy(point); else evHit.point.copy(c.position).setY(c.position.y + 1.2);
-    evHit.character = c; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon; evHit.walls = walls; evHit.moving = moving;
+    evHit.character = c; evHit.by = by; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon; evHit.walls = walls; evHit.moving = moving;
     let dx = evHit.direction.x, dz = evHit.direction.z; const l = Math.hypot(dx, dz);
     if (l < 0.05) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
     if (killed) {
@@ -270,7 +306,7 @@ export function createCharacters({ scene, world, player, bus }) {
       c.velocity.x += dx * 2.2 * k; c.velocity.z += dz * 2.2 * k; // meio passo para trás
     } else c.rig.flinch(part, dx, dz, c.yaw, amount / 45);
     bus.emit('hit', evHit);
-    if (killed) { evDeath.character = c; evDeath.position.copy(c.position); bus.emit('death', evDeath); }
+    if (killed) { evDeath.character = c; evDeath.by = by; evDeath.part = part; evDeath.weapon = weapon; evDeath.position.copy(c.position); bus.emit('death', evDeath); }
     return killed;
   }
   /** Cai na direção do tiro; correndo, o embalo ajuda. Se houver parede, escolhe o lado livre mais próximo. */
@@ -292,12 +328,13 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   const out0 = { distance: 0, normal: new THREE.Vector3(), bone: -1 };
-  function raycast(origin, direction, maxDist, out) {
+  /** ignore: personagem que atirou (ele não acerta a si mesmo). */
+  function raycast(origin, direction, maxDist, out, ignore) {
     let best = maxDist, found = null;
     const dl = direction.lengthSq() || 1;
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
-      if (!c.alive) continue;
+      if (!c.alive || c === ignore) continue;
       const x = c.position.x - origin.x, y = c.position.y + 0.9 - origin.y, z = c.position.z - origin.z; // esfera larga que contém qualquer pose
       const t = Math.max(0, (x * direction.x + y * direction.y + z * direction.z) / dl), ex = x - direction.x * t, ey = y - direction.y * t, ez = z - direction.z * t;
       if (ex * ex + ey * ey + ez * ez > 1.7) continue;
@@ -318,10 +355,14 @@ export function createCharacters({ scene, world, player, bus }) {
     if (c.alive) {
       c.spawnAge += dt;
       if (c.spawnAge < POP) { const u = c.spawnAge / POP - 1; rig.scale = 0.15 + 0.85 * (1 + 2.4 * u * u * u + 1.4 * u * u); } else rig.scale = 1;
-    } else if (c.time > CC.corpseTime - SHRINK) { const u = clamp((CC.corpseTime - c.time) / SHRINK, 0, 1); rig.scale = Math.max(u * u * (3 - 2 * u), 0.001); }
+    } else if (!c.brain && c.time > CC.corpseTime - SHRINK) { const u = clamp((CC.corpseTime - c.time) / SHRINK, 0, 1); rig.scale = Math.max(u * u * (3 - 2 * u), 0.001); }
     c.drive.yaw = c.yaw; c.drive.onGround = c.onGround;
     rig.update(dt, c.drive);
   }
+  const muzzle = new THREE.Vector3();
+  /** Boca do cano no mundo, na pose deste quadro. */
+  function muzzleOf(c, out = muzzle) { return out.fromArray(MUZZLE).applyMatrix4(c.rig.bones[13].matrixWorld); }
+
   function shadows() {
     if (detail === 0) return; // Baixo: sem sombra no chão, nem os raios para achá-lo
     for (let i = 0; i < list.length; i++) {
@@ -348,11 +389,13 @@ export function createCharacters({ scene, world, player, bus }) {
 
   function update(dt) {
     dt = Math.min(Math.max(dt, 0), 0.1);
+    playerBody.active = player.state.alive !== false;
     playerBody.height = CONFIG.player.standHeight + (CROUCH_HEIGHT - CONFIG.player.standHeight) * (player.state.crouch || 0);
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
-      if (c.alive) { think(c, dt); move(c, dt); continue; }
+      if (c.alive) { if (c.brain) steer(c, dt); else think(c, dt); move(c, dt); continue; }
       c.time += dt;
+      if (c.brain && c.time > SETTLED && c.onGround) continue; // corpo parado até a próxima rodada
       if (c.state === 'dead') {
         const k = Math.exp(-DRAG * dt); // embalo do corpo
         if (c.thrown && dt > 0) { // jogado pela explosão: velocidade média do quadro, para a distância ser igual em qualquer FPS
@@ -364,11 +407,11 @@ export function createCharacters({ scene, world, player, bus }) {
           dir.set(cy * f.x + sy * f.z, 0, -sy * f.x + cy * f.z); from.set(c.position.x, c.position.y + 0.3, c.position.z);
           if (world.raycast(from, dir, 1.6, rayOut)) { const back = (rayOut.distance - 1.6) * (1 - Math.exp(-9 * dt)); shove(c, dir.x * back, dir.z * back, dt); }
         }
-        if (c.time >= CC.corpseTime) { c.state = 'gone'; c.rig.root.visible = false; }
+        if (c.time >= CC.corpseTime && !c.brain) { c.state = 'gone'; c.rig.root.visible = false; }
       } else if (c.time >= CC.respawn) respawnAt(c);
     }
     separate(dt);
-    for (let i = 0; i < list.length; i++) if (list[i].rig.root.visible) animate(list[i], dt);
+    for (let i = 0; i < list.length; i++) if (list[i].rig.root.visible && (list[i].alive || !list[i].brain || list[i].time <= SETTLED + 0.1)) animate(list[i], dt);
     shadows();
   }
 
@@ -383,8 +426,6 @@ export function createCharacters({ scene, world, player, bus }) {
     shadows();
   }
 
-  spots.forEach(make);
-  blob.count = list.length;
-  shadows();
-  return { list, bodies, raycast, damage, blind, update, reset, setQuality };
+  load(world.bots);
+  return { list, bodies, load, revive, setXray, muzzle: muzzleOf, raycast, damage, blind, update, reset, setQuality };
 }

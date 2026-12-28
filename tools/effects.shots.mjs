@@ -18,6 +18,8 @@ try {
   await page.waitForFunction(() => window.T);
   const times = [0, 0.05, 0.12, 0.25, 0.4, 0.7, 1.1, 1.5, 2.2];
   for (const q of ['baixo', 'medio', 'alto']) await sheet(`he-${q}`, 'T.boom(0,0.08,-9)', times, { q });
+  for (const q of ['baixo', 'alto']) await sheet(`c4-${q}`, "T.bus.emit('bombExplode',{position:T.v(0,0.05,-20)})", [0, 0.05, 0.12, 0.3, 0.6, 1, 1.6, 2.4, 3.4], { q, at: [0, 3, -20] });
+  await sheet('bot-tiro', "for (const [x,z] of [[1.2,-13],[-1.6,-8],[2,-23]]) { const o=T.v(x-0.2,1.35,z+0.6); T.bus.emit('botShot',{character:{},weapon:z===-23?'awp':'ak47',origin:o,direction:T.v(0,0,1),end:T.v(-5.2+x*0.1,1.0,-9.4),hit:'world',normal:T.v(0,0,1),surface:'wood'}); }", [0, 0.02, 0.05, 0.1, 0.2, 0.6], { at: [0, 1.2, -9] });
   await sheet('he-longe', 'T.boom(0,0.08,-40)', [0.03, 0.2, 0.4, 0.8, 1.5, 2.2], { at: [0, 1.2, -40] });
   await sheet('he-perto', 'T.boom(0.5,0.08,-4)', [0.03, 0.2, 0.4, 0.8, 1.5, 2.2], { q: 'alto', at: [0, 1, -4] });
   await sheet('he-parede', 'T.boom(4.4,0.08,-8); T.boom(-5,1.28,-10)', [0.05, 0.25, 2.3], { q: 'alto', at: [0, 1, -9] });

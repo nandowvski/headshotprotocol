@@ -582,6 +582,114 @@ add('air', 9, 1, function* (t) {
   return t.finish(0.5, 0.01);
 }, 2);
 
+// ---------- Modo Destruição (sempre no fim da lista: a semente de cada som depende da posição) ----------
+// Galpão: paredes e telhado de chapa perto. É o lugar onde a C4 fica.
+const SHED = {
+  walls: [[0.013, 0.7, 0.003, 5200, -0.5], [0.021, 0.6, 0.004, 4600, 0.6], [0.034, 0.5, 0.006, 3800, 0.1], [0.052, 0.4, 0.008, 3200, -0.7], [0.083, 0.28, 0.012, 2600, 0.5], [0.121, 0.2, 0.016, 2000, -0.2]],
+  field: [0.13, 0.2, 4300, 900], len: 1.1,
+};
+function* shed(t, wet) { // devolve a fita com o som direto e o lugar em volta
+  const dry = t.ch[0].slice(), n = t.n; let top = 1e-9;
+  for (const x of dry) top = Math.max(top, Math.abs(x));
+  for (const c of t.ch) c.fill(0);
+  yield* convolve(t, dry, 'shed', SHED);
+  for (const c of t.ch) { let peak = 1e-9; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(c[i])); const k = wet * top / peak; for (let i = 0; i < n; i++) c[i] = c[i] * k + dry[i]; yield; }
+}
+// Buzina piezo de aparelho: um disco de latão excitado por onda dura, que demora a embalar e a parar, preso numa caixa
+// de plástico. O disco nunca vibra limpo: harmônicos ímpares, aspereza da colagem e o toque da placa na caixa.
+function piezo(t, at, dur, g, f) {
+  const start = Math.floor(at * RATE), hold = Math.floor(dur * RATE), len = Math.min(t.n - start, hold + Math.floor(0.05 * RATE));
+  const up = 1 - Math.exp(-1 / (0.0028 * RATE)), down = 1 - Math.exp(-1 / (0.0065 * RATE)); let e = 0, phase = 0, rough = 0;
+  for (let i = 0; i < len; i++) {
+    e += ((i < hold ? 1 : 0) - e) * (i < hold ? up : down);
+    rough += 0.02 * (t.rnd() * 2 - 1 - rough);
+    phase += TAU * f * (1 - 0.012 * (1 - e) + rough * 0.006) / RATE;
+    const s = Math.sin(phase) + 0.13 * Math.sin(phase * 2 + 0.7) + 0.3 * Math.sin(phase * 3 + 0.3) + 0.1 * Math.sin(phase * 5);
+    for (const c of t.ch) c[start + i] += g * e * e * s * (0.9 + rough * 1.6);
+  }
+  for (const on of [at, at + dur]) { t.strike({ at: on, g: g * 0.3, lo: 420, hi: 3100, n: 12, d: 0.006, dur: 0.0008, grit: 0.4 }); t.thud(on, g * 0.16, 190, 480, 0.007); } // a caixa responde ao ligar e ao desligar
+  t.rub({ at, dur: dur + 0.01, g: g * 0.05, f0: 3600, f1: 3300, q: 0.8, rough: 0.5, grain: 0.002, peak: 0.2 });
+}
+const PIEZO = 2380;
+const key = (t, at, g) => { t.clank(at, g * 0.4, 2100 * t.vary(0.1), 0.5); t.thud(at, g * 0.5, 170, 460, 0.007); piezo(t, at + 0.012, 0.034, g * 0.17, PIEZO); t.clank(at + 0.075 + t.rnd() * 0.02, g * 0.17, 2600, 0.4); }; // tecla de membrana
+
+add('c4.beep', 0.62, 2, function* (t) { piezo(t, 0, 0.088, 0.8, PIEZO); yield; t.press(1.5); yield* shed(t, 0.42); t.lighten(170); yield; return t.finish(0.62, 0.2); }, 2);
+add('c4.plant', 4.05, 1, function* (t) { // apoia a bolsa, abre a tampa, digita, encaixa os fios
+  t.cloth(0, 0.35, 0.34); t.thud(0.16, 1, 62, 200, 0.03); t.clank(0.17, 0.4, 900, 1.4); t.rattle(0.2, 0.12, 1700, 4, 0.025); yield;
+  t.clank(0.55, 0.5, 1500, 0.9); t.slide(0.57, 0.1, 0.24, 1700, 1.3); t.clank(0.7, 0.34, 1150, 1); yield;
+  let at = 1; for (let i = 0; i < 7; i++) { key(t, at, 0.85 * t.vary(0.15)); at += 0.17 + t.rnd() * 0.13 + (i === 3 ? 0.2 : 0); yield; }
+  t.cloth(2.8, 0.4, 0.22); yield; for (const [k, f] of [[2.95, 2300], [3.16, 1900], [3.42, 2500]]) { t.slide(k - 0.05, 0.05, 0.2, f, 1.3); t.clank(k, 0.46, f, 0.65); yield; }
+  t.cloth(3.5, 0.45, 0.2); t.clank(3.78, 0.65, 1250, 1); t.thud(3.78, 0.5, 120, 330, 0.014); t.soften(11000); yield; t.press(1.6); return t.finish(0.55, 0.05);
+});
+add('c4.armed', 1.1, 1, function* (t) { // trava gira, contato fecha, dois avisos curtos
+  t.clank(0, 0.95, 1000, 1.35); t.thud(0, 0.95, 80, 240, 0.026); yield; t.clank(0.075, 0.5, 1700, 0.8); t.rattle(0.1, 0.12, 2300, 3, 0.02); yield;
+  piezo(t, 0.2, 0.06, 0.4, PIEZO); piezo(t, 0.32, 0.12, 0.48, PIEZO); yield; t.press(1.5); yield* shed(t, 0.4); return t.finish(0.68, 0.25);
+}, 2);
+add('c4.defuse', 6.05, 1, function* (t) { // parafusos, tampa, fios separados com o alicate
+  t.cloth(0, 0.3, 0.32); t.thud(0.1, 0.6, 85, 250, 0.02); t.clank(0.22, 0.45, 1600, 0.9); t.rattle(0.26, 0.2, 2400, 4, 0.03); yield;
+  let at = 0.62; for (let s = 0; s < 2; s++) { t.clank(at, 0.4, 2300, 0.6); for (let i = 0; i < 5; i++) { t.slide(at + 0.05 + i * 0.17, 0.11 * t.vary(0.2), 0.34, 1900 * t.vary(0.12), 1.35); if (i % 2) t.cloth(at + i * 0.17, 0.12, 0.08); yield; } at += 1.02; t.strike({ at: at - 0.02, g: 0.3, lo: 2500, hi: 11000, n: 12, d: 0.02, dur: 0.0002 }); }
+  t.slide(2.78, 0.16, 0.42, 1100, 1.4); t.clank(2.96, 0.7, 950, 1.2); t.thud(2.96, 0.45, 130, 340, 0.014); t.cloth(2.9, 0.3, 0.2); yield;
+  at = 3.4; for (let i = 0; i < 8; i++) { t.clank(at, 0.26 * t.vary(0.3), 2500 * t.vary(0.15), 0.5); t.rub({ at: at + 0.02, dur: 0.13, g: 0.1, f0: 1500, f1: 2300, q: 0.6, rough: 0.9, grain: 0.005 }); if (i === 2 || i === 5) t.cloth(at, 0.28, 0.16); at += 0.24 + t.rnd() * 0.12; yield; }
+  t.slide(5.72, 0.2, 0.25, 2100, 1.4); t.press(1.7); yield; return t.finish(0.5, 0.04);
+});
+add('c4.cut', 1.1, 1, function* (t) { // alicate fecha, fio estala, o aparelho perde a força
+  t.clank(0, 0.8, 1900, 0.85); t.noise({ d: 0.003, g: 0.6, type: 'hp', f0: 2800 }); t.clank(0.034, 0.55, 1200, 1); t.thud(0.034, 0.5, 140, 380, 0.012); yield;
+  piezo(t, 0.12, 0.045, 0.24, PIEZO * 0.97); piezo(t, 0.19, 0.09, 0.13, PIEZO * 0.91); yield;
+  t.clank(0.42, 0.6, 850, 1.3); t.thud(0.42, 0.7, 90, 260, 0.022); t.cloth(0.36, 0.3, 0.16); t.press(1.5); yield* shed(t, 0.34); return t.finish(0.66, 0.2);
+}, 2);
+// Explosão da C4: carga que empurra, ruge e derruba o que está em volta. Grave por muito mais tempo que a granada.
+add('c4.body', 2.4, 1, function* (t) {
+  t.shock({ f: 34, g: 2.6 }); t.shock({ f: 96, g: 1.7 }); t.shock({ at: 0.055, f: 44, g: 1.5 }); t.strike({ g: 2.6, lo: 21, hi: 78, n: 10, d: 0.42, damp: 0.35, tilt: 0.05, dur: 0.012, grit: 0.35 }); yield;
+  for (const [f, d, g] of [[62, 0.55, 0.9], [140, 0.42, 1], [320, 0.28, 0.8], [760, 0.17, 0.55], [1900, 0.09, 0.36], [4600, 0.05, 0.22]]) { t.noise({ a: 0.003, d, g, type: 'bp', f0: f * 1.25, f1: f * 0.6, fd: d * 1.4, q: 0.55 }); yield; }
+  for (const [at, g, f] of [[0.09, 0.6, 900], [0.19, 0.5, 620], [0.34, 0.4, 420], [0.52, 0.28, 300]]) { t.noise({ at, a: 0.03, d: 0.2, g, f0: f, f1: f * 0.2 }); yield; }
+  t.drive(2.3); yield; t.punch(0.45, 0.35); const out = t.finish(0.96, 0.5); dry.c4 = out[0].slice(0, Math.floor(0.5 * RATE)); return out;
+});
+add('c4.tail', 2.7, 1, function* (t) {
+  yield* convolve(t, dry.c4, 'valley', VALLEY); dry.c4 = null; let top = 0;
+  for (const c of t.ch) for (let i = 0; i < c.length; i++) top = Math.max(top, Math.abs(c[i])); for (const c of t.ch) for (let i = 0; i < c.length; i++) c[i] /= top;
+  yield; t.noise({ at: 0.05, a: 0.25, d: 0.8, g: 0.12, f0: 260, f1: 60 }); t.soften(4200); yield; return t.finish(0.72, 0.6);
+}, 2);
+add('c4.debris', 2.6, 1, function* (t) { // telha de zinco, tijolo e caco caindo pelo galpão
+  for (let i = 0; i < 9; i++) { const at = 0.05 + 1.9 * t.rnd() ** 1.3, g = 0.9 - at * 0.3, k = t.vary(0.35); if (i % 3 === 0) t.strike({ at, g, lo: 190 * k, hi: 4800 * k, n: 34, d: 0.13, damp: 0.5, dur: 0.002, grit: 0.6, tilt: 0.35 }); else { t.thud(at, g * 0.8, 90 * k, 280 * k, 0.02); t.strike({ at, g: g * 0.6, lo: 300 * k, hi: 2600 * k, n: 12, d: 0.012, dur: 0.001 }); } yield; }
+  for (let i = 0; i < 4; i++) { t.grains({ at: i * 0.35, dur: 1.1, n: 26, g: 0.3, f0: 1100, f1: 6500, d: 0.0035, bias: 1.1 }); yield; }
+  t.soften(9000); return t.finish(0.6, 0.4);
+}, 2);
+// Armas no chão e de volta à mão
+add('drop', 0.32, 3, function* (t) { t.cloth(0, 0.22, 0.4); t.clank(0.02, 0.3, 1500 * t.vary(0.08), 0.8); yield; t.rub({ at: 0.03, dur: 0.2, g: 0.16, f0: 420, f1: 900, q: 0.6, rough: 0.4, grain: 0.012 }); return t.finish(0.36, 0.04); });
+const tumble = (f, size, low, hits) => function* (t) { // primeiro a quina, depois o corpo inteiro, por fim assenta
+  let at = 0, g = 1, gap = 0.075 * size;
+  for (let i = 0; i < hits; i++) { t.clank(at, g, f * t.vary(0.2), size * (0.8 + 0.3 * (i % 2))); t.thud(at, g * 0.7 * size, low, low * 3, 0.016 * size); yield; at += gap * t.vary(0.25); g *= 0.62; gap *= 0.72; }
+  t.rattle(at, 0.14, f * 1.7, 4, 0.02); t.rub({ at: at * 0.5, dur: 0.16, g: 0.07, f0: 1200, f1: 800, q: 0.6, rough: 0.9, grain: 0.004 }); t.press(2); return t.finish(0.56, 0.05);
+};
+add('fall.heavy', 0.6, 3, tumble(880, 1.5, 85, 4));
+add('fall.light', 0.46, 3, tumble(1650, 0.95, 140, 4));
+add('fall.bomb', 0.6, 2, tumble(620, 1.7, 60, 3));
+add('pick', 0.36, 3, function* (t) { const k = t.vary(0.07); t.rub({ dur: 0.07, g: 0.14, f0: 1500, f1: 900, rough: 0.9, grain: 0.004 }); t.cloth(0, 0.24, 0.3); yield; t.thud(0.06, 0.6, 110, 320, 0.016); t.clank(0.06, 0.6, 1300 * k, 1.1); t.clank(0.115, 0.34, 2000 * k, 0.75); t.rattle(0.14, 0.09, 2300, 3, 0.018); return t.finish(0.44, 0.04); });
+// Rodada
+add('round.start', 1.2, 1, function* (t) { // equipamento vestido: cinto, coldre, portão pesado ao fundo
+  t.cloth(0, 0.35, 0.3); t.slide(0.07, 0.12, 0.3, 1300, 1.4); t.clank(0.2, 0.65, 1250, 1.1); t.thud(0.2, 0.7, 90, 270, 0.022); yield;
+  t.clank(0.33, 0.9, 900, 1.5); t.thud(0.33, 1.2, 55, 170, 0.04); t.rattle(0.38, 0.16, 1800, 4, 0.025); yield; t.soften(8000); yield* shed(t, 0.5); return t.finish(0.55, 0.3);
+}, 2);
+add('round.live', 1.4, 1, function* (t) { // tranca do portão bate e corre: pode sair
+  t.clank(0, 1, 760, 1.9); t.thud(0, 1.4, 46, 140, 0.06); yield; t.strike({ g: 0.9, lo: 150, hi: 3600, n: 44, d: 0.12, damp: 0.5, dur: 0.0015, grit: 0.55, tilt: 0.4 }); yield; t.slide(0.05, 0.17, 0.4, 800, 1.5); t.clank(0.23, 0.8, 620, 1.8); t.thud(0.23, 0.9, 60, 180, 0.04); yield; t.press(1.8); yield* shed(t, 0.5); return t.finish(0.66, 0.35);
+}, 2);
+add('win', 2, 1, function* (t) { // três golpes que crescem, com o último cheio: peso e brilho de aço, sem melodia
+  for (const [at, g, w] of [[0, 0.5, 0], [0.17, 0.66, 0.4], [0.44, 1.15, 1]]) { t.thud(at, g * 1.3, 52 - w * 8, 170, 0.04 + w * 0.05); t.shock({ at, f: 120 - w * 40, g: g * 0.9 }); t.clank(at, g * 0.8, 1000, 1.3 + w * 0.6); yield; t.strike({ at, g: g * 0.9, lo: 420, hi: 7800, n: 46, d: 0.05 + w * 0.12, damp: 0.35, dur: 0.0008, grit: 0.5, tilt: 0.25 }); yield; }
+  t.rub({ at: 0.24, dur: 0.21, g: 0.16, f0: 500, f1: 3000, q: 0.6, peak: 0.9, rough: 0.3, grain: 0.01 }); t.press(2); yield; yield* shed(t, 0.5); return t.finish(0.76, 0.6);
+}, 2);
+add('lose', 2, 1, function* (t) { // peso que cai e fica: tudo grave e abafado
+  t.thud(0, 1.4, 40, 125, 0.09); t.shock({ f: 80, g: 1.2 }); t.strike({ g: 0.6, lo: 120, hi: 1100, n: 26, d: 0.09, dur: 0.003, grit: 0.6 }); yield; t.thud(0.36, 1.1, 32, 96, 0.13); t.shock({ at: 0.36, f: 52, g: 1.1 }); yield;
+  t.noise({ at: 0.36, a: 0.03, d: 0.35, g: 0.16, f0: 420, f1: 70 }); t.strike({ at: 0.36, g: 0.35, lo: 90, hi: 700, n: 20, d: 0.14, dur: 0.004, grit: 0.7 }); t.press(1.8); yield; t.soften(2200); yield* shed(t, 0.45); t.soften(3000); return t.finish(0.78, 0.6);
+}, 2);
+// Ser atingido e morrer: por dentro do corpo, grave e perto
+add('hurt', 0.34, 4, function* (t) { const k = t.vary(0.08); t.thud(0, 1.5, 62 * k, 200 * k, 0.032); t.shock({ f: 190 * k, g: 1.1 }); t.strike({ g: 0.5, lo: 320 * k, hi: 1900 * k, n: 13, d: 0.01, dur: 0.0015, grit: 0.7 }); yield; t.noise({ d: 0.008, g: 0.3, type: 'bp', f0: 1500 * k, q: 0.6 }); t.cloth(0.012, 0.2, 0.26); t.press(2.4); return t.finish(0.72, 0.05); });
+add('hurt.head', 0.6, 2, function* (t) { const k = t.vary(0.05); t.noise({ d: 0.003, g: 0.7, type: 'hp', f0: 2200 }); t.shock({ f: 240 * k, g: 1.3 }); t.thud(0, 1.4, 55 * k, 170 * k, 0.04); yield; t.strike({ g: 0.9, lo: 520 * k, hi: 5200 * k, n: 36, d: 0.07, damp: 0.45, dur: 0.0005, grit: 0.5, tilt: 0.3 }); t.press(2); return t.finish(0.78, 0.1); });
+add('die', 1.3, 2, function* (t) { // o impacto, o equipamento e o corpo no chão, ouvidos de dentro
+  const k = t.vary(0.05); t.thud(0, 1.6, 48 * k, 150 * k, 0.06); t.shock({ f: 90, g: 1.2 }); t.cloth(0.03, 0.4, 0.34); yield;
+  t.thud(0.3, 1, 70 * k, 210 * k, 0.03); t.thud(0.46, 1.9, 38 * k, 115 * k, 0.075); t.noise({ at: 0.46, a: 0.003, d: 0.05, g: 0.3, f0: 800, f1: 200 }); yield;
+  t.clank(0.49, 0.42, 850, 1.7); t.rattle(0.54, 0.24, 1400, 5, 0.045); t.cloth(0.45, 0.4, 0.3); t.noise({ at: 0.48, a: 0.05, d: 0.18, g: 0.1, f0: 500, f1: 90 }); t.soften(3600); t.press(1.7); return t.finish(0.8, 0.15);
+});
+
 export const SOUNDS = list;
 
 // Gera tudo, uma camada por `next()`. A cada som pronto, chama store(nome, variação, canais).

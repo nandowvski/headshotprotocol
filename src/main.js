@@ -12,6 +12,9 @@ import { createView } from './view/rig.js';
 import { createAudio } from './audio.js';
 import { createHud } from './hud.js';
 import { createOverlays } from './overlays.js';
+import { createDrops } from './drops.js';
+import { createMatch } from './match.js';
+import { createBots } from './bots.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
@@ -40,15 +43,25 @@ const grenades = createGrenades({ scene, camera, world, characters, player, effe
 const weapons = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite: CONFIG.training.infinite });
 const view = createView({ viewScene, viewCamera, camera, player, weapons, bus });
 effects.setMuzzleSource(view.muzzleWorld);
-const audio = createAudio({ bus, camera });
+const drops = createDrops({ scene, world, bus });
+weapons.setDrops(drops);
+const match = createMatch({ bus, world, player, weapons, characters, drops, input, camera, grenades });
+const bots = createBots({ world, characters, player, match, bus, effects });
+match.onLoad = bots.load;
+const audio = createAudio({ bus, camera, world, characters });
 const hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
-const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c), openGear: () => hud.showScreen('gear') });
+const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c), openGear: () => hud.showScreen('gear'), onRestart: restart, onExit: exit });
+hud.setMatch(match, world, characters, player);
+overlays.setMatch(match, player);
+bus.on('roundStart', () => { bots.reset(); effects.reset(); });
 
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
 let entering = false;
+let game = 'treino', side = 'tr'; // o que está sendo jogado
 
-async function play() {
+/** kind e side vêm do menu; "Continuar" chama sem nada. */
+async function play(kind, team) {
   if (entering || mode === 'playing') return;
   entering = true;
   audio.unlock();
@@ -58,7 +71,7 @@ async function play() {
   hud.setNotice('');
   if (!ok) { hud.setNotice('O navegador não liberou o mouse. Espere um segundo e clique de novo no botão.'); return; }
   const fresh = mode === 'menu';
-  if (fresh) resetGame();
+  if (fresh) { if (kind) { game = kind; side = team ?? side; } begin(); }
   mode = 'playing';
   hud.setMode(mode);
   bus.emit('ui', { kind: fresh ? 'start' : 'resume' });
@@ -71,9 +84,14 @@ function pause() {
   hud.setMode(mode);
   bus.emit('ui', { kind: 'pause' });
 }
-function resetGame() { input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); effects.reset(); hud.reset(); overlays.reset(); }
-function restart() { resetGame(); play(); }
-function exit() { resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); }
+function resetGame() { input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); effects.reset(); drops.reset(); hud.reset(); overlays.reset(); }
+function begin() {
+  match.stop(); resetGame();
+  if (game === 'destruicao') { bots.setLevel(hud.settings.level); match.start(side); }
+  view.reset();
+}
+function restart() { begin(); if (mode === 'playing') { hud.setMode(mode); return; } play(); }
+function exit() { match.stop(); resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); }
 bus.on('releaseInput', pause); // Esc, perda do mouse ou da janela
 
 let quality = null, keysFor = '';
@@ -99,10 +117,13 @@ function applySettings(s) {
 function step(dt) {
   if (mode === 'playing') {
     player.update(dt);
+    bots.update(dt);
     characters.update(dt);
     overlays.update(dt);
     weapons.update(dt);
     grenades.update(dt);
+    drops.update(dt);
+    match.update(dt);
     view.update(dt);
     effects.update(dt);
     camera.rotation.x += effects.shake.x; camera.rotation.y += effects.shake.y; camera.rotation.z += effects.shake.roll;
@@ -123,7 +144,7 @@ function render() {
   renderer.info.reset();
   renderer.clear();
   renderer.render(scene, camera);
-  if (mode !== 'menu' && !weapons.state.scoped) { renderer.clearDepth(); renderer.render(viewScene, viewCamera); }
+  if (mode !== 'menu' && !weapons.state.scoped && player.state.alive !== false) { renderer.clearDepth(); renderer.render(viewScene, viewCamera); }
 }
 
 function resize() {
@@ -152,6 +173,6 @@ resize();
 hud.setMode('menu');
 overlays.start();
 if (testing) {
-  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, overlays, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, weapons, drops, match, bots, overlays, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);

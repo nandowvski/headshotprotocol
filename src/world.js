@@ -5,33 +5,75 @@
 // poucos conforme o corpo se aproxima da borda, sem salto na câmera.
 import * as THREE from 'three';
 import { PALETTE } from './look.js';
-import { solids as MAP, floors, decals, BOUNDS, KIND, bots as BOTS, spawn as SPAWN, menuCamera as MENU, capTop } from './map.js';
+import * as treino from './map.js';
+import { buildFabrica } from './maps/fabrica.js';
 
-const CELL = 2, G0X = -44, G0Z = -44, GN = 44; // grade de 44 x 44 células de 2 m
+const KIND = treino.KIND;
+// Dados de cada mapa; só são montados quando alguém pede. half = meia largura do piso e da grade de colisão (m).
+const MAPS = { treino: () => ({ ...treino, half: 44, shadow: [30, 22, 105], trees: true }), fabrica: buildFabrica };
+
+const CELL = 2; // células de 2 m
 const AIR_STEP = 0.1;    // folga para o pé que raspa na borda da caixa durante o pulo
 const MAX_MOVE = 0.1;    // deslocamento máximo por subpasso
 const LEDGE_RISE = 4;    // m/s ao completar a subida numa borda
 
 export function createWorld({ scene, renderer }) {
   // ---------- Colisores ----------
-  const list = MAP.map((s, id) => ({
-    id, x0: s.x0, x1: s.x1, y0: s.y0, z0: s.z0, z1: s.z1,
-    y1: s.y1, my1: s.cap ? capTop : s.y1, // my1: topo para o movimento (paredes altas seguem até o céu)
-    axis: s.axis === 'x' ? 1 : s.axis === 'z' ? 2 : 0, h0: s.h0, h1: s.h1,
-    slope: s.axis ? (s.h1 - s.h0) / (s.axis === 'x' ? s.x1 - s.x0 : s.z1 - s.z0) : 0,
-    surface: s.surface, move: s.move, ray: s.ray, stamp: 0,
-  }));
-  const moveCells = [], rayCells = [];
-  for (let i = 0; i < GN * GN; i++) { moveCells.push([]); rayCells.push([]); }
+  let G0X = 0, G0Z = 0, GN = 0, HALF = 44, BOUNDS = null, floors = null, moveCells = null, rayCells = null, rayList = null; // do mapa em uso
   const cellOf = (v, o) => { const c = Math.floor((v - o) / CELL); return c < 0 ? 0 : c >= GN ? GN - 1 : c; };
-  for (const b of list) {
-    for (let k = cellOf(b.z0 - 1e-4, G0Z); k <= cellOf(b.z1 + 1e-4, G0Z); k++) for (let i = cellOf(b.x0 - 1e-4, G0X); i <= cellOf(b.x1 + 1e-4, G0X); i++) {
-      if (b.move) moveCells[k * GN + i].push(b);
-      if (b.ray) rayCells[k * GN + i].push(b);
+  /** Colisores e grade de um mapa. Sólido com `poly` é um prisma convexo em pé (caixa girada, parede diagonal, tambor). */
+  function buildSolids(data) {
+    const G0 = -data.half, N = Math.ceil(data.half * 2 / CELL), moves = [], rays = [];
+    const at = (v) => { const c = Math.floor((v - G0) / CELL); return c < 0 ? 0 : c >= N ? N - 1 : c; };
+    const list = data.solids.map((s, id) => ({
+      id, x0: s.x0, x1: s.x1, y0: s.y0, z0: s.z0, z1: s.z1,
+      y1: s.y1, my1: s.cap ? data.capTop : s.y1, // my1: topo para o movimento (paredes altas seguem até o céu)
+      axis: s.axis === 'x' ? 1 : s.axis === 'z' ? 2 : 0, h0: s.h0, h1: s.h1,
+      slope: s.axis ? (s.h1 - s.h0) / (s.axis === 'x' ? s.x1 - s.x0 : s.z1 - s.z0) : 0,
+      surface: s.surface, move: s.move, ray: s.ray, stamp: 0, E: s.poly ? edgesOf(s.poly) : null,
+    }));
+    for (let i = 0; i < N * N; i++) { moves.push([]); rays.push([]); }
+    for (const b of list) {
+      for (let k = at(b.z0 - 1e-4); k <= at(b.z1 + 1e-4); k++) for (let i = at(b.x0 - 1e-4); i <= at(b.x1 + 1e-4); i++) {
+        if (b.E && offCell(b.E, G0 + i * CELL, G0 + k * CELL)) continue;
+        if (b.move) moves[k * N + i].push(b);
+        if (b.ray) rays[k * N + i].push(b);
+      }
+    }
+    return {
+      G0, GN: N, moves, rays, rayList: list.filter((b) => b.ray),
+      colliders: list.filter((b) => b.move && !b.axis).map((b) => ({ min: new THREE.Vector3(b.x0, b.y0, b.z0), max: new THREE.Vector3(b.x1, b.my1, b.z1), surface: b.surface })),
+    };
+  }
+  // Célula inteira do lado de fora de alguma face do prisma?
+  function offCell(E, x, z) {
+    for (let i = 0; i < E.length; i += 5) {
+      const nx = E[i + 2], nz = E[i + 3];
+      if ((x + (nx < 0 ? CELL : 0) - E[i]) * nx + (z + (nz < 0 ? CELL : 0) - E[i + 1]) * nz > 1e-3) return true;
+    }
+    return false;
+  }
+  // Ponto do sólido mais próximo de (x, z), visto de cima: cX, cZ. Dentro do prisma devolve o próprio ponto.
+  let cX = 0.5, cZ = 0.5;
+  function closest(b, x, z) {
+    const E = b.E;
+    if (!E) { cX = clamp(x, b.x0, b.x1); cZ = clamp(z, b.z0, b.z1); return; }
+    let best = Infinity;
+    cX = x; cZ = z;
+    for (let i = 0; i < E.length; i += 5) {
+      const dx = x - E[i], dz = z - E[i + 1], nx = E[i + 2], nz = E[i + 3];
+      if (dx * nx + dz * nz <= 0) continue;
+      const u = clamp(dx * nz - dz * nx, 0, E[i + 4]), px = E[i] + nz * u, pz = E[i + 1] - nx * u; // ao longo da face: (nz, -nx)
+      const d = (x - px) * (x - px) + (z - pz) * (z - pz);
+      if (d < best) { best = d; cX = px; cZ = pz; }
     }
   }
-  const rayList = list.filter((b) => b.ray);
-  const colliders = list.filter((b) => b.move && !b.axis).map((b) => ({ min: new THREE.Vector3(b.x0, b.y0, b.z0), max: new THREE.Vector3(b.x1, b.my1, b.z1), surface: b.surface }));
+  function inside(b, x, z) {
+    if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) return false;
+    const E = b.E;
+    if (E) for (let i = 0; i < E.length; i += 5) if ((x - E[i]) * E[i + 2] + (z - E[i + 1]) * E[i + 3] > 0) return false;
+    return true;
+  }
 
   let stamp = 0;
   const near = [];
@@ -60,7 +102,7 @@ export function createWorld({ scene, renderer }) {
     let best = 0; centerB = null;
     for (let i = 0; i < nearN; i++) {
       const b = near[i];
-      if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
+      if (!inside(b, x, z)) continue;
       const t = topAt(b, x, z);
       if (t > best && t <= limit) { best = t; centerB = b; }
     }
@@ -72,7 +114,8 @@ export function createWorld({ scene, renderer }) {
     let flat = 0, flatB = null, curve = 0, curveB = null;
     for (let i = 0; i < nearN; i++) {
       const b = near[i];
-      const cx = clamp(x, b.x0, b.x1), cz = clamp(z, b.z0, b.z1);
+      closest(b, x, z);
+      const cx = cX, cz = cZ;
       const d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
       if (d2 >= (r - 1e-4) * (r - 1e-4)) continue;
       const t = topAt(b, cx, cz);
@@ -99,7 +142,8 @@ export function createWorld({ scene, renderer }) {
     for (let i = 0; i < nearN; i++) {
       const b = near[i];
       if (b.y0 < from - 1e-3 || b.y0 >= head - 1e-4 || b.y0 >= low) continue;
-      const dx = x - clamp(x, b.x0, b.x1), dz = z - clamp(z, b.z0, b.z1);
+      closest(b, x, z);
+      const dx = x - cX, dz = z - cZ;
       if (dx * dx + dz * dz < (r - 0.01) * (r - 0.01)) low = b.y0;
     }
     return low;
@@ -135,12 +179,18 @@ export function createWorld({ scene, renderer }) {
         for (let i = 0; i < nearN; i++) {
           const b = near[i];
           if (b.y0 >= oy + height - 1e-3) continue;
-          const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
+          closest(b, p.x, p.z);
+          const cx = cX, cz = cZ;
           const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
           if (d2 >= r * r || topAt(b, cx, cz) <= limit) continue;
           if (d2 > 1e-10) {
             const d = Math.sqrt(d2);
             if (r - d > pen) { pen = r - d; nx = dx / d; nz = dz / d; }
+          } else if (b.E) { // centro dentro do prisma: sai pela face mais próxima
+            const E = b.E;
+            let m = -Infinity, w = 0;
+            for (let j = 0; j < E.length; j += 5) { const o = (p.x - E[j]) * E[j + 2] + (p.z - E[j + 1]) * E[j + 3]; if (o > m) { m = o; w = j; } }
+            if (r - m > pen) { pen = r - m; nx = E[w + 2]; nz = E[w + 3]; }
           } else { // centro dentro do sólido: sai pelo lado mais próximo
             const a = p.x - b.x0, c = b.x1 - p.x, e = p.z - b.z0, f = b.z1 - p.z, m = Math.min(a, c, e, f);
             if (r + m > pen) { pen = r + m; nx = m === a ? -1 : m === c ? 1 : 0; nz = nx ? 0 : m === e ? -1 : 1; }
@@ -195,7 +245,8 @@ export function createWorld({ scene, renderer }) {
     for (let i = 0; i < nearN; i++) {
       const b = near[i];
       if (b.y0 >= p.y + height - 1e-3) continue;
-      const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1), dx = p.x - cx, dz = p.z - cz;
+      closest(b, p.x, p.z);
+      const cx = cX, cz = cZ, dx = p.x - cx, dz = p.z - cz;
       if (dx * dx + dz * dz < (radius - 0.01) * (radius - 0.01) && topAt(b, cx, cz) > p.y + 0.401) return false;
     }
     return true;
@@ -236,6 +287,26 @@ export function createWorld({ scene, renderer }) {
     } else { Q.nX = ax === 0 ? sg : 0; Q.nY = ax === 1 ? sg : 0; Q.nZ = ax === 2 ? sg : 0; }
   }
 
+  function rayPrism(b) {
+    const { rx, ry, rz, dx, dy, dz } = Q, E = b.E;
+    let t0 = -Infinity, t1 = Q.tBest, face = -1, up = 0;
+    if (dy !== 0) {
+      const inv = 1 / dy, a = ((dy > 0 ? b.y0 : b.y1) - ry) * inv, c = ((dy > 0 ? b.y1 : b.y0) - ry) * inv;
+      if (a > t0) { t0 = a; up = dy > 0 ? -1 : 1; } if (c < t1) t1 = c;
+    } else if (ry < b.y0 || ry > b.y1) return;
+    if (t0 > t1) return;
+    for (let i = 0; i < E.length; i += 5) {
+      const fd = dx * E[i + 2] + dz * E[i + 3], f0 = (rx - E[i]) * E[i + 2] + (rz - E[i + 1]) * E[i + 3];
+      if (Math.abs(fd) < 1e-12) { if (f0 > 0) return; continue; }
+      const t = -f0 / fd;
+      if (fd < 0) { if (t > t0) { t0 = t; face = i; } } else if (t < t1) t1 = t;
+      if (t0 > t1) return;
+    }
+    if (t0 < 0 || t0 >= Q.tBest) return;
+    Q.tBest = t0; hitB = b;
+    if (face < 0) { Q.nX = Q.nZ = 0; Q.nY = up; } else { Q.nX = E[face + 2]; Q.nY = 0; Q.nZ = E[face + 3]; }
+  }
+
   /** clear = true: o vidro não conta (luz e visão passam por ele). */
   function raycast(origin, dir, maxDist, out, clear = false) {
     const rx = Q.rx = origin.x, ry = Q.ry = origin.y, rz = Q.rz = origin.z, dx = Q.dx = dir.x, dy = Q.dy = dir.y, dz = Q.dz = dir.z;
@@ -243,7 +314,7 @@ export function createWorld({ scene, renderer }) {
     let floorHit = false;
     if (dy < 0 && ry >= 0) {
       const t = -ry / dy;
-      if (t < Q.tBest && Math.abs(rx + dx * t) <= 44 && Math.abs(rz + dz * t) <= 44) { Q.tBest = t; floorHit = true; Q.nX = Q.nZ = 0; Q.nY = 1; }
+      if (t < Q.tBest && Math.abs(rx + dx * t) <= HALF && Math.abs(rz + dz * t) <= HALF) { Q.tBest = t; floorHit = true; Q.nX = Q.nZ = 0; Q.nY = 1; }
     }
     stamp++;
     // Caminha pela grade (DDA) até passar do acerto mais próximo.
@@ -255,7 +326,7 @@ export function createWorld({ scene, renderer }) {
     for (;;) {
       if (i >= 0 && i < GN && k >= 0 && k < GN) {
         const c = rayCells[k * GN + i];
-        for (let j = 0; j < c.length; j++) { const b = c[j]; if (b.stamp !== stamp) { b.stamp = stamp; if (!clear || b.surface !== 'glass') rayBox(b); } }
+        for (let j = 0; j < c.length; j++) { const b = c[j]; if (b.stamp !== stamp) { b.stamp = stamp; if (!clear || b.surface !== 'glass') { if (b.E) rayPrism(b); else rayBox(b); } } }
       } else if ((i < 0 && si < 0) || (i >= GN && si > 0) || (k < 0 && sk < 0) || (k >= GN && sk > 0)) break;
       const t = ni < nk ? ni : nk;
       if (t > Q.tBest || t === Infinity) break;
@@ -281,8 +352,14 @@ export function createWorld({ scene, renderer }) {
     spans.length = 0;
     for (const b of rayList) {
       const lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1];
-      let a = -Infinity, z = Infinity, axis = 0, miss = false;
-      for (let i = 0; i < 3 && !miss; i++) {
+      let a = -Infinity, z = Infinity, axis = 0, face = 0, miss = false;
+      if (b.E) for (let i = 0; i < b.E.length && !miss; i += 5) { // faces em pé do prisma; axis 4 = a normal está em E[face]
+        const fd = d[0] * b.E[i + 2] + d[2] * b.E[i + 3], f0 = (o[0] - b.E[i]) * b.E[i + 2] + (o[2] - b.E[i + 1]) * b.E[i + 3];
+        if (Math.abs(fd) < 1e-12) miss = f0 > 0;
+        else if (fd < 0) a = Math.max(a, -f0 / fd);
+        else if (-f0 / fd < z) { z = -f0 / fd; axis = 4; face = i; }
+      }
+      for (let i = b.E ? 1 : 0; i < (b.E ? 2 : 3) && !miss; i++) {
         if (d[i] === 0) { miss = o[i] < lo[i] || o[i] > hi[i]; continue; }
         const inA = ((d[i] > 0 ? lo[i] : hi[i]) - o[i]) / d[i], outA = ((d[i] > 0 ? hi[i] : lo[i]) - o[i]) / d[i];
         if (inA > a) a = inA;
@@ -294,7 +371,7 @@ export function createWorld({ scene, renderer }) {
         else if (fd < 0) a = Math.max(a, -f0 / fd);
         else if (-f0 / fd < z) { z = -f0 / fd; axis = 3; }
       }
-      if (!miss && a <= z && z > at + 1e-6) spans.push({ a, z, axis, b });
+      if (!miss && a <= z && z > at + 1e-6) spans.push({ a, z, axis, face, b });
     }
     spans.sort((p, q) => p.a - q.a);
     let end = at, last = null;
@@ -307,6 +384,7 @@ export function createWorld({ scene, renderer }) {
     if (y < 0.001 || x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ) return false;
     out.distance = end; out.point.set(x, y, z);
     if (last.axis === 3) out.normal.set(last.b.axis === 1 ? -last.b.slope : 0, 1, last.b.axis === 2 ? -last.b.slope : 0).normalize();
+    else if (last.axis === 4) out.normal.set(last.b.E[last.face + 2], 0, last.b.E[last.face + 3]);
     else out.normal.set(0, 0, 0).setComponent(last.axis, d[last.axis] > 0 ? 1 : -1);
     return true;
   }
@@ -332,12 +410,28 @@ export function createWorld({ scene, renderer }) {
   group.name = 'mundo';
   const noise = buildNoise();
   noise.anisotropy = Math.min(4, renderer?.capabilities.getMaxAnisotropy() ?? 1);
-  const ground = buildGroundMap();
-  // Um material do cenário por nível de detalhe (0 Baixo, 1 Médio, 2 Alto), todos sobre a mesma malha; 0 e 2 nascem no primeiro uso.
-  const looks = [null, mapMaterial(noise, ground), null];
-  const map = new THREE.Mesh(buildGeometry(), looks[1]);
-  map.name = 'cenario';
-  map.castShadow = map.receiveShadow = true;
+  const cache = {}; // mapas já montados
+  let cur = null;   // mapa em uso
+  function build(name) {
+    const data = MAPS[name](), rec = { name, data, solids: buildSolids(data), ground: buildGroundMap(data) };
+    // Um material do cenário por nível de detalhe (0 Baixo, 1 Médio, 2 Alto), todos sobre a mesma malha; 0 e 2 nascem no primeiro uso.
+    rec.looks = [null, mapMaterial(noise, rec.ground, data), null];
+    rec.mesh = new THREE.Mesh(buildGeometry(data), rec.looks[1]);
+    rec.mesh.name = 'cenario';
+    rec.mesh.castShadow = rec.mesh.receiveShadow = true;
+    rec.mesh.matrixAutoUpdate = false;
+    rec.glass = buildGlass(data);
+    if (rec.glass) rec.glass.matrixAutoUpdate = false;
+    return rec;
+  }
+  /** Liga colisão, tiro e limites de um mapa já montado. */
+  function use(rec) {
+    cur = rec;
+    const c = rec.solids;
+    G0X = G0Z = c.G0; GN = c.GN; moveCells = c.moves; rayCells = c.rays; rayList = c.rayList;
+    HALF = rec.data.half; BOUNDS = rec.data.BOUNDS; floors = rec.data.floors;
+  }
+  use(cache.treino = build('treino'));
   const sun = new THREE.DirectionalLight(0xffe9c8, 3.9);
   sun.position.set(-27, 44, 25); // o alvo é a origem
   const hemi = new THREE.HemisphereLight(0xd6e4f2, 0xc9b594, 2.9);
@@ -345,22 +439,25 @@ export function createWorld({ scene, renderer }) {
   const sky = buildSky(sunDir), hills = buildBackdrop(sunDir), trees = buildTrees();
   const skies = [null, sky.material, null], leaves = [null, trees.material, null];
   let plain = null; // Baixo: céu e colinas numa malha só, com a cor pronta em cada vértice
-  group.add(map, sky, hills, trees, buildGlass());
+  group.add(cur.mesh, sky, hills, trees, cur.glass);
 
   // Sombra projetada ao longo do sol sobre o plano do chão: os texels ficam alinhados às paredes,
   // então as bordas saem retas e nenhum texel cai fora do mapa.
   const sc = sun.shadow.camera;
   {
-    const S = sun.position, l = S.length(), near = 12, far = 105, hx = 30, hz = 22;
+    const S = sun.position, l = S.length(), near = 12;
     const view = new THREE.Matrix4().lookAt(S, sun.target.position, sc.up).setPosition(S); // mundo da câmera de sombra
-    const dk = 2 / (far - near);
-    const ground = new THREE.Matrix4().set(
-      1 / hx, -S.x / S.y / hx, 0, 0,
-      0, S.z / S.y / hz, -1 / hz, 0,
-      -S.x / l * dk, -S.y / l * dk, -S.z / l * dk, l * dk - 1 - near * dk,
-      0, 0, 0, 1);
-    sc.near = near; sc.far = far;
-    sc.updateProjectionMatrix = () => { sc.projectionMatrix.multiplyMatrices(ground, view); sc.projectionMatrixInverse.copy(sc.projectionMatrix).invert(); };
+    const ground = new THREE.Matrix4();
+    sc.updateProjectionMatrix = () => {
+      const [hx, hz, far] = cur.data.shadow, dk = 2 / (far - near);
+      ground.set(
+        1 / hx, -S.x / S.y / hx, 0, 0,
+        0, S.z / S.y / hz, -1 / hz, 0,
+        -S.x / l * dk, -S.y / l * dk, -S.z / l * dk, l * dk - 1 - near * dk,
+        0, 0, 0, 1);
+      sc.near = near; sc.far = far;
+      sc.projectionMatrix.multiplyMatrices(ground, view); sc.projectionMatrixInverse.copy(sc.projectionMatrix).invert();
+    };
     sc.updateProjectionMatrix();
   }
   sun.shadow.bias = -0.0016; sun.shadow.normalBias = 0.05; sun.shadow.radius = 1.6;
@@ -369,33 +466,37 @@ export function createWorld({ scene, renderer }) {
   scene.add(group);
   group.updateMatrixWorld(true);
 
-  let detail = 1, rich = null; // rich: texturas do Alto
+  let detail = 1, rich = null, shadowSize = 1024; // rich: texturas do Alto
   /** Troca o visual do mapa. O Alto é preparado em segundo plano na primeira vez, com o Médio na tela, para não travar o jogo;
    *  devolve uma promessa que termina quando ele aparece. Colisão, nascimento e rotas não mudam. */
   function setQuality(q) {
     detail = q.detail ?? 1;
     if (!renderer) detail = 1; // testes sem placa de vídeo
-    if (detail === 0 && !looks[0]) {
-      looks[0] = plainMapMaterial(ground, sun, hemi);
+    if (detail === 0 && !plain) {
       plain = buildPlainBackdrop(hills.geometry);
       plain.matrixAutoUpdate = false;
       group.add(plain);
     }
     sun.castShadow = q.shadows;
-    if (q.shadows && sun.shadow.mapSize.x !== q.shadowSize) {
-      sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
-      sun.shadow.map?.dispose(); sun.shadow.map = null;
-    }
+    if (q.shadows) { shadowSize = q.shadowSize; sizeShadow(); }
     if (!q.shadows) { sun.shadow.map?.dispose(); sun.shadow.map = null; }
     if (renderer?.shadowMap) renderer.shadowMap.needsUpdate = true;
     show();
     if (detail === 2 && !richReady) return prepareRich();
   }
+  function sizeShadow() { // mapa maior, sombra maior: o mesmo tamanho de texel no chão
+    const n = shadowSize * (cur.data.shadowScale ?? 1);
+    if (sun.shadow.mapSize.x === n) return;
+    sun.shadow.mapSize.set(n, n);
+    sun.shadow.map?.dispose(); sun.shadow.map = null;
+  }
+  const lookOf = (d) => cur.looks[d] ??= d === 0 ? plainMapMaterial(cur.ground, sun, hemi, cur.data) : richMapMaterial(noise, cur.ground, rich.surfaces, cur.data);
   function show() {
     const d = detail === 2 && !richReady ? 1 : detail;
-    map.material = looks[d];
+    cur.mesh.material = lookOf(d);
     if (d > 0) { sky.material = skies[d]; trees.material = leaves[d]; }
-    sky.visible = hills.visible = trees.visible = d > 0;
+    sky.visible = hills.visible = d > 0;
+    trees.visible = d > 0 && !!cur.data.trees;
     if (plain) plain.visible = d === 0;
   }
   let richReady = false, preparing = null;
@@ -404,13 +505,12 @@ export function createWorld({ scene, renderer }) {
       try {
         if (!rich) {
           rich = createRichTextures(renderer, sunDir);
-          looks[2] = richMapMaterial(noise, ground, rich.surfaces);
           skies[2] = skyMaterial(rich.clouds, sunDir, true);
           leaves[2] = trees.material.clone();
           leaves[2].alphaToCoverage = true; // folhas com borda macia
         }
         const probe = new THREE.Group();
-        probe.add(new THREE.Mesh(map.geometry, looks[2]), new THREE.Mesh(sky.geometry, skies[2]), new THREE.Mesh(trees.geometry, leaves[2]));
+        probe.add(new THREE.Mesh(cur.mesh.geometry, lookOf(2)), new THREE.Mesh(sky.geometry, skies[2]), new THREE.Mesh(trees.geometry, leaves[2]));
         const shaders = renderer.compileAsync(probe, new THREE.PerspectiveCamera(), scene);
         await rich.build();
         await shaders;
@@ -428,18 +528,64 @@ export function createWorld({ scene, renderer }) {
   });
   setQuality({ shadows: true, shadowSize: 1024 });
 
-  return {
-    colliders, moveBody, canStand, raycast, exit, nearEdge, setQuality, sun, group,
-    spawn: { position: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: SPAWN.yaw },
-    bots: BOTS.map((b) => ({ team: b.team, position: new THREE.Vector3(b.x, 0, b.z), yaw: b.yaw, ...(b.route && { route: b.route }) })),
-    menuCamera: { position: new THREE.Vector3(...MENU.position), target: new THREE.Vector3(...MENU.target) },
+  const world = {
+    moveBody, canStand, raycast, exit, nearEdge, setQuality, sun, group, load, siteAt,
+    name: '', colliders: null, bounds: null, spawn: null, bots: null, menuCamera: null, info: null,
   };
+  function publish() {
+    const D = cur.data;
+    world.name = cur.name; world.colliders = cur.solids.colliders; world.bounds = D.BOUNDS; world.info = D.info ?? null;
+    world.spawn = { position: new THREE.Vector3(D.spawn.x, D.spawn.y, D.spawn.z), yaw: D.spawn.yaw };
+    world.bots = D.bots.map((b) => ({ team: b.team, position: new THREE.Vector3(b.x, 0, b.z), yaw: b.yaw, ...(b.route && { route: b.route }) }));
+    world.menuCamera = { position: new THREE.Vector3(...D.menuCamera.position), target: new THREE.Vector3(...D.menuCamera.target) };
+  }
+  /** Troca o mapa: 'treino' ou 'fabrica'. O primeiro uso monta a malha; depois ela fica guardada fora da cena. */
+  function load(name) {
+    if (name === cur.name) return;
+    if (!MAPS[name]) throw new Error(`mapa desconhecido: ${name}`);
+    const next = cache[name] ??= build(name);
+    group.remove(cur.mesh); if (cur.glass) group.remove(cur.glass);
+    use(next);
+    group.add(cur.mesh); if (cur.glass) group.add(cur.glass);
+    group.updateMatrixWorld(true);
+    sc.updateProjectionMatrix();
+    if (sun.castShadow) sizeShadow();
+    if (renderer?.shadowMap) renderer.shadowMap.needsUpdate = true;
+    show();
+    publish();
+  }
+  /** Em que bomb está este ponto: 'A', 'B' ou null. */
+  function siteAt(x, z) {
+    const sites = world.info?.sites;
+    if (sites) for (const id in sites) if (inPolygon(sites[id].poly, x, z)) return id;
+    return null;
+  }
+  publish();
+  return world;
+}
+
+/** Faces em pé de um prisma convexo, 5 números cada: ponto, normal para fora e comprimento. A face corre na direção (nz, -nx). */
+function edgesOf(poly) {
+  const E = new Float64Array(poly.length * 5);
+  poly.forEach(([x, z], i) => {
+    const [x2, z2] = poly[(i + 1) % poly.length], l = Math.hypot(x2 - x, z2 - z);
+    E.set([x, z, -(z2 - z) / l, (x2 - x) / l, l], i * 5);
+  });
+  return E;
+}
+function inPolygon(poly, x, z) {
+  let odd = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[j];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd;
+  }
+  return odd;
 }
 
 // ---------- Construção da malha ----------
 const FAR = 1000; // distância falsa: face sem quina
 
-function buildGeometry() {
+function buildGeometry({ solids: MAP, floors, decals, meshes, cull = true, dirt = PALETTE.sand }) {
   const pos = [], nor = [], col = [], edge = [], kind = [];
   const c = new THREE.Color();
   // Polígono convexo anti-horário; e = distâncias (esquerda, direita, baixo, cima) por vértice.
@@ -455,7 +601,8 @@ function buildGeometry() {
   const drawn = MAP.filter((s) => s.draw && s.kind !== KIND.glass);
   const eq = (a, b) => Math.abs(a - b) < 1e-6;
   function hidden(s, ax, side) {
-    if (s.axis) return false;
+    if (s.skip?.includes(side > 0 ? ax : ax.toUpperCase())) return true; // faces que o mapa já sabe que ninguém vê
+    if (s.axis || !cull) return false;
     const lo = { x: s.x0, y: s.y0, z: s.z0 }, hi = { x: s.x1, y: s.y1, z: s.z1 };
     return drawn.some((o) => {
       if (o === s || o.axis) return false;
@@ -464,8 +611,35 @@ function buildGeometry() {
       return ['x', 'y', 'z'].every((q) => q === ax || (a[q] <= lo[q] + 1e-6 && b[q] >= hi[q] - 1e-6));
     });
   }
+  // Prisma convexo em pé. smooth: cantos arredondados na luz; seam: sem quina desenhada nas emendas verticais.
+  function prism(s, K) {
+    const P = s.poly, n = P.length, skip = s.skip ?? '', rect = n === 4 && !s.seam, hyp = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const cap = (y, up) => {
+      const W = rect ? hyp(P[0], P[1]) : 0, D = rect ? hyp(P[1], P[2]) : 0, ed = rect ? [[0, W, 0, D], [W, 0, 0, D], [W, 0, D, 0], [0, W, D, 0]] : null;
+      const pts = P.map(([x, z]) => [x, y, z]);
+      if (up) poly(pts, [0, 1, 0], s.top ?? s.color, ed, K); else poly(pts.reverse(), [0, -1, 0], s.color, ed && [...ed].reverse(), K);
+    };
+    if (!skip.includes('y')) cap(s.y1, true);
+    if (s.y0 > 0 && !skip.includes('Y')) cap(s.y0, false);
+    const E = edgesOf(P), mid = P.reduce((m, [x, z]) => [m[0] + x / n, m[1] + z / n], [0, 0]);
+    for (let i = 0; i < n; i++) {
+      if (skip.includes(String(i))) continue;
+      const a = P[i], b = P[(i + 1) % n], len = E[i * 5 + 4], N = [E[i * 5 + 2], 0, E[i * 5 + 3]], open = s.seam || s.smooth;
+      let y = s.y0;
+      for (const [yb, color] of s.bands ?? [[s.y1, s.color]]) {
+        const v = (p, yy, u) => [open ? FAR : u, open ? FAR : len - u, yy - s.y0, s.y1 - yy];
+        poly([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], yb, b[1]], [a[0], yb, a[1]]], N, color, [v(a, y, 0), v(b, y, len), v(b, yb, len), v(a, yb, 0)], K);
+        if (s.smooth) { // normais saindo do eixo
+          const round = ([x, z]) => { const l = hyp([x, z], mid); return [(x - mid[0]) / l, 0, (z - mid[1]) / l]; }, A = round(a), B = round(b);
+          nor.splice(nor.length - 18, 18, ...A, ...B, ...B, ...A, ...B, ...A);
+        }
+        y = yb;
+      }
+    }
+  }
   drawn.forEach((s, id) => {
     const K = s.kind + 0.05 + (id * 0.618034 % 1) * 0.9;
+    if (s.poly) { prism(s, K); return; }
     const top = (x, z) => s.axis === 'x' ? s.h0 + (s.h1 - s.h0) * (x - s.x0) / (s.x1 - s.x0) : s.axis === 'z' ? s.h0 + (s.h1 - s.h0) * (z - s.z0) / (s.z1 - s.z0) : s.y1;
     const W = s.x1 - s.x0, D = s.z1 - s.z0;
     // topo
@@ -499,16 +673,18 @@ function buildGeometry() {
   });
   // Piso: um plano só; areia, concreto e sujeira são misturados no shader pelo mapa do chão.
   const f = floors[0];
-  poly([[f.x0, 0, f.z1], [f.x1, 0, f.z1], [f.x1, 0, f.z0], [f.x0, 0, f.z0]], [0, 1, 0], PALETTE.sand, null, KIND.floor + 0.5);
+  poly([[f.x0, 0, f.z1], [f.x1, 0, f.z1], [f.x1, 0, f.z0], [f.x0, 0, f.z0]], [0, 1, 0], dirt, null, KIND.floor + 0.5);
   // Pintura no piso e nas paredes
   const dirs = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+z': [0, 0, 1], '-z': [0, 0, -1], up: [0, 1, 0] };
   for (const d of decals) {
-    const n = dirs[d.n], cs = Math.cos(d.rot), sn = Math.sin(d.rot);
+    const n = dirs[d.n] ?? d.n, cs = Math.cos(d.rot), sn = Math.sin(d.rot);
     for (const pl of d.polys) poly(pl.map(([u0, v0]) => {
       const u = (u0 * cs - v0 * sn) * d.scale, v = (u0 * sn + v0 * cs) * d.scale;
-      return d.n === 'up' ? [d.at[0] + u, d.lift, d.at[2] - v] : [d.at[0] + n[0] * d.lift + n[2] * u, d.at[1] + v, d.at[2] + n[2] * d.lift - n[0] * u];
+      return d.n === 'up' ? [d.at[0] + u, d.at[1] + d.lift, d.at[2] - v] : [d.at[0] + n[0] * d.lift + n[2] * u, d.at[1] + v, d.at[2] + n[2] * d.lift - n[0] * u];
     }), n, d.color, null, KIND.paint + 0.5);
   }
+  // Peças soltas já em triângulos (galinhas, rodas): só visual
+  if (meshes) for (const m of meshes) { c.set(m.color); for (let i = 0; i < m.pos.length; i += 3) { pos.push(m.pos[i], m.pos[i + 1], m.pos[i + 2]); nor.push(m.nor[i], m.nor[i + 1], m.nor[i + 2]); col.push(c.r, c.g, c.b); edge.push(FAR, FAR, FAR, FAR); kind.push(m.kind + 0.5); } }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -520,8 +696,9 @@ function buildGeometry() {
 }
 
 /** Vidros do mapa: malha à parte, transparente, com reflexos em diagonal e a borda esverdeada. Não faz sombra. */
-function buildGlass() {
+function buildGlass({ solids: MAP }) {
   const parts = MAP.filter((s) => s.draw && s.kind === KIND.glass), pos = [], uv = [];
+  if (!parts.length) return null;
   for (const s of parts) {
     const g = new THREE.BoxGeometry(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0).translate((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, (s.z0 + s.z1) / 2).toNonIndexed();
     pos.push(...g.attributes.position.array); uv.push(...g.attributes.uv.array); g.dispose();
@@ -575,19 +752,27 @@ function buildNoise() {
   return t;
 }
 /** Mapa do chão, 20 cm por texel: r = sombra de contato, g = distância com sinal até a borda do concreto (±1 m). */
-function buildGroundMap() {
+function buildGroundMap({ solids: MAP, floors, BOUNDS }) {
   const S = 0.2, W = Math.round((BOUNDS.maxX - BOUNDS.minX) / S), H = Math.round((BOUNDS.maxZ - BOUNDS.minZ) / S), d = new Uint8Array(W * H * 4);
-  const slabs = floors.filter((f) => f.surface === 'concrete');
-  const block = MAP.filter((s) => s.move && s.y0 < 0.1 && s.y1 > 0.3 && s.x0 < BOUNDS.maxX + 1 && s.x1 > BOUNDS.minX - 1 && s.z0 < BOUNDS.maxZ + 1 && s.z1 > BOUNDS.minZ - 1);
+  const slabs = floors.filter((f) => f.surface === 'concrete'), shade = new Float64Array(W * H);
+  for (const s of MAP) { // cada sólido só escurece os texels perto dele
+    if (!(s.move && s.y0 < 0.1 && s.y1 > 0.3)) continue;
+    const h = Math.min(1.5, s.y1), E = s.poly && edgesOf(s.poly), dark = Math.min(1, 0.55 + s.y1 * 0.3);
+    const i0 = Math.max(0, Math.floor((s.x0 - h - BOUNDS.minX) / S)), i1 = Math.min(W - 1, Math.ceil((s.x1 + h - BOUNDS.minX) / S));
+    const k0 = Math.max(0, Math.floor((s.z0 - h - BOUNDS.minZ) / S)), k1 = Math.min(H - 1, Math.ceil((s.z1 + h - BOUNDS.minZ) / S));
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+      const x = BOUNDS.minX + (i + 0.5) * S, z = BOUNDS.minZ + (k + 0.5) * S;
+      let dist = 0;
+      if (E) { for (let j = 0; j < E.length; j += 5) dist = Math.max(dist, (x - E[j]) * E[j + 2] + (z - E[j + 1]) * E[j + 3]); } // aproximado nos cantos
+      else { const dx = Math.max(s.x0 - x, 0, x - s.x1), dz = Math.max(s.z0 - z, 0, z - s.z1); dist = Math.sqrt(dx * dx + dz * dz); }
+      if (dist < h) shade[k * W + i] = Math.max(shade[k * W + i], (1 - dist / h) ** 2 * dark);
+    }
+  }
   for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) {
     const x = BOUNDS.minX + (i + 0.5) * S, z = BOUNDS.minZ + (k + 0.5) * S, o = (k * W + i) * 4;
-    let ao = 0, sd = -1;
-    for (const s of block) {
-      const dx = Math.max(s.x0 - x, 0, x - s.x1), dz = Math.max(s.z0 - z, 0, z - s.z1), dist = Math.sqrt(dx * dx + dz * dz), h = Math.min(1.5, s.y1);
-      if (dist < h) ao = Math.max(ao, (1 - dist / h) ** 2 * Math.min(1, 0.55 + s.y1 * 0.3));
-    }
+    let sd = -1;
     for (const f of slabs) sd = Math.max(sd, Math.min(x - f.x0 + (f.x0 <= BOUNDS.minX ? 9 : 0), f.x1 - x + (f.x1 >= BOUNDS.maxX ? 9 : 0), z - f.z0, f.z1 - z));
-    d[o] = 255 * (1 - ao); d[o + 1] = 127.5 + 127.5 * Math.max(-1, Math.min(1, sd)); d[o + 3] = 255;
+    d[o] = 255 * (1 - shade[k * W + i]); d[o + 1] = 127.5 + 127.5 * Math.max(-1, Math.min(1, sd)); d[o + 3] = 255;
   }
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat);
   t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -624,11 +809,11 @@ const SHADOW_CALL = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight
   'gSun = sunShadow( directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ); directLight.color *= gSun;');
 
 // Médio: Lambert com materiais pintados no shader: areia, concreto, reboco, madeira e chapa. Três leituras de textura por pixel.
-function mapMaterial(noise, ground) {
+function mapMaterial(noise, ground, { BOUNDS, concrete = PALETTE.concrete }) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-      tNoise: { value: noise }, tGround: { value: ground }, uConcrete: { value: new THREE.Color(PALETTE.concrete) },
+      tNoise: { value: noise }, tGround: { value: ground }, uConcrete: { value: new THREE.Color(concrete) },
       uField: { value: new THREE.Vector4(BOUNDS.minX, BOUNDS.minZ, BOUNDS.maxX - BOUNDS.minX, BOUNDS.maxZ - BOUNDS.minZ) },
     });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -653,12 +838,19 @@ function mapMaterial(noise, ground) {
         float a = clamp(max(fw.x, fw.y), 0.0015, 0.5);
         float W = vEdge.x + vEdge.y, H = vEdge.z + vEdge.w;
         float e = min(min(vEdge.x, vEdge.y), min(vEdge.z, vEdge.w));
-        bool wood = kind == 1.0;
+        bool wood = kind == 1.0 || kind == 9.0;
         // Madeira: tábuas de uns 18 cm ao longo do lado maior
-        bool lying = W >= H;
+        bool lying = W >= H - (kind == 9.0 ? 0.01 : 0.0); // caixa quadrada não muda de sentido no meio da face
         float along = lying ? vEdge.x : vEdge.z, over = lying ? vEdge.z : vEdge.x, span = min(W, H);
         float count = max(1.0, floor(span / 0.18 + 0.5)), pw = span / count, plank = floor(over / pw), inPlank = over - plank * pw;
         float tone = rnd(vec2(plank + 3.0, floor(seed * 91.0)));
+        float hug = 0.0, rim = 0.0;
+        float ribs = 0.0; // caixa de carga: moldura de tábuas e travessa em diagonal, um dedo à frente do miolo
+        if (kind == 9.0) {
+          float fr = clamp(min(W, H) * 0.12, 0.05, 0.15), dg = flatUp ? 9.0 : abs(vEdge.x / W - vEdge.z / H) * min(W, H) * 0.7071 - fr * 0.42, m = min(e - fr, dg);
+          ribs = 1.0 - smoothstep(-a, a, m);
+          hug = smoothstep(0.045, 0.0, m) * (1.0 - ribs); rim = line(abs(m), 0.006, a);
+        }
         vec4 fine = texture2D(tNoise, wood ? vec2(along * 0.42 + tone * 7.0, over * 0.9 + tone * 3.0 + seed) : uv * 0.31 + seed);
         vec4 wide = texture2D(tNoise, uv.yx * 0.043 + seed * 0.7);
         vec3 col = diffuseColor.rgb;
@@ -693,9 +885,10 @@ function mapMaterial(noise, ground) {
             col *= 1.0 + 0.62 * (fine.a - 0.5) + 0.12 * grain;
             col = mix(col, col * vec3(0.80, 0.80, 0.84), smoothstep(0.5, 0.8, wide.g) * 0.7); // cinza de sol
             float gap = min(inPlank, pw - inPlank);
-            if (count > 1.0) col *= (1.0 - 0.75 * line(gap, 0.006, a)) * (1.0 - 0.16 * smoothstep(0.03, 0.0, gap));
+            if (count > 1.0) col *= 1.0 - (1.0 - (1.0 - 0.75 * line(gap, 0.006, a)) * (1.0 - 0.16 * smoothstep(0.03, 0.0, gap))) * (1.0 - ribs);
             float end = min(along, max(W, H) - along); // pregos
-            if (count > 1.0) col *= 1.0 - 0.55 * line(length(vec2(end - 0.17, abs(inPlank - pw * 0.5) - pw * 0.22)), 0.007, a);
+            if (kind == 9.0) col *= mix(0.80, 1.22, ribs) * (1.0 - 0.45 * hug) * (1.0 - 0.55 * rim);
+            if (count > 1.0 && kind == 1.0) col *= 1.0 - 0.55 * line(length(vec2(end - 0.17, abs(inPlank - pw * 0.5) - pw * 0.22)), 0.007, a);
           } else if (kind == 2.0) {
             col *= 1.0 + 0.20 * grain + 0.14 * blot + 0.22 * big;
             float drip = texture2D(tNoise, vec2(uv.y * 0.035 + seed, uv.x * 0.11)).a; // escorridos
@@ -708,7 +901,7 @@ function mapMaterial(noise, ground) {
           } else if (kind == 3.0 || kind == 6.0) {
             float pitch = kind == 3.0 ? 0.28 : 0.45, u = flatUp && kind == 6.0 ? (abs(vN.x) > 0.05 ? uv.y : uv.x) : uv.x, ph = abs(fract(u / pitch) - 0.5) * 2.0;
             float side = fract(u / pitch) < 0.5 ? -1.0 : 1.0, fade = clamp(pitch * 0.25 / a, 0.0, 1.0);
-            bool door = kind == 3.0 && abs(vN.x) > 0.5;
+            bool door = kind == 3.0 && !flatUp && W < 3.0; // ponta do contêiner
             if (!door) { bump += (flatUp && abs(vN.x) > 0.05 ? B : T) * side * (smoothstep(0.30, 0.36, ph) - smoothstep(0.62, 0.68, ph)) * 0.9 * fade; col *= 1.0 - 0.20 * smoothstep(0.5, 0.7, ph) * fade; }
             else col *= 1.0 - 0.7 * line(abs(vEdge.x - W * 0.5), 0.012, a);
             col *= 1.0 + 0.10 * grain + 0.20 * blot + 0.28 * big;
@@ -719,6 +912,13 @@ function mapMaterial(noise, ground) {
             } else col = mix(col, vec3(0.62, 0.66, 0.68), 0.22); // galpões: névoa leve
           } else {
             col *= 1.0 + 0.16 * grain + 0.18 * blot + 0.22 * big;
+            if (kind == 10.0) { // encomenda: fita no meio e etiqueta
+              float tape = abs((flatUp && W < H ? vEdge.z - H * 0.5 : vEdge.x - W * 0.5)) - 0.03;
+              if (flatUp || vEdge.w < min(H * 0.22, 0.14)) col = mix(col, vec3(0.62, 0.50, 0.32), 0.7 * (1.0 - smoothstep(-a, a, tape)));
+              vec2 lb = abs(vec2(vEdge.y - W * 0.24, vEdge.z - H * 0.42)) - vec2(W * 0.13, H * 0.15); float lab = flatUp || W < 0.35 ? 1.0 : max(lb.x, lb.y);
+              float bars = step(0.45, fract(vEdge.y * 55.0)) * step(lb.y, -H * 0.17 + 0.0) * smoothstep(0.012, 0.004, a);
+              col = mix(col, vec3(0.70, 0.69, 0.64) * (1.0 - 0.75 * bars), 1.0 - smoothstep(-a, a, lab));
+            }
             col = mix(col, vec3(0.16, 0.125, 0.085), 0.30 * smoothstep(0.45, 0.0, vW.y - blot * 0.5) * (flatUp ? 0.0 : 1.0));
           }
           // Quina: chanfro que pega luz, gasto em alguns pontos, e leve sujeira logo depois
@@ -748,18 +948,18 @@ const PLAIN_COLOR = `
   #include <tonemapping_pars_fragment>
   #include <colorspace_pars_fragment>
   vec3 screenColor(vec3 c) { return sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb; }`;
-function plainMapMaterial(ground, sun, hemi) {
+function plainMapMaterial(ground, sun, hemi, { BOUNDS, concrete = PALETTE.concrete }) {
   return new THREE.ShaderMaterial({
     toneMapped: false,
     uniforms: {
-      toneMappingExposure: { value: 1 }, tGround: { value: ground }, uConcrete: { value: new THREE.Color(PALETTE.concrete) },
+      toneMappingExposure: { value: 1 }, tGround: { value: ground }, uConcrete: { value: new THREE.Color(concrete) },
       uField: { value: new THREE.Vector4(BOUNDS.minX, BOUNDS.minZ, BOUNDS.maxX - BOUNDS.minX, BOUNDS.maxZ - BOUNDS.minZ) },
       uSunDir: { value: sun.position.clone().normalize() }, uSun: { value: sun.color.clone().multiplyScalar(sun.intensity / Math.PI) },
       uAbove: { value: hemi.color.clone().multiplyScalar(hemi.intensity / Math.PI) }, uBelow: { value: hemi.groundColor.clone().multiplyScalar(hemi.intensity / Math.PI) },
     },
     vertexShader: `attribute vec3 color; attribute vec4 aEdge; attribute float aKind;
       uniform vec4 uField; uniform vec3 uConcrete, uSunDir, uSun, uAbove, uBelow;
-      varying vec4 vEdge; varying vec3 vA, vB, vG;
+      varying vec4 vEdge, vG; varying vec3 vA, vB;
       ${PLAIN_COLOR}
       void main() {
         float kind = floor(aKind);
@@ -768,15 +968,15 @@ function plainMapMaterial(ground, sun, hemi) {
         if (abs(normal.y) < 0.5 && position.y < 0.01) c *= 0.62; // pé da parede mais escuro
         vA = screenColor(c * light);
         vB = kind == 4.0 ? screenColor(uConcrete * light) : vA;
-        vG = vec3((position.xz - uField.xy) / uField.zw, kind == 4.0 ? 0.55 : 0.0);
+        vG = vec4((position.xz - uField.xy) / uField.zw, kind == 4.0 ? 0.55 : 0.0, kind == 9.0 ? 0.22 : 0.0); // w: miolo da caixa de carga mais escuro que a moldura
         vEdge = aEdge;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
-    fragmentShader: `uniform sampler2D tGround; varying vec4 vEdge; varying vec3 vA, vB, vG;
+    fragmentShader: `uniform sampler2D tGround; varying vec4 vEdge, vG; varying vec3 vA, vB;
       void main() {
         vec2 g = texture2D(tGround, vG.xy).rg;
         vec2 e = min(vEdge.xz, vEdge.yw);
-        gl_FragColor = vec4(mix(vA, vB, step(0.5, g.y)) * (1.0 - vG.z * (1.0 - g.x)) * (0.86 + min(0.14, min(e.x, e.y) * 1.6)), 1.0);
+        gl_FragColor = vec4(mix(vA, vB, step(0.5, g.y)) * (1.0 - vG.z * (1.0 - g.x)) * (0.86 + min(0.14, min(e.x, e.y) * 1.6)) * (1.0 - vG.w * step(0.11, min(e.x, e.y))), 1.0);
       }`,
   });
 }
@@ -977,13 +1177,13 @@ function createRichTextures(renderer, sunDir) {
 }
 
 /** Alto: mesmas peças do Médio, com as texturas acima, relevo, tijolo sob o reboco, sombra macia e reflexo do céu no metal. */
-function richMapMaterial(noise, ground, surfaces) {
+function richMapMaterial(noise, ground, surfaces, { BOUNDS, concrete = PALETTE.concrete, dirt = PALETTE.sand }) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide });
   const size = (k) => `vec2(${TILE[k].map((v) => v.toFixed(2)).join(', ')})`, layer = (k) => `${LAYERS.indexOf(k)}.0`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-      tNoise: { value: noise }, tGround: { value: ground }, tSurf: { value: surfaces }, uConcrete: { value: new THREE.Color(PALETTE.concrete) },
-      uHigh: { value: new THREE.Color(PALETTE.sky) }, uLow: { value: new THREE.Color(PALETTE.horizon) }, uSand: { value: new THREE.Color(PALETTE.sand) },
+      tNoise: { value: noise }, tGround: { value: ground }, tSurf: { value: surfaces }, uConcrete: { value: new THREE.Color(concrete) },
+      uHigh: { value: new THREE.Color(PALETTE.sky) }, uLow: { value: new THREE.Color(PALETTE.horizon) }, uSand: { value: new THREE.Color(dirt) },
       uSunDir: { value: new THREE.Vector3(-27, 44, 25).normalize() },
       uField: { value: new THREE.Vector4(BOUNDS.minX, BOUNDS.minZ, BOUNDS.maxX - BOUNDS.minX, BOUNDS.maxZ - BOUNDS.minZ) },
     });
@@ -1085,9 +1285,16 @@ function richMapMaterial(noise, ground, surfaces) {
         } else {
           float contact = flatUp ? 1.0 : smoothstep(-0.25, 0.75, vW.y);
           float wear = 0.5;
-          if (kind == 1.0) {
+          if (kind == 1.0 || kind == 9.0) {
+            float hug = 0.0, rim = 0.0;
+            float ribs = 0.0; // caixa de carga: moldura de tábuas e travessa em diagonal, um dedo à frente do miolo
+            if (kind == 9.0) {
+              float fr = clamp(min(W, H) * 0.12, 0.05, 0.15), dg = flatUp ? 9.0 : abs(vEdge.x / W - vEdge.z / H) * min(W, H) * 0.7071 - fr * 0.42, m = min(e - fr, dg);
+              ribs = 1.0 - smoothstep(-a, a, m);
+              hug = smoothstep(0.045, 0.0, m) * (1.0 - ribs); rim = line(abs(m), 0.006, a);
+            }
             // Madeira: tábuas de uns 18 cm ao longo do lado maior, cada uma tirada de um ponto da textura
-            bool lying = W >= H;
+            bool lying = W >= H - (kind == 9.0 ? 0.01 : 0.0); // caixa quadrada não muda de sentido no meio da face
             float along = lying ? vEdge.x : vEdge.z, over = lying ? vEdge.z : vEdge.x, span = min(W, H);
             float count = max(1.0, floor(span / 0.18 + 0.5)), pw = span / count, plank = floor(over / pw), inPlank = over - plank * pw;
             float tone = rnd(vec2(plank + 3.0, floor(seed * 91.0))), tone2 = rnd(vec2(plank + 17.0, floor(seed * 57.0)));
@@ -1104,12 +1311,13 @@ function richMapMaterial(noise, ground, surfaces) {
             float gap = min(inPlank, pw - inPlank);
             vec3 across = lying ? B : T;
             if (count > 1.0) {
-              col *= (1.0 - 0.82 * line(gap, 0.0035, a)) * (1.0 - 0.22 * smoothstep(0.022, 0.0, gap));
-              bump += across * (inPlank < pw * 0.5 ? -1.0 : 1.0) * 0.55 * line(abs(gap - 0.007), 0.004, a);
+              col *= 1.0 - (1.0 - (1.0 - 0.82 * line(gap, 0.0035, a)) * (1.0 - 0.22 * smoothstep(0.022, 0.0, gap))) * (1.0 - ribs);
+              bump += (1.0 - ribs) * across * (inPlank < pw * 0.5 ? -1.0 : 1.0) * 0.55 * line(abs(gap - 0.007), 0.004, a);
             }
             // pregos: cabeça de aço num furinho, com ferrugem escorrida
             float end = min(along, max(W, H) - along);
-            vec2 nail = count > 1.0 ? vec2(end - 0.17, abs(inPlank - pw * 0.5) - pw * 0.22) : vec2(end - min(0.05, span * 0.5), over - span * 0.5);
+            if (kind == 9.0) col *= mix(0.80, 1.22, ribs) * (1.0 - 0.5 * hug) * (1.0 - 0.6 * rim);
+            vec2 nail = kind == 9.0 ? vec2(e - 0.05, 0.5) : count > 1.0 ? vec2(end - 0.17, abs(inPlank - pw * 0.5) - pw * 0.22) : vec2(end - min(0.05, span * 0.5), over - span * 0.5);
             float nd = length(nail), head = line(nd, 0.0045, a);
             col *= 1.0 - 0.35 * smoothstep(0.016, 0.005, nd);
             col = mix(col, vec3(0.20, 0.17, 0.15), head); gloss = 0.05 + 0.5 * head;
@@ -1147,7 +1355,7 @@ function richMapMaterial(noise, ground, surfaces) {
             if (kind != 7.0) {
               float pitch = kind == 3.0 ? 0.28 : 0.45, u = flatUp && kind == 6.0 ? (abs(vN.x) > 0.05 ? uv.y : uv.x) : uv.x, ph = abs(fract(u / pitch) - 0.5) * 2.0;
               float side = fract(u / pitch) < 0.5 ? -1.0 : 1.0, fade = clamp(pitch * 0.25 / a, 0.0, 1.0);
-              bool door = kind == 3.0 && abs(vN.x) > 0.5;
+              bool door = kind == 3.0 && !flatUp && W < 3.0; // ponta do contêiner
               if (!door) {
                 wave = smoothstep(0.5, 0.7, ph) * fade;
                 bump += (flatUp && abs(vN.x) > 0.05 ? B : T) * side * (smoothstep(0.30, 0.36, ph) - smoothstep(0.62, 0.68, ph)) * 0.95 * fade;
@@ -1171,7 +1379,15 @@ function richMapMaterial(noise, ground, surfaces) {
             wear = 0.75 - 0.5 * s.c.r;
           } else {
             s = tiled(${layer('concrete')}, uv + seed * 7.0, ${size('concrete')}, wide.b);
+            if (kind == 10.0) { s.c = mix(vec3(0.5), s.c, 0.22); s.n *= 0.15; s.ao = 0.95; } // papelão: liso, sem rachadura de concreto
             col *= (1.0 + 0.16 * blot + 0.22 * big) * s.c * 2.0 * mix(0.6, 1.0, s.ao) * (1.0 + 0.2 * micro);
+            if (kind == 10.0) { // encomenda: fita no meio e etiqueta
+              float tape = abs((flatUp && W < H ? vEdge.z - H * 0.5 : vEdge.x - W * 0.5)) - 0.03;
+              if (flatUp || vEdge.w < min(H * 0.22, 0.14)) col = mix(col, vec3(0.62, 0.50, 0.32), 0.7 * (1.0 - smoothstep(-a, a, tape)));
+              vec2 lb = abs(vec2(vEdge.y - W * 0.24, vEdge.z - H * 0.42)) - vec2(W * 0.13, H * 0.15); float lab = flatUp || W < 0.35 ? 1.0 : max(lb.x, lb.y);
+              float bars = step(0.45, fract(vEdge.y * 55.0)) * step(lb.y, -H * 0.17 + 0.0) * smoothstep(0.012, 0.004, a);
+              col = mix(col, vec3(0.70, 0.69, 0.64) * (1.0 - 0.75 * bars), 1.0 - smoothstep(-a, a, lab));
+            }
             col = mix(col, vec3(0.16, 0.125, 0.085), 0.34 * smoothstep(0.45, 0.0, vW.y - blot * 0.5) * (flatUp ? 0.0 : 1.0));
             wear = s.h;
           }

@@ -24,7 +24,7 @@ export function createInfo(root) {
   const name = el('h3'), kind = el('p', 'kind'), figure = el('div', 'figure'), rows = el('dl');
   root.append(name, kind, figure, rows);
   const film = createFilm();
-  let shown = '';
+  let shown = '', free = CONFIG.training.infinite;
 
   function row(label, value, part) {
     const d = el('div');
@@ -47,7 +47,7 @@ export function createInfo(root) {
   function show(id) {
     if (id === shown) return;
     shown = id;
-    const w = CONFIG.weapons[id], free = CONFIG.training.infinite;
+    const w = CONFIG.weapons[id];
     name.textContent = w.name; rows.replaceChildren(); film.stop();
     kind.textContent = KINDS[w.category] + (w.kind === 'gun' ? ` · ${w.auto ? 'automática' : w.boltTime ? 'ferrolho, um tiro por vez' : 'um tiro por clique'}` : '');
     if (w.kind === 'gun') {
@@ -71,10 +71,10 @@ export function createInfo(root) {
         row('Dano no centro', n(hurtAt(0)), 1); row('Dano a 4 m', n(hurtAt(4)), hurtAt(4) / w.damage);
         row('Alcance da explosão', `${n(w.radius, 1)} m`);
       } else { row('Cegueira de frente', `até ${n(w.blind * flashStrength(0, 1), 1)} s`, 1); row('Cegueira de costas', `até ${n(w.blind * flashStrength(0, -1), 1)} s`, flashStrength(0, -1)); row('Alcance da luz', `${w.radius} m`); }
-      row('Explode em', `${n(w.fuse, 1)} s`); row('Quantidade', free ? 'infinita no treino' : `${w.count}`);
+      row('Explode em', `${n(w.fuse, 1)} s`); row('Quantidade', free ? 'infinita no treino' : '1 por rodada');
     }
   }
-  return { show, get shown() { return shown; } };
+  return { show, setFree(on) { if (on === free) return; free = on; const id = shown; shown = ''; if (id) show(id); }, get shown() { return shown; } };
 }
 
 // Dano de quem está em pé a d metros (no chão) do centro: a conta do jogo mede até o meio do corpo.

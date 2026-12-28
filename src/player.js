@@ -49,7 +49,7 @@ const MAX_FOV = 125;      // teto horizontal com todos os efeitos somados
 export function createPlayer({ camera, world, input, bus }) {
   const state = {
     position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, crouch: 0, running: false,
-    speed: 0, stride: 0.5, landing: 0, health: P.health, category: 'rifle',
+    speed: 0, stride: 0.5, landing: 0, health: P.health, alive: true, category: 'rifle',
   };
   const weight = { ...CONFIG.weight[state.category] };
   const move = new THREE.Vector3();
@@ -57,6 +57,10 @@ export function createPlayer({ camera, world, input, bus }) {
   const evStep = { position: state.position, surface: 'concrete', gait: 'walk', foot: 'L' };
   const evJump = { position: state.position, surface: 'concrete' };
   const evLand = { position: state.position, surface: 'concrete', impact: 0 };
+
+  const evHurt = { amount: 0, health: 0, direction: new THREE.Vector3(), by: null, part: '', weapon: '' }, evDeath = { by: null, part: '', weapon: '' };
+  const still = { x: 0, y: 0 };
+  let frozen = false, fallen = 0, home = null; // home: ponto do último spawnAt; null = o nascimento do mapa
 
   let bodies = [], surface = 'concrete';
   let crouchT = 0, sinceGround = 0, buffer = 0, jumped = false;
@@ -152,7 +156,7 @@ export function createPlayer({ camera, world, input, bus }) {
   }
 
   function walk(dt) {
-    const p = state.position, v = state.velocity, m = input.move;
+    const p = state.position, v = state.velocity, m = frozen ? still : input.move;
     const k = 1 - Math.exp((-3 * dt) / P.blend), to = CONFIG.weight[state.category];
     for (const key in weight) weight[key] += (to[key] - weight[key]) * k;
 
@@ -167,7 +171,7 @@ export function createPlayer({ camera, world, input, bus }) {
     const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const tx = (m.x * cos - m.y * sin) * target, tz = (-m.x * sin - m.y * cos) * target;
 
-    buffer = input.pressed('jump') ? P.jumpBuffer : Math.max(0, buffer - dt);
+    buffer = !frozen && input.pressed('jump') ? P.jumpBuffer : Math.max(0, buffer - dt);
     const wasOnGround = state.onGround;
     sinceGround = wasOnGround ? 0 : sinceGround + dt;
     let leaping = false;
@@ -254,7 +258,7 @@ export function createPlayer({ camera, world, input, bus }) {
   function place() {
     const p = state.position, phase = state.stride * Math.PI, sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const bx = Math.sin(phase) * 0.012 * bob.x, by = -Math.cos(phase * 2) * 0.02 * bob.x;
-    const eye = Math.max(body.height - P.eyeOffset + by + dip.x + stepOffset, 0.3);
+    const eye = Math.max(body.height - P.eyeOffset + by + dip.x + stepOffset - fallen * 1.3, 0.3);
     camera.position.set(p.x + cos * bx, p.y + eye, p.z - sin * bx);
     camera.rotation.set(clamp(state.pitch + kickP.x, -P.maxPitch, P.maxPitch), state.yaw + kickY.x, roll.x, 'YXZ');
     const h = Math.min(baseFov.x + runFov.x, MAX_FOV) * DEG;
@@ -263,9 +267,10 @@ export function createPlayer({ camera, world, input, bus }) {
   }
 
   function respawn() {
-    state.position.copy(world.spawn.position);
+    const at = home ?? world.spawn.position;
+    state.position.set(at.x, at.y, at.z);
     state.velocity.set(0, 0, 0);
-    state.yaw = world.spawn.yaw; state.pitch = 0;
+    state.yaw = (home ?? world.spawn).yaw; state.pitch = 0;
     state.onGround = true; state.running = false; state.speed = 0; state.stride = 0.5; state.landing = 0; state.crouch = crouchT = 0;
     body.height = P.standHeight;
     turn = sinceGround = buffer = stepOffset = recoilHold = 0; jumped = false;
@@ -273,13 +278,28 @@ export function createPlayer({ camera, world, input, bus }) {
     input.consumeLook();
   }
 
-  function reset() {
+  function reset() { home = null; frozen = false; revive(); }
+  function revive() {
     respawn();
-    state.health = P.health;
+    state.health = P.health; state.alive = true; fallen = 0;
     ads = 0; adsFactor = 1; scoped = false;
     Object.assign(weight, CONFIG.weight[state.category]);
     snap(baseFov, fovSetting); snap(runFov, weight.fovBase); snap(zoom, 0);
     place();
+  }
+
+  /** Dano já final. Devolve true se matou. `by` = 'player' ou o personagem que causou. */
+  function damage(amount, { by = null, part = 'torso', direction, weapon = '' } = {}) {
+    if (!state.alive || !(amount > 0)) return false;
+    state.health = Math.max(0, state.health - amount);
+    evHurt.amount = amount; evHurt.health = state.health; evHurt.by = by; evHurt.part = part; evHurt.weapon = weapon;
+    if (direction) evHurt.direction.copy(direction); else evHurt.direction.set(0, 0, 0);
+    if (state.health <= 0) { state.health = 0; state.alive = false; state.running = false; state.speed = 0; state.velocity.set(0, 0, 0); }
+    bus.emit('playerHurt', evHurt);
+    if (state.alive) return false;
+    evDeath.by = by; evDeath.part = part; evDeath.weapon = weapon;
+    bus.emit('playerDeath', evDeath);
+    return true;
   }
 
   camera.rotation.order = 'YXZ';
@@ -288,6 +308,12 @@ export function createPlayer({ camera, world, input, bus }) {
   return {
     state,
     update(dt) {
+      if (!state.alive) { // morto: não anda nem olha; quem põe a câmera é o match
+        input.consumeLook(); turn = 0;
+        if (dt > 0) { fallen += (1 - fallen) * (1 - Math.exp(-7 * dt)); updateRecoil(Math.min(dt, 0.1)); updateEffects(Math.min(dt, 0.1)); }
+        place();
+        return;
+      }
       lookAround();
       if (dt > 0) {
         dt = Math.min(dt, 0.1);
@@ -298,7 +324,11 @@ export function createPlayer({ camera, world, input, bus }) {
       }
       place();
     },
-    reset,
+    reset, damage,
+    /** Nasce vivo e com vida cheia em {x, y, z, yaw}. */
+    spawnAt(spot) { home = { x: spot.x, y: spot.y ?? 0, z: spot.z, yaw: spot.yaw ?? 0 }; revive(); },
+    /** Olha e troca de arma, mas não anda nem pula. */
+    setFrozen(on) { frozen = !!on; },
     setBodies(list) { bodies = list || []; },
     setCategory(cat) { if (CONFIG.weight[cat]) state.category = cat; },
     setAds(amount, fovFactor = 1, isScoped = false) {

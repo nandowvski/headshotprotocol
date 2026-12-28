@@ -4,7 +4,9 @@ import { CONFIG } from './config.js';
 import { BALLISTICS, MAX_RANGE, createShot, friendly, pierced, shotDamage } from './ballistics.js';
 
 const DEG = Math.PI / 180;
-const SLOTS = Object.keys(CONFIG.slots); // teclas 1 em diante e ordem da roda do mouse
+const KITS = Object.keys(CONFIG.slots); // slots que se compra
+const SLOTS = [...KITS, 'bomb']; // teclas 1 em diante e ordem da roda do mouse; a C4 só existe no Destruição
+const PICK = { reach: 0.95, use: 1.9 }; // m: andar por cima pega; com E, troca
 const SLOT_KEYS = SLOTS.map((_, i) => `slot${i + 1}`);
 const CLICK_BUFFER = 0.1; // clique dado um pouco antes da hora ainda vale
 const KNIFE_BUFFER = 0.18;
@@ -39,17 +41,17 @@ const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
 const smooth = (t) => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-export function createWeapons({ camera, world, characters, player, grenades, input, bus, infinite = false }) {
+export function createWeapons({ camera, world, characters, player, grenades, input, bus, drops = null, infinite = false }) {
   const env = { world, characters };
   const shot = createShot();
   const right = new THREE.Vector3(), up = new THREE.Vector3(), forward = new THREE.Vector3();
 
   const loadout = {}; // modelo de cada slot ao começar
-  for (const slot of SLOTS) loadout[slot] = CONFIG.slots[slot][0];
+  for (const slot of KITS) loadout[slot] = CONFIG.slots[slot][0];
   const recent = [...SLOTS]; // slots, do usado por último ao mais antigo: é o que o Q segue
   let previous = ''; // última arma que não é granada: volta para a mão quando elas acabam
   const ammo = {}, chosen = {}, slotOf = {}, interval = {};
-  for (const slot of SLOTS) for (const id of CONFIG.slots[slot]) {
+  for (const slot of SLOTS) for (const id of CONFIG.slots[slot] ?? ['c4']) {
     slotOf[id] = slot;
     ammo[id] = { mag: 0, reserve: 0 };
     interval[id] = CONFIG.weapons[id].rpm ? Math.max(60 / CONFIG.weapons[id].rpm, CONFIG.weapons[id].boltTime || 0) : 0;
@@ -62,8 +64,13 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     shotIndex: 0, // quantos tiros já saíram nesta rajada
     ads: 0, scoped: false, spread: 0,
     throwKind: 'long', infinite,
+    owned: chosen, // o que há em cada slot: { primary, pistol, knife, he, flash, bomb } com id ou null
     turn: 0, raise: 0, // inspeção: quantas voltas já deu nesta e o quanto a arma está erguida (0 a 1)
   };
+  /** Limites da partida; o treino usa sempre estes. O match muda e devolve com setRules(). */
+  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pistol: false }; // locked: não atira; use: E pega do chão; bomb: pode pegar a C4; nades > 0: quantas de cada granada por rodada
+  const rules = { ...FREE }, given = { he: 0, flash: 0 };
+  let resume = ''; // o que estava na mão antes de começar a plantar
   let cfg = null;
   let time = 0, duration = 0; // ação atual
   let cool = 0; // > 0: falta esse tempo para poder atirar; < 0: já está pronta há esse tempo
@@ -80,7 +87,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   const evOne = { weapon: '' }, evThrow = { weapon: '', kind: '' }, evSwing = { weapon: '', heavy: false };
   const evImpact = { point: null, normal: null, surface: '' };
   const evKnife = { weapon: '', heavy: false, target: '', point: null, normal: null, surface: '' };
-  const hitInfo = { part: '', point: null, direction: shot.direction, distance: 0, walls: 0, moving: false };
+  const hitInfo = { by: 'player', weapon: '', part: '', point: null, direction: shot.direction, distance: 0, walls: 0, moving: false };
 
   function reloadEvent(phase) { evReload.weapon = state.id; evReload.phase = phase; bus.emit('reload', evReload); }
   function boltEvent(phase) { evBolt.weapon = state.id; evBolt.phase = phase; bus.emit('bolt', evBolt); }
@@ -104,7 +111,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   }
   function updateInspect(dt) {
     const spinning = state.action === 'inspect';
-    if (input.pressed('inspect')) { if (state.action === 'idle') { state.turn = 0; inspect(); } else if (spinning) again = true; }
+    if (input.pressed('inspect') && state.kind !== 'none') { if (state.action === 'idle') { state.turn = 0; inspect(); } else if (spinning) again = true; }
     const up = state.action === 'inspect' && (state.progress < 0.72 || again || input.isDown('inspect'));
     state.raise = clamp01(state.raise + (up ? dt : -dt) / 0.2);
   }
@@ -119,46 +126,65 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     if (state.action === 'reload') reloadEvent('cancel');
     setAiming(false);
     cfg = CONFIG.weapons[id];
-    state.id = id; state.name = cfg.name; state.kind = cfg.kind; state.slot = slotOf[id]; state.category = cfg.category;
-    state.mag = ammo[id].mag; state.reserve = ammo[id].reserve;
+    state.id = id; state.name = cfg.name; state.kind = cfg.kind; state.slot = slotOf[id] ?? 'primary'; state.category = cfg.category;
+    state.mag = ammo[id]?.mag ?? 0; state.reserve = ammo[id]?.reserve ?? 0;
     state.action = 'idle'; state.progress = 0; state.shotAge = 99; state.shotIndex = 0;
     state.ads = 0; state.scoped = false; state.turn = 0; state.raise = 0; again = false;
     time = cool = click = altClick = held = altHeld = heat = aim = 0;
     dried = wantReload = struck = scopeOn = false;
-    chosen[state.slot] = id;
-    recent.splice(recent.indexOf(state.slot), 1); recent.unshift(state.slot);
-    if (state.kind !== 'grenade') previous = id;
+    if (state.kind !== 'none') {
+      chosen[state.slot] = id;
+      recent.splice(recent.indexOf(state.slot), 1); recent.unshift(state.slot);
+      if (state.kind !== 'grenade' && state.kind !== 'bomb') previous = id;
+    }
     player.setCategory(state.category);
   }
 
+  const isNade = (id) => CONFIG.weapons[id].kind === 'grenade';
+  /** Tem algo que se possa usar neste slot? */
+  const has = (slot) => !!chosen[slot] && !(isNade(chosen[slot]) && ammo[chosen[slot]].mag <= 0);
+  const onHand = (slot) => state.kind !== 'none' && state.slot === slot;
+  /** O melhor que sobrou, na ordem dos slots; 'none' = mãos vazias. */
+  function best() { for (const slot of SLOTS) if (has(slot)) return chosen[slot]; return 'none'; }
+  const fallback = () => (previous && chosen[slotOf[previous]] === previous ? previous : best());
+
   function select(id) {
-    if (id === state.id || !slotOf[id]) return;
+    if (id === state.id || !slotOf[id] || id === 'none') return;
     evOne.weapon = id;
-    if (CONFIG.weapons[id].kind === 'grenade' && ammo[id].mag <= 0) { bus.emit('noGrenade', evOne); return; }
+    if (isNade(id) && ammo[id].mag <= 0) { bus.emit('noGrenade', evOne); return; }
+    if (!chosen[slotOf[id]]) return; // slot vazio: só pegando do chão ou comprando
     draw(id);
+  }
+  function pickSlot(slot) {
+    if (onHand(slot)) return;
+    if (chosen[slot]) select(chosen[slot]);
+    else if (slot === 'he' || slot === 'flash') { evOne.weapon = slot; bus.emit('noGrenade', evOne); }
   }
 
   function draw(id) {
     hold(id);
+    if (id === 'none') return;
     begin('equip', cfg.equip);
     evOne.weapon = id;
     bus.emit('equip', evOne);
   }
 
   function readSelection() {
+    if (state.action === 'plant') return;
     let slot = null;
     for (let i = 0; i < SLOTS.length; i++) if (input.pressed(SLOT_KEYS[i])) slot = SLOTS[i];
+    if (slot === 'flash' && has('bomb') && (onHand('flash') || !has('flash'))) slot = 'bomb'; // 5 de novo: C4
     if (!slot) {
       const step = (input.pressed('wheelDown') ? 1 : 0) - (input.pressed('wheelUp') ? 1 : 0);
       if (step) {
-        let i = SLOTS.indexOf(state.slot);
-        do { i = (i + step + SLOTS.length) % SLOTS.length; slot = SLOTS[i]; } while (ammo[chosen[slot]].mag <= 0 && CONFIG.weapons[chosen[slot]].kind === 'grenade'); // a roda pula granada que acabou
+        let i = state.kind === 'none' ? (step > 0 ? -1 : 0) : SLOTS.indexOf(state.slot);
+        for (let n = 0; n < SLOTS.length && !slot; n++) { i = (i + step + SLOTS.length) % SLOTS.length; if (has(SLOTS[i])) slot = SLOTS[i]; } // a roda pula slot vazio e granada que acabou
       }
     }
-    if (slot) { if (slot !== state.slot) select(chosen[slot]); return; }
+    if (slot) { pickSlot(slot); return; }
     // Q: volta para a arma anterior, e Q de novo retorna. Granada que acabou é pulada.
     if (input.pressed('last')) {
-      const slot = recent.find((s) => s !== state.slot && !(CONFIG.weapons[chosen[s]].kind === 'grenade' && ammo[chosen[s]].mag <= 0));
+      const slot = recent.find((s) => !onHand(s) && has(s));
       if (slot) select(chosen[slot]);
     }
   }
@@ -166,7 +192,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function advance(dt) {
     cool -= dt;
     state.shotAge += dt;
-    if (state.action === 'idle') return;
+    if (state.action === 'idle' || state.action === 'plant') return; // no plantio quem marca o tempo é o match
     if (state.action === 'hold') { if (!input.isDown(throwButton())) release(); return; }
     const before = time;
     time += dt;
@@ -199,7 +225,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
       finish();
       if (was === 'reload') reloadEvent('end');
       else if (was === 'pull') { if (input.isDown(throwButton())) { state.action = 'hold'; state.progress = 1; } else release(); }
-      else if (was === 'throw') { if (state.mag > 0) draw(state.id); else select(previous); }
+      else if (was === 'throw') { if (state.mag > 0) draw(state.id); else { chosen[state.slot] = null; draw(fallback()); } }
     } else state.progress = time / duration;
   }
 
@@ -320,7 +346,8 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
         const sure = cfg.headAlways && b.part === 'head', k = sure ? 1 : pace, rest = sure && corner && inside <= CONFIG.pierce.reach ? 1 : left;
         const killed = hurt(b, shotDamage(cfg, b.part, b.distance, rest * k), walls, k < 1);
         // Cabeça de quem morreu não segura a bala: ela segue e pega quem está atrás (morto já não conta na próxima busca).
-        if (killed && b.part === 'head') continue;
+        // De sniper, o corpo inteiro: mata quem está na frente e quem está atrás com o mesmo dano.
+        if (killed && (b.part === 'head' || cfg.category === 'sniper')) continue;
       } else if (shot.hit === 'world') {
         const w = shot.world, at = w.distance;
         mark(w);
@@ -343,7 +370,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function mark(w) { evImpact.point = w.point; evImpact.normal = w.normal; evImpact.surface = w.surface; bus.emit('impact', evImpact); }
 
   function hurt(body, amount, walls = 0, moving = false) {
-    hitInfo.walls = walls; hitInfo.moving = moving;
+    hitInfo.weapon = state.id; hitInfo.walls = walls; hitInfo.moving = moving;
     amount = friendly(body.character.team, amount);
     hitInfo.part = body.part; hitInfo.point = body.point; hitInfo.distance = body.distance;
     return characters.damage(body.character, amount, hitInfo);
@@ -380,7 +407,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
 
   function useTrigger() {
     const firing = input.isDown('fire');
-    if (state.action !== 'idle' || cool > 1e-9) return;
+    if (state.action !== 'idle' || cool > 1e-9 || rules.locked || state.kind === 'none' || state.kind === 'bomb') return;
     const ready = Math.max(-cool, 0);
     if (state.kind === 'knife') {
       if (altClick > 0 || input.isDown('alt')) swing(true, Math.min(ready, altClick > 0 ? KNIFE_BUFFER - altClick : altHeld));
@@ -406,6 +433,8 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   }
 
   function update(dt) {
+    if (input.pressed('drop')) drop();
+    if (drops) collect();
     advance(dt);
     click = Math.max(click - dt, 0);
     altClick = Math.max(altClick - dt, 0);
@@ -426,26 +455,140 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     useTrigger();
   }
 
+  // ---------- Soltar, pegar e inventário ----------
+  const evWhere = new THREE.Vector3(), push = new THREE.Vector3();
+  const spare = { mag: 0, reserve: 0 };
+  const emptyFor = (it) => slotOf[it.id] && !has(slotOf[it.id]) && (it.id !== 'c4' || rules.bomb);
+  const swapFor = (it) => it.id !== 'c4' && !isNade(it.id) && !!chosen[slotOf[it.id]];
+
+  function launchItem(id, speed, lift) {
+    readCamera();
+    evWhere.copy(shot.origin); evWhere.y -= 0.22;
+    push.copy(forward).multiplyScalar(speed); push.y += lift;
+    if (player.state.velocity) push.addScaledVector(player.state.velocity, 0.6);
+    spare.mag = ammo[id].mag; spare.reserve = ammo[id].reserve;
+    drops?.spawn(id, evWhere, push, spare);
+  }
+  /** Tira o item do slot sem deixar nada no chão. Se estava na mão, passa para o próximo. */
+  function clearSlot(slot) {
+    if (!chosen[slot]) return;
+    const held = onHand(slot), back = resume;
+    chosen[slot] = null;
+    if (previous && slotOf[previous] === slot) previous = '';
+    if (held) { resume = ''; draw(back && chosen[slotOf[back]] === back && has(slotOf[back]) ? back : fallback()); }
+  }
+  /** G: joga no chão o que está na mão, com a munição que tiver. Devolve o id, ou null se não deu. */
+  function drop() {
+    const id = state.id, slot = state.slot;
+    if (state.kind === 'none' || player.state.alive === false) return null;
+    if (state.action === 'throw' || (state.kind === 'grenade' && state.mag <= 0)) return null; // a granada já está saindo da mão
+    resume = '';
+    launchItem(id, 4.2, 1.5);
+    chosen[slot] = null;
+    if (previous === id) previous = '';
+    draw(best());
+    return id;
+  }
+  /** Pega: entra no slot com a munição dada (cheia, se faltar). Vai para a mão se ela estava vazia ou se trocou a arma que segurava. */
+  function give(id, load) {
+    const slot = slotOf[id];
+    if (!slot) return;
+    const was = onHand(slot);
+    if (load) { ammo[id].mag = load.mag; ammo[id].reserve = load.reserve; } else fill(id);
+    chosen[slot] = id;
+    if (state.id === id) { state.mag = ammo[id].mag; state.reserve = ammo[id].reserve; return; }
+    if (was || state.kind === 'none') draw(id);
+  }
+  function collect() {
+    if (player.state.alive === false || state.action === 'plant') return;
+    const at = player.state.position;
+    let it = drops.nearest(at, PICK.reach, emptyFor);
+    if (it) { take(it); return; }
+    if (!rules.use || !input.pressed('use')) return;
+    it = drops.nearest(at, PICK.use, emptyFor) ?? drops.nearest(at, PICK.use, swapFor);
+    if (!it) return;
+    const slot = slotOf[it.id], old = chosen[slot];
+    if (old && has(slot)) { launchItem(old, 2.2, 1.2); chosen[slot] = null; if (previous === old) previous = ''; }
+    const id = it.id;
+    take(it);
+    if (state.id !== id || old === id) draw(id); // trocou: já vem para a mão
+  }
+  function take(it) {
+    spare.mag = it.mag; spare.reserve = it.reserve;
+    const id = it.id;
+    drops.take(it, 'player');
+    give(id, spare);
+  }
+  /** Morreu: larga a principal e a C4 e fica de mãos vazias. */
+  function die() {
+    for (const slot of ['primary', 'bomb']) if (chosen[slot]) launchItem(chosen[slot], 1.2, 1.5);
+    setInventory({});
+  }
+  /** Começo de rodada: o inventário inteiro, cheio, com a primeira arma na mão. Slot que faltar fica vazio. Sem argumento, vale a escolha do menu. */
+  function setInventory(items = loadout) {
+    if (rules.pistol && items === loadout) items = { pistol: loadout.pistol, knife: loadout.knife }; // rodada só de pistola: granada se compra
+    if (state.action === 'reload') reloadEvent('cancel');
+    state.action = 'idle';
+    for (const slot of SLOTS) {
+      const id = items[slot] ?? null;
+      chosen[slot] = id && slotOf[id] === slot ? id : null;
+      if (chosen[slot]) fill(id);
+    }
+    for (const id in given) given[id] = chosen[id] ? 1 : 0;
+    recent.splice(0, recent.length, ...SLOTS);
+    previous = resume = '';
+    draw(best());
+  }
+  /** Quem manda no plantio é o match: progress 0 a 1 enquanto segura E, null ao cancelar. Terminou: clearSlot('bomb'). */
+  function plant(progress) {
+    if (progress === null) {
+      if (state.action !== 'plant') return;
+      const back = resume; resume = '';
+      state.action = 'idle'; state.progress = 0;
+      if (back && back !== 'c4' && has(slotOf[back])) draw(back);
+      return;
+    }
+    if (state.action !== 'plant') {
+      if (!chosen.bomb) return;
+      resume = state.id === 'none' ? '' : state.id;
+      if (state.id !== 'c4') hold('c4');
+      state.action = 'plant'; state.raise = 0;
+    }
+    state.progress = clamp01(progress);
+  }
+  function setInfinite(on) { infinite = state.infinite = !!on; }
+  /** Sem argumento, volta ao livre do treino. Pode mudar só uma parte. */
+  function setRules(part) { Object.assign(rules, part ?? FREE); }
+
   function fill(id) {
     const w = CONFIG.weapons[id];
-    ammo[id].mag = w.kind === 'grenade' ? w.count : w.mag;
+    ammo[id].mag = w.kind === 'grenade' ? rules.nades || w.count : w.mag ?? 1;
     ammo[id].reserve = w.reserve ?? 0;
   }
-  /** Compra: vem cheia e já na mão. */
+  /** Compra: vem cheia e já na mão. Devolve false se agora não pode. */
   function buy(id) {
-    if (!slotOf[id]) return;
+    const slot = slotOf[id];
+    if (!slot || slot === 'bomb' || !rules.buy || player.state.alive === false || state.action === 'plant') return false;
+    if (rules.pistol && (slot === 'primary' || (isNade(id) && given[id] < 1 && given.he + given.flash >= 1))) { evOne.weapon = id; bus.emit('noBuy', { reason: 'pistol' }); return false; } // só pistola e uma granada, HE ou flash
+    if (rules.nades && isNade(id)) { // uma de cada por rodada, mesmo depois de jogar ou soltar
+      if (given[id] >= 1) { if (has(slot)) pickSlot(slot); else { evOne.weapon = id; bus.emit('noGrenade', evOne); } return false; }
+      given[id]++;
+    }
     fill(id);
     draw(id);
     evOne.weapon = id; bus.emit('buy', evOne);
+    return true;
   }
   function setAutoReload(on) { autoReload = on; }
   function setScopeToggle(on) { if (on !== scopeToggle) { scopeToggle = on; scopeOn = false; } }
-  function setLoadout(map) { for (const slot of SLOTS) if (CONFIG.slots[slot].includes(map[slot])) loadout[slot] = map[slot]; }
+  function setLoadout(map) { for (const slot of KITS) if (CONFIG.slots[slot].includes(map[slot])) loadout[slot] = map[slot]; }
 
   function reset() {
     for (const id in ammo) fill(id);
-    for (const slot of SLOTS) chosen[slot] = loadout[slot];
+    for (const slot of SLOTS) chosen[slot] = loadout[slot] ?? null;
+    for (const id in given) given[id] = 1;
     moving = airborne = 0;
+    previous = resume = '';
     recent.splice(0, recent.length, ...SLOTS);
     hold(chosen.primary);
     player.setAds(0, 1, false);
@@ -453,5 +596,10 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   }
   reset();
 
-  return { state, update, reset, select, buy, setLoadout, setAutoReload, setScopeToggle };
+  return {
+    state, update, reset, select, buy, setLoadout, setAutoReload, setScopeToggle,
+    drop, give, die, plant, clearSlot, has, setInventory, setInfinite, setRules, rules,
+    /** Liga os itens do chão (createDrops), quando não vieram na criação. */
+    setDrops(d) { drops = d; },
+  };
 }

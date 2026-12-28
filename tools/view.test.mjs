@@ -25,10 +25,10 @@ try {
     const dt = 1 / 240;
     const play = (id, action, time, until) => { W.action = action; const n = Math.round(time * until / dt); for (let i = 0; i <= n; i++) { W.progress = Math.min(1, i * dt / time); step(dt); watch(`${id}/${action}`); } };
     const idle = (id, t = 0.3) => { W.action = 'idle'; W.progress = 0; for (let i = 0; i < t / dt; i++) { step(dt); watch(`${id}/volta`); } };
-    const ids = Object.keys(view.models);
+    const ids = Object.keys(view.models).filter((id) => id !== 'none');
     for (const id of ids) {
       const c = CONFIG.weapons[id]; worst = { d: 0, g: 0 }; where = {}; last = null; still(); equip(id);
-      const acts = c.kind === 'gun' ? [['reload', c.reload]].concat(c.boltTime ? [['bolt', c.boltTime]] : []) : c.kind === 'grenade' ? [['pull', c.pull]] : [['quick', c.quick.time], ['heavy', c.heavy.time]];
+      const acts = c.kind === 'gun' ? [['reload', c.reload]].concat(c.boltTime ? [['bolt', c.boltTime]] : []) : c.kind === 'grenade' ? [['pull', c.pull]] : c.kind === 'bomb' ? [['plant', 4]] : [['quick', c.quick.time], ['heavy', c.heavy.time]];
       acts.push(['equip', c.equip]);
       for (const [a, t] of acts) {
         play(id, a, t, 1); idle(id);
@@ -81,7 +81,7 @@ try {
     equip('ak47');
     for (let i = 0; i < 6000; i++) {
       if (rnd() < 0.05) { W.id = ids[Math.floor(rnd() * ids.length)]; W.action = 'equip'; W.progress = 0; W.ads = 0; }
-      if (rnd() < 0.05) { const g = CONFIG.weapons[W.id].kind === 'gun'; W.action = g ? ['idle', 'reload', 'bolt'][Math.floor(rnd() * 3)] : (CONFIG.weapons[W.id].kind === 'grenade' ? ['pull', 'hold', 'throw'] : ['idle', 'quick', 'heavy'])[Math.floor(rnd() * 3)]; W.progress = 0; }
+      if (rnd() < 0.05) { const g = CONFIG.weapons[W.id].kind === 'gun'; W.action = g ? ['idle', 'reload', 'bolt'][Math.floor(rnd() * 3)] : (CONFIG.weapons[W.id].kind === 'grenade' ? ['pull', 'hold', 'throw'] : CONFIG.weapons[W.id].kind === 'bomb' ? ['idle', 'plant', 'inspect'] : ['idle', 'quick', 'heavy'])[Math.floor(rnd() * 3)]; W.progress = 0; }
       if (rnd() < 0.1 && CONFIG.weapons[W.id].kind === 'gun') { W.shotAge = 0; bus.emit('shot', { weapon: W.id }); }
       W.progress = Math.min(1, W.progress + 0.02); W.ads = Math.max(0, Math.min(1, W.ads + (rnd() - 0.5) * 0.2));
       P.yaw += (rnd() - 0.5) * 0.5; P.pitch = (rnd() - 0.5); P.onGround = rnd() < 0.7; P.velocity.set(rnd() * 8 - 4, rnd() * 10 - 5, rnd() * 8 - 4); P.speed = rnd() * 6; P.running = rnd() < 0.5; P.crouch = rnd(); P.stride += 0.05;

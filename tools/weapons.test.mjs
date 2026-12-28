@@ -8,7 +8,7 @@ import { createWeapons } from '../src/weapons.js';
 import { gunDamage } from '../src/ballistics.js';
 
 const { createPlayer } = await import('../src/player.js').catch(() => ({}));
-const W = CONFIG.weapons, ALL = Object.keys(W), GUNS = ALL.filter((i) => W[i].kind === 'gun'), KNIVES = ALL.filter((i) => W[i].kind === 'knife');
+const W = CONFIG.weapons, ALL = Object.keys(W).filter((i) => !['none', 'bomb'].includes(W[i].kind)), GUNS = ALL.filter((i) => W[i].kind === 'gun'), KNIVES = ALL.filter((i) => W[i].kind === 'knife');
 const catOf = (id) => CONFIG.weapons[id].category;
 
 function rig(infinite) {

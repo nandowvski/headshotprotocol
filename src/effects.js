@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { PALETTE, matte } from './look.js';
 
-const DECALS = 120, SLASHES = 24, TRACERS = 16, PUFFS = 96, BITS = 96, SPARKS = 96, CLOUDS = 208, SCORCHES = 16;
+const DECALS = 120, SLASHES = 24, TRACERS = 40, PUFFS = 96, BITS = 96, SPARKS = 96, CLOUDS = 208, SCORCHES = 16, FLASHES = 24;
 
 // Quantidades da explosão por q.detail (0 Baixo, 1 Médio, 2 Alto). soft = maciez da borda da nuvem; grow compensa ter menos nuvens.
 const BLAST = [
@@ -13,9 +13,12 @@ const BLAST = [
   { fire: 10, smoke: 6, ring: 14, jets: 5, sparks: 20, bits: 14, flash: 4, soft: 0.58, grow: 1, gap: 0.27, few: 1 },
   { fire: 15, smoke: 9, ring: 24, jets: 8, sparks: 32, bits: 22, flash: 7, soft: 0.8, grow: 1, gap: 0.18, few: 1.4 },
 ];
+// Tamanho da explosão: a granada é a medida; a C4 é a mesma receita com mais força, sem multiplicar as nuvens (custa quase o mesmo por quadro).
+const HE = { size: 1, speed: 1, life: 1, many: 1, scorch: 1.55, flash: 1, shake: 1, reach: 26, time: 0.45, bits: 1 };
+const C4 = { size: 2.5, speed: 2.3, life: 1.7, many: 1.25, scorch: 3.4, flash: 2.6, shake: 2.4, reach: 60, time: 1.2, bits: 2 };
 const FULL = 0, JET = 1, FLAT = 2; // orientação: virada para a câmera, esticada na direção do voo, deitada no chão
 const CLOUD = 0, GLOW = 1, RING = 2; // desenho no shader
-const SHAKE = { time: 0.45, reach: 26, max: 0.02 }; // segundos, metros, radianos
+const SHAKE = { max: 0.02 }; // radianos
 
 const TRACER = { // meia largura (m), comprimento (m), velocidade (m/s)
   rifle: [0.02, 5, 260], pistol: [0.017, 3, 220], sniper: [0.032, 11, 380],
@@ -320,7 +323,7 @@ export function createEffects({ scene, camera, world, bus }) {
     sparks: batch(streak, new THREE.MeshBasicMaterial({ ...glow, blending: THREE.AdditiveBlending }), SPARKS, 3),
     tracers: batch(streak, new THREE.MeshBasicMaterial(glow), TRACERS, 4),
   };
-  const heavy = { scorch: batch(quad(), soot, SCORCHES, 0), clouds: batch(quad(), fumes, CLOUDS, 2.5) }; // granadas
+  const heavy = { scorch: batch(quad(), soot, SCORCHES, 0), clouds: batch(quad(), fumes, CLOUDS + FLASHES, 2.5) }; // granadas
   const all = { ...meshes, ...heavy };
   let warm = 3;
 
@@ -545,14 +548,16 @@ export function createEffects({ scene, camera, world, bus }) {
   }
 
   // ---- nuvens das granadas: tudo em função da idade, como as outras partículas
-  const clouds = { mesh: heavy.clouds, next: 0, on: false, items: Array.from({ length: CLOUDS }, () => ({
+  const clouds = { mesh: heavy.clouds, next: 0, on: false, items: Array.from({ length: CLOUDS + FLASHES }, () => ({
     live: false, age: 0, life: 1, mode: FULL, kind: CLOUD, cell: 0, drag: 5, rise: 0, from: 1, to: 1, grow: 5, stretch: 1, roll: 0, spin: 0,
     heat: 0, cool: 1, alpha: 1, hold: 0.4, wear: 0.5, ground: 0, at: new THREE.Vector3(), vel: new THREE.Vector3(), color: new THREE.Color() })) };
   const dir = new THREE.Vector3(), floor = new THREE.Vector3(), floorN = new THREE.Vector3(), sunny = new THREE.Vector3(), tone = new THREE.Color();
 
   /** size cresce de from até to; hold = fração da vida antes de começar a sumir; wear = quanto a nuvem se desfaz no fim. */
   function puff(kind, mode, at, color, alpha, life, from, to, ground) {
-    const o = clouds.items[clouds.next = (clouds.next + 1) % CLOUDS];
+    return fill(clouds.items[clouds.next = (clouds.next + 1) % CLOUDS], kind, mode, at, color, alpha, life, from, to, ground);
+  }
+  function fill(o, kind, mode, at, color, alpha, life, from, to, ground) {
     clouds.on = o.live = true; o.age = 0; o.kind = kind; o.mode = mode; o.cell = Math.random() < 0.5 ? 0 : 1;
     o.at.copy(at); o.vel.set(0, 0, 0); o.color.copy(color); o.alpha = alpha; o.life = life; o.from = from; o.to = to; o.ground = ground;
     o.drag = 6; o.rise = 0; o.grow = 6; o.stretch = 1; o.roll = rand(0, 6.28); o.spin = 0; o.heat = 0; o.cool = 1; o.hold = 0.4; o.wear = 0.5;
@@ -567,7 +572,7 @@ export function createEffects({ scene, camera, world, bus }) {
   function drawClouds(dt) {
     const m = heavy.clouds, tones = m.userData.tints.array, fx = m.geometry.attributes.fx.array;
     let n = 0;
-    for (let i = 0; i < CLOUDS; i++) {
+    for (let i = 0; i < clouds.items.length; i++) {
       const o = clouds.items[i];
       if (!o.live) continue;
       if (o.age >= o.life) { o.live = false; continue; }
@@ -622,20 +627,20 @@ export function createEffects({ scene, camera, world, bus }) {
   }
 
   // Tremor: uma soma de ondas em função do tempo desde a explosão, igual em qualquer FPS.
-  const shake = { x: 0, y: 0, roll: 0 }, jolts = Array.from({ length: 4 }, () => ({ t: 9, power: 0, turn: 0 }));
-  let nextJolt = 0, shaking = false;
+  const shake = { x: 0, y: 0, roll: 0 }, jolts = Array.from({ length: 4 }, () => ({ t: 9, power: 0, turn: 0, time: 0.45 }));
+  let nextJolt = 0, shaking = false, limit = SHAKE.max * 1.5;
   function updateShake(dt) {
-    shake.x = shake.y = shake.roll = 0; shaking = false;
+    shake.x = shake.y = shake.roll = 0; shaking = false; limit = SHAKE.max * 1.5;
     for (let i = 0; i < jolts.length; i++) {
       const j = jolts[i];
-      if ((j.t += dt) >= SHAKE.time) continue;
-      shaking = true;
-      const left = 1 - j.t / SHAKE.time, e = j.power * left * left * smooth(0, 0.03, j.t);
+      if ((j.t += dt) >= j.time) continue;
+      shaking = true; limit = Math.max(limit, j.power * 1.5);
+      const left = 1 - j.t / j.time, e = j.power * left * left * smooth(0, 0.03, j.t);
       shake.x += e * (0.75 * Math.sin(j.t * 47 + 1.2) + 0.35 * Math.sin(j.t * 83 + j.turn));
       shake.y += e * (0.55 * Math.sin(j.t * 41 + j.turn) + 0.3 * Math.sin(j.t * 71));
       shake.roll += e * 0.8 * Math.sin(j.t * 36 + j.turn * 2);
     }
-    const max = SHAKE.max * 1.5; // várias juntas não passam disto
+    const max = limit; // várias juntas não passam disto
     shake.x = Math.min(Math.max(shake.x, -max), max); shake.y = Math.min(Math.max(shake.y, -max), max); shake.roll = Math.min(Math.max(shake.roll, -max), max);
   }
 
@@ -644,64 +649,67 @@ export function createEffects({ scene, camera, world, bus }) {
   let clock = 0;
 
   // ---- eventos
-  bus.on('explode', (e) => {
-    const surface = findFloor(e.position, 1.4), s = SURFACES[surface || e.surface] || SURFACES.concrete, g = blast.grow, low = floor.y;
+  bus.on('explode', (e) => burst(e, HE));
+  bus.on('bombExplode', (e) => burst(e, C4));
+  function burst(e, K) {
+    const surface = findFloor(e.position, 1.4), s = SURFACES[surface || e.surface] || SURFACES.concrete, g = blast.grow * K.size, S = K.size, V = K.speed, L = K.life, low = floor.y;
     const shade = shadeAt(e.position);
     let room = 0;
-    if (surface) room = floorN.y > 0.98 ? scorch(floor, floorN, 1.55) : 0;
-    dir.copy(e.position); dir.y = Math.max(dir.y, low + 0.45); q.copy(dir);
+    if (surface) room = floorN.y > 0.98 ? scorch(floor, floorN, K.scorch) : 0;
+    dir.copy(e.position); dir.y = Math.max(dir.y, low + 0.45 * S); q.copy(dir);
     const centre = sunny.copy(q);
     let o;
     if (room) {
       p.copy(floor); p.y += 0.04;
-      o = puff(GLOW, FLAT, p, C.halo, 0.85, 0.3, 5.5 * room, 6 * room, -999); o.hold = 0;
-      o = puff(RING, FLAT, p, tone.copy(s.dustColor).multiplyScalar(shade), 0.55, 0.42, 0.6, 5.2 * room, low); o.grow = 9; o.hold = 0.15;
+      o = puff(GLOW, FLAT, p, C.halo, 0.85, 0.3 * L, 5.5 * room * S, 6 * room * S, -999); o.hold = 0;
+      o = puff(RING, FLAT, p, tone.copy(s.dustColor).multiplyScalar(shade), 0.55, 0.42 * L, 0.6, 5.2 * room * S, low); o.grow = 9 / L; o.hold = 0.15;
     }
     if (surface) {
-      for (let i = 0; i < blast.ring; i++) { // onda de poeira rente ao chão
-        const a = ((i + rand(-0.3, 0.3)) / blast.ring) * Math.PI * 2;
+      const ring = Math.round(blast.ring * K.many);
+      for (let i = 0; i < ring; i++) { // onda de poeira rente ao chão
+        const a = ((i + rand(-0.3, 0.3)) / ring) * Math.PI * 2;
         p.copy(floor); p.y += 0.22; dir.set(Math.cos(a), 0, Math.sin(a));
-        o = puff(CLOUD, FULL, p, tone.copy(s.dustColor).multiplyScalar(shade * rand(0.7, 0.95)), 0.5, rand(0.75, 1.15), 0.3 * g, rand(0.65, 0.95) * g, low);
-        o.drag = 4.2; o.rise = rand(0.1, 0.35); o.spin = rand(-0.8, 0.8); o.grow = 4; o.hold = 0.15; push(o, rand(10, 14));
+        o = puff(CLOUD, FULL, p, tone.copy(s.dustColor).multiplyScalar(shade * rand(0.7, 0.95)), 0.5, rand(0.75, 1.15) * L, 0.3 * g, rand(0.65, 0.95) * g, low);
+        o.drag = 4.2; o.rise = rand(0.1, 0.35); o.spin = rand(-0.8, 0.8); o.grow = 4; o.hold = 0.15; push(o, rand(10, 14) * V);
       }
-      for (let i = 0; i < blast.jets; i++) { // jatos de terra
+      for (let i = 0; i < blast.jets * K.many; i++) { // jatos de terra
         const a = rand(0, 6.28), up = rand(1, 2.6);
         p.copy(floor); p.y += 0.1; dir.set(Math.cos(a), up, Math.sin(a)).normalize();
-        o = puff(CLOUD, JET, p, tone.copy(s.dustColor).multiplyScalar(shade * rand(0.28, 0.45)), 0.85, rand(0.45, 0.7), 0.14, rand(0.3, 0.42), low);
-        o.drag = 5; o.stretch = rand(2.6, 3.8); o.hold = 0.2; o.roll = 0; o.wear = 0.7; push(o, rand(9, 16));
+        o = puff(CLOUD, JET, p, tone.copy(s.dustColor).multiplyScalar(shade * rand(0.28, 0.45)), 0.85, rand(0.45, 0.7) * L, 0.14 * S, rand(0.3, 0.42) * S, low);
+        o.drag = 5; o.stretch = rand(2.6, 3.8); o.hold = 0.2; o.roll = 0; o.wear = 0.7; push(o, rand(9, 16) * V);
       }
     }
-    for (let i = 0; i < blast.smoke; i++) { // coluna de fumaça que sobe
+    for (let i = 0; i < blast.smoke * K.many; i++) { // coluna de fumaça que sobe
       dir.set(rand(-1, 1), rand(0, 0.8), rand(-1, 1)).normalize();
-      o = puff(CLOUD, FULL, centre, tone.setRGB(1.06, 1, 0.94).multiplyScalar(rand(0.06, 0.13) * shade), 0.7, rand(1.6, 2.05), 0.6 * g, rand(1.2, 1.7) * g, low);
-      o.heat = rand(0.6, 0.85); o.cool = rand(0.35, 0.55); o.rise = rand(1.2, 1.9); o.spin = rand(-0.5, 0.5); o.grow = 2.6; o.hold = 0.18; o.wear = 0.75; push(o, rand(3, 8));
+      o = puff(CLOUD, FULL, centre, tone.setRGB(1.06, 1, 0.94).multiplyScalar(rand(0.06, 0.13) * shade), 0.7, rand(1.6, 2.05) * L, 0.6 * g, rand(1.2, 1.7) * g, low);
+      o.heat = rand(0.6, 0.85); o.cool = rand(0.35, 0.55) * L; o.rise = rand(1.2, 1.9) * V; o.spin = rand(-0.5, 0.5); o.grow = 2.6; o.hold = 0.18; o.wear = 0.75; push(o, rand(3, 8) * V);
     }
-    for (let i = 0; i < blast.fire; i++) { // bola de fogo que vira fumaça escura
+    for (let i = 0; i < blast.fire * K.many; i++) { // bola de fogo que vira fumaça escura
       dir.set(rand(-1, 1), rand(-0.15, 1), rand(-1, 1)).normalize();
-      o = puff(CLOUD, FULL, centre, tone.setRGB(1.08, 1, 0.92).multiplyScalar(rand(0.04, 0.1) * shade), 0.95, rand(0.8, 1.35), 0.5 * g, rand(0.85, 1.35) * g, low);
-      o.heat = rand(0.85, 1.15); o.cool = rand(0.4, 0.7); o.rise = rand(0.6, 1.3); o.spin = rand(-0.9, 0.9); o.grow = 9; o.drag = 7; o.hold = 0.25; o.wear = 0.7; push(o, rand(5, 15));
+      o = puff(CLOUD, FULL, centre, tone.setRGB(1.08, 1, 0.92).multiplyScalar(rand(0.04, 0.1) * shade), 0.95, rand(0.8, 1.35) * L, 0.5 * g, rand(0.85, 1.35) * g, low);
+      o.heat = rand(0.85, 1.15); o.cool = rand(0.4, 0.7) * L; o.rise = rand(0.6, 1.3) * V; o.spin = rand(-0.9, 0.9); o.grow = 9; o.drag = 7; o.hold = 0.25; o.wear = 0.7; push(o, rand(5, 15) * V);
     }
     // clarão por último, para somar por cima das nuvens: miolo por ~60 ms e halo
-    o = puff(GLOW, FULL, centre, C.flash, 1, 0.085, 2.6, 3.8, low); o.grow = 30; o.hold = 0.55;
-    o = puff(GLOW, FULL, centre, C.halo, 0.6, 0.26, 4, 5.4, low); o.hold = 0;
+    o = puff(GLOW, FULL, centre, C.flash, 1, 0.085 * Math.sqrt(L), 2.6 * K.flash, 3.8 * K.flash, low); o.grow = 30; o.hold = 0.55;
+    o = puff(GLOW, FULL, centre, C.halo, 0.6, 0.26 * L, 4 * K.flash, 5.4 * K.flash, low); o.hold = 0;
     const size = sizeFor(centre);
-    for (let i = 0; i < blast.sparks; i++) {
-      o = spawn(sparkles, centre, UP, rand(1, 6), rand(6, 15), Math.random() < 0.5 ? C.hot : C.ember);
-      o.life = rand(0.35, 0.9); o.drag = 1.9; o.gravity = 9; o.size = 0.022 * size * rand(0.7, 1.3); o.stretch = rand(18, 34);
+    for (let i = 0; i < blast.sparks * K.bits; i++) {
+      o = spawn(sparkles, centre, UP, rand(1, 6) * V, rand(6, 15) * V, Math.random() < 0.5 ? C.hot : C.ember);
+      o.life = rand(0.35, 0.9) * L; o.drag = 1.9; o.gravity = 9; o.size = 0.022 * size * rand(0.7, 1.3); o.stretch = rand(18, 34);
     }
-    for (let i = 0; i < blast.bits; i++) {
-      o = spawn(bits, centre, UP, rand(3, 8), rand(3, 7), s.chipColor);
-      o.life = rand(0.6, 1.1); o.drag = 0.8; o.gravity = 15; o.size = 0.045 * Math.min(size, 2) * rand(0.6, 1.5); o.color.multiplyScalar(rand(0.35, 0.8));
+    for (let i = 0; i < blast.bits * K.bits; i++) {
+      o = spawn(bits, centre, UP, rand(3, 8) * V, rand(3, 7) * V, s.chipColor);
+      o.life = rand(0.6, 1.1) * L; o.drag = 0.8; o.gravity = 15; o.size = 0.045 * K.bits * Math.min(size, 2) * rand(0.6, 1.5); o.color.multiplyScalar(rand(0.35, 0.8));
     }
     // fuligem também na parede mais próxima
     let near = 1.1, axis = -1;
     q.copy(centre);
     for (let i = 0; i < 4; i++) { dir.set(i === 0 ? 1 : i === 1 ? -1 : 0, 0, i === 2 ? 1 : i === 3 ? -1 : 0); if (world.raycast(centre, dir, near, probe)) { near = probe.distance; axis = i; floor.copy(probe.point); floorN.copy(probe.normal); } }
-    if (axis >= 0 && Math.abs(floorN.y) < 0.1) scorch(floor, floorN, 1.25 - near * 0.5);
+    if (axis >= 0 && Math.abs(floorN.y) < 0.1) scorch(floor, floorN, (1.25 - near * 0.5) * K.scorch / HE.scorch);
     // tremor conforme a distância
-    const power = 1 - camera.position.distanceTo(e.position) / SHAKE.reach;
-    if (power > 0) { const j = jolts[nextJolt = (nextJolt + 1) % jolts.length]; j.t = 0; j.power = SHAKE.max * power * power; j.turn = rand(0, 6.28); shaking = true; }
-  });
+    const power = 1 - camera.position.distanceTo(e.position) / K.reach;
+    if (power > 0) { const j = jolts[nextJolt = (nextJolt + 1) % jolts.length]; j.t = 0; j.time = K.time; j.power = SHAKE.max * K.shake * power * power; j.turn = rand(0, 6.28); shaking = true; }
+  }
   bus.on('flash', (e) => { // o branco na tela é do HUD; aqui só o estouro no mundo
     const surface = findFloor(e.position, 1.2), low = floor.y, shade = shadeAt(e.position);
     const centre = sunny.copy(e.position); centre.y = Math.max(centre.y, low + 0.2);
@@ -725,14 +733,27 @@ export function createEffects({ scene, camera, world, bus }) {
     const t = tracers[nextTracer = (nextTracer + 1) % TRACERS];
     t.live = t.fresh = tracersOn = true; t.spec = TRACER[category] || TRACER.rifle; t.to.copy(e.end);
   });
-  bus.on('impact', (e) => {
-    const s = SURFACES[e.surface] || SURFACES.concrete, size = sizeFor(e.point), big = category === 'sniper' ? 1.5 : category === 'pistol' ? 0.85 : 1;
-    const half = (HOLE[category] || HOLE.rifle) * (e.surface === 'glass' ? 2 : 1) * rand(0.88, 1.12);
-    mark(holes, e.point, e.normal, half, half, rand(-s.turn, s.turn), s.raw, s.cells[Math.floor(Math.random() * s.cells.length)]);
-    dust(e.point, e.normal, s.dustColor, s.dust * big, 0.26 * size * big);
-    chips(e.point, e.normal, s.chipColor, s.chips * big, 0.036 * size);
-    sparks(e.point, e.normal, s.sparks * big, 0.009 * size);
+  // Tiro dos outros: sai da boca da arma deles, com clarão curto. Marca e lascas só perto, onde dá para ver.
+  let nextFlash = 0;
+  bus.on('botShot', (e) => {
+    if (!e.origin || !e.end || !Number.isFinite(e.origin.x + e.origin.y + e.origin.z + e.end.x + e.end.y + e.end.z)) return;
+    const kind = CONFIG.weapons[e.weapon]?.category ?? 'rifle', t = tracers[nextTracer = (nextTracer + 1) % TRACERS];
+    t.live = tracersOn = true; t.fresh = false; t.spec = TRACER[kind] || TRACER.rifle; t.from.copy(e.origin); t.to.copy(e.end); t.head = t.spec[1] * 0.75;
+    const far = camera.position.distanceTo(e.origin), k = (kind === 'sniper' ? 1.5 : kind === 'pistol' ? 0.75 : 1) * Math.min(Math.max(far / 16, 0.8), 2) * rand(0.85, 1.15);
+    p.subVectors(e.end, e.origin).normalize().multiplyScalar(0.08).add(e.origin);
+    let o = fill(clouds.items[CLOUDS + (nextFlash = (nextFlash + 1) % FLASHES)], GLOW, FULL, p, C.flash, 1, 0.042, 0.17 * k, 0.24 * k, -999); o.hold = 0.5; o.grow = 40;
+    o = fill(clouds.items[CLOUDS + (nextFlash = (nextFlash + 1) % FLASHES)], GLOW, FULL, p, C.halo, 0.55, 0.075, 0.42 * k, 0.55 * k, -999); o.hold = 0;
+    if (e.hit === 'world' && e.surface && e.normal) { const d = camera.position.distanceTo(e.end); if (d < 40) impact(e.end, e.normal, e.surface, kind, d < 12 ? 0.6 : 0.3, d < 25); }
   });
+  bus.on('impact', (e) => impact(e.point, e.normal, e.surface, category, 1, true));
+  function impact(point, normal, surface, category, k, hole) {
+    const s = SURFACES[surface] || SURFACES.concrete, size = sizeFor(point), big = category === 'sniper' ? 1.5 : category === 'pistol' ? 0.85 : 1;
+    const half = (HOLE[category] || HOLE.rifle) * (surface === 'glass' ? 2 : 1) * rand(0.88, 1.12);
+    if (hole) mark(holes, point, normal, half, half, rand(-s.turn, s.turn), s.raw, s.cells[Math.floor(Math.random() * s.cells.length)]);
+    dust(point, normal, s.dustColor, s.dust * big * k, 0.26 * size * big);
+    chips(point, normal, s.chipColor, s.chips * big * k, 0.036 * size);
+    sparks(point, normal, s.sparks * big * k, 0.009 * size);
+  }
   bus.on('knifeHit', (e) => {
     if (e.target !== 'world') return; // no corpo, quem responde é o evento 'hit'
     const s = SURFACES[e.surface] || SURFACES.concrete, long = e.heavy ? 0.2 : 0.15;
@@ -823,6 +844,6 @@ export function createEffects({ scene, camera, world, bus }) {
       applyQuality(quality);
       warm = 3; // main.js refaz os materiais: compila de novo fora da hora do tiro
     },
-    debug: { meshes, heavy, all },
+    debug: { meshes, heavy, all, tracers },
   };
 }

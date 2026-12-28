@@ -7,10 +7,12 @@ import { MODELS as RIFLES } from './rifles.js';
 import { MODELS as PISTOLS } from './pistols.js';
 import { MODELS as KNIVES } from './knives.js';
 import { MODELS as GRENADES } from './grenades.js';
+import { MODELS as BOMB } from './bomb.js';
 import { addMarks } from './marks.js';
 import { key, Spring, clamp, clamp01, lerp, smooth, VIEW_MATERIALS, makeViewMaterial, makeEnvironment, mergePieces, turn } from './util.js';
 
-const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES, ...GRENADES };
+const EMPTY = { none: { build: () => ({ root: new THREE.Group(), parts: {} }), hip: { p: [0.1, -0.1, -0.4], r: [0, 0, 0] }, ads: null, pose() {} } }; // mãos vazias
+const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES, ...GRENADES, ...BOMB, ...EMPTY };
 const BLEND = 0.17; // s para desfazer a diferença quando uma ação é interrompida
 const DROP = 0.085; // s para a arma antiga sair da tela
 const FLASH = 0.04;
@@ -180,7 +182,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     for (let i = 0; i < 6; i++) o[KEYS[i]] = 0;
     for (const n of m.nodes) { n.o.position.copy(n.bp); n.o.quaternion.copy(n.bq); } // pose sem mistura: a função pode deixar um nó como estava
     m.def.pose(m, state, o);
-    if (state.action === 'inspect' && CONFIG.weapons[m.id].kind !== 'knife') for (let i = 0; i < 6; i++) o[KEYS[i]] += key(LOOK[CONFIG.weapons[m.id].category] ?? LOOK.rifle, state.progress, i + 1);
+    if (state.action === 'inspect' && CONFIG.weapons[m.id].kind !== 'knife' && CONFIG.weapons[m.id].kind !== 'bomb') for (let i = 0; i < 6; i++) o[KEYS[i]] += key(LOOK[CONFIG.weapons[m.id].category] ?? LOOK.rifle, state.progress, i + 1);
     for (const n of m.nodes) { n.bp.copy(n.o.position); n.bq.copy(n.o.quaternion); }
     // Na granada pino, armada, arremesso e novo saque já emendam um no outro: misturar aí só atrasaria o gesto.
     const flows = m.def.freeze && state.throwKind === m.throwKind && (m.action === 'hold' ? state.action === 'throw'
