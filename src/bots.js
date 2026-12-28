@@ -533,7 +533,7 @@ export function createBots({ world, characters, player, match, bus }) {
       const retreat = b.goalKind === 'cover' && b.cover > clock && !b.done, run = b.goalKind === 'flee' || retreat;
       let fighting = false;
       // quem desarma com pouco tempo, sem ninguém para cobrir, fica no desarme
-      const commit = st.action?.kind === 'defuse' && st.action.who === c && (st.action.progress > 0.7 || st.bomb.left - 6 * (1 - st.action.progress) < 1);
+      const commit = st.action?.kind === 'defuse' && st.action.who === c && (st.action.progress > 0.7 || st.bomb.left - match.defuseTime(c) * (1 - st.action.progress) < 1);
       if (b.target && !commit) { fighting = fight(b, dt, st); if (fighting && run) walk(b, dt, st); }
       b.busy = false;
       if (!fighting) { b.busy = work(b, dt, st); if (!b.busy) { walk(b, dt, st); if (b.done && b.spot?.crouch && b.spot.score % 1 > 0.55 && m.gait === 'idle') m.gait = 'crouch'; lookAround(b, dt); } }

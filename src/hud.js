@@ -149,7 +149,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   bus.on('flash', ({ blind, time }) => { if (blind > 0.05 && time > white) { white = whiteFor = time; whiteMax = Math.min(1, blind * 1.25); } });
   let warnT = 0, warn = '';
   bus.on('noGrenade', () => { warnT = 1.8; warn = ''; });
-  bus.on('noBuy', (e) => { warnT = 1.8; warn = e?.reason === 'pistol' ? 'Primeira rodada: só pistola e uma granada, explosiva ou flash.' : 'A compra só abre no começo da rodada.'; });
+  bus.on('noBuy', (e) => { warnT = 1.8; warn = { pistol: 'Primeira rodada: só pistola, granadas e kit.', money: 'Dinheiro insuficiente.', side: 'O kit de desarme é só do CT.', have: 'Você já tem o kit.' }[e?.reason] ?? 'A compra só abre no começo da rodada.'; });
 
   const game = createMatchHud();
 
@@ -251,7 +251,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
         const a = s.action, mineNow = !!a && (a.who === 'player' || (!!s.watching && a.who === s.watching));
         flag('work', 'on', mineNow);
         if (mineNow) {
-          const left = Math.ceil(seconds(a.kind) * (1 - a.progress) * 10), k = Math.round(Math.min(a.progress, 1) * 250);
+          const left = Math.ceil((a.time || seconds(a.kind)) * (1 - a.progress) * 10), k = Math.round(Math.min(a.progress, 1) * 250);
           text('workText', a.kind === 'plant' ? 'Plantando a C4' : 'Desarmando a C4');
           if (shown.get('workLeft') !== left) { shown.set('workLeft', left); $('workTime').textContent = `${Math.floor(left / 10)},${left % 10} s`; }
           if (shown.get('workBar') !== k) { shown.set('workBar', k); $('workBar').style.transform = `scaleX(${k / 250})`; }
@@ -259,7 +259,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
         if (mineNow || !alive || over) prompt('use', '');
         else if (s.hint === 'plant') prompt('use', 'Segure para plantar a C4');
         else if (s.hint === 'defuse') prompt('use', 'Segure para desarmar a C4');
-        else if (s.canBuy) prompt('buy', s.pistol ? 'Trocar a pistola ou pegar uma granada' : 'Comprar armas, grátis');
+        else if (s.canBuy) prompt('buy', `Comprar, você tem $ ${s.money}`);
         else prompt('use', '');
 
         // Morto: esconde mira, vida e munição, e mostra quem está sendo assistido.
@@ -268,6 +268,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
           const c = s.watching; text('watchWhy', death || 'Você caiu'); flag('watch', 'alone', !c);
           text('watchName', c ? c.name : us ? '' : 'Nenhum aliado vivo'); if (c) text('watchHp', Math.ceil(c.health));
         }
+        flag('kitOn', 'on', s.kit);
         flag('life', 'low', pl.health <= 30);
 
         if (bannerT > 0 && ((bannerT -= dt) <= 0 || s.phase === 'end')) { bannerT = 0; $('banner').classList.remove('on'); }

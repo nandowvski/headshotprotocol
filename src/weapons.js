@@ -68,7 +68,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     turn: 0, raise: 0, // inspeção: quantas voltas já deu nesta e o quanto a arma está erguida (0 a 1)
   };
   /** Limites da partida; o treino usa sempre estes. O match muda e devolve com setRules(). */
-  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pistol: false }; // locked: não atira; use: E pega do chão; bomb: pode pegar a C4; nades > 0: quantas de cada granada por rodada
+  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pistol: false, pay: null }; // locked: não atira; use: E pega do chão; bomb: pode pegar a C4; nades > 0: quantas de cada granada por rodada, compradas; pay(id): cobra e diz se o dinheiro deu
   const rules = { ...FREE }, given = { he: 0, flash: 0 };
   let resume = ''; // o que estava na mão antes de começar a plantar
   let cfg = null;
@@ -525,8 +525,8 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     setInventory({});
   }
   /** Começo de rodada: o inventário inteiro, cheio, com a primeira arma na mão. Slot que faltar fica vazio. Sem argumento, vale a escolha do menu. */
-  function setInventory(items = loadout) {
-    if (rules.pistol && items === loadout) items = { pistol: loadout.pistol, knife: loadout.knife }; // rodada só de pistola: granada se compra
+  function setInventory(items = loadout, keep = null) {
+    if (rules.nades && items === loadout) items = { primary: rules.pistol ? null : loadout.primary, pistol: loadout.pistol, knife: loadout.knife, ...keep }; // na partida granada se compra; keep: as que sobraram
     if (state.action === 'reload') reloadEvent('cancel');
     state.action = 'idle';
     for (const slot of SLOTS) {
@@ -569,9 +569,10 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function buy(id) {
     const slot = slotOf[id];
     if (!slot || slot === 'bomb' || !rules.buy || player.state.alive === false || state.action === 'plant') return false;
-    if (rules.pistol && (slot === 'primary' || (isNade(id) && given[id] < 1 && given.he + given.flash >= 1))) { evOne.weapon = id; bus.emit('noBuy', { reason: 'pistol' }); return false; } // só pistola e uma granada, HE ou flash
+    if (rules.pistol && slot === 'primary') { bus.emit('noBuy', { reason: 'pistol' }); return false; }
     if (rules.nades && isNade(id)) { // uma de cada por rodada, mesmo depois de jogar ou soltar
       if (given[id] >= 1) { if (has(slot)) pickSlot(slot); else { evOne.weapon = id; bus.emit('noGrenade', evOne); } return false; }
+      if (rules.pay && !rules.pay(id)) { bus.emit('noBuy', { reason: 'money' }); return false; }
       given[id]++;
     }
     fill(id);

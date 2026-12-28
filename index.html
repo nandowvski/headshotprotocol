@@ -178,6 +178,8 @@ body[data-game=destruicao] #life{left:calc(var(--map) + 32px)}body[data-game=des
 body:not([data-mode=playing]) #end{display:none}body[data-mode=paused] :is(#map,#match,#feed,#banner,#prompt){visibility:hidden}
 .levels{width:100%;gap:6px}.levels legend{font-size:15px;font-weight:700}.levels label{flex:1 1 40%}.mode .levels span{padding:7px 6px;text-align:center;color:var(--paper);background:var(--ink);border:2px solid var(--ink);font-size:14px}
 .mode .levels input:checked+span{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}.levels input:focus-visible+span{outline-color:#fff!important;outline-offset:3px}
+#purse{display:flex;align-items:center;gap:16px;margin:0 0 12px}#purse[hidden]{display:none}#purse strong{font:800 34px/1 var(--big);color:#ffb22e}#purse button{padding:9px 14px;font-size:15px}#purse button:disabled{opacity:.55}#purse button.hover{filter:brightness(1.25)}
+#kitOn{display:none;font-weight:700;font-size:14px;color:var(--ink);background:#7fc4ff;border-radius:3px;padding:3px 7px}#kitOn.on{display:block}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
 </head>
@@ -203,7 +205,7 @@ body:not([data-mode=playing]) #end{display:none}body[data-mode=paused] :is(#map,
   <div id="watch"><span id="watchWhy"></span><p><span class="who">Assistindo</span> <strong id="watchName"></strong> <span class="who"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span id="watchHp"></span></span></p><small class="who"><kbd data-key="fire"></kbd> próximo <kbd data-key="alt"></kbd> anterior</small></div>
   <div id="c4"><svg viewBox="0 0 24 24"><use href="#bombShape"/></svg><span id="c4Who"></span></div>
   <canvas id="map"></canvas>
-  <div id="life"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong></div>
+  <div id="life"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong><span id="kitOn">Kit</span></div>
   <div id="ammo"><span id="wname"></span><p><strong id="mag"></strong> / <span id="reserve"></span></p></div>
 </div>
 <svg class="defs" aria-hidden="true"><symbol id="skullShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.5C6.6 1.5 2.5 5.3 2.5 10.4c0 3.1 1.5 5.4 3.7 6.9v2.9c0 .8.6 1.4 1.4 1.4h1.2v-2.3h1.5v2.3h3.4v-2.3h1.5v2.3h1.2c.8 0 1.4-.6 1.4-1.4v-2.9c2.2-1.5 3.7-3.8 3.7-6.9 0-5.1-4.1-8.9-9.5-8.9zM8 9.2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm8 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm-4 4.6 1.5 3h-3z"/></symbol><symbol id="bombShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 7h2.5v12H3zm3.7 0h2.6v12H6.7zm8 0h2.6v12h-2.6zm3.8 0H21v12h-2.5zM10.3 8h3.4v3h-3.4zm0 4.500h3.4v5.5h-3.4zM12 7V5.5q0-3 3.500-3H18V4h-2.5q-2 0-2 1.500V7z"/></symbol></svg>
@@ -223,6 +225,7 @@ body:not([data-mode=playing]) #end{display:none}body[data-mode=paused] :is(#map,
 </section>
 <section id="buy" aria-label="Comprar armas" hidden>
   <h2>Comprar armas</h2><p>Clique, ou aperte o número do slot e depois o da arma. <span id="buyRule">No treino é tudo grátis.</span> <kbd data-key="buy"></kbd> fecha.</p>
+  <p id="purse" hidden><strong id="money"></strong><button id="buyKit" type="button"><kbd>6</kbd> <span id="buyKitText"></span></button></p>
   <div id="kitBuy" class="kit"></div>
 </section>
 <section id="options" aria-label="Configurações">
@@ -379,11 +382,15 @@ var CONFIG = {
       // buy: s de compra depois do freeze; pause: entre rodadas
       overtime: 2,
       // empate em need-1: melhor de 3, vence quem fizer 2, trocando de lado a cada rodada
+      money: 800,
+      prices: { he: 400, flash: 400, kit: 400 },
+      // por rodada; armas são grátis; kit só para o CT
       pistolRounds: [1],
       teamKill: [5, 10, 15],
       // rodadas só de pistola; s parado na rodada seguinte por aliado morto (o próximo expulsa)
       plant: 4,
-      defuse: 6,
+      defuse: 8,
+      defuseKit: 4,
       bomb: 30,
       slip: 0.5,
       defuseReach: 1.5,
@@ -8903,7 +8910,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     raise: 0
     // inspeção: quantas voltas já deu nesta e o quanto a arma está erguida (0 a 1)
   };
-  const FREE2 = { locked: false, use: true, buy: true, bomb: false, nades: 0, pistol: false };
+  const FREE2 = { locked: false, use: true, buy: true, bomb: false, nades: 0, pistol: false, pay: null };
   const rules = { ...FREE2 }, given = { he: 0, flash: 0 };
   let resume = "";
   let cfg = null;
@@ -9445,8 +9452,8 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     for (const slot of ["primary", "bomb"]) if (chosen[slot]) launchItem(chosen[slot], 1.2, 1.5);
     setInventory({});
   }
-  function setInventory(items = loadout) {
-    if (rules.pistol && items === loadout) items = { pistol: loadout.pistol, knife: loadout.knife };
+  function setInventory(items = loadout, keep = null) {
+    if (rules.nades && items === loadout) items = { primary: rules.pistol ? null : loadout.primary, pistol: loadout.pistol, knife: loadout.knife, ...keep };
     if (state.action === "reload") reloadEvent("cancel");
     state.action = "idle";
     for (const slot of SLOTS) {
@@ -9492,8 +9499,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   function buy(id) {
     const slot = slotOf[id];
     if (!slot || slot === "bomb" || !rules.buy || player2.state.alive === false || state.action === "plant") return false;
-    if (rules.pistol && (slot === "primary" || isNade(id) && given[id] < 1 && given.he + given.flash >= 1)) {
-      evOne.weapon = id;
+    if (rules.pistol && slot === "primary") {
       bus2.emit("noBuy", { reason: "pistol" });
       return false;
     }
@@ -9504,6 +9510,10 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
           evOne.weapon = id;
           bus2.emit("noGrenade", evOne);
         }
+        return false;
+      }
+      if (rules.pay && !rules.pay(id)) {
+        bus2.emit("noBuy", { reason: "money" });
         return false;
       }
       given[id]++;
@@ -12412,14 +12422,14 @@ add("c4.armed", 1.1, 1, function* (t) {
   yield* shed2(t, 0.4);
   return t.finish(0.68, 0.25);
 }, 2);
-add("c4.defuse", 6.05, 1, function* (t) {
+var defuse = (screws, wires, end) => function* (t) {
   t.cloth(0, 0.3, 0.32);
   t.thud(0.1, 0.6, 85, 250, 0.02);
   t.clank(0.22, 0.45, 1600, 0.9);
   t.rattle(0.26, 0.2, 2400, 4, 0.03);
   yield;
   let at = 0.62;
-  for (let s = 0; s < 2; s++) {
+  for (let s = 0; s < screws; s++) {
     t.clank(at, 0.4, 2300, 0.6);
     for (let i = 0; i < 5; i++) {
       t.slide(at + 0.05 + i * 0.17, 0.11 * t.vary(0.2), 0.34, 1900 * t.vary(0.12), 1.35);
@@ -12429,24 +12439,56 @@ add("c4.defuse", 6.05, 1, function* (t) {
     at += 1.02;
     t.strike({ at: at - 0.02, g: 0.3, lo: 2500, hi: 11e3, n: 12, d: 0.02, dur: 2e-4 });
   }
-  t.slide(2.78, 0.16, 0.42, 1100, 1.4);
-  t.clank(2.96, 0.7, 950, 1.2);
-  t.thud(2.96, 0.45, 130, 340, 0.014);
-  t.cloth(2.9, 0.3, 0.2);
+  at += 0.1;
+  t.slide(at, 0.16, 0.42, 1100, 1.4);
+  t.clank(at + 0.18, 0.7, 950, 1.2);
+  t.thud(at + 0.18, 0.45, 130, 340, 0.014);
+  t.cloth(at + 0.12, 0.3, 0.2);
   yield;
-  at = 3.4;
-  for (let i = 0; i < 8; i++) {
-    t.clank(at, 0.26 * t.vary(0.3), 2500 * t.vary(0.15), 0.5);
+  at += 0.55;
+  const gap = (end - 0.35 - at) / wires;
+  for (let i = 0; i < wires; i++) {
+    t.clank(at, 0.3 * t.vary(0.3), 2500 * t.vary(0.15), 0.5);
     t.rub({ at: at + 0.02, dur: 0.13, g: 0.1, f0: 1500, f1: 2300, q: 0.6, rough: 0.9, grain: 5e-3 });
-    if (i === 2 || i === 5) t.cloth(at, 0.28, 0.16);
-    at += 0.24 + t.rnd() * 0.12;
+    if (i % 3 === 2) t.cloth(at, 0.28, 0.16);
+    at += gap * t.vary(0.12);
     yield;
   }
-  t.slide(5.72, 0.2, 0.25, 2100, 1.4);
+  t.slide(end - 0.28, 0.2, 0.25, 2100, 1.4);
   t.press(1.7);
   yield;
   return t.finish(0.5, 0.04);
-});
+};
+add("c4.defuse", 8.05, 1, defuse(3, 12, 8));
+add("c4.defuse.kit", 4.05, 1, defuse(1, 6, 4));
+add("alert.plant", 2.2, 1, function* (t) {
+  for (let k = 0; k < 2; k++) {
+    const start = Math.floor((0.02 + k * 0.85) * RATE), len = Math.floor(0.8 * RATE), out = t.ch[0];
+    let phase = 0, rough = 0;
+    for (let i = 0; i < len; i++) {
+      const u = i / len, f = 330 + 250 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7, e = Math.min(1, u * 9) * Math.min(1, (1 - u) * 5);
+      rough += 0.05 * (t.rnd() * 2 - 1 - rough);
+      phase += TAU2 * f / RATE;
+      const s = Math.sin(phase);
+      out[start + i] += e * (0.62 * Math.tanh(2.4 * s) + 0.24 * Math.sin(phase * 2 + 0.4) + 0.12 * Math.sin(phase * 5)) * (0.85 + rough * 1.6);
+    }
+    yield;
+  }
+  t.soften(5200);
+  yield;
+  t.press(1.3);
+  yield* shed2(t, 0.55);
+  return t.finish(0.72, 0.4);
+}, 2);
+add("alert.end", 1.7, 1, function* (t) {
+  for (let i = 0; i < 17; i++) {
+    t.strike({ at: 0.01 + i * 0.042 * t.vary(0.03), g: 0.8, lo: 880, hi: 7200, n: 16, d: 0.3, damp: 0.25, dur: 4e-4, grit: 0.35, tilt: 0.3 });
+    if (i % 4 === 3) yield;
+  }
+  t.press(1.5);
+  yield* shed2(t, 0.4);
+  return t.finish(0.6, 0.45);
+}, 2);
 add("c4.cut", 1.1, 1, function* (t) {
   t.clank(0, 0.8, 1900, 0.85);
   t.noise({ d: 3e-3, g: 0.6, type: "hp", f0: 2800 });
@@ -13181,17 +13223,20 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     doer("c4.plant", who, { gain: 0.95, tag: "plant", wobble: 0 });
   });
   on("plantStop", () => fadeTag("plant", 0.03));
+  const alert = (name, gain, delay = 0) => play2(name, { group: "feedback", priority: PRIORITY.feedback, gain, delay, tag: "alert", wobble: 0 });
   on("planted", ({ position }) => {
     fadeTag("plant", 0.03);
+    alert("alert.plant", 0.5, 0.35);
     playAt("c4.armed", position, { gain: 1, near: 14, priority: PRIORITY.shot, wobble: 0 });
   });
   on("bombTick", ({ position }) => {
     yieldTag("tick", 0.03);
     playAt("c4.beep", position, { gain: 0.8, near: 8, air: 0.05, solid: 0.85, priority: PRIORITY.shot, tag: "tick", wobble: 0 });
   });
-  on("defuseStart", ({ who }) => {
+  on("kit", () => play2("pick", { gain: 0.6 }));
+  on("defuseStart", ({ who, time }) => {
     fadeTag("defuse", 0.02);
-    doer("c4.defuse", who, { gain: 1, tag: "defuse", wobble: 0 });
+    doer(time < 6 ? "c4.defuse.kit" : "c4.defuse", who, { gain: 1, tag: "defuse", wobble: 0 });
   });
   on("defuseStop", () => fadeTag("defuse", 0.03));
   on("defused", ({ who }) => {
@@ -13223,9 +13268,13 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   const verdict = (won, big) => {
     if (!live()) return;
     fadeTag("verdict", 0.02);
-    play2(won ? "win" : "lose", { group: "feedback", priority: PRIORITY.feedback, gain: big ? 0.95 : 0.7, rate: big ? 0.84 : 1, delay: Math.max(0.12, blastAt + 1.5 - now2()), tag: "verdict", wobble: 0 });
+    play2(won ? "win" : "lose", { group: "feedback", priority: PRIORITY.feedback, gain: big ? 0.95 : 0.7, rate: big ? 0.84 : 1, delay: Math.max(0.55, blastAt + 1.5 - now2()), tag: "verdict", wobble: 0 });
   };
-  on("roundEnd", ({ won }) => verdict(won, false));
+  on("roundEnd", ({ won }) => {
+    fadeTag("alert", 0.05);
+    alert("alert.end", 0.42, Math.max(0.02, blastAt + 1.2 - now2()));
+    verdict(won, false);
+  });
   on("matchEnd", ({ won }) => verdict(won, true));
   on("playerHurt", ({ amount = 20, part, direction }) => {
     if (!live() || hurtAt2 >= 0 && now2() - hurtAt2 < 0.03) return;
@@ -13238,7 +13287,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     fadeTag("handling", 0.02);
     fadeTag("plant", 0.02);
     fadeTag("defuse", 0.02);
-    play2("die", { group: "feedback", priority: PRIORITY.feedback, gain: 0.85, delay: 0.03 });
+    play2("die", { group: "feedback", priority: PRIORITY.feedback, gain: 1.15, delay: 0.03 });
   });
   const feet = (name, position, o) => {
     const e = camera2.matrixWorld.elements;
@@ -13832,7 +13881,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   });
   bus2.on("noBuy", (e) => {
     warnT = 1.8;
-    warn = e?.reason === "pistol" ? "Primeira rodada: só pistola e uma granada, explosiva ou flash." : "A compra só abre no começo da rodada.";
+    warn = { pistol: "Primeira rodada: só pistola, granadas e kit.", money: "Dinheiro insuficiente.", side: "O kit de desarme é só do CT.", have: "Você já tem o kit." }[e?.reason] ?? "A compra só abre no começo da rodada.";
   });
   const game2 = createMatchHud();
   function createMatchHud() {
@@ -14025,7 +14074,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         const a = s.action, mineNow = !!a && (a.who === "player" || !!s.watching && a.who === s.watching);
         flag("work", "on", mineNow);
         if (mineNow) {
-          const left = Math.ceil(seconds(a.kind) * (1 - a.progress) * 10), k = Math.round(Math.min(a.progress, 1) * 250);
+          const left = Math.ceil((a.time || seconds(a.kind)) * (1 - a.progress) * 10), k = Math.round(Math.min(a.progress, 1) * 250);
           text2("workText", a.kind === "plant" ? "Plantando a C4" : "Desarmando a C4");
           if (shown.get("workLeft") !== left) {
             shown.set("workLeft", left);
@@ -14039,7 +14088,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         if (mineNow || !alive || over) prompt("use", "");
         else if (s.hint === "plant") prompt("use", "Segure para plantar a C4");
         else if (s.hint === "defuse") prompt("use", "Segure para desarmar a C4");
-        else if (s.canBuy) prompt("buy", s.pistol ? "Trocar a pistola ou pegar uma granada" : "Comprar armas, grátis");
+        else if (s.canBuy) prompt("buy", `Comprar, você tem $ ${s.money}`);
         else prompt("use", "");
         flag("hud", "dead", !alive);
         flag("watch", "on", !alive && s.phase !== "end");
@@ -14050,6 +14099,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
           text2("watchName", c ? c.name : us ? "" : "Nenhum aliado vivo");
           if (c) text2("watchHp", Math.ceil(c.health));
         }
+        flag("kitOn", "on", s.kit);
         flag("life", "low", pl.health <= 30);
         if (bannerT > 0 && ((bannerT -= dt) <= 0 || s.phase === "end")) {
           bannerT = 0;
@@ -14463,7 +14513,7 @@ function describe(id, free = CONFIG.training.infinite) {
   const w = CONFIG.weapons[id];
   if (w.kind === "gun") return `Tronco ${w.torso} · ${w.mag} balas · ${w.auto ? "automática" : w.boltTime ? "ferrolho" : "tiro a tiro"}`;
   if (w.kind === "knife") return `Rápido ${w.quick.damage} · Forte ${w.heavy.damage}`;
-  const count = free ? "Infinita no treino" : "1 por rodada";
+  const count = free ? "Infinita no treino" : `$ ${CONFIG.modes.destruicao.prices[id]}`;
   return `${count} · ${id === "he" ? "dano em área" : "cega quem olhar"}`;
 }
 var el2 = (tag, cls, text2) => {
@@ -14571,11 +14621,26 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     buyKit.paint();
   });
   const buyKit = createKit($2("kitBuy"), (id) => {
-    weapons2.buy(id);
+    const ok = weapons2.buy(id), stay = fighting() && (id === "he" || id === "flash" || !ok);
     menuKit.paint();
     buyKit.paint();
-    close();
+    purse();
+    if (!stay) close();
   });
+  $2("buyKit").addEventListener("click", buyDefuse);
+  function buyDefuse() {
+    match2.buyKit();
+    purse();
+  }
+  function purse() {
+    const m = fighting() ? match2.state : null;
+    $2("purse").hidden = !m;
+    if (!m) return;
+    $2("money").textContent = `$ ${m.money}`;
+    $2("buyKit").hidden = m.side !== "ct";
+    $2("buyKit").disabled = m.kit || m.money < m.prices.kit;
+    $2("buyKitText").textContent = m.kit ? "Kit de desarme comprado" : `Kit de desarme, $ ${m.prices.kit}: desarma em 4 s em vez de 8`;
+  }
   $2("kitMenu").addEventListener("click", (e) => {
     if (e.target.closest("[data-slot]")) openGear();
     menuKit.act(e.target);
@@ -14605,6 +14670,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     }
     digits = 0;
     buyRules();
+    purse();
     buyKit.pickSlot(SLOTS2.includes(weapons2.state.slot) ? weapons2.state.slot : "primary");
     openCursor("buy");
   }
@@ -14612,7 +14678,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     const m = fighting();
     if (m === buyRules.last) return;
     buyRules.last = m;
-    $2("buyRule").textContent = m ? "Tudo grátis, só no começo da rodada." : "No treino é tudo grátis.";
+    $2("buyRule").textContent = m ? "Armas grátis; granadas e kit custam dinheiro. Só no começo da rodada." : "No treino é tudo grátis.";
     buyKit.setFree(!m);
   }
   const cover2 = (name, on) => $2("hud").classList.toggle(name, on);
@@ -14659,12 +14725,18 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   bus2.on("uiMove", (e) => movePointer(e.x, e.y));
   bus2.on("uiClick", () => {
     const at = document.elementFromPoint(pointer.x, pointer.y);
-    if (shown === "buy") buyKit.act(at);
-    else if (shown === "end" && at?.closest("#end button")) choose(at.closest("button").id);
+    if (shown === "buy") {
+      if (at?.closest("#buyKit")) buyDefuse();
+      else buyKit.act(at);
+    } else if (shown === "end" && at?.closest("#end button")) choose(at.closest("button").id);
   });
   bus2.on("uiDigit", ({ n: n2 }) => {
     if (shown !== "buy") return;
     if (digits === 0) {
+      if (n2 === 6 && fighting() && match2.state.side === "ct") {
+        buyDefuse();
+        return;
+      }
       if (!SLOTS2[n2 - 1]) return;
       buyKit.pickSlot(SLOTS2[n2 - 1]);
       if (CONFIG.slots[SLOTS2[n2 - 1]].length === 1) buyKit.pickItem(CONFIG.slots[SLOTS2[n2 - 1]][0]);
@@ -15155,13 +15227,16 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     overtime: false,
     pistol: false,
     expelled: false,
-    penalty: 0
+    penalty: 0,
+    money: 0,
+    kit: false,
+    prices: M.prices
     // penalty: s que o jogador ainda fica parado por matar aliado
   };
   let active = false;
   let buyLeft = 0, tick = 0, deadFor = 0, tail = 0;
   let planter = null;
-  const action = { kind: "", who: null, progress: 0 };
+  const action = { kind: "", who: null, progress: 0, time: 0 };
   let spent = 0;
   const start0 = new THREE22.Vector3();
   let asked = null, askedKind = "";
@@ -15209,7 +15284,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     state.score.tr = state.score.ct = 0;
     state.me.kills = state.me.deaths = state.me.teamKills = 0;
     state.need = M.need;
-    state.overtime = state.expelled = false;
+    state.overtime = state.expelled = state.kit = false;
     state.penalty = owed = 0;
     state.pistol = M.pistolRounds.includes(1);
     weapons2.setInfinite(false);
@@ -15252,6 +15327,9 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     grenades2?.reset();
   }
   function startRound() {
+    const stays = state.round > 0 && player2.state.alive;
+    const keep = { he: stays && weapons2.has("he") ? "he" : null, flash: stays && weapons2.has("flash") ? "flash" : null };
+    if (!stays) state.kit = false;
     clear();
     state.round++;
     state.pistol = M.pistolRounds.includes(state.round);
@@ -15260,6 +15338,8 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
       s.tr = s.ct;
       s.ct = t;
       state.side = other(state.side);
+      keep.he = keep.flash = null;
+      state.kit = false;
       cast();
       api.onSwap?.();
       bus2.emit("sideSwap", { side: state.side });
@@ -15277,7 +15357,10 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
       characters2.revive(c, spot.set(p.x, p.y, p.z), p.yaw);
     }
     weapons2.setRules({ locked: true, use: true, buy: true, bomb: state.side === "tr", nades: M.grenades.count, pistol: state.pistol });
-    weapons2.setInventory();
+    state.money = M.money;
+    weapons2.setRules({ pay });
+    weapons2.setInventory(void 0, keep);
+    supply();
     const first = state.side === "tr" && (state.round === 1 || state.round === M.swapAfter + 1);
     const tr = characters2.list.filter((c) => c.side === "tr");
     const pick2 = first ? tr.length : Math.floor(random2() * (state.side === "tr" ? tr.length + 1 : tr.length));
@@ -15287,6 +15370,32 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     state.canBuy = true;
     bus2.emit("roundStart", { round: state.round });
   }
+  function pay(item) {
+    const price = M.prices[item] ?? 0;
+    if (price > state.money) return false;
+    state.money -= price;
+    return true;
+  }
+  function buyKit() {
+    const reason = !active || !state.canBuy || !player2.state.alive ? "time" : state.side !== "ct" ? "side" : state.kit ? "have" : pay("kit") ? "" : "money";
+    if (reason) {
+      bus2.emit("noBuy", { reason });
+      return false;
+    }
+    state.kit = true;
+    bus2.emit("kit", { who: "player" });
+    return true;
+  }
+  function supply() {
+    const cts = characters2.list.filter((c) => c.side === "ct"), k = Math.floor(random2() * cts.length);
+    for (const c of characters2.list) c.kit = false;
+    for (let i = 0; i < 2 && cts.length; i++) cts[(k + i) % cts.length].kit = true;
+    for (const c of characters2.list) {
+      const r = random2();
+      c.nades = c.kit ? { he: r < 0.5 ? 1 : 0, flash: r < 0.5 ? 0 : 1 } : { he: r < 0.75 ? 1 : 0, flash: r > 0.35 ? 1 : 0 };
+    }
+  }
+  const defuseTime = (who) => (isPlayer(who) ? state.kit : who?.kit) ? M.defuseKit : M.defuse;
   function goLive() {
     state.phase = "live";
     state.time = M.round;
@@ -15394,11 +15503,12 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     action.kind = kind;
     action.progress = 0;
     spent = 0;
+    action.time = kind === "plant" ? M.plant : defuseTime(who);
     start0.copy(placeOf(who));
     state.action = action;
     if (isPlayer(who)) weapons2.setRules({ locked: true });
     if (kind === "plant") bus2.emit("plantStart", { who, site: siteFor(start0) });
-    else bus2.emit("defuseStart", { who });
+    else bus2.emit("defuseStart", { who, time: action.time });
   }
   function cancel(done = false) {
     if (!state.action) return;
@@ -15503,7 +15613,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     if (!state.action && nextWho && can(nextWho, nextKind, false)) begin2(nextWho, nextKind);
     nextWho = null;
     if (!state.action) return Infinity;
-    const need = action.kind === "plant" ? M.plant : M.defuse, rest2 = need - spent;
+    const need = action.time, rest2 = need - spent;
     spent += dt;
     action.progress = Math.min(spent / need, 1);
     if (isPlayer(action.who) && action.kind === "plant") weapons2.plant(action.progress);
@@ -15556,6 +15666,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     if (state.action && isPlayer(action.who)) cancel();
     weapons2.die();
     weapons2.setRules({ locked: true, buy: false });
+    state.kit = false;
     state.me.deaths++;
     state.canBuy = false;
     state.hint = null;
@@ -15676,7 +15787,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     }
     beep(dt);
   }
-  const api = { state, start, stop, update, hold, onLoad: null, onSwap: null, get active() {
+  const api = { state, start, stop, update, hold, buyKit, defuseTime, onLoad: null, onSwap: null, get active() {
     return active;
   }, get buyLeft() {
     return Math.max(0, buyLeft);
@@ -17263,7 +17374,7 @@ function createBots({ world: world2, characters: characters2, player: player2, m
       }
       const retreat = b.goalKind === "cover" && b.cover > clock && !b.done, run = b.goalKind === "flee" || retreat;
       let fighting = false;
-      const commit = st.action?.kind === "defuse" && st.action.who === c && (st.action.progress > 0.7 || st.bomb.left - 6 * (1 - st.action.progress) < 1);
+      const commit = st.action?.kind === "defuse" && st.action.who === c && (st.action.progress > 0.7 || st.bomb.left - match2.defuseTime(c) * (1 - st.action.progress) < 1);
       if (b.target && !commit) {
         fighting = fight(b, dt, st);
         if (fighting && run) walk(b, dt, st);

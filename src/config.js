@@ -15,8 +15,9 @@ export const CONFIG = {
     destruicao: {
       map: 'fabrica', need: 7, swapAfter: 6, freeze: 15, round: 150, buy: 0, pause: 5, // buy: s de compra depois do freeze; pause: entre rodadas
       overtime: 2, // empate em need-1: melhor de 3, vence quem fizer 2, trocando de lado a cada rodada
+      money: 800, prices: { he: 400, flash: 400, kit: 400 }, // por rodada; armas são grátis; kit só para o CT
       pistolRounds: [1], teamKill: [5, 10, 15], // rodadas só de pistola; s parado na rodada seguinte por aliado morto (o próximo expulsa)
-      plant: 4, defuse: 6, bomb: 30, slip: 0.5, defuseReach: 1.5, // slip: quanto dá para sair do lugar plantando antes de cancelar
+      plant: 4, defuse: 8, defuseKit: 4, bomb: 30, slip: 0.5, defuseReach: 1.5, // slip: quanto dá para sair do lugar plantando antes de cancelar
       blast: { damage: 150, full: 6, radius: 12 }, // C4: dano cheio até full, some em radius
       deathCam: 1.1, // antes de assistir um aliado
       // HE e flash: 1 de cada. Arremesso longo atravessa o mapa: o pavio espera a granada encostar em algo (touch = tempo mínimo depois disso; limit = teto no ar).

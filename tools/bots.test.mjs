@@ -19,7 +19,7 @@ const player = {
   spawnAt(p) { ps.position.set(p.x, p.y, p.z); ps.yaw = p.yaw; ps.alive = true; ps.health = 100; },
   damage(n, { by, part, weapon, direction }) { if (!ps.alive) return; ps.health = Math.max(0, ps.health - n); bus.emit('playerHurt', { amount: n, health: ps.health, direction, by, part }); if (!ps.health) { ps.alive = false; bus.emit('playerDeath', { by, part, weapon }); } },
 };
-const no = () => {}, weapons = { state: { owned: {} }, setInfinite: no, setRules: no, setInventory: no, plant: no, clearSlot: no, reset: no, give: no, die() { if (match.state.bomb.carrier === 'player') drops.spawn('c4', new THREE.Vector3().copy(ps.position).setY(ps.position.y + 1), new THREE.Vector3(0, 1, 0)); } };
+const no = () => {}, weapons = { state: { owned: {} }, setInfinite: no, setRules: no, setInventory: no, plant: no, clearSlot: no, has: () => false, reset: no, give: no, die() { if (match.state.bomb.carrier === 'player') drops.spawn('c4', new THREE.Vector3().copy(ps.position).setY(ps.position.y + 1), new THREE.Vector3(0, 1, 0)); } };
 const input = { isDown: () => false, pressed: () => false };
 const characters = createCharacters({ scene, world, player, bus }), drops = createDrops({ scene, world, bus });
 const match = createMatch({ bus, world, player, weapons, characters, drops, input, camera });

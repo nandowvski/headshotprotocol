@@ -12,7 +12,7 @@ function describe(id, free = CONFIG.training.infinite) {
   const w = CONFIG.weapons[id];
   if (w.kind === 'gun') return `Tronco ${w.torso} · ${w.mag} balas · ${w.auto ? 'automática' : w.boltTime ? 'ferrolho' : 'tiro a tiro'}`;
   if (w.kind === 'knife') return `Rápido ${w.quick.damage} · Forte ${w.heavy.damage}`;
-  const count = free ? 'Infinita no treino' : '1 por rodada';
+  const count = free ? 'Infinita no treino' : `$ ${CONFIG.modes.destruicao.prices[id]}`;
   return `${count} · ${id === 'he' ? 'dano em área' : 'cega quem olhar'}`;
 }
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -70,7 +70,23 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     };
   }
   const menuKit = createKit($('kitMenu'), () => { menuKit.paint(); buyKit.paint(); });
-  const buyKit = createKit($('kitBuy'), (id) => { weapons.buy(id); menuKit.paint(); buyKit.paint(); close(); });
+  const buyKit = createKit($('kitBuy'), (id) => {
+    const ok = weapons.buy(id), stay = fighting() && (id === 'he' || id === 'flash' || !ok);
+    menuKit.paint(); buyKit.paint(); purse();
+    if (!stay) close(); // na partida ainda dá para gastar o resto
+  });
+  $('buyKit').addEventListener('click', buyDefuse);
+  function buyDefuse() { match.buyKit(); purse(); }
+  /** Dinheiro, kit e motivo do que não dá para comprar. */
+  function purse() {
+    const m = fighting() ? match.state : null;
+    $('purse').hidden = !m;
+    if (!m) return;
+    $('money').textContent = `$ ${m.money}`;
+    $('buyKit').hidden = m.side !== 'ct';
+    $('buyKit').disabled = m.kit || m.money < m.prices.kit;
+    $('buyKitText').textContent = m.kit ? 'Kit de desarme comprado' : `Kit de desarme, $ ${m.prices.kit}: desarma em 4 s em vez de 8`;
+  }
   $('kitMenu').addEventListener('click', (e) => { if (e.target.closest('[data-slot]')) openGear(); menuKit.act(e.target); });
 
   // ---------- Abrir e fechar ----------
@@ -92,7 +108,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   }
   function openBuy() {
     if (!canBuy()) { bus.emit('noBuy'); return; }
-    digits = 0; buyRules();
+    digits = 0; buyRules(); purse();
     buyKit.pickSlot(SLOTS.includes(weapons.state.slot) ? weapons.state.slot : 'primary');
     openCursor('buy');
   }
@@ -100,7 +116,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     const m = fighting();
     if (m === buyRules.last) return;
     buyRules.last = m;
-    $('buyRule').textContent = m ? 'Tudo grátis, só no começo da rodada.' : 'No treino é tudo grátis.';
+    $('buyRule').textContent = m ? 'Armas grátis; granadas e kit custam dinheiro. Só no começo da rodada.' : 'No treino é tudo grátis.';
     buyKit.setFree(!m);
   }
   /** Aviso no meio da tela não fica aparecendo por trás do painel. */
@@ -131,13 +147,14 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   bus.on('uiMove', (e) => movePointer(e.x, e.y));
   bus.on('uiClick', () => {
     const at = document.elementFromPoint(pointer.x, pointer.y);
-    if (shown === 'buy') buyKit.act(at);
+    if (shown === 'buy') { if (at?.closest('#buyKit')) buyDefuse(); else buyKit.act(at); }
     else if (shown === 'end' && at?.closest('#end button')) choose(at.closest('button').id);
   });
   // Números: primeiro o slot, depois a arma, como nos CS antigos. Slot de um item só compra direto.
   bus.on('uiDigit', ({ n }) => {
     if (shown !== 'buy') return;
     if (digits === 0) {
+      if (n === 6 && fighting() && match.state.side === 'ct') { buyDefuse(); return; }
       if (!SLOTS[n - 1]) return;
       buyKit.pickSlot(SLOTS[n - 1]);
       if (CONFIG.slots[SLOTS[n - 1]].length === 1) buyKit.pickItem(CONFIG.slots[SLOTS[n - 1]][0]); else digits = 1;

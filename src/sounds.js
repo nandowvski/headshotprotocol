@@ -625,13 +625,32 @@ add('c4.armed', 1.1, 1, function* (t) { // trava gira, contato fecha, dois aviso
   t.clank(0, 0.95, 1000, 1.35); t.thud(0, 0.95, 80, 240, 0.026); yield; t.clank(0.075, 0.5, 1700, 0.8); t.rattle(0.1, 0.12, 2300, 3, 0.02); yield;
   piezo(t, 0.2, 0.06, 0.4, PIEZO); piezo(t, 0.32, 0.12, 0.48, PIEZO); yield; t.press(1.5); yield* shed(t, 0.4); return t.finish(0.68, 0.25);
 }, 2);
-add('c4.defuse', 6.05, 1, function* (t) { // parafusos, tampa, fios separados com o alicate
+const defuse = (screws, wires, end) => function* (t) { // parafusos, tampa, fios separados com o alicate; com o kit, menos parafuso e mais pressa
   t.cloth(0, 0.3, 0.32); t.thud(0.1, 0.6, 85, 250, 0.02); t.clank(0.22, 0.45, 1600, 0.9); t.rattle(0.26, 0.2, 2400, 4, 0.03); yield;
-  let at = 0.62; for (let s = 0; s < 2; s++) { t.clank(at, 0.4, 2300, 0.6); for (let i = 0; i < 5; i++) { t.slide(at + 0.05 + i * 0.17, 0.11 * t.vary(0.2), 0.34, 1900 * t.vary(0.12), 1.35); if (i % 2) t.cloth(at + i * 0.17, 0.12, 0.08); yield; } at += 1.02; t.strike({ at: at - 0.02, g: 0.3, lo: 2500, hi: 11000, n: 12, d: 0.02, dur: 0.0002 }); }
-  t.slide(2.78, 0.16, 0.42, 1100, 1.4); t.clank(2.96, 0.7, 950, 1.2); t.thud(2.96, 0.45, 130, 340, 0.014); t.cloth(2.9, 0.3, 0.2); yield;
-  at = 3.4; for (let i = 0; i < 8; i++) { t.clank(at, 0.26 * t.vary(0.3), 2500 * t.vary(0.15), 0.5); t.rub({ at: at + 0.02, dur: 0.13, g: 0.1, f0: 1500, f1: 2300, q: 0.6, rough: 0.9, grain: 0.005 }); if (i === 2 || i === 5) t.cloth(at, 0.28, 0.16); at += 0.24 + t.rnd() * 0.12; yield; }
-  t.slide(5.72, 0.2, 0.25, 2100, 1.4); t.press(1.7); yield; return t.finish(0.5, 0.04);
-});
+  let at = 0.62; for (let s = 0; s < screws; s++) { t.clank(at, 0.4, 2300, 0.6); for (let i = 0; i < 5; i++) { t.slide(at + 0.05 + i * 0.17, 0.11 * t.vary(0.2), 0.34, 1900 * t.vary(0.12), 1.35); if (i % 2) t.cloth(at + i * 0.17, 0.12, 0.08); yield; } at += 1.02; t.strike({ at: at - 0.02, g: 0.3, lo: 2500, hi: 11000, n: 12, d: 0.02, dur: 0.0002 }); }
+  at += 0.1; t.slide(at, 0.16, 0.42, 1100, 1.4); t.clank(at + 0.18, 0.7, 950, 1.2); t.thud(at + 0.18, 0.45, 130, 340, 0.014); t.cloth(at + 0.12, 0.3, 0.2); yield;
+  at += 0.55; const gap = (end - 0.35 - at) / wires; for (let i = 0; i < wires; i++) { t.clank(at, 0.3 * t.vary(0.3), 2500 * t.vary(0.15), 0.5); t.rub({ at: at + 0.02, dur: 0.13, g: 0.1, f0: 1500, f1: 2300, q: 0.6, rough: 0.9, grain: 0.005 }); if (i % 3 === 2) t.cloth(at, 0.28, 0.16); at += gap * t.vary(0.12); yield; }
+  t.slide(end - 0.28, 0.2, 0.25, 2100, 1.4); t.press(1.7); yield; return t.finish(0.5, 0.04);
+};
+add('c4.defuse', 8.05, 1, defuse(3, 12, 8));
+add('c4.defuse.kit', 4.05, 1, defuse(1, 6, 4));
+// Avisos para o mapa inteiro: a sirene da fábrica quando a C4 é plantada e a campainha do turno quando a rodada acaba.
+add('alert.plant', 2.2, 1, function* (t) {
+  for (let k = 0; k < 2; k++) { // rotor de sirene: sobe, segura e cai, com o ar passando pelas pás
+    const start = Math.floor((0.02 + k * 0.85) * RATE), len = Math.floor(0.8 * RATE), out = t.ch[0]; let phase = 0, rough = 0;
+    for (let i = 0; i < len; i++) {
+      const u = i / len, f = 330 + 250 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7, e = Math.min(1, u * 9) * Math.min(1, (1 - u) * 5);
+      rough += 0.05 * (t.rnd() * 2 - 1 - rough); phase += TAU * f / RATE;
+      const s = Math.sin(phase); out[start + i] += e * (0.62 * Math.tanh(2.4 * s) + 0.24 * Math.sin(phase * 2 + 0.4) + 0.12 * Math.sin(phase * 5)) * (0.85 + rough * 1.6);
+    }
+    yield;
+  }
+  t.soften(5200); yield; t.press(1.3); yield* shed(t, 0.55); return t.finish(0.72, 0.4);
+}, 2);
+add('alert.end', 1.7, 1, function* (t) { // campainha de aço: martelo rápido no mesmo gongo
+  for (let i = 0; i < 17; i++) { t.strike({ at: 0.01 + i * 0.042 * t.vary(0.03), g: 0.8, lo: 880, hi: 7200, n: 16, d: 0.3, damp: 0.25, dur: 0.0004, grit: 0.35, tilt: 0.3 }); if (i % 4 === 3) yield; }
+  t.press(1.5); yield* shed(t, 0.4); return t.finish(0.6, 0.45);
+}, 2);
 add('c4.cut', 1.1, 1, function* (t) { // alicate fecha, fio estala, o aparelho perde a força
   t.clank(0, 0.8, 1900, 0.85); t.noise({ d: 0.003, g: 0.6, type: 'hp', f0: 2800 }); t.clank(0.034, 0.55, 1200, 1); t.thud(0.034, 0.5, 140, 380, 0.012); yield;
   piezo(t, 0.12, 0.045, 0.24, PIEZO * 0.97); piezo(t, 0.19, 0.09, 0.13, PIEZO * 0.91); yield;

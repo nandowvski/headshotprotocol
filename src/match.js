@@ -18,12 +18,12 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   const state = {
     side: 'tr', phase: 'end', time: 0, round: 0, score: { tr: 0, ct: 0 }, need: M.need, canBuy: false, winner: null, reason: null,
     bomb, action: null, hint: null, watching: null, me: { kills: 0, deaths: 0, teamKills: 0 },
-    overtime: false, pistol: false, expelled: false, penalty: 0, // penalty: s que o jogador ainda fica parado por matar aliado
+    overtime: false, pistol: false, expelled: false, penalty: 0, money: 0, kit: false, prices: M.prices, // penalty: s que o jogador ainda fica parado por matar aliado
   };
   let active = false;
   let buyLeft = 0, tick = 0, deadFor = 0, tail = 0; // tail: quanto a C4 ainda conta depois de a rodada acabar
   let planter = null; // quem plantou
-  const action = { kind: '', who: null, progress: 0 }; // o objeto que aparece em state.action
+  const action = { kind: '', who: null, progress: 0, time: 0 }; // o objeto que aparece em state.action
   let spent = 0; // segundos já feitos da ação atual
   const start0 = new THREE.Vector3(); // onde a ação começou
   let asked = null, askedKind = ''; // pedido deste quadro de quem está fazendo a ação
@@ -73,7 +73,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     active = true;
     state.side = side === 'ct' ? 'ct' : 'tr';
     state.round = 0; state.score.tr = state.score.ct = 0; state.me.kills = state.me.deaths = state.me.teamKills = 0;
-    state.need = M.need; state.overtime = state.expelled = false; state.penalty = owed = 0; state.pistol = M.pistolRounds.includes(1);
+    state.need = M.need; state.overtime = state.expelled = state.kit = false; state.penalty = owed = 0; state.pistol = M.pistolRounds.includes(1);
     weapons.setInfinite(false);
     grenades?.setMode?.(M.grenades);
     cast();
@@ -105,12 +105,16 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
 
   // ---------- Rodada ----------
   function startRound() {
+    const stays = state.round > 0 && player.state.alive; // quem sobrevive guarda o kit e as granadas
+    const keep = { he: stays && weapons.has('he') ? 'he' : null, flash: stays && weapons.has('flash') ? 'flash' : null };
+    if (!stays) state.kit = false;
     clear();
     state.round++;
     state.pistol = M.pistolRounds.includes(state.round);
     if (state.round === M.swapAfter + 1 || state.overtime) {
       const s = state.score, t = s.tr; s.tr = s.ct; s.ct = t; // o placar acompanha o time
       state.side = other(state.side);
+      keep.he = keep.flash = null; state.kit = false;
       cast();
       api.onSwap?.();
       bus.emit('sideSwap', { side: state.side });
@@ -126,7 +130,10 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
       characters.revive(c, spot.set(p.x, p.y, p.z), p.yaw);
     }
     weapons.setRules({ locked: true, use: true, buy: true, bomb: state.side === 'tr', nades: M.grenades.count, pistol: state.pistol });
-    weapons.setInventory();
+    state.money = M.money;
+    weapons.setRules({ pay });
+    weapons.setInventory(undefined, keep);
+    supply();
     // C4: na primeira rodada de TR vai para o jogador; depois, sorteio.
     const first = state.side === 'tr' && (state.round === 1 || state.round === M.swapAfter + 1);
     const tr = characters.list.filter((c) => c.side === 'tr');
@@ -137,6 +144,32 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     state.canBuy = true;
     bus.emit('roundStart', { round: state.round });
   }
+  /** Cobra do jogador. false = não deu. */
+  function pay(item) {
+    const price = M.prices[item] ?? 0;
+    if (price > state.money) return false;
+    state.money -= price;
+    return true;
+  }
+  /** Kit de desarme do jogador: só CT, no tempo de compra, um só. */
+  function buyKit() {
+    const reason = !active || !state.canBuy || !player.state.alive ? 'time' : state.side !== 'ct' ? 'side' : state.kit ? 'have' : pay('kit') ? '' : 'money';
+    if (reason) { bus.emit('noBuy', { reason }); return false; }
+    state.kit = true;
+    bus.emit('kit', { who: 'player' });
+    return true;
+  }
+  /** Compras dos bots, com o mesmo dinheiro: dois CTs levam o kit. */
+  function supply() {
+    const cts = characters.list.filter((c) => c.side === 'ct'), k = Math.floor(random() * cts.length);
+    for (const c of characters.list) c.kit = false;
+    for (let i = 0; i < 2 && cts.length; i++) cts[(k + i) % cts.length].kit = true;
+    for (const c of characters.list) {
+      const r = random();
+      c.nades = c.kit ? { he: r < 0.5 ? 1 : 0, flash: r < 0.5 ? 0 : 1 } : { he: r < 0.75 ? 1 : 0, flash: r > 0.35 ? 1 : 0 };
+    }
+  }
+  const defuseTime = (who) => ((isPlayer(who) ? state.kit : who?.kit) ? M.defuseKit : M.defuse);
   function goLive() {
     state.phase = 'live'; state.time = M.round;
     state.penalty = owed; owed = 0;
@@ -220,10 +253,11 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   }
   function begin(who, kind) {
     action.who = who; action.kind = kind; action.progress = 0; spent = 0;
+    action.time = kind === 'plant' ? M.plant : defuseTime(who);
     start0.copy(placeOf(who));
     state.action = action;
     if (isPlayer(who)) weapons.setRules({ locked: true });
-    if (kind === 'plant') bus.emit('plantStart', { who, site: siteFor(start0) }); else bus.emit('defuseStart', { who });
+    if (kind === 'plant') bus.emit('plantStart', { who, site: siteFor(start0) }); else bus.emit('defuseStart', { who, time: action.time });
   }
   /** Fecha a ação. done = terminou; sem done, foi cancelada e avisa. */
   function cancel(done = false) {
@@ -311,7 +345,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     if (!state.action && nextWho && can(nextWho, nextKind, false)) begin(nextWho, nextKind);
     nextWho = null;
     if (!state.action) return Infinity;
-    const need = action.kind === 'plant' ? M.plant : M.defuse, rest = need - spent;
+    const need = action.time, rest = need - spent;
     spent += dt;
     action.progress = Math.min(spent / need, 1);
     if (isPlayer(action.who) && action.kind === 'plant') weapons.plant(action.progress);
@@ -355,7 +389,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     if (state.action && isPlayer(action.who)) cancel();
     weapons.die();
     weapons.setRules({ locked: true, buy: false });
-    state.me.deaths++; state.canBuy = false; state.hint = null;
+    state.kit = false; state.me.deaths++; state.canBuy = false; state.hint = null;
     deadFor = 0; camFixed = false;
     credit(e.by, 'player', e.weapon, e.part === 'head');
     count();
@@ -442,6 +476,6 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     beep(dt);
   }
 
-  const api = { state, start, stop, update, hold, onLoad: null, onSwap: null, get active() { return active; }, get buyLeft() { return Math.max(0, buyLeft); }, get planter() { return planter; } };
+  const api = { state, start, stop, update, hold, buyKit, defuseTime, onLoad: null, onSwap: null, get active() { return active; }, get buyLeft() { return Math.max(0, buyLeft); }, get planter() { return planter; } };
   return api;
 }

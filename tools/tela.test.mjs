@@ -45,7 +45,7 @@ await page.evaluate(() => {
   const names = ['Bruno', 'Caio', 'Duda', 'Léo', 'Rafa', 'Sombra', 'Toni', 'Vítor', 'Zeca'], spots = [[700, 640], [590, 640], [660, 420], [1000, 560], [650, 230], [820, 330], [1100, 200], [200, 300], [560, 100]];
   list.forEach((c, i) => { c.name = names[i]; c.team = i < 4 ? 'ally' : 'enemy'; c.alive = true; c.kills = i % 4; c.deaths = i % 3; c.route = null; Object.assign(c.position, at(...spots[i])); });
   const p = g.player.state; Object.assign(p, { alive: true }); const V0 = at(640, 560); g.fakeAt = () => { p.position.set(V0.x, 0, V0.z); };
-  const s = { side: 'tr', phase: 'freeze', time: 7.4, round: 3, score: { tr: 2, ct: 0 }, need: 7, canBuy: true, winner: null, reason: null, bomb: { state: 'carried', carrier: 'player', position: new V(), site: null, left: 0 }, action: null, hint: null, watching: null, me: { kills: 4, deaths: 1 } };
+  const s = { side: 'tr', phase: 'freeze', time: 7.4, round: 3, score: { tr: 2, ct: 0 }, need: 7, canBuy: true, winner: null, reason: null, bomb: { state: 'carried', carrier: 'player', position: new V(), site: null, left: 0 }, action: null, hint: null, watching: null, me: { kills: 4, deaths: 1 }, money: 800, kit: false, prices: { he: 400, flash: 400, kit: 400 } };
   const m = g.fake = { active: true, state: s }; const set = (o, b) => { Object.assign(s, o); Object.assign(s.bomb, b); };
   // mapa real por perto: o jogador fica no treino, só o minimapa usa o de mentira
   const pl = { state: { position: new V(V0.x, 0, V0.z), get yaw() { return p.yaw; }, get alive() { return p.alive; }, get health() { return p.health; } } };
@@ -61,7 +61,7 @@ ok(await text('#c4Who') === 'Você está com a C4' && await text('#promptKey') =
 ok((await text('#bannerTitle')) === 'Rodada 3', 'faixa de começo'); ok(!await inside(PARTS), 'nada se cobre: ' + await inside(PARTS));
 await shot('preparacao');
 await page.evaluate(() => { __game.input.simulate('buy', true); __game.step(1 / 60); __game.input.simulate('buy', false); __game.step(1 / 60); });
-ok(await seen('#buy') && (await text('#buyRule')).includes('começo da rodada') && (await text('#kitBuy [data-id=he] small')).includes('1 por rodada'), 'compra com o texto da partida'); await shot('compra');
+ok(await seen('#buy') && (await text('#buyRule')).includes('começo da rodada') && (await text('#kitBuy [data-id=he] small')).includes('$ 400'), 'compra com o texto da partida'); await shot('compra');
 await page.evaluate(() => __game.set({ canBuy: false, phase: 'live', time: 88.2 })); await step(); ok(!await seen('#buy'), 'compra fecha sozinha');
 await page.evaluate(() => { __game.input.simulate('buy', true); __game.step(1 / 60); __game.input.simulate('buy', false); __game.step(1 / 60); }); ok(!await seen('#buy') && (await text('#hint')).startsWith('A compra só abre'), 'compra fora de hora avisa');
 await step(4); ok(await text('#clock') === '1:29' && await text('#phase') === 'Rodada 3' && !await seen('#banner'), 'relógio da rodada');
@@ -95,7 +95,7 @@ await page.evaluate(() => { const g = __game; g.set({ action: null, hint: null, 
 await step(); ok(!await seen('#work') && await text('#clock') === '0:24' && await text('#phase') === 'C4 no bomb A', 'relógio vira o da C4'); await shot('plantada');
 // CT desarma
 await page.evaluate(() => { __game.set({ side: 'ct', hint: 'defuse' }, { left: 8.2 }); }); await step(4); ok(await text('#promptText') === 'Segure para desarmar a C4' && !await seen('#c4') && await text('#usSide') === 'CT', 'CT: dica de desarmar, sem saber da C4');
-await page.evaluate(() => __game.set({ action: { kind: 'defuse', who: 'player', progress: 0.5 } })); await step(); ok(await text('#workTime') === '3,0 s', 'desarmando'); await shot('desarmando');
+await page.evaluate(() => __game.set({ action: { kind: 'defuse', who: 'player', progress: 0.5 } })); await step(); ok(await text('#workTime') === '4,0 s', 'desarmando'); await shot('desarmando');
 // Morto, assistindo
 await page.evaluate(() => { const g = __game, l = g.characters.list; g.player.state.alive = false; l[2].health = 64; g.bus.emit('playerDeath', { by: l[6], part: 'head', weapon: 'awp' }); g.bus.emit('kill', { killer: l[6], victim: 'player', weapon: 'awp', head: true }); g.set({ action: null, hint: null, watching: l[2] }); });
 await step(); ok(await text('#watchName') === 'Duda' && await text('#watchHp') === '64' && (await text('#watchWhy')).startsWith('Abatido por Toni, AWP') && !await seen('#life') && !await seen('#ammo'), 'assistindo: ' + await text('#watchWhy')); ok(!await inside(PARTS), 'nada se cobre morto: ' + await inside(PARTS)); await shot('assistindo');

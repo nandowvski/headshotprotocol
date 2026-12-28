@@ -32,7 +32,7 @@
   <div id="watch"><span id="watchWhy"></span><p><span class="who">Assistindo</span> <strong id="watchName"></strong> <span class="who"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span id="watchHp"></span></span></p><small class="who"><kbd data-key="fire"></kbd> próximo <kbd data-key="alt"></kbd> anterior</small></div>
   <div id="c4"><svg viewBox="0 0 24 24"><use href="#bombShape"/></svg><span id="c4Who"></span></div>
   <canvas id="map"></canvas>
-  <div id="life"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong></div>
+  <div id="life"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong><span id="kitOn">Kit</span></div>
   <div id="ammo"><span id="wname"></span><p><strong id="mag"></strong> / <span id="reserve"></span></p></div>
 </div>
 <svg class="defs" aria-hidden="true"><symbol id="skullShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.5C6.6 1.5 2.5 5.3 2.5 10.4c0 3.1 1.5 5.4 3.7 6.9v2.9c0 .8.6 1.4 1.4 1.4h1.2v-2.3h1.5v2.3h3.4v-2.3h1.5v2.3h1.2c.8 0 1.4-.6 1.4-1.4v-2.9c2.2-1.5 3.7-3.8 3.7-6.9 0-5.1-4.1-8.9-9.5-8.9zM8 9.2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm8 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm-4 4.6 1.5 3h-3z"/></symbol><symbol id="bombShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 7h2.5v12H3zm3.7 0h2.6v12H6.7zm8 0h2.6v12h-2.6zm3.8 0H21v12h-2.5zM10.3 8h3.4v3h-3.4zm0 4.500h3.4v5.5h-3.4zM12 7V5.5q0-3 3.500-3H18V4h-2.5q-2 0-2 1.500V7z"/></symbol></svg>
@@ -52,6 +52,7 @@
 </section>
 <section id="buy" aria-label="Comprar armas" hidden>
   <h2>Comprar armas</h2><p>Clique, ou aperte o número do slot e depois o da arma. <span id="buyRule">No treino é tudo grátis.</span> <kbd data-key="buy"></kbd> fecha.</p>
+  <p id="purse" hidden><strong id="money"></strong><button id="buyKit" type="button"><kbd>6</kbd> <span id="buyKitText"></span></button></p>
   <div id="kitBuy" class="kit"></div>
 </section>
 <section id="options" aria-label="Configurações">

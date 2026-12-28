@@ -391,12 +391,14 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   on('bombPick', ({ who }) => { if (now() - pickAt > 0.05 && now() - dealAt > 0.3) doer('pick', who, { gain: 0.8, rate: 0.8 }); }); // a C4 entregue no início da rodada não faz barulho
   on('plantStart', ({ who }) => { fadeTag('plant', 0.02); doer('c4.plant', who, { gain: 0.95, tag: 'plant', wobble: 0 }); });
   on('plantStop', () => fadeTag('plant', 0.03));
-  on('planted', ({ position }) => { fadeTag('plant', 0.03); playAt('c4.armed', position, { gain: 1, near: 14, priority: PRIORITY.shot, wobble: 0 }); });
+  const alert = (name, gain, delay = 0) => play(name, { group: 'feedback', priority: PRIORITY.feedback, gain, delay, tag: 'alert', wobble: 0 }); // o mapa inteiro ouve
+  on('planted', ({ position }) => { fadeTag('plant', 0.03); alert('alert.plant', 0.5, 0.35); playAt('c4.armed', position, { gain: 1, near: 14, priority: PRIORITY.shot, wobble: 0 }); });
   on('bombTick', ({ position }) => {
     yieldTag('tick', 0.03); // no fim os bips quase se encostam: a reverberação do anterior sai da frente
     playAt('c4.beep', position, { gain: 0.8, near: 8, air: 0.05, solid: 0.85, priority: PRIORITY.shot, tag: 'tick', wobble: 0 });
   });
-  on('defuseStart', ({ who }) => { fadeTag('defuse', 0.02); doer('c4.defuse', who, { gain: 1, tag: 'defuse', wobble: 0 }); });
+  on('kit', () => play('pick', { gain: 0.6 }));
+  on('defuseStart', ({ who, time }) => { fadeTag('defuse', 0.02); doer(time < 6 ? 'c4.defuse.kit' : 'c4.defuse', who, { gain: 1, tag: 'defuse', wobble: 0 }); });
   on('defuseStop', () => fadeTag('defuse', 0.03));
   on('defused', ({ who }) => { fadeTag('defuse', 0.03); fadeTag('tick', 0.02); doer('c4.cut', who, { gain: 1, near: 12, priority: PRIORITY.shot, wobble: 0 }); });
   on('bombExplode', ({ position }) => {
@@ -419,12 +421,12 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   });
   on('roundLive', () => play('round.live', { group: 'feedback', gain: 0.6, wobble: 0 }));
   // O resultado espera o estrondo da C4 baixar; o fim da partida troca o da rodada por um mais pesado.
-  const verdict = (won, big) => {
+  const verdict = (won, big) => { // vem depois da campainha
     if (!live()) return;
     fadeTag('verdict', 0.02);
-    play(won ? 'win' : 'lose', { group: 'feedback', priority: PRIORITY.feedback, gain: big ? 0.95 : 0.7, rate: big ? 0.84 : 1, delay: Math.max(0.12, blastAt + 1.5 - now()), tag: 'verdict', wobble: 0 });
+    play(won ? 'win' : 'lose', { group: 'feedback', priority: PRIORITY.feedback, gain: big ? 0.95 : 0.7, rate: big ? 0.84 : 1, delay: Math.max(0.55, blastAt + 1.5 - now()), tag: 'verdict', wobble: 0 });
   };
-  on('roundEnd', ({ won }) => verdict(won, false));
+  on('roundEnd', ({ won }) => { fadeTag('alert', 0.05); alert('alert.end', 0.42, Math.max(0.02, blastAt + 1.2 - now())); verdict(won, false); });
   on('matchEnd', ({ won }) => verdict(won, true));
   // Levar tiro: soco grave, do lado de onde a bala veio.
   on('playerHurt', ({ amount = 20, part, direction }) => {
@@ -434,7 +436,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     const side = long > 0 ? -(direction.x * e[0] + direction.y * e[1] + direction.z * e[2]) / long : 0, head = part === 'head';
     play(head ? 'hurt.head' : 'hurt', { group: 'feedback', priority: PRIORITY.feedback, pan: side * 0.6 || 0, gain: head ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
   });
-  on('playerDeath', () => { fadeTag('handling', 0.02); fadeTag('plant', 0.02); fadeTag('defuse', 0.02); play('die', { group: 'feedback', priority: PRIORITY.feedback, gain: 0.85, delay: 0.03 }); });
+  on('playerDeath', () => { fadeTag('handling', 0.02); fadeTag('plant', 0.02); fadeTag('defuse', 0.02); play('die', { group: 'feedback', priority: PRIORITY.feedback, gain: 1.15, delay: 0.03 }); });
 
   // Passos do próprio jogador ficam no centro; longe da câmera (outros personagens), são posicionados.
   const feet = (name, position, o) => {
