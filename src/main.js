@@ -19,6 +19,7 @@ import { createOnline } from './net/client.js';
 import { createLocal, createRtc, createSfu, localSignal, openTransport } from './net/transport.js';
 import { createAccount } from './net/account.js';
 import { createKillcam } from './killcam.js';
+import { createUpdater } from './update.js';
 import { createLobby } from './lobby.js';
 
 const canvas = document.getElementById('game');
@@ -67,6 +68,7 @@ hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
 bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); });
 
+let updater = null; // atualização sozinha, só fora dos testes
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
 let entering = false;
@@ -113,7 +115,7 @@ function exit() {
   if (session) { backToRoom(); return; }
   home();
 }
-function home() { match.stop(); resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); }
+function home() { match.stop(); resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); updater?.check(); }
 bus.on('releaseInput', pause); // Esc, perda do mouse ou da janela
 
 // ---------- Partida online ----------
@@ -279,6 +281,7 @@ function advance(now) {
   let left = Math.min(Math.max(now - last, 0) / 1000, current === online ? 1 : 0.05); last = now;
   do { const dt = Math.min(left, 0.05); step(dt); left -= dt; } while (left > 1e-6);
 }
+if (!testing) updater = createUpdater({ free: (first) => mode === 'menu' && !session && !lobby.room && ![...document.querySelectorAll('#menu input')].some((i) => i.value && (i === document.activeElement || i.type === 'password')) && (first || ['home', 'login'].includes(document.body.dataset.screen)) });
 hud.start();
 resize();
 hud.setMode('menu');
