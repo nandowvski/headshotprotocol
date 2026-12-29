@@ -2,6 +2,7 @@
 import { CONFIG } from '../config.js';
 import { keyName } from '../keys.js';
 import { HALF } from './terreno.js';
+import { PICTURES } from './mochila.js';
 import { SUPPLIES, TIERS, VESTS, HELMETS, CALIBERS, caliber, POINTS } from './regras.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -11,23 +12,39 @@ const SPAN = 170; // metros de lado a lado no minimapa
 export function createRoyaleHud({ settings, onAgain, onExit }) {
   const root = el('div'); root.id = 'royale'; root.hidden = true; document.getElementById('hud').append(root);
   const add = (id, html = '') => { const e = el('div'); e.id = id; e.innerHTML = html; root.append(e); return e; };
-  const top = add('brTop', '<p><b data-t="alive"></b><span>vivos</span></p><p><b data-t="kills"></b><span>abates</span></p><p class="wide"><b data-t="time"></b><span data-t="phase"></span></p>');
+  // Em cima, a bússola; à direita, vivos e abates; embaixo do minimapa, o relógio da zona; no pé da tela, vida, proteção e remédios.
+  const compass = el('canvas'); compass.id = 'brCompass'; root.append(compass);
+  const top = add('brTop', `<p title="Vivos"><svg viewBox="0 0 24 24"><path d="M12 3a4.2 4.2 0 1 1 0 8.4A4.2 4.2 0 0 1 12 3zM3.5 21c0-5 3.6-8 8.500-8s8.500 3 8.500 8z"/></svg><b data-t="alive"></b><span>vivos</span></p><p title="Abates"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b data-t="kills"></b><span>abates</span></p>`);
+  const clockBox = add('brClock', '<p><span data-t="phase"></span><b data-t="time"></b></p><div><i></i></div>'), clockBar = clockBox.querySelector('i');
+  const body = add('brBody', `<div class="wear" data-w="helmet"><svg viewBox="0 0 40 40">${PICTURES.helmet}</svg><i><u></u></i></div><div class="wear" data-w="vest"><svg viewBox="0 0 40 40">${PICTURES.vest}</svg><i><u></u></i></div><div class="hp"><em></em><u></u><i></i><b></b></div><p class="boost"><span></span><i><u></u></i></p>`);
+  const hpBox = body.querySelector('.hp'), hpFill = hpBox.querySelector('i'), hpLag = hpBox.querySelector('u'), hpText = hpBox.querySelector('b'), boost = body.querySelector('.boost'), worn = Object.fromEntries([...body.querySelectorAll('.wear')].map((e) => [e.dataset.w, { e, bar: e.querySelector('u') }]));
   const mini = el('canvas'); mini.id = 'brMap'; root.append(mini);
   const big = el('canvas'); big.id = 'brBig'; root.append(big);
-  const bag = add('brBag'), gear = add('brGear'), prompt = add('brPrompt', '<kbd></kbd><span></span>'), work = add('brWork', '<p><span></span><strong></strong></p><div><i></i></div>'), note = add('brNote', '<strong></strong><span></span>'), out = add('brOut'), feed = el('ul'); feed.id = 'brFeed'; root.append(feed); const gotList = el('ul'); gotList.id = 'brGot'; root.append(gotList); const gots = [];
+  const bag = add('brBag'), prompt = add('brPrompt', '<kbd></kbd><span></span>'), work = add('brWork', '<p><span></span><strong></strong></p><div><i></i></div>'), note = add('brNote', '<strong></strong><span></span>'), out = add('brOut'), feed = el('ul'); feed.id = 'brFeed'; root.append(feed); const gotList = el('ul'); gotList.id = 'brGot'; root.append(gotList); const gots = [];
   const table = add('brTable', '<h2>Placar</h2><table><thead><tr><th>Jogador</th><th>Abates</th><th>Dano</th><th>Situação</th></tr></thead><tbody></tbody></table>');
   const end = el('section'); end.id = 'brEnd'; end.hidden = true; end.setAttribute('aria-label', 'Fim da partida');
   end.innerHTML = '<h2></h2><p class="sub"></p><dl></dl><table><thead><tr><th>Pos.</th><th>Jogador</th><th>Abates</th><th>Dano</th><th>Sobreviveu</th><th>Pontos</th></tr></thead><tbody></tbody></table><div class="row"><button type="button" class="go">Jogar de novo</button><button type="button">Sair para a tela inicial</button></div>';
   document.body.append(end); const [again, leave] = end.querySelectorAll('button'); again.addEventListener('click', onAgain); leave.addEventListener('click', onExit);
-  const T = Object.fromEntries([...top.querySelectorAll('[data-t]')].map((e) => [e.dataset.t, e])), old = new Map();
+  const T = Object.fromEntries([...root.querySelectorAll('[data-t]')].map((e) => [e.dataset.t, e])), old = new Map();
   const set = (e, v) => { if (old.get(e) !== v) { old.set(e, v); e.textContent = v; } }, on = (e, v) => { v = !!v; if (e._on !== v) { e._on = v; e.classList.toggle('on', v); } };
   const key = (a) => keyName(settings.keysBR[a]);
-  const rows = {}; for (const id in SUPPLIES) { const e = el('p'), k = el('kbd'), n = el('b'); e.append(k, el('span', '', SUPPLIES[id].name), n); bag.append(e); rows[id] = { e, k, n }; }
-  const lines = []; let noteT = 0, mapT = 0, tableT = 0, image = null, blips = [], size = 0;
+  const rows = {}; for (const id in SUPPLIES) { const e = el('p'), k = el('kbd'), n = el('b'); e.title = SUPPLIES[id].name; e.innerHTML = `<svg viewBox="0 0 40 40">${PICTURES[id]}</svg>`; e.append(n, k); bag.append(e); rows[id] = { e, k, n }; }
+  const lines = []; let noteT = 0, mapT = 0, tableT = 0, image = null, blips = [], size = 0, hpSeen = 100, hpSlow = 100, hitT = 0, facing = 99;
 
-  function resize() { const d = Math.min(devicePixelRatio || 1, 2); size = Math.round(Math.min(Math.max(innerHeight * 0.26, 170), 260)); mini.width = mini.height = size * d; mini.style.width = mini.style.height = `${size}px`; const b = Math.round(Math.min(innerWidth, innerHeight) * 0.86); big.width = big.height = b * d; big.style.width = big.style.height = `${b}px`; }
+  function resize() { const d = Math.min(devicePixelRatio || 1, 2); size = Math.round(Math.min(Math.max(innerHeight * 0.26, 170), 260)); mini.width = mini.height = size * d; mini.style.width = mini.style.height = `${size}px`; root.style.setProperty('--map', `${size}px`); const cw = Math.round(Math.min(innerWidth * 0.34, 460)); compass.width = cw * d; compass.height = 40 * d; compass.style.width = `${cw}px`; compass.style.height = '40px'; facing = 99; const b = Math.round(Math.min(innerWidth, innerHeight) * 0.86); big.width = big.height = b * d; big.style.width = big.style.height = `${b}px`; }
   addEventListener('resize', resize); resize();
   function arrow(g, x, y, a, r, color) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.78, r * 0.8); g.lineTo(0, r * 0.42); g.lineTo(-r * 0.78, r * 0.8); g.closePath(); g.lineWidth = r * 0.3; g.strokeStyle = '#15171a'; g.stroke(); g.fillStyle = color; g.fill(); g.restore(); }
+  const POINTS_OF = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+  function drawCompass(yaw) { // 0 = norte; cresce para o leste
+    const deg = ((-yaw * 180 / Math.PI) % 360 + 360) % 360; if (Math.abs(deg - facing) < 0.08) return; facing = deg;
+    const g = compass.getContext('2d'), w = compass.width, h = compass.height, d = h / 40, k = w / 150; g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    for (let a = Math.ceil((deg - 75) / 5) * 5; a <= deg + 75; a += 5) {
+      const x = w / 2 + (a - deg) * k, n = ((a % 360) + 360) % 360, fade = Math.min(1, (75 - Math.abs(a - deg)) / 22), main = n % 45 === 0, mid = n % 15 === 0; g.globalAlpha = Math.max(0, fade);
+      g.fillStyle = 'rgb(21 23 26/.55)'; g.fillRect(x - 1.5 * d, 0, 3 * d, (main ? 10 : mid ? 7 : 4) * d + d); g.fillStyle = main ? '#fff' : 'rgb(255 255 255/.8)'; g.fillRect(x - 0.75 * d, 0, 1.5 * d, (main ? 10 : mid ? 7 : 4) * d);
+      if (!mid) continue; const text = main ? POINTS_OF[n / 45] : String(n); g.font = `${main ? 800 : 700} ${(main ? 21 : 13) * d}px 'Saira Condensed',Impact,sans-serif`; g.lineWidth = 3 * d; g.strokeStyle = 'rgb(21 23 26/.8)'; g.strokeText(text, x, 22 * d); g.fillStyle = n === 0 ? '#ff6a55' : '#fff'; g.fillText(text, x, 22 * d);
+    }
+    g.globalAlpha = 1; g.fillStyle = '#ffe935'; g.beginPath(); g.moveTo(w / 2, 34 * d); g.lineTo(w / 2 - 5 * d, 40 * d); g.lineTo(w / 2 + 5 * d, 40 * d); g.fill();
+  }
   /** k: pixels por metro; (ox, oz): metro no centro. */
   function draw(c, s, k, ox, oz, turn, names) {
     const g = c.getContext('2d'), w = c.width, mid = w / 2; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#3a6f88'; g.fillRect(0, 0, w, w); g.translate(mid, mid); g.rotate(turn); g.translate(-ox * k, -oz * k);
@@ -57,10 +74,14 @@ export function createRoyaleHud({ settings, onAgain, onExit }) {
     kill(killer, weapon, victim, mine) { const li = el('li', mine ? 'me' : ''); if (killer) li.append(el('b', '', killer)); li.append(el('span', '', weapon), el('b', '', victim)); feed.append(li); lines.push({ li, t: 6 }); if (lines.length > 5) lines.shift().li.remove(); },
     /** s: retrato da partida neste quadro (ver partida.js). */
     update(dt, s) {
-      set(T.alive, s.alive); set(T.kills, s.kills); set(T.time, clock(s.clock)); set(T.phase, s.phase); top.classList.toggle('hot', s.clock < 10 && s.free);
+      set(T.alive, s.alive); set(T.kills, s.kills); set(T.time, clock(s.clock)); set(T.phase, s.phase); on(clockBox, s.clock < 10 && s.free); clockBar.style.transform = `scaleX(${Math.min(1, Math.max(0, s.part))})`; drawCompass(s.yaw);
+      root.classList.toggle('flying', !!s.air);
       for (const id in rows) { const r = rows[id], n = s.bag[id]; on(r.e, n > 0); set(r.n, n); set(r.k, key(SUPPLIES[id].key)); }
-      const v = s.vest, cal = caliber(s.weapon), text = `${v ? `${VESTS[v.kind].name}: ${Math.max(1, Math.round(v.left / VESTS[v.kind].wear * 100))}%` : 'Sem colete'}|${s.helmet ? HELMETS[s.helmet].name : 'Sem capacete'}|${cal ? `Calibre ${CALIBERS[cal]}` : ''}|${s.boost > 0 ? `Energético: ${Math.ceil(s.boost)} s` : ''}`;
-      if (old.get(gear) !== text) { old.set(gear, text); gear.replaceChildren(...text.split('|').filter(Boolean).map((t) => el('span', '', t))); }
+      const v = s.vest, hp = Math.max(0, Math.round(s.hp)); if (hp < hpSeen) hitT = 0.45; if (hp > hpSlow) hpSlow = hp; hpSeen = hp; if ((hitT -= dt) < 0) hpSlow += (hp - hpSlow) * (1 - Math.exp(-7 * dt));
+      set(hpText, hp); hpFill.style.transform = `scaleX(${hp / 100})`; hpLag.style.transform = `scaleX(${hpSlow / 100})`; on(hpBox, hp <= 30);
+      const wear = (q, tier, left, name) => { on(q.e, tier !== null); if (tier !== null) { q.e.style.setProperty('--tier', TIERS[tier].color); q.bar.style.transform = `scaleX(${left})`; } if (q.e.title !== name) q.e.title = name; };
+      wear(worn.vest, v ? VESTS[v.kind].tier : null, v ? Math.max(0.03, v.left / VESTS[v.kind].wear) : 0, v ? VESTS[v.kind].name : 'Sem colete'); wear(worn.helmet, s.helmet ? HELMETS[s.helmet].tier : null, 1, s.helmet ? HELMETS[s.helmet].name : 'Sem capacete');
+      on(boost, s.boost > 0); if (s.boost > 0) { set(boost.children[0], `Energético ${Math.ceil(s.boost)} s`); boost.querySelector('u').style.transform = `scaleX(${Math.min(1, s.boost / s.boostOf)})`; }
       on(prompt, !!s.prompt && !s.map); if (s.prompt) { set(prompt.children[0], key(s.prompt.key)); set(prompt.children[1], s.prompt.text); prompt.style.setProperty('--tier', s.prompt.tier === undefined ? 'transparent' : TIERS[s.prompt.tier].color); }
       on(work, !!s.work); if (s.work) { set(work.querySelector('span'), s.work.text); set(work.querySelector('strong'), `${(s.work.time * (1 - s.work.k)).toFixed(1).replace('.', ',')} s`); work.querySelector('i').style.transform = `scaleX(${s.work.k})`; }
       on(out, s.outside); if (s.outside) set(out, `Fora da zona: volte ${Math.ceil(s.away)} m`);

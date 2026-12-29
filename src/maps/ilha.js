@@ -97,6 +97,8 @@ function build(flats) {
     let s = a0;
     for (const [c, w, g0, g1] of [...gaps].sort((p, q) => p[0] - q[0])) { const l = c - w / 2, r = c + w / 2; put(s, l, y0, y1); put(l, r, y0, y0 + g0); put(l, r, y0 + g1, y1); s = r; }
     put(s, a1, y0, y1);
+    if (!o.trim) return; const T = t / 2 + 0.045, b = 0.1, d = { color: o.trim, kind: K.paint, ...DECOR }, slat = (s0, s1, b0, b1, e = T) => (along === 'u' ? part(s0, s1, at - e, at + e, b0, b1, d) : part(at - e, at + e, s0, s1, b0, b1, d));
+    for (const [c, w, g0, g1] of gaps) { const l = c - w / 2, r = c + w / 2, lo = y0 + g0, hi = Math.min(y0 + g1, y1); slat(l - b, l, lo, hi + b); slat(r, r + b, lo, hi + b); slat(l, r, hi, hi + b); if (g0 > 0.1) slat(l - b - 0.05, r + b + 0.05, lo - 0.07, lo, T + 0.06); } // batente e peitoril, sempre fora do vão
   }
   /**
    * Casa em que se entra: porta na frente (+v) e nos fundos, janelas dos lados e, com 2 andares ou terraço, escada por dentro.
@@ -104,7 +106,7 @@ function build(flats) {
    */
   const foot = [], part0 = (x, z) => [x + shift[0], z + shift[1], ground(x, z)]; const house = inRoom(rawHouse), shed = inRoom(rawShed);
   function rawHouse(x, z, deg, { w = 8, d = 7, floors = 1, roof = 'gable', color = C.plaster, top = C.roof, kind = K.wall, surface = 'concrete', H = 3, y = null, chestAt = 0.6, back = true } = {}) {
-    const part = P.at(x, z, deg, y ?? ground(x, z)), o = { color, kind, surface }, W = w / 2, D = d / 2, climb = floors > 1 || roof === 'flat', floorO = { color: C.wood, kind: K.wood, surface: 'wood' }; foot.push([part0(x, z), w, d, deg]);
+    const part = P.at(x, z, deg, y ?? ground(x, z)), o = { color, kind, surface, trim: frameOf(color) }, W = w / 2, D = d / 2, climb = floors > 1 || roof === 'flat', floorO = { color: C.wood, kind: K.wood, surface: 'wood' }; foot.push([part0(x, z), w, d, deg]);
     part(-W - 0.1, W + 0.1, -D - 0.1, D + 0.1, -1.2, 0.06, { color: C.concrete }); // alicerce
     for (let f = 0; f < floors; f++) {
       const b = f * H + 0.06, t = (f + 1) * H, win = (c) => [c, 1.3, 0.95, 2.2], door = [f ? W * 0.45 : 0, f ? 1.3 : 1.5, f ? 0.95 : 0, f ? 2.2 : 2.35];
@@ -121,9 +123,15 @@ function build(flats) {
       const fy = part.y + b; let q = part.to(W * 0.55, D * 0.35); spot(q[0], fy, q[1]); q = part.to(-W * 0.55, D * 0.45); spot(q[0], fy, q[1]); if (w > 9) { q = part.to(0, D * 0.05); spot(q[0], fy, q[1]); }
       if (f === floors - 1) { if (rnd() < chestAt) { q = part.to(W - 0.75, D - 0.9); chest(q[0], fy, q[1], (deg + 270) * Math.PI / 180); } else { q = part.to(W - 0.6, D - 0.6); nook(q[0], fy, q[1], deg * Math.PI / 180); } }
     }
-    const t = floors * H + 0.06;
-    if (roof === 'flat') { for (const [a, b, c, e] of [[-W, W, D - 0.2, D], [-W, W, -D, -D + 0.2], [-W, -W + 0.2, -D, D], [W - 0.2, W, -D, D]]) part(a, b, c, e, t, t + 0.75, o); const q = part.to(W * 0.5, D * 0.4); spot(q[0], part.y + t, q[1], false); } else {
+    const t = floors * H + 0.06, fine = { color: o.trim, kind: K.paint, ...DECOR };
+    for (const u of [-1, 1]) for (const v of [-1, 1]) part(u * W - 0.11 + u * -0.07, u * W + 0.11 + u * -0.07, v * D - 0.11 + v * -0.07, v * D + 0.11 + v * -0.07, 0.06, t - 0.02, fine); // cantoneiras
+    if (floors > 1) for (const [a, b, c, e] of [[-W - 0.03, W + 0.03, D - 0.05, D + 0.03], [-W - 0.03, W + 0.03, -D - 0.03, -D + 0.05], [-W - 0.03, -W + 0.05, -D, D], [W - 0.05, W + 0.03, -D, D]]) part(a, b, c, e, H - 0.12, H + 0.06, fine);
+    part(-0.95, 0.95, D * 0.02 - 0.7, D * 0.02 + 0.7, 0.06, 0.075, { color: RUGS[foot.length % RUGS.length], kind: K.paint, ...DECOR }); part(-0.14, 0.14, -0.14, 0.14, H - 0.3, H - 0.14, { color: 0xf4ead0, kind: K.paint, ...DECOR });
+    if (roof !== 'flat' || floors > 1) { slope(part, -1.05, 1.05, D, D + 1.05, 'v', 2.92, 2.62, 2.56, { color: top, kind: K.siding, ...DECOR }); for (const u of [-0.95, 0.89]) part(u, u + 0.06, D, D + 0.9, 2.5, 2.57, fine); } // toldo da porta
+    if (roof === 'flat') { for (const [a, b, c, e] of [[-W - 0.05, W + 0.05, D - 0.26, D + 0.05], [-W - 0.05, W + 0.05, -D - 0.05, -D + 0.26], [-W - 0.05, -W + 0.26, -D + 0.26, D - 0.26], [W - 0.26, W + 0.05, -D + 0.26, D - 0.26]]) part(a, b, c, e, t + 0.75, t + 0.82, fine); for (const [a, b, c, e] of [[-W, W, D - 0.2, D], [-W, W, -D, -D + 0.2], [-W, -W + 0.2, -D, D], [W - 0.2, W, -D, D]]) part(a, b, c, e, t, t + 0.75, o); const q = part.to(W * 0.5, D * 0.4); spot(q[0], part.y + t, q[1], false); } else {
       const g = { color: top, kind: K.siding, surface: 'metal', top }, up = d * 0.3;
+      for (const v of [-1, 1]) part(-W - 0.38, W + 0.38, v * (D + 0.36) - 0.04, v * (D + 0.36) + 0.04, t - 0.13, t + 0.03, fine); // testeira
+      if (surface !== 'wood') { const cu = W * 0.5, cv = -D * 0.35; part(cu - 0.28, cu + 0.28, cv - 0.28, cv + 0.28, t, t + up + 0.55, { color: C.brick, kind: K.wall, ...DECOR }); part(cu - 0.35, cu + 0.35, cv - 0.35, cv + 0.35, t + up + 0.55, t + up + 0.65, { color: C.concrete, ...DECOR }); }
       slope(part, -W - 0.35, W + 0.35, -D - 0.35, 0, 'v', t, t + up, t - 0.02, g); slope(part, -W - 0.35, W + 0.35, 0, D + 0.35, 'v', t + up, t, t - 0.02, g);
     }
     return part;
@@ -141,7 +149,7 @@ function build(flats) {
   }
   /** Galpão: portões largos nas pontas, estantes ou caixas dentro e um mezanino com escada. */
   function rawShed(x, z, deg, { w = 20, d = 12, h = 6, color = C.metal, top = C.slate, deck = true } = {}) {
-    foot.push([part0(x, z), w, d, deg]); const part = P.at(x, z, deg, ground(x, z)), o = { color, kind: K.siding, surface: 'metal' }, W = w / 2, D = d / 2, high = [0, 3.4, h - 1.5, h - 0.7];
+    foot.push([part0(x, z), w, d, deg]); const part = P.at(x, z, deg, ground(x, z)), o = { color, kind: K.siding, surface: 'metal', trim: frameOf(color) }, W = w / 2, D = d / 2, high = [0, 3.4, h - 1.5, h - 0.7];
     part(-W - 0.15, W + 0.15, -D - 0.15, D + 0.15, -1.4, 0.06, { color: C.concrete });
     for (const s of [-1, 1]) { wall(part, 'v', -D, D, s * (W - 0.1), 0.06, h, [[0, 4, 0, 3.6]], o); wall(part, 'u', -W, W, s * (D - 0.1), 0.06, h, [[-W * 0.5, 3, h - 2, h - 1], [s * W * 0.15, 1.5, 0, 2.4], [W * 0.55, 3, h - 2, h - 1]], o); }
     const g = { color: top, kind: K.siding, surface: 'metal', top }, up = d * 0.16;
@@ -169,7 +177,15 @@ function build(flats) {
     for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, xa = Math.min(x0 + (x1 - x0) * a, x0 + (x1 - x0) * b), xb = Math.max(x0 + (x1 - x0) * a, x0 + (x1 - x0) * b), za = Math.min(z0 + (z1 - z0) * a, z0 + (z1 - z0) * b), zb = Math.max(z0 + (z1 - z0) * a, z0 + (z1 - z0) * b), y = ground((xa + xb) / 2, (za + zb) / 2);
       if (X) P.box(xa, xb, za - t / 2, za + t / 2, y - 0.7, y + h, o); else P.box(xa - t / 2, xa + t / 2, za, zb, y - 0.7, y + h, o); }
   }
-  function rock(x, z, s) { const y = ground(x, z), n = 6, a0 = rnd() * 6; P.prism(Array.from({ length: n }, (_, i) => { const a = a0 + i / n * 6.283, r = s * (0.75 + rnd() * 0.4); return [x + Math.cos(a) * r, z + Math.sin(a) * r]; }), y - 0.6, y + s * (0.75 + rnd() * 0.5), { color: C.stone, seam: true }); }
+  /** Pedra: o corpo sólido é um prisma simples; o que se vê é uma pedra lascada do mesmo tamanho. */
+  function rock(x, z, s) {
+    const y = ground(x, z), n = 6, a0 = rnd() * 6, R = Array.from({ length: n }, () => s * (0.75 + rnd() * 0.4)), h = s * (0.75 + rnd() * 0.5);
+    P.prism(R.map((r, i) => { const a = a0 + i / n * 6.283; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; }), y - 0.6, y + h, { color: C.stone, draw: false, ray: true });
+    const at = (a) => { const u = ((a - a0) / 6.283 * n % n + n) % n, i = Math.floor(u), t = u - i; return R[i] * (1 - t) + R[(i + 1) % n] * t; }, g = ROCK, pos = [], nor = [], q = [];
+    for (const [u, v, w] of g) { const f = Math.hypot(u, w), a = Math.atan2(w, u), k = 0.94 + noise(u * 2.3 + x, w * 2.3 + v * 3 + z) * 0.22, r = at(a) * Math.min(1, f * 1.22) * k; q.push([x + Math.cos(a) * r, y - 0.5 + (h + 0.5) * Math.min(1, (v * 0.5 + 0.5) * 1.12) * (0.9 + noise(u * 3 + z, w * 3 + x) * 0.16), z + Math.sin(a) * r]); }
+    for (let i = 0; i < q.length; i += 3) { const [a, b, c] = [q[i], q[i + 1], q[i + 2]], U = b.map((v, k) => v - a[k]), V = c.map((v, k) => v - a[k]), N = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]], l = Math.hypot(...N); if (l < 1e-7) continue; pos.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) nor.push(N[0] / l, N[1] / l, N[2] / l); }
+    P.meshes.push({ pos, nor, color: ROCKS[Math.floor(noise(x * 3, z * 3) * 2.99)], kind: K.concrete });
+  }
   /** Torre de vigia com escada de mão. */
   function tower(x, z, h = 6) {
     const part = P.at(x, z, 0, ground(x, z)), o = { color: C.wood, kind: K.wood, surface: 'wood' };
@@ -305,10 +321,24 @@ function build(flats) {
 
   for (const [px, py, up, wide] of HILLS.slice(1)) for (let i = 0; i < 4; i++) { const [cx, cz] = M(px, py), a = i * 1.7 + px, r = wide * (0.08 + i * 0.1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (up > 6 && ground(x, z) > SEA + 2 && clear(x, z, 3.5)) rock(x, z, 1.5 + rnd() * 1.1); } // pedras grandes no alto, para ter onde se esconder
 
+  // Postes de luz ao longo das estradas, com o fio caindo entre um e outro
+  for (const l of ROADS) {
+    let last = null, left = 12;
+    for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+      for (let d = left; ; d += 30) { if (d > L) { left = d - L; break; } const x = ax + ux * d - uz * 4.4, z = az + uz * d + ux * 4.4, y = ground(x, z); if (y < SEA + 1.4 || !clear(x, z, 1.2, 2.6)) { last = null; continue; }
+        P.box(x - 0.13, x + 0.13, z - 0.13, z + 0.13, y - 0.6, y + 6.6, { color: 0x6a543f, kind: K.wood, surface: 'wood' }); const A = P.at(x, z, Math.atan2(ux, uz) * 180 / Math.PI + 0.01, y); A(-0.85, 0.85, -0.05, 0.05, 6.0, 6.14, { color: 0x5a4736, kind: K.wood, ...DECOR });
+        const tips = [-0.75, 0.75].map((u) => { const q = A.to(u, 0); return [q[0], y + 6.17, q[1]]; }); if (last && Math.hypot(last[0][0] - tips[0][0], last[0][2] - tips[0][2]) < 44) for (const k of [0, 1]) wire(last[k], tips[k]); last = tips; } }
+  }
+  function wire(a, b) {
+    const pos = [], nor = [], n = 7, at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 3.2 * t * (1 - t), a[2] + (b[2] - a[2]) * t], w = 0.022;
+    for (let i = 0; i < n; i++) { const p = at(i / n), q = at((i + 1) / n); for (const [x, y] of [[0, w], [w, 0]]) { const A = [p[0] - x, p[1] - y, p[2]], B = [p[0] + x, p[1] + y, p[2]], D = [q[0] - x, q[1] - y, q[2]], E = [q[0] + x, q[1] + y, q[2]]; for (const t of [[A, B, E], [A, E, D], [A, E, B], [A, D, E]]) for (const v of t) { pos.push(...v); nor.push(0, 1, 0); } } }
+    P.meshes.push({ pos, nor, color: 0x24262a, kind: K.paint });
+  }
+
   // ---------- Árvores ----------
   /** Longe de construção, estrada e ponte? */
-  function clear(x, z, gap) {
-    if (terrain.road(x, z) < gap + 1) return false;
+  function clear(x, z, gap, road = gap + 1) {
+    if (terrain.road(x, z) < road) return false;
     for (const c of chunks) for (const s of c.solids) if (x > s.x0 - gap && x < s.x1 + gap && z > s.z0 - gap && z < s.z1 + gap) return false;
     return true;
   }
@@ -325,13 +355,28 @@ function build(flats) {
   for (const [x, z] of [M(272, 352), M(424, 316), M(484, 412), M(548, 520), M(196, 540), M(545, 205)]) devices.push({ x, y: ground(x, z), z });
   for (const r of regions) for (let i = 0; i < (r.id === 'floresta' ? 14 : 6); i++) { const a = rnd() * 6.283, d = r.r * (0.5 + rnd() * 0.8), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; region = regions.indexOf(r); if (ground(x, z) > SEA + 0.4 && !chunks[region].solids.some((s) => x > s.x0 - 0.5 && x < s.x1 + 0.5 && z > s.z0 - 0.5 && z < s.z1 + 0.5) && !holes.some((h) => x > h.x0 - 1 && x < h.x1 + 1 && z > h.z0 - 1 && z < h.z1 + 1)) spot(x, ground(x, z), z, false); }
 
+  // Arbustos: só visuais, em moitas. Sorteio próprio, para não mudar o resto do mapa.
+  const bushes = []; for (let i = 0; i < 4000 && bushes.length < 420; i++) {
+    const q = (k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, x = (q(1) * 2 - 1) * 262, z = (q(2) * 2 - 1) * 250, y = ground(x, z);
+    if (y > SEA + 1.7 && noise(x * 0.045 + 7, z * 0.045) > 0.52 && clear(x, z, 1.1)) bushes.push({ x, y, z, s: 0.8 + q(3) * 0.7, turn: q(4) * 6.283 });
+  }
   const E = HALF - 18, solids = chunks.flatMap((c) => c.solids), wallO = { draw: false, ray: false };
   for (const [a, b, c, d] of [[-E - 2, -E, -E, E], [E, E + 2, -E, E], [-E, E, -E - 2, -E], [-E, E, E, E + 2]]) solids.push({ x0: a, x1: b, z0: c, z1: d, y0: 0, y1: 60, axis: null, h0: 60, h1: 60, surface: 'sand', move: true, ...wallO });
   return {
-    half: HALF, BOUNDS: { minX: -E, maxX: E, minZ: -E, maxZ: E }, capTop: 60, texel: 4, bare: true, terrain, chunks, trees, solids,
+    half: HALF, BOUNDS: { minX: -E, maxX: E, minZ: -E, maxZ: E }, capTop: 60, texel: 4, bare: true, terrain, chunks, trees, bushes, solids,
     floors: [{ x0: -HALF, x1: HALF, z0: -HALF, z1: HALF, surface: 'sand' }], decals: [], shadow: [285, 260, 340, -240], shadowScale: 3, shadowBias: -0.0007,
     spawn: { x: 0, y: ground(0, 60), z: 60, yaw: 0 }, bots: [], menuCamera: { position: [70, 38, 118], target: [0, 8, 20] },
     info: { ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } },
   };
 }
-const BEDROCK = 2.6;
+const DECOR = { move: false, ray: false, surface: 'wood' }, RUGS = [0x8a4038, 0x3f5f74, 0x6b7050, 0xa07a3c, 0x5d4a66]; // enfeite: só aparência, não segura corpo nem tiro
+/** Cor do batente: claro em parede escura, escuro em parede clara. */
+const frameOf = (hex) => ((hex >> 16) * 0.3 + (hex >> 8 & 255) * 0.59 + (hex & 255) * 0.11 > 165 ? 0x5f4a38 : 0xd9d2c0);
+const BEDROCK = 2.6, ROCKS = [0x8d8880, 0x7c7a72, 0x968c7c];
+/** Esfera de 80 lados, base de toda pedra: triângulos soltos, para as lascas ficarem vivas. */
+const ROCK = (() => {
+  const t = (1 + Math.sqrt(5)) / 2, V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map((v) => v.map((q) => q / Math.hypot(1, t)));
+  const mid = (a, b) => { const m = a.map((v, i) => v + b[i]), l = Math.hypot(...m); return m.map((v) => v / l); }, out = [];
+  for (const [i, j, k] of [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]) { const a = V[i], b = V[j], c = V[k], d = mid(a, b), e = mid(b, c), f = mid(c, a); out.push(a, d, f, b, e, d, c, f, e, d, e, f); }
+  return out;
+})();

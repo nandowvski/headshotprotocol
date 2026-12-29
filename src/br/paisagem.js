@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { PALETTE } from '../look.js';
 import { HALF, N, T, SEA, noise as rough } from './terreno.js';
+import { createNature } from './natureza.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), soft = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
@@ -149,6 +150,7 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
     const lit = lod === 0, trunk = 0x6b523a, parts = [], cone = (r, hh, y) => new THREE.ConeGeometry(r, hh, lod ? 9 : 6).translate(0, y + hh / 2, 0);
     if (kind === 'pine') { parts.push(tinted(new THREE.CylinderGeometry(0.13, 0.2, 1.9, 5, 1, true).translate(0, 0.7, 0), trunk, 0.7, lit)); [[1.75, 2.5, 1.3], [1.4, 2.3, 2.7], [0.98, 2.2, 4.1]].forEach(([r, a, y], i) => parts.push(tinted(cone(r, a, y).rotateY(i), [0x3f5a33, 0x48663a, 0x527242][i], 0.55, lit))); }
     else if (kind === 'leaf') { parts.push(tinted(new THREE.CylinderGeometry(0.14, 0.23, 2.8, 5, 1, true).translate(0, 1.1, 0), trunk, 0.7, lit)); [[1.55, 0, 3.7, 0], [1.15, 1.05, 3.1, 0.35], [1.1, -0.85, 3.2, -0.6]].forEach(([r, x, y, z], i) => parts.push(tinted(ball(r, x, y, z, lod ? 1 : 0, i * 7), [0x6d8740, 0x5f7a3a, 0x65803c][i], 0.5, lit))); }
+    else if (kind === 'bush') [[0.5, 0, 0.28, 0], [0.36, 0.42, 0.2, 0.18], [0.38, -0.36, 0.2, -0.2]].forEach(([r, x, y, z], i) => parts.push(tinted(ball(r, x, y, z, 0, i * 5), [0x5f7a3a, 0x65803c, 0x587236][i], 0.5, lit)));
     else {
       const T1 = new THREE.CylinderGeometry(0.11, 0.2, 4.6, 6, lod ? 5 : 2, true).translate(0, 2.1, 0), p = T1.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + y * y * 0.028); } parts.push(tinted(T1, 0x8d7350, 0.75, lit));
       for (let i = 0; i < 9; i++) { // folha: duas tiras dobradas para baixo
@@ -159,15 +161,11 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
     }
     return mergeGeometries(parts);
   }
-  const kinds = ['pine', 'leaf', 'palm'].map((kind) => {
-    const all = list.filter((t) => t.kind === kind), shapes = [], m = new THREE.InstancedMesh(new THREE.BufferGeometry(), null, all.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
-    all.forEach((t, i) => { M.compose(p.set(t.x, t.y - 0.1, t.z), Q.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)); m.setMatrixAt(i, M); const k = 0.86 + (t.turn * 7 % 1) * 0.26; m.setColorAt(i, c.setRGB(k * (0.95 + (t.turn * 3 % 1) * 0.14), k, k * 0.95)); });
-    m.name = `arvores-${kind}`; m.castShadow = true; m.frustumCulled = false; group.add(m);
-    return { m, shape: (d) => shapes[d ? 1 : 0] ??= treeShape(kind, d ? 1 : 0) };
-  });
   const leafMaterials = [new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), null];
   leafMaterials[0].onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <colorspace_fragment>', ''); }; // a cor gravada já é a da tela
   leafMaterials[2] = leafMaterials[1];
+
+  const shapes = {}, nature = createNature(data, { noise, paint, PX, plainMaterial: (d) => leafMaterials[d], simple: (kind, d) => shapes[`${kind}${d ? 1 : 0}`] ??= treeShape(kind, d ? 1 : 0) }); group.add(nature.group);
 
   // ---------- Céu do Baixo ----------
   const dome = new THREE.SphereGeometry(100, 16, 16), dc = new Float32Array(dome.attributes.position.count * 3), low = new THREE.Color(PALETTE.horizon).multiplyScalar(1.25), high = new THREE.Color(PALETTE.sky), cc = new THREE.Color(), o3 = [0, 0, 0]; high.r *= 0.85; high.b *= 1.2;
@@ -177,12 +175,12 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
   sky.name = 'ceu-ilha'; sky.renderOrder = 10; sky.frustumCulled = false;
 
   group.add(ground, water, sky);
-  for (const m of [ground, water, sky, ...kinds.map((k) => k.m)]) { m.raycast = () => {}; m.updateMatrix(); m.matrixAutoUpdate = false; }
+  for (const m of [ground, water, sky]) { m.raycast = () => {}; m.updateMatrix(); m.matrixAutoUpdate = false; }
   const mats = [];
   function setDetail(d) {
     const m = mats[d] ??= { land: landMaterial(d), water: waterMaterial(d) };
     ground.material = m.land; water.material = m.water; sky.visible = d === 0;
-    for (const k of kinds) { k.m.geometry = k.shape(d); k.m.material = leafMaterials[d]; }
+    nature.setDetail(d);
   }
 
   /** Desenho visto de cima, para o minimapa e o mapa grande: relevo, água e telhados. Não mostra onde está o loot. */
@@ -204,5 +202,5 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
     }
     return sheet;
   }
-  return { group, setDetail, mapImage, update(dt) { time.value += dt; } };
+  return { group, setDetail, mapImage, update(dt, eye) { time.value += dt; nature.update(dt, eye); } };
 }

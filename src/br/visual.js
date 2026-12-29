@@ -97,8 +97,8 @@ export function createVisual({ scene, camera, info }) {
 
   // ---------- Zona ----------
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 170, 96, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, uniforms: { t: { value: 0 }, r: { value: 1 } },
-    vertexShader: 'varying vec2 vUv; varying float h; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); h = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform float t, r; varying vec2 vUv; varying float h; void main(){ float s = sin((vUv.x * r * 1.6) + h * 0.12 - t * 1.2) * 0.5 + 0.5; float a = 0.13 + 0.09 * s * s + 0.35 * exp(-max(h - 4.0, 0.0) * 0.12); gl_FragColor = vec4(0.22, 0.55, 1.0, a * (1.0 - smoothstep(50.0, 85.0, h))); }' }));
+    vertexShader: 'varying vec2 vUv; varying float h, far; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); h = w.y; far = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform float t, r; varying vec2 vUv; varying float h, far; void main(){ float close = 1.0 - smoothstep(25.0, 110.0, far), s = mix(0.5, sin((vUv.x * r * 1.6) + h * 0.12 - t * 1.2) * 0.5 + 0.5, close); float a = mix(0.07, 0.13, close) + 0.09 * s * s + 0.35 * exp(-max(h - 4.0, 0.0) * 0.12); gl_FragColor = vec4(0.22, 0.55, 1.0, a * (1.0 - smoothstep(50.0, 85.0, h))); }' }));
   wall.frustumCulled = false; wall.renderOrder = 5; root.add(wall);
 
   const api = {

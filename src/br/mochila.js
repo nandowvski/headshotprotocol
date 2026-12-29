@@ -5,13 +5,14 @@ import { SUPPLIES, TIERS, VESTS, HELMETS, CALIBERS, caliber, itemName, itemTier 
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const COLORS = { mm9: '#d6c25a', c556: '#6fae5a', c762: '#cf6a3a', c50: '#e0523f' };
-const P = { // desenhos simples, 40 × 40
+export const PICTURES = { // desenhos simples, 40 × 40
   ammo: (c) => `<rect x="6" y="14" width="28" height="19" rx="2" fill="#4d5440"/><rect x="6" y="19" width="28" height="6" fill="${c}"/><path d="M12 14V8l2-3 2 3v6zm6 0V8l2-3 2 3v6zm6 0V8l2-3 2 3v6z" fill="#d9b45c"/>`,
   bandagem: '<rect x="7" y="11" width="26" height="18" rx="8" fill="#e6e4dc"/><path d="M18 14h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="#d23b2a"/>', avancada: '<rect x="5" y="10" width="30" height="21" rx="3" fill="#e6e4dc"/><path d="M17 13h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#2f7dd6"/>',
   kit: '<path d="M14 11V7h12v4" fill="none" stroke="#e6e4dc" stroke-width="2.5"/><rect x="4" y="11" width="32" height="22" rx="3" fill="#c4301f"/><path d="M17 14h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#fff"/>', energetico: '<rect x="13" y="5" width="14" height="30" rx="3" fill="#2fb56a"/><path d="M22 10l-7 11h5l-2 9 8-12h-5z" fill="#ffe935"/>',
   vest: '<path d="M10 6l5 2q5 4 10 0l5-2 4 9-4 3v16H10V18l-4-3z" fill="currentColor"/><path d="M14 22h12v7H14z" fill="#0005"/>', helmet: '<path d="M5 26q0-17 15-17t15 17l-5 1v5h-4v-5H9z" fill="currentColor"/>',
 };
 
+const P = PICTURES;
 /** act: { near() → itens ao alcance, take(it, slot), wield(slot), swap(), drop(what), use(id), slots() → { primary, pistol, knife }, ammo, pool, bag, me() } */
 export function createBackpack({ bus, input, act, drawIcon, keys }) {
   const root = el('section'); root.id = 'brPack'; root.hidden = true; root.setAttribute('aria-label', 'Mochila');
