@@ -25,6 +25,7 @@ import { createProfiles } from './perfil.js';
 import { createKillcam } from './killcam.js';
 import { createUpdater } from './update.js';
 import { createLobby } from './lobby.js';
+import { ACTIONS_BR } from './keys.js';
 import { createRoyale } from './br/partida.js';
 
 const canvas = document.getElementById('game');
@@ -84,7 +85,7 @@ hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
 bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); smoke.reset(); });
 
-const royale = createRoyale({ ...parts, scene, settings: hud.settings, onAgain: async () => { await input.capture(); restart(); }, onExit: exit });
+const royale = createRoyale({ ...parts, scene, settings: hud.settings, drawIcon: (id, c) => view.drawIcon(renderer, id, c), onAgain: async () => { await input.capture(); restart(); }, onExit: exit });
 let updater = null; // atualização sozinha, só fora dos testes
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
@@ -113,7 +114,7 @@ async function play(kind, team, map) {
 function pause() {
   if (mode !== 'playing') return;
   mode = 'paused';
-  overlays.close(true);
+  overlays.close(true); royale.closePack();
   input.release();
   hud.setMode(mode);
   bus.emit('ui', { kind: 'pause' });
@@ -123,6 +124,7 @@ function begin() {
   match.stop(); if (current === royale) current = botMatch; resetGame();
   if (game === 'destruicao') { bots.setLevel(hud.settings.level); botMatch.start(side, place); }
   if (game === 'royale') { current = royale; royale.start(side); }
+  bindKeys(hud.settings);
   view.reset();
 }
 function restart() {
@@ -133,7 +135,7 @@ function exit() {
   if (session) { backToRoom(); return; }
   home();
 }
-function home() { match.stop(); if (current === royale) current = botMatch; resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); updater?.check(); }
+function home() { match.stop(); if (current === royale) { current = botMatch; bindKeys(hud.settings); } resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); updater?.check(); }
 bus.on('releaseInput', pause); // Esc, perda do mouse ou da janela
 
 // ---------- Partida online ----------
@@ -227,9 +229,11 @@ function keepAwake(on) {
 }
 
 let quality = null, keysFor = '';
+/** O Battle Royale tem as próprias teclas; nos outros modos valem as do jogo. */
+function bindKeys(s) { const br = current === royale, k = (br ? 'br' : '') + JSON.stringify(br ? s.keysBR : s.keys); if (keysFor !== k) { keysFor = k; if (br) input.setKeys(s.keysBR, ACTIONS_BR); else input.setKeys(s.keys); } }
 function applySettings(s) {
   input.setSensitivity(s.sens, s.sensY);
-  if (keysFor !== JSON.stringify(s.keys)) { keysFor = JSON.stringify(s.keys); input.setKeys(s.keys); }
+  bindKeys(s);
   input.setCrouchToggle(s.crouchToggle);
   weapons.setAutoReload(s.autoReload);
   weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);

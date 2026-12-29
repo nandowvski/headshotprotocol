@@ -3,7 +3,7 @@ const KINDS = [ // o primeiro que combinar vale
   ['#toModes, #playBomb, #startRoom, #again, #resume, #restart', 'jogar'], ['.mode', 'modo'], ['#ready', 'pronto'],
   ['#exit, #leave, #leaveRoom, #backRoom, #offlineGo', 'sair'], ['[data-back], #friendsBack, #newsNo', 'voltar'],
   ['#toFriends, #roomFriends, #friends button, #callList button', 'amigos'], ['.go, #copyCode, button[type=submit]', 'confirmar'],
-  ['#toOptions, #keysReset, #keyList button', 'config'], ['.tabs button, [data-side]', 'aba'], ['[data-slot], [data-id], #kitMenu button, .gear button, #shopCols button', 'arma'],
+  ['#toOptions, #keysReset, #keyList button, #keyListBR button, .keyTabs button', 'config'], ['.tabs button, [data-side]', 'aba'], ['[data-slot], [data-id], #kitMenu button, .gear button, #shopCols button', 'arma'],
   ['input[type=range], input[type=checkbox], input[type=radio], select', 'opcao'], ['button, summary, a[href]', 'geral'],
 ];
 const TARGET = 'button, a[href], summary, select, label, input[type=range], input[type=checkbox], input[type=radio]';

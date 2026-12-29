@@ -224,7 +224,7 @@ export function createInput({ canvas, bus }) {
     lift(BUTTON_CODES[e.button]);
     press(BUTTON_CODES[e.button], action);
   });
-  listen(win, 'mouseup', (e) => { if (captured) { eat(e); if (e.button < 5) lift(BUTTON_CODES[e.button]); } });
+  listen(win, 'mouseup', (e) => { if (captured) { eat(e); if (ui === 'cursor' && e.button === 0) bus.emit('uiRelease', evClick); if (e.button < 5) lift(BUTTON_CODES[e.button]); } });
   listen(win, 'mousemove', (e) => {
     if (!captured || (!isLocked() && !soft)) return;
     reconcileButtons(e);
@@ -269,7 +269,7 @@ export function createInput({ canvas, bus }) {
     pressed: (a) => edges.has(a),
     consumeLook() { look.x = lookX; look.y = lookY; lookX = lookY = 0; return look; },
     setSensitivity(x, y = x) { if (x > 0) scaleX = CONFIG.mouse.radPerCount * x; if (y > 0) scaleY = CONFIG.mouse.radPerCount * y; },
-    setKeys(keys) { clear(); bind = table(keys); },
+    setKeys(keys, actions) { clear(); bind = table(keys, actions); },
     setCrouchToggle(on) { if (on !== crouchToggle) { crouchToggle = on; low = false; } },
     standUp() { low = false; },
     capture,

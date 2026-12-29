@@ -58,7 +58,7 @@ function build(flats) {
   const hill = (px, py, up, wide) => [...M(px, py), up, wide];
   const lonely = [[300, 312, 0], [412, 312, 90], [322, 428, 180], [432, 432, 90], [408, 352, 0], [312, 372, 90], [430, 205, 0], [400, 178, 90], [440, 262, 180], [566, 268, 0], [610, 300, 90], [590, 330, 0], [140, 434, 180], [205, 448, 90], [112, 296, 0], [430, 598, 180], [452, 500, 0], [560, 478, 90], [278, 556, 90], [616, 402, 180], [132, 218, 0], [222, 350, 90], [262, 408, 0], [340, 520, 180], [250, 170, 0], [470, 300, 90]];
   const shape = { shore, hills: [hill(190, 208, 7, 100), hill(120, 262, 5, 40), hill(630, 300, 5, 40), hill(430, 380, 3, 26), hill(330, 330, 4, 28), hill(415, 330, 3, 24), hill(440, 195, 4, 34), hill(210, 420, 4, 34), hill(450, 540, 3, 26), hill(570, 280, 4, 34)], pads, rivers: RIVERS, roads: ROADS, holes, flats };
-  { const raw = flats.length ? null : createTerrain(shape); if (raw) for (const q of lonely) { const [x, z] = M(q[0], q[1]); q.on = raw.height(x, z) > SEA + 1.2 && raw.road(x, z) > 5; } else for (const q of lonely) { const [x, z] = M(q[0], q[1]); q.on = flats.some(([p]) => p[0] === x && p[1] === z); } }
+  const raw = createTerrain({ ...shape, flats: [] }); for (const q of lonely) { const [x, z] = M(q[0], q[1]); q.on = raw.height(x, z) > SEA + 1.2 && raw.road(x, z) > 5; }
   const terrain = createTerrain(shape);
   let shift = [0, 0]; const ground = (x, z) => terrain.height(x + shift[0], z + shift[1]); // as medidas de cada região são em volta de home; shift leva para o lugar na planta
   let seed = 20261229; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -123,6 +123,17 @@ function build(flats) {
       slope(part, -W - 0.35, W + 0.35, -D - 0.35, 0, 'v', t, t + up, t - 0.02, g); slope(part, -W - 0.35, W + 0.35, 0, D + 0.35, 'v', t + up, t, t - 0.02, g);
     }
     return part;
+  }
+  /** Espalha n casinhas em volta da região, só onde o terreno é quase plano e nada fica encostado. Olha o relevo cru, para as duas passadas escolherem igual. */
+  function cottages(n, o = {}) {
+    const r = regions[region], pit0 = [r.pit[0] - 9, r.pit[0] + 13, r.pit[1] - 3, r.pit[1] + 7]; let made = 0;
+    for (let i = 0; i < 900 && made < n; i++) {
+      const a = rnd() * 6.283, d = r.r * (0.25 + 1.15 * Math.sqrt(rnd())), x = Math.round(r.x - shift[0] + Math.cos(a) * d), z = Math.round(r.z - shift[1] + Math.sin(a) * d), turn = Math.floor(rnd() * 4) * 90, W = 5.6; let lo = 99, hi = -99;
+      for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) { const h = raw.height(x + shift[0] + u * W, z + shift[1] + v * W); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      if (lo < SEA + 1.15 || hi - lo > 1.6 || raw.road(x + shift[0], z + shift[1]) < 7) continue; if (x + W > pit0[0] && x - W < pit0[1] && z + W > pit0[2] && z - W < pit0[3]) continue;
+      if (P.solids.some((s) => s.x1 > x - W && s.x0 < x + W && s.z1 > z - W && s.z0 < z + W) || lonely.some((q) => { const [X, Z] = M(q[0], q[1]); return q.on && Math.hypot(X - x - shift[0], Z - z - shift[1]) < 11; })) continue;
+      house(x, z, turn, { w: 6.6 + Math.floor(rnd() * 3) * 0.4, d: 5.8, roof: rnd() < 0.25 ? 'flat' : 'gable', chestAt: 0.4, ...o, color: (o.colors ?? [C.plaster, C.white, C.brick])[made % (o.colors?.length ?? 3)] }); made++;
+    }
   }
   /** Galpão: portões largos nas pontas, estantes ou caixas dentro e um mezanino com escada. */
   function rawShed(x, z, deg, { w = 20, d = 12, h = 6, color = C.metal, top = C.slate, deck = true } = {}) {
@@ -189,6 +200,7 @@ function build(flats) {
     house(20, 12, 180, { w: 10, d: 8, floors: 2, roof: 'flat', color: C.brick }); house(-24, -14, 90, { w: 9, d: 7, floors: 2, roof: 'flat', color: C.concrete });
     container(-24, 6, 0); container(-24, 6, 0, C.teal, ground(-24, 6) + 2.5); container(4, 16, 0, C.red, null, true); container(12, -22, 90); container(-12, -22, 0, C.yellow, null, true); container(26, 0, 90, C.blue);
     for (const [u, v, s] of [[-8, 12, 1.4], [-6.4, 12.2, 1], [16, -16, 1.5], [-18, -2, 1.2]]) crate(P.at(u, v, 0, ground(u, v)), 0, 0, s);
+    cottages(7, { top: C.slate, colors: [C.brick, C.concrete, C.plaster] });
   }
   // Base militar: alojamentos, hangar, guaritas e muro baixo
   chunk(1); pit(1); {
@@ -199,12 +211,14 @@ function build(flats) {
     fence(-128, -34, -76, -34, m); fence(-76, -34, -76, -8, m); fence(-76, 8, -76, 24, m); fence(-128, -34, -128, 22, m);
     for (const [x, z, d] of [[-96, 2, 0], [-100, -6, 90], [-86, -4, 0]]) { const p = P.at(x, z, d, ground(x, z)); p(-1.8, 1.8, -0.4, 0.4, 0, 1, { color: C.sand, kind: K.wall, surface: 'sand' }); }
     container(-98, -28, 0, C.olive, null, true); container(-106, 2, 90, C.olive);
+    cottages(3, { top: C.green, colors: [C.olive, C.concrete] });
   }
   // Depósito
   chunk(2); pit(2); {
     shed(74, 0, 0, { w: 22, d: 12, color: C.blue }); shed(92, 22, 90, { w: 22, d: 12, color: C.metal, top: C.rust }); shed(70, 22, 0, { w: 18, d: 11, h: 5.6, color: C.rust });
     container(100, 2, 0); container(100, 5, 0, C.yellow, null, true); container(100, 2, 0, C.red, ground(100, 2) + 2.5); container(82, 38, 0, C.teal); container(56, 10, 90, C.blue);
     for (let i = 0; i < 5; i++) crate(P.at(80 + (i % 3) * 1.3, 9 + Math.floor(i / 3) * 1.3, 0, ground(80, 9)), 0, 0, 1.3);
+    cottages(4, { top: C.slate, colors: [C.metal, C.plaster] });
   }
   // Porto: pilhas de contêineres, guindaste e cais
   chunk(3); pit(3); {
@@ -215,6 +229,7 @@ function build(flats) {
     ladders.push({ x: 2 + 4.7 + shift[0], z: -122 + 4 + shift[1], nx: 0, nz: -1, half: 0.5, y0: g.y - 1, y1: g.y + 11.8 }); spot(2 + 3.5, g.y + 11.8, -122 + 3.7, false); g(3.6, 5, 2.4, 4, 11.7, 11.8, m); g(4.3, 5, 4, 4.04, 0, 11.4, { ...m, color: C.metal, move: false });
     house(-22, -92, 0, { w: 9, d: 7, floors: 2, roof: 'flat', color: C.white, top: C.slate }); shed(26, -112, 90, { w: 16, d: 10, h: 5.4, color: C.teal });
     for (const x of [-14, 14]) P.box(x - 2, x + 2, -168, -126, SEA + 0.7, SEA + 1.1, { color: C.wood, kind: K.wood, surface: 'wood' }), P.box(x - 2, x + 2, -130, -125, SEA - 1, Math.max(SEA + 1.1, ground(x, -125)), { color: C.wood, kind: K.wood, surface: 'wood', axis: 'z', h0: SEA + 1.1, h1: Math.max(SEA + 1.1, ground(x, -125)) });
+    cottages(3, { top: C.slate, colors: [C.white, C.blue] });
   }
   // Fazenda: celeiros, casa, silo, fardos e cercas
   chunk(4); pit(4); {
@@ -222,6 +237,7 @@ function build(flats) {
     P.at(-26, 104, 0, ground(-26, 104)).drum(0, 0, 2.4, 0, 9, { color: C.metal, kind: K.siding, surface: 'metal' }, 12);
     for (let i = 0; i < 9; i++) { const x = 2 + (i % 3) * 6, z = 88 + Math.floor(i / 3) * 5; P.at(x, z, (i * 40) % 180, ground(x, z))(-0.9, 0.9, -0.6, 0.6, 0, 1.1, { color: C.hay, kind: K.wood, surface: 'wood' }); }
     fence(-30, 122, 30, 122); fence(30, 98, 30, 122); fence(-30, 110, -30, 122); fence(6, 82, 28, 82);
+    cottages(3, { colors: [C.white, C.plaster] });
   }
   // Morro e torre de rádio
   chunk(5); pit(5); {
@@ -231,6 +247,7 @@ function build(flats) {
     g(-0.4, 0.4, 1.6, 1.68, 0, 12, { ...w, color: C.metal }); ladders.push({ x: -80 + shift[0], z: -82 + 1.68 + shift[1], nx: 0, nz: -1, half: 0.5, y0: y, y1: y + 12 }); spot(-80, y + 12, -82.6, false);
     house(-72, -86, 90, { w: 7, d: 6, roof: 'flat', color: C.concrete }); house(-88, -76, 0, { w: 7, d: 6, color: C.concrete, top: C.slate }); house(-58, -62, 0, { w: 8, d: 7, floors: 2, roof: 'flat', color: C.concrete });
     for (let i = 0; i < 16; i++) { const a = i * 1.7, r = 18 + (i % 5) * 6; rock(-80 + Math.cos(a) * r, -82 + Math.sin(a) * r, 0.9 + rnd() * 1.4); }
+    cottages(4, { top: C.slate, colors: [C.concrete, C.wood] });
   }
   // Farol na ponta
   chunk(6); pit(6); {
@@ -245,6 +262,7 @@ function build(flats) {
     spot(x + 2.2, y + H + 0.2, z + 1); spot(x - 1.4, y + 0.05, z + 1); chest(x - 2.4, y + H + 0.2, z + 0.6, 1.57);
     house(127, -32, 180, { w: 9, d: 7, floors: 2, color: C.white }); house(126, -14, 0, { w: 7, d: 6, color: C.white, top: C.slate });
     for (let i = 0; i < 9; i++) { const a = -1.2 + i * 0.3, r = 17 + (i % 3) * 3; rock(134 + Math.cos(a) * r, -24 + Math.sin(a) * r, 1 + rnd()); }
+    cottages(4, { colors: [C.white, C.plaster] });
   }
   // Praia: barracas, postos de salva-vidas, barcos e guarda-sóis
   chunk(7); pit(7); {
@@ -252,6 +270,7 @@ function build(flats) {
     tower(100, 108, 3.4); tower(76, 112, 3.4);
     for (const [x, z, d] of [[88, 106, 20], [112, 78, 70], [70, 100, 140]]) boat(x, z, d);
     for (let i = 0; i < 8; i++) { const x = 78 + (i % 4) * 8, z = 98 + Math.floor(i / 4) * 8 + (i % 3), y = ground(x, z); P.at(x, z, 0, y)(-0.05, 0.05, -0.05, 0.05, 0, 2.2, { color: C.white, kind: K.paint, move: false }); P.at(x, z, 0, y).drum(0, 0, 1.4, 2.1, 2.25, { color: BOXES[i % 6], kind: K.paint, move: false }, 8); if (i % 2) spot(x + 0.8, y, z + 0.5, false); }
+    cottages(10, { kind: K.wood, surface: 'wood', top: C.hay, colors: [C.wood, C.white, C.teal, C.yellow, C.blue] });
   }
   function boat(x, z, d, color = BOXES[Math.floor(rnd() * 6)]) { const p = P.at(x, z, d, ground(x, z)), o = { color, kind: K.wood, surface: 'wood' }; p(-2.4, 2, -0.9, -0.75, 0, 0.8, o); p(-2.4, 2, 0.75, 0.9, 0, 0.8, o); p(-2.4, 2, -0.75, 0.75, 0, 0.2, o); p(-2.5, -2.3, -0.9, 0.9, 0, 0.9, o); p(1.9, 2.1, -0.9, 0.9, 0, 0.9, o); p(-0.3, 0.2, -0.75, 0.75, 0.4, 0.5, o); }
   // Floresta: cabanas entre as árvores
@@ -259,6 +278,7 @@ function build(flats) {
     house(-84, 76, 0, { w: 8, d: 6.5, color: C.wood, kind: K.wood, surface: 'wood', top: C.green }); house(-100, 98, 90, { w: 7, d: 6, color: C.wood, kind: K.wood, surface: 'wood', top: C.green }); house(-68, 112, 180, { w: 7, d: 6, color: C.wood, kind: K.wood, surface: 'wood', top: C.dark });
     tower(-112, 76, 6);
     for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 12 + (i * 7) % 30; rock(-86 + Math.cos(a) * r, 90 + Math.sin(a) * r * 0.8, 0.8 + rnd() * 1.2); }
+    cottages(3, { kind: K.wood, surface: 'wood', top: C.green, colors: [C.wood] });
   }
   // Vila de pescadores
   chunk(9); pit(9); {
@@ -267,6 +287,7 @@ function build(flats) {
     boat(104, -92, 40); boat(100, -104, 110); boat(72, -102, 10);
     P.box(104, 146, -100, -97, SEA + 0.7, SEA + 1.1, { color: C.wood, ...wood }); for (let x = 106; x < 146; x += 6) P.box(x, x + 0.3, -100, -99.7, SEA - 2, SEA + 1.8, { color: C.dark, ...wood });
     fence(70, -78, 70, -92); for (const [x, z] of [[86, -82], [90, -66]]) { const p = P.at(x, z, 0, ground(x, z)); p(-1.5, 1.5, -0.05, 0.05, 1.6, 1.7, { color: C.wood, ...wood, move: false }); for (const u of [-1.5, 1.4]) p(u, u + 0.1, -0.05, 0.05, 0, 1.7, { color: C.wood, ...wood }); }
+    cottages(4, { kind: K.wood, surface: 'wood', colors: [C.blue, C.white, C.yellow] });
   }
   // Pontes, casas à beira da estrada e pedras soltas
   chunk(10); region = -1;

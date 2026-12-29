@@ -4,17 +4,16 @@ import { CONFIG } from '../config.js';
 export const RARE = 0, EPIC = 1, LEGEND = 2;
 export const TIERS = [{ name: 'Raro', color: '#3f9bff' }, { name: 'Épico', color: '#b45cff' }, { name: 'Lendário', color: '#ffb52e' }, { name: 'Básico', color: '#e4e7ea' }]; // o básico é só nome e cor: no dano vale como raro
 export const GUNS = [['glock', 'usp', 'r9', 'fiveseven', 'mac10', 'mp8'], ['m4', 'galil', 'parafal', 'sg553', 'scout', 'deagle', 'python'], ['ak47', 'aug', 'awp']];
-/** Versão de teste: uma arma por raridade (básica e rara no primeiro grupo). O arsenal inteiro (GUNS) é do protocolo 2. */
-export const BASIC_GUNS = [['glock', 'mp8'], ['m4'], ['awp']], BASIC = 3;
+export const BASIC = 3; // número do nível "Básico" em TIERS
 export const KNIVES = CONFIG.slots.knife;
 const tierOf = {}; GUNS.forEach((l, t) => l.forEach((id) => { tierOf[id] = t; })); KNIVES.forEach((id) => { tierOf[id] = RARE; });
 export const gunTier = (id) => tierOf[id] ?? RARE;
 
 export const CALIBERS = { mm9: '9 mm', c556: '5.56', c762: '7.62', c50: '.50' };
-const CAL = { m4: 'c556', galil: 'c556', parafal: 'c556', sg553: 'c556', aug: 'c556', ak47: 'c762', scout: 'c762', awp: 'c50' };
+const CAL = { pistol: 'mm9', smg: 'c556', rifle: 'c762', sniper: 'c50' }; // por tipo de arma, como o Nando pediu
 /** Calibre de uma arma de fogo ('' para o resto). */
-export const caliber = (id) => (CONFIG.weapons[id]?.kind === 'gun' ? CAL[id] ?? 'mm9' : '');
-export const AMMO_PACK = { mm9: 40, c556: 30, c762: 30, c50: 8 };
+export const caliber = (id) => (CONFIG.weapons[id]?.kind === 'gun' ? CAL[CONFIG.weapons[id].category] ?? 'mm9' : '');
+export const AMMO_PACK = { mm9: 30, c556: 50, c762: 60, c50: 10 };
 
 /** Cura e energético: s parado (o energético toma andando), quanto da vida volta, e a tecla. */
 export const SUPPLIES = {
@@ -73,20 +72,20 @@ export const zoneDamage = (t, mode) => 3 + 8 * Math.min(1, Math.max(0, (t - mode
 
 // ---------- O que nasce ----------
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
-export const itemTier = (it) => (it.what === 'glock' || it.what === 'mm9' || it.what === 'bandagem' || it.kind === 'knife' ? BASIC : it.kind === 'gun' || it.kind === 'knife' ? gunTier(it.what) : it.kind === 'vest' ? VESTS[it.what].tier : it.kind === 'helmet' ? HELMETS[it.what].tier : it.kind === 'device' ? LEGEND : it.kind === 'med' ? { bandagem: 0, energetico: 0, avancada: 1, kit: 2 }[it.what] : { mm9: 0, c556: 1, c762: 2, c50: 2 }[it.what]);
+export const itemTier = (it) => (it.what === 'glock' || it.what === 'mm9' || it.what === 'bandagem' || it.kind === 'knife' ? BASIC : it.kind === 'gun' || it.kind === 'knife' ? gunTier(it.what) : it.kind === 'vest' ? VESTS[it.what].tier : it.kind === 'helmet' ? HELMETS[it.what].tier : it.kind === 'device' ? LEGEND : it.kind === 'med' ? { bandagem: 0, energetico: 0, avancada: 1, kit: 2 }[it.what] : { c556: 0, c762: 1, c50: 2 }[it.what]);
 export function itemName(it) {
   return { gun: () => CONFIG.weapons[it.what].name, knife: () => CONFIG.weapons[it.what].name, ammo: () => `Munição ${CALIBERS[it.what]} (${it.n})`, vest: () => VESTS[it.what].name, helmet: () => HELMETS[it.what].name, med: () => SUPPLIES[it.what].name, device: () => 'Aparelho de ressurreição' }[it.kind]();
 }
 const withAmmo = (id, packs) => { const c = caliber(id), out = [{ kind: 'gun', what: id, mag: CONFIG.weapons[id].mag }]; for (let i = 0; i < packs; i++) out.push({ kind: 'ammo', what: c, n: AMMO_PACK[c] }); return out; };
 /** Lista de itens de um ponto do chão. tier: o da região; sure: garante arma, munição e bandagem (regiões raras). */
-export function groundLoot(tier, rnd, sure = false, guns = GUNS) {
+export function groundLoot(tier, rnd, sure = false) {
   const r = rnd();
-  if (sure) return [...withAmmo(pick(guns[0], rnd), 2), { kind: 'med', what: 'bandagem' }];
-  if (r < 0.5) { const t = tier === LEGEND ? (rnd() < 0.3 ? LEGEND : rnd() < 0.55 ? EPIC : RARE) : tier === EPIC ? (rnd() < 0.42 ? EPIC : RARE) : RARE; return withAmmo(pick(guns[t], rnd), 1 + (rnd() < 0.5 ? 1 : 0)); }
+  if (sure) return [...withAmmo(pick(GUNS[0], rnd), 2), { kind: 'med', what: 'bandagem' }];
+  if (r < 0.5) { const t = tier === LEGEND ? (rnd() < 0.3 ? LEGEND : rnd() < 0.55 ? EPIC : RARE) : tier === EPIC ? (rnd() < 0.42 ? EPIC : RARE) : RARE; return withAmmo(pick(GUNS[t], rnd), 1 + (rnd() < 0.5 ? 1 : 0)); }
   if (r < 0.58) return [{ kind: 'knife', what: pick(KNIVES, rnd) }];
   if (r < 0.76) return [{ kind: 'med', what: rnd() < 0.6 ? 'bandagem' : rnd() < 0.55 ? 'energetico' : tier && rnd() < 0.3 ? 'kit' : 'avancada' }];
   if (r < 0.88 && tier) return [{ kind: rnd() < 0.5 ? 'vest' : 'helmet', what: tier === LEGEND && rnd() < 0.35 ? 'lendario' : 'epico' }];
-  const used = new Set(guns.flat().map(caliber)), c = pick((tier === LEGEND ? ['mm9', 'c556', 'c762', 'c50'] : tier ? ['mm9', 'c556', 'c762'] : ['mm9', 'mm9', 'c556']).filter((k) => used.has(k)), rnd); return [{ kind: 'ammo', what: c, n: AMMO_PACK[c] }];
+  const c = pick(tier === LEGEND ? ['mm9', 'c556', 'c762', 'c50'] : tier ? ['mm9', 'c556', 'c762'] : ['mm9', 'mm9', 'c556'], rnd); return [{ kind: 'ammo', what: c, n: AMMO_PACK[c] }];
 }
 export function chestTier(tier, rnd) { const r = rnd(); return tier === LEGEND ? (r < 0.45 ? LEGEND : EPIC) : tier === EPIC ? (r < 0.12 ? LEGEND : r < 0.7 ? EPIC : RARE) : r < 0.2 ? EPIC : RARE; }
 export function chestLoot(tier, rnd) {
@@ -95,7 +94,27 @@ export function chestLoot(tier, rnd) {
   if (tier) out.push({ kind: rnd() < 0.5 ? 'vest' : 'helmet', what: tier === LEGEND ? 'lendario' : 'epico' }); else out.push({ kind: 'med', what: 'energetico' });
   return out;
 }
-export const dropLoot = () => [{ kind: 'device', what: 'device' }, ...withAmmo('awp', 3), { kind: 'vest', what: 'lendario' }, { kind: 'helmet', what: 'lendario' }, { kind: 'med', what: 'kit' }];
+export const dropLoot = (basic) => [...(basic ? [] : [{ kind: 'device', what: 'device' }]), ...withAmmo('awp', 5), ...withAmmo('ak47', 2), { kind: 'vest', what: 'lendario' }, { kind: 'helmet', what: 'lendario' }, { kind: 'med', what: 'kit' }];
+/** Chances do Nando, por casa: em quantas de cada 10 aparece. A munição que não veio com a arma completa a conta dela. */
+export const HOUSE = { pistol: 10, smg: 6, rifle: 3, awp: 0.4, vest: 6, mm9: 10, c556: 6, c762: 3, c50: 1, helmet: 5, knife: 3, bandagem: 6, energetico: 4, avancada: 3, kit: 1 };
+/**
+ * Versão básica: sorteia casa por casa, em cota (de 10 casas, 6 têm colete, e não "60% de chance"). Uma arma de cada raridade: Glock, MP8, M4, AK e AWP.
+ * tiers: raridade da região de cada casa. O dourado sai nas regiões lendárias: 1 AK a cada 10 casas de lá (no mínimo 1 por partida em cada); nas raras (praia, vila, floresta) só arma comum e M4.
+ * Devolve, para cada casa, a lista de montes; cada monte fica junto num ponto, e a arma sempre com a munição dela.
+ */
+export function houseLoot(homes, rnd) {
+  const count = homes.length, gold = []; const out = Array.from({ length: count }, () => []), all = out.map((_, i) => i), mix = (l) => { for (let i = l.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [l[i], l[k]] = [l[k], l[i]]; } return l; };
+  const quota = (k) => Math.min(count, Math.ceil(HOUSE[k] / 10 * count - 1e-9)), some = (k, first = []) => [...first, ...mix(all.filter((i) => !first.includes(i)))].slice(0, quota(k)), give = (list, make) => list.forEach((h, n) => out[h].push(make(n)));
+  give(all, () => withAmmo('glock', 1)); for (const g of new Set(homes.filter((h) => h.tier === LEGEND).map((h) => h.region))) { const l = mix(all.filter((i) => homes[i].region === g)); gold.push(...l.slice(0, Math.ceil(l.length / 10))); }
+  const best = mix(all.filter((i) => homes[i].tier === LEGEND && !gold.includes(i))), smg = some('smg'), rifle = some('rifle', gold), awp = best.slice(0, quota('awp'));
+  give(smg, () => withAmmo('mp8', 1)); give(rifle, (n) => withAmmo(n < gold.length ? 'ak47' : 'm4', 1)); give(awp, () => withAmmo('awp', 1));
+  const loose = (c, had) => give(some(c, had).filter((h) => !had.includes(h)), () => [{ kind: 'ammo', what: c, n: AMMO_PACK[c] }]); loose('c556', smg); loose('c762', rifle); loose('c50', awp);
+  for (const kind of ['vest', 'helmet']) for (const h of some(kind)) out[h].push([{ kind, what: homes[h].tier === LEGEND && rnd() < 0.4 ? 'lendario' : 'epico' }]);
+  give(some('knife'), () => [{ kind: 'knife', what: pick(KNIVES, rnd) }]); for (const k of ['bandagem', 'energetico', 'avancada', 'kit']) give(some(k), () => [{ kind: 'med', what: k }]);
+  return out;
+}
+/** Ponto fora de casa (contêiner, torre, praia). */
+export function openLoot(rnd) { const r = rnd(); return r < 0.35 ? withAmmo('glock', 1) : r < 0.5 ? withAmmo('mp8', 1) : r < 0.72 ? [{ kind: 'med', what: rnd() < 0.65 ? 'bandagem' : 'energetico' }] : r < 0.8 ? [{ kind: 'helmet', what: 'epico' }] : [{ kind: 'ammo', what: 'mm9', n: AMMO_PACK.mm9 }]; }
 /** Código do computador: letra-número-letra ou número-letra-número, sem os que se confundem. */
 export function nuclearCode(rnd) { const L = 'ABCDEFGHJKLMNPRSTUVXZ', N = '23456789', l = () => L[Math.floor(rnd() * L.length)], n = () => N[Math.floor(rnd() * N.length)]; return rnd() < 0.5 ? `${l()}${n()}${l()}` : `${n()}${l()}${n()}`; }
 /** Sorteio com semente: a mesma partida nasce igual para todos. */

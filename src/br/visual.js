@@ -69,6 +69,18 @@ export function createVisual({ scene, camera, info }) {
     });
     boxes.count = lids.count = list.length; for (const m of [boxes, lids]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); }
   }
+  // Drops: caixa grande que desce de paraquedas, com fumaça vermelha para achar de longe.
+  const dropBox = blocks([[1.5, 1.1, 1.1, 0, 0.55, 0, 0xb8322a], [1.54, 0.12, 1.14, 0, 0.3, 0, 0xe6e4dc], [1.54, 0.12, 1.14, 0, 0.85, 0, 0xe6e4dc], [0.14, 1.14, 1.14, -0.45, 0.56, 0, 0x2a2d31], [0.14, 1.14, 1.14, 0.45, 0.56, 0, 0x2a2d31]]), drops = [];
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xff4a34, transparent: true, opacity: 0.3, depthWrite: false }), smokeGeo = new THREE.CylinderGeometry(1.6, 0.35, 34, 10, 1, true).translate(0, 18, 0);
+  /** Cada quadro, entre begin e end: onde está cada caixa (time: relógio da partida). */
+  function crates(list, time) {
+    while (drops.length > list.length) root.remove(drops.pop());
+    list.forEach((c, i) => {
+      if (!drops[i]) { const g = drops[i] = new THREE.Group(); g.add(new THREE.Mesh(dropBox, solid), new THREE.Mesh(smokeGeo, smokeMat)); g.traverse((o) => { o.raycast = () => {}; }); root.add(g); }
+      const up = Math.max(0, c.land - time) * 5.5, g = drops[i]; g.position.set(c.x, c.y + up, c.z); g.children[1].visible = !c.open && up <= 0; g.children[0].visible = true;
+      if (up > 0) { p.set(c.x, c.y + up - 0.3, c.z); api.chute(p, 0, 1, 3); }
+    });
+  }
   // Portas das salas subterrâneas: nesta versão todas são parede.
   { const list = info.pits.map(({ plug: b }) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, 0x9d9a91]); if (list.length) { const m = new THREE.Mesh(blocks(list), solid); m.raycast = () => {}; root.add(m); } }
 
@@ -89,8 +101,8 @@ export function createVisual({ scene, camera, info }) {
     fragmentShader: 'uniform float t, r; varying vec2 vUv; varying float h; void main(){ float s = sin((vUv.x * r * 1.6) + h * 0.12 - t * 1.2) * 0.5 + 0.5; float a = 0.13 + 0.09 * s * s + 0.35 * exp(-max(h - 4.0, 0.0) * 0.12); gl_FragColor = vec4(0.22, 0.55, 1.0, a * (1.0 - smoothstep(50.0, 85.0, h))); }' }));
   wall.frustumCulled = false; wall.renderOrder = 5; root.add(wall);
 
-  return {
-    root, chests, plane,
+  const api = {
+    root, chests, plane, crates,
     dirty() { wait = 0; },
     zone(z) { wall.position.set(z.x, 0, z.z); wall.scale.set(z.r, 1, z.r); wall.material.uniforms.r.value = z.r * 6.283; },
     /** Todos os paraquedas abertos deste quadro, um por vez, entre begin e end. */
@@ -100,4 +112,5 @@ export function createVisual({ scene, camera, info }) {
     update(dt, map) { wall.material.uniforms.t.value += dt; if (plane.visible) for (const m of props) m.rotation.z += dt * 30; if ((wait -= dt) <= 0) { wait = 0.3; items(map); } },
     dispose() { scene.remove(root); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
   };
+  return api;
 }

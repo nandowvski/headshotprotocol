@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { ACTIONS, DEFAULTS, allowed, assign, cleanKeys, keyName } from './keys.js';
+import { ACTIONS, ACTIONS_BR, DEFAULTS, DEFAULTS_BR, allowed, assign, cleanKeys, keyName } from './keys.js';
 import { cash } from './info.js';
 import { createMapDemo, createMinimap } from './minimap.js';
 import { HOW } from './ballistics.js';
@@ -30,7 +30,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   if (settings.side !== 'ct') settings.side = 'tr';
   if (!(settings.place in CONFIG.modes.destruicao.maps)) settings.place = CONFIG.modes.destruicao.map;
   if (!['facil', 'medio', 'dificil', 'tryhard'].includes(settings.level)) settings.level = 'medio';
-  settings.keys = cleanKeys(settings.keys);
+  settings.keys = cleanKeys(settings.keys); settings.keysBR = cleanKeys(settings.keysBR, DEFAULTS_BR);
   const label = (a) => keyName(settings.keys[a] ?? LATER[a] ?? '');
   const minimap = createMinimap($('map')), mapDemo = createMapDemo($('mapDemo'));
   const shown = new Map(); // último valor escrito em cada elemento
@@ -67,24 +67,28 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   document.querySelectorAll('input[name=hand]').forEach((r) => r.addEventListener('change', () => { settings.hand = r.value; changed(); }));
   for (const k in checks) checks[k].addEventListener('change', () => { settings[k] = checks[k].checked; changed(); });
   // ---------- Troca de teclas ----------
-  const keyButtons = {};
-  let waiting = null; // ação esperando a tecla nova
-  for (const a in ACTIONS) {
-    const row = document.createElement('p'), b = document.createElement('button');
-    b.type = 'button'; keyButtons[a] = b;
-    row.append(ACTIONS[a][0], b); $('keyList').append(row);
-    b.addEventListener('click', () => { waiting = a; paintKeys(); });
+  // Duas guias: a do jogo e a do Battle Royale, cada uma com o próprio conjunto (settings.keys e settings.keysBR).
+  const keyRows = [];
+  let waiting = null, keySet = 'keys'; // linha esperando a tecla nova; guia aberta
+  for (const [set, actions, list] of [['keys', ACTIONS, 'keyList'], ['keysBR', ACTIONS_BR, 'keyListBR']]) for (const a in actions) {
+    const row = document.createElement('p'), b = document.createElement('button'), r = { set, a, b, name: actions[a][0] };
+    b.type = 'button'; keyRows.push(r);
+    row.append(r.name, b); $(list).append(row);
+    b.addEventListener('click', () => { waiting = r; paintKeys(); });
   }
+  function showKeys(set) { keySet = set; $('keyList').hidden = set !== 'keys'; $('keyListBR').hidden = set === 'keys'; for (const b of document.querySelectorAll('[data-keys]')) b.setAttribute('aria-pressed', b.dataset.keys === set); }
+  for (const b of document.querySelectorAll('[data-keys]')) b.addEventListener('click', () => { waiting = null; showKeys(b.dataset.keys); paintKeys(); });
+  showKeys('keys');
   function paintKeys() {
-    for (const a in keyButtons) { const b = keyButtons[a], w = waiting === a; b.textContent = w ? 'Aperte...' : keyName(settings.keys[a]); b.classList.toggle('wait', w); b.setAttribute('aria-label', `${ACTIONS[a][0]}: ${b.textContent}`); }
-    for (const k of document.querySelectorAll('[data-key]')) k.textContent = label(k.dataset.key);
+    for (const r of keyRows) { const w = waiting === r; r.b.textContent = w ? 'Aperte...' : keyName(settings[r.set][r.a]); r.b.classList.toggle('wait', w); r.b.setAttribute('aria-label', `${r.name}: ${r.b.textContent}`); }
+    for (const k of document.querySelectorAll('[data-key]')) k.textContent = k.closest('#royaleMenu') ? keyName(settings.keysBR[k.dataset.key]) : label(k.dataset.key);
     shown.delete('hint');
   }
   function take(e, code) {
     if (!waiting) return;
     e.preventDefault(); e.stopPropagation();
-    if (code !== 'Escape' && !allowed(code)) return; // continua esperando uma tecla que possa ser usada
-    if (code !== 'Escape') assign(settings.keys, waiting, code);
+    if (code !== 'Escape' && !allowed(code) && !(waiting.set === 'keysBR' && code === 'AltLeft')) return; // continua esperando uma tecla que possa ser usada
+    if (code !== 'Escape') assign(settings[waiting.set], waiting.a, code);
     waiting = null;
     changed();
   }
@@ -92,13 +96,13 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   let swallow = false; // o clique que escolheu um botão do mouse não pode apertar mais nada na tela
   addEventListener('mousedown', (e) => { swallow = !!waiting; take(e, `Mouse${e.button}`); }, true);
   for (const n of ['mouseup', 'click', 'auxclick', 'contextmenu']) addEventListener(n, (e) => { if (!swallow) return; e.preventDefault(); e.stopPropagation(); if (n === 'click' || n === 'auxclick') swallow = false; }, true);
-  $('keysReset').addEventListener('click', () => { settings.keys = { ...DEFAULTS }; changed(); });
+  $('keysReset').addEventListener('click', () => { if (keySet === 'keys') settings.keys = { ...DEFAULTS }; else settings.keysBR = { ...DEFAULTS_BR }; changed(); });
   /** Telas do menu: home, gear (equipamento), modes, options e as de src/lobby.js (maps, login, room, friends). Avisa em `screen`; o lobby pede em `goto`. */
   const FOCUS = { modes: 'play', maps: 'makeRoom', royale: 'playRoyale' };
   function showScreen(name) {
     const gate = document.body.dataset.gate; if (gate && gate !== 'wait') name = gate; // sem conta ou sem nick: só essa tela
     const from = document.body.dataset.screen;
-    document.body.dataset.screen = name;
+    document.body.dataset.screen = name; if (name === 'options' && from !== name) { showKeys(document.body.dataset.game === 'royale' && document.body.dataset.mode === 'paused' ? 'keysBR' : 'keys'); }
     for (const id of ['toOptions', 'pauseOptions']) $(id).setAttribute('aria-expanded', name === 'options');
     if (from !== name) $(name === 'modes' && from === 'maps' ? 'toMaps' : name === 'modes' && from === 'royale' ? 'toRoyale' : FOCUS[name] ?? (name === 'home' && from === 'modes' ? 'toModes' : ''))?.focus({ preventScroll: true });
     document.dispatchEvent(new CustomEvent('screen', { detail: { name, from } }));

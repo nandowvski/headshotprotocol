@@ -27,13 +27,16 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, b
 
   // ---------- Itens ----------
   function put(it, x, y, z, spread = 0) {
-    const id = next++, w = spread * 2.4 + id; const o = { ...it, id, x: x + (spread ? Math.cos(w) * 0.55 : 0), y, z: z + (spread ? Math.sin(w) * 0.55 : 0), yaw: (id * 2.4) % 6.283, tier: R.itemTier(it) };
+    const id = next++, w = spread * 2.1; const o = { ...it, id, x: x + (spread ? Math.cos(w) * 0.55 : 0), y, z: z + (spread ? Math.sin(w) * 0.55 : 0), yaw: (id * 2.4) % 6.283, tier: R.itemTier(it) };
     items.set(id, o); return o;
   }
-  const spill = (goods, x, y, z) => { const made = goods.map((it, i) => put(it, x, y, z, i + 1)); if (time > 0) say('items', { list: made }); return made; };
+  const spill = (goods, x, y, z, shift = 0) => { const made = goods.map((it, i) => put(it, x, y, z, i + 1 + shift)); if (time > 0) say('items', { list: made }); return made; };
   const tierAt = (region) => info.regions[region]?.tier ?? 0, seen = {};
-  for (const s of info.loot) { const t = tierAt(s.region), n = seen[s.region] = (seen[s.region] ?? 0) + 1; spill(R.groundLoot(t, rnd, t === 0 && n % 3 === 1, basic ? R.BASIC_GUNS : R.GUNS), s.x, s.y, s.z); } // região rara: a cada três pontos, um com arma, munição e bandagem
-  if (basic) for (const c of info.chests) spill(R.groundLoot(tierAt(c.region), rnd, false, R.BASIC_GUNS), c.x, c.y, c.z); // sem baús: o ponto deles vira item no chão
+  if (basic) { // sem baús: o ponto deles vira item no chão
+    const rooms = new Map(); for (const s of [...info.loot, ...info.chests]) { if (!s.room) { spill(R.openLoot(rnd), s.x, s.y, s.z); continue; } if (!rooms.has(s.room)) rooms.set(s.room, []); rooms.get(s.room).push(s); }
+    const piles = R.houseLoot([...rooms.values()].map((l) => ({ region: l[0].region, tier: tierAt(l[0].region) })), rnd); let h = 0;
+    for (const spots of rooms.values()) { const at = Math.floor(rnd() * spots.length); piles[h++].forEach((goods, i) => { const s = spots[(at + i) % spots.length], turn = Math.floor(i / spots.length); spill(goods, s.x, s.y, s.z, turn * 2.5); }); }
+  } else for (const s of info.loot) { const t = tierAt(s.region), n = seen[s.region] = (seen[s.region] ?? 0) + 1; spill(R.groundLoot(t, rnd, t === 0 && n % 3 === 1), s.x, s.y, s.z); } // região rara: a cada três pontos, um com arma, munição e bandagem
   const chests = basic ? [] : info.chests.map((c, i) => ({ ...c, i, tier: R.chestTier(tierAt(c.region), rnd), open: false }));
   if (!basic) info.devices.forEach((d) => put({ kind: 'device', what: 'device' }, d.x, d.y, d.z));
   const crates = [];
@@ -109,9 +112,10 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, b
       if (it.what === 'souvenir') souvenir = null;
       items.delete(it.id); say('taken', { item: it.id, by: p.id, it, vest: p.vest ? { ...p.vest } : null, helmet: p.helmet, device: p.device });
     },
-    drop(p, m) { if (p.state === 'out' && !m.last) return; spill(m.goods.slice(0, 24).map((g) => ({ kind: g.kind, what: g.what, n: g.n, mag: g.mag })), m.x ?? p.pos.x, m.y ?? p.pos.y, m.z ?? p.pos.z); },
+    drop(p, m) { if (p.state === 'out' && !m.last) return; spill(m.goods.slice(0, 24).map((g) => ({ kind: g.kind, what: g.what, n: g.n, mag: g.mag, left: g.left })), m.x ?? p.pos.x, m.y ?? p.pos.y, m.z ?? p.pos.z); },
+    strip(p, m) { const k = m.what; if (p.state !== 'play' || (k !== 'vest' && k !== 'helmet') || !p[k]) return; spill([k === 'vest' ? { kind: k, what: p.vest.kind, left: p.vest.left } : { kind: k, what: p.helmet }], m.x, m.y, m.z); p[k] = k === 'vest' ? null : ''; },
     chest(p, m) { const c = chests[m.i]; if (!c || c.open || p.state !== 'play' || !near(p, c)) return; c.open = true; say('chest', { i: c.i, by: p.id }); spill(R.chestLoot(c.tier, rnd), c.x + Math.sin(c.yaw) * -0.9, c.y, c.z - Math.cos(c.yaw) * 0.9); },
-    crate(p, m) { const c = crates[m.i]; if (!c || c.open || c.land > time || p.state !== 'play' || !near(p, c, 4)) return; c.open = true; say('crate', { i: m.i, by: p.id }); spill(R.dropLoot(), c.x + 1.4, c.y, c.z); },
+    crate(p, m) { const c = crates[m.i]; if (!c || c.open || c.land > time || p.state !== 'play' || !near(p, c, 4)) return; c.open = true; say('crate', { i: m.i, by: p.id }); R.dropLoot(basic).forEach((it, i, l) => { const a = i / l.length * 6.283, x = c.x + Math.cos(a) * 1.7, z = c.z + Math.sin(a) * 1.7; spill([it], x, ground(x, z) + 0.02, z); }); },
     heal(p, m) { const s = R.SUPPLIES[m.what]; if (!s || p.state !== 'play') return; if (s.heal) p.hp = Math.min(100, p.hp + s.heal); else p.boost = R.BOOST.time; say('heal', { id: p.id, hp: p.hp, what: m.what, boost: p.boost }); },
     help(p, m) { // começou ou largou de levantar alguém
       const q = actors.get(m.to); if (!q) return;
@@ -151,7 +155,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, b
       if (p.state !== 'play' && p.state !== 'down') continue;
       if (Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) > zone.r) { if ((p.tick += dt) >= 1) { p.tick -= 1; hurt(p, null, 'zona', 'torso', burn * (p.boost > 0 ? R.BOOST.zone : 1)); } } else p.tick = 0;
     }
-    if (!basic && dropN < mode.drops.length && time >= mode.drops[dropN]) {
+    if (dropN < mode.drops.length && time >= mode.drops[dropN]) {
       let x = 0, z = 0; for (let i = 0; i < 60; i++) { const q = rnd() * 6.283, r = zone.r * 0.8 * Math.sqrt(rnd()); x = zone.x + Math.cos(q) * Math.min(r, 210); z = zone.z + Math.sin(q) * Math.min(r, 210); if (ground(x, z) > 5.2 && (!ground.clear || ground.clear(x, z))) break; }
       const c = { i: dropN++, x, z, y: ground(x, z), land: time + 18, open: false }; crates.push(c); say('airdrop', { ...c });
     }
