@@ -1,0 +1,55 @@
+// Testes da ilha do Battle Royale, sem navegador: node tools/ilha.test.mjs. Entra e sai de cada lugar com loot e procura onde o corpo fica preso.
+import * as THREE from 'three';
+import { createWorld } from '../src/world.js';
+import { createBus } from '../src/bus.js';
+import { CONFIG } from '../src/config.js';
+const world = createWorld({ scene: new THREE.Scene(), renderer: null, bus: createBus() }), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), P = CONFIG.player;
+let fails = 0; const check = (n, ok, i = '') => { if (!ok) fails++; console.log(ok ? 'ok   ' : 'FALHA', n, i); };
+world.load('ilha'); const I = world.info, DT = 1 / 60, SPEED = 5.4, body = { radius: P.radius, height: P.standHeight, stepHeight: P.stepHeight, wasOnGround: true }, m = V();
+/** Anda como o jogador (gravidade, degrau, pulo e escada de mão) por alguns quadros. Para quando completa um passo com o pé no chão. */
+function walk(from, a, jump, frames, long = 0.7) {
+  const p = V(from.x, from.y, from.z); let vy = 0, on = true, air = false; const cx = Math.cos(a) * SPEED, cz = Math.sin(a) * SPEED;
+  for (let i = 0; i < frames || (!on && i < 240); i++) { // caindo de alto, espera pousar
+    if (jump && i === 0) { vy = P.jumpSpeed; on = false; }
+    body.stepHeight = on ? P.stepHeight : 0.12; body.wasOnGround = on; m.set(cx, on ? -0.5 : vy - P.gravity * DT / 2, cz);
+    const y0 = p.y, r = world.moveBody(p, m, DT, body); if (r.onGround && (on || vy <= 0)) { on = true; vy = 0; } else { on = false; vy = r.hitCeiling ? 0 : vy - P.gravity * DT; } if (r.climbing) vy = 0;
+    if (on && (!jump || i > 6) && Math.hypot(p.x - from.x, p.z - from.z) > long) return p;
+    if (r.climbing && p.y - from.y > 0.7) return p; if (!Number.isFinite(p.y) || p.y < -30) return null;
+  }
+  return on || p.y - from.y > 0.5 ? p : null;
+}
+const key = (p) => `${Math.round(p.x / 0.45)},${Math.round(p.y / 0.6)},${Math.round(p.z / 0.45)}`;
+/** Procura um caminho até goal(p) verdadeiro, guiado por cost(p). */
+function search(start, cost, goal, max = 20000) {
+  const seen = new Set([key(start)]), open = [[cost(start), start]]; let n = 0;
+  while (open.length && n++ < max) {
+    let b = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[b][0]) b = i; const [, p] = open.splice(b, 1)[0]; if (goal(p)) return p;
+    for (let k = 0; k < 8; k++) for (const j of [false, true]) { const q = walk(p, k * Math.PI / 4, j, j ? 60 : 14); if (!q) continue; const id = key(q); if (seen.has(id)) continue; seen.add(id); if (goal(q)) return q; open.push([cost(q), q]); }
+  }
+  return null;
+}
+const near = (p) => I.regions.map((r) => [Math.hypot(r.x - p.x, r.z - p.z), r.name]).sort((a, b) => a[0] - b[0])[0], place = (p) => `${near(p)[1]} (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`;
+const floor = (x, z) => world.groundAt(x, z);
+/** Um ponto livre no chão aberto, a uns 14 m. */
+function outside(s) { for (let k = 0; k < 24; k++) { const a = k * 0.83, r = 13 + (k % 4) * 2, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, p = V(x, floor(x, z) + 0.02, z); if (p.y > 5 && world.canStand(p)) { const u = V(x, p.y + 30, z), h = {}; if (!world.raycast(u, V(0, -1, 0), 29, h) || h.point.y - p.y < 0.6) return p; } } return null; }
+const spots = [...I.loot.map((s) => ({ ...s })), ...I.chests.map((s) => ({ ...s, chest: true }))], badIn = [], badOut = []; const t0 = performance.now();
+for (const s of spots) {
+  const from = outside(s); if (!from) { badIn.push(`sem saída livre ${place(s)}`); continue; }
+  const at = (p) => Math.hypot(p.x - s.x, p.z - s.z) < 1.7 && Math.abs(p.y - s.y) < 1.2, d = (p) => Math.hypot(p.x - s.x, p.z - s.z) + Math.abs(p.y - s.y) * 2;
+  const got = search(from, d, at); if (!got) { badIn.push(place(s)); continue; }
+  if (!search(got, (p) => Math.hypot(p.x - from.x, p.z - from.z), (p) => Math.hypot(p.x - from.x, p.z - from.z) < 2.5)) badOut.push(place(s));
+}
+check(`entra em todos os ${spots.length} lugares de loot`, !badIn.length, badIn.join('; ')); check('e sai de todos', !badOut.length, badOut.join('; '));
+// Presilhas: larga o corpo por cima e ao lado de tudo e confere que ele sempre consegue ir embora
+import { buildIlha } from '../src/maps/ilha.js';
+const solids = buildIlha().solids, within = (p) => solids.some((s) => { if (p.x < s.x0 || p.x > s.x1 || p.z < s.z0 || p.z > s.z1 || p.y + 1 < s.y0) return false; const k = s.axis === 'x' ? (p.x - s.x0) / (s.x1 - s.x0) : (p.z - s.z0) / (s.z1 - s.z0); return p.y < (s.axis ? s.h0 + (s.h1 - s.h0) * k : s.y1) - 0.05; }); // largado dentro de um telhado: não vale, ninguém chega lá
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, stuck = [], h = {}; let tried = 0;
+const N = +(process.env.N ?? 14000);
+for (let i = 0; i < N; i++) {
+  const c = i % 8 ? spots[Math.floor(rnd() * spots.length)] : { x: (rnd() - 0.5) * 500, z: (rnd() - 0.5) * 480 }, x = c.x + (rnd() - 0.5) * 26, z = c.z + (rnd() - 0.5) * 26, g = floor(x, z); if (g < 4.6) continue;
+  const p = V(x, g + (i % 3 ? 14 * rnd() : 0.05), z); if (!world.canStand(p) || within(p)) continue; let vy = 0, on = false; for (let t = 0; t < 200 && !on; t++) { body.stepHeight = 0.12; body.wasOnGround = false; m.set(0, vy, 0); on = world.moveBody(p, m, DT, body).onGround; vy -= P.gravity * DT; } tried++;
+  if (!on) { stuck.push(`nunca pousa ${place(p)}`); continue; }
+  if (!search(p, (q) => -Math.hypot(q.x - p.x, q.z - p.z), (q) => Math.hypot(q.x - p.x, q.z - p.z) > 7, 900)) stuck.push(place(p));
+}
+check(`${tried} quedas e nenhuma presilha`, !stuck.length, `${stuck.length}: ${stuck.slice(0, 40).join('; ')}`);
+console.log(`${((performance.now() - t0) / 1000).toFixed(0)} s`, fails ? `${fails} FALHA(S)` : 'TUDO OK'); process.exit(fails ? 1 : 0);

@@ -32,11 +32,11 @@ function hitscan(env, shot, maxDist = MAX_RANGE) {
 export const BALLISTICS = { hitscan, queda };
 
 // Battle Royale: a bala cai. O arco é percorrido em trechos retos, no mesmo instante. m/s por tipo de arma: quanto mais devagar, mais ela cai.
-const SPEED = { sniper: 350, rifle: 235, smg: 190, pistol: 190 }, LEG = 25, FALL = 9.8;
+const SPEED = { sniper: 600, rifle: 430, smg: 300, pistol: 280 }, LEG = 25, FALL = 9.8;
 const from = new THREE.Vector3(), aim = new THREE.Vector3(), next = new THREE.Vector3(), start = new THREE.Vector3();
 /** No fim, origin e direction são os do último trecho, e travel diz quantos metros vieram antes dele. */
 function queda(env, shot, maxDist, cfg) {
-  const v = SPEED[cfg?.category] ?? 235; let gone = 0;
+  const v = SPEED[cfg?.category] ?? 430; let gone = 0;
   start.copy(shot.origin); aim.copy(shot.direction); from.copy(start);
   for (;;) {
     const s = Math.min(gone + LEG, maxDist), t = s / v;

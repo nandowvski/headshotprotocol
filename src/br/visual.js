@@ -67,7 +67,7 @@ export function createVisual({ scene, camera, info }) {
       q.setFromAxisAngle(up, c.yaw); s.set(1, 1, 1); p.set(c.x, c.y, c.z); m4.compose(p, q, s); boxes.setMatrixAt(i, m4); boxes.setColorAt(i, color.setHex(chestTint[c.tier]));
       const back = new THREE.Vector3(0, 0.5, 0.33).applyQuaternion(q); if (c.open) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 1.75)); m4.compose(p.add(back), q, s); lids.setMatrixAt(i, m4); lids.setColorAt(i, color);
     });
-    boxes.count = lids.count = list.length; for (const m of [boxes, lids]) { m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); }
+    boxes.count = lids.count = list.length; for (const m of [boxes, lids]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); }
   }
   // Portas das salas subterrâneas: nesta versão todas são parede.
   { const list = info.pits.map(({ plug: b }) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, 0x9d9a91]); if (list.length) { const m = new THREE.Mesh(blocks(list), solid); m.raycast = () => {}; root.add(m); } }

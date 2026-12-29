@@ -30,6 +30,9 @@ export function createTerrain(plan) {
     for (const [px, pz, rad, at, edge] of plan.pads) { const k = 1 - soft((Math.hypot(x - px, z - pz) - rad) / edge); if (k > 0) y = mix(y, at, k); }
     y = mix(BED, y, soft((shore + 4) / 20));
     for (const line of plan.rivers) { const d = toLine(line, x, z); if (d < 13) y = Math.min(y, mix(BED, y, soft((d - 4) / 9))); }
+    for (const [[fx, fz, at], w, d, deg] of plan.flats ?? []) { // chão nivelado embaixo de cada construção, com folga de um quadrado da malha
+      const X = x - fx, Z = z - fz; if (Math.abs(X) > 32 || Math.abs(Z) > 32) continue; const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), k = 1 - soft((Math.hypot(Math.max(0, Math.abs(X * c - Z * s) - w / 2), Math.max(0, Math.abs(X * s + Z * c) - d / 2)) - 4.6) / 8); if (k > 0) y = mix(y, Math.max(at, SEA + 1.4), k);
+    }
     return y;
   }
   for (let k = 0; k < S; k++) for (let i = 0; i < S; i++) h[k * S + i] = shape(i * T - HALF, k * T - HALF);
