@@ -56,7 +56,7 @@ const view = createView({ viewScene, viewCamera, camera, player, weapons, bus })
 effects.setMuzzleSource((out) => view.muzzleWorld(out, hud.settings.hand === 'canhoto'));
 const drops = createDrops({ scene, world, bus });
 weapons.setDrops(drops);
-const parts = { bus, world, player, weapons, characters, drops, input, camera, grenades };
+const parts = { bus, world, player, weapons, characters, drops, input, camera, view, grenades };
 const botMatch = createMatch(parts), online = createOnline(parts); // contra bots e pela rede: mesma interface, só um ligado por vez
 const bots = createBots({ world, characters, player, match: botMatch, bus, effects, smoke });
 botMatch.onLoad = bots.load;
@@ -64,8 +64,9 @@ let current = botMatch;
 /** O que HUD e telas enxergam: a partida ligada agora, seja qual for. */
 const match = {
   get state() { return current.state; }, get active() { return current.active; }, get buyLeft() { return current.buyLeft; }, get planter() { return current.planter; },
-  stop: () => current.stop(), update: (dt) => current.update(dt), hold: (who, kind) => current.hold(who, kind), buy: (id, gift) => current.buy(id, gift), buyKit: () => current.buyKit(), defuseTime: (who) => current.defuseTime(who),
+  stop: () => current.stop(), update: (dt) => current.update(dt), watch: (dt, busy) => current.watch(dt, busy), hold: (who, kind) => current.hold(who, kind), buy: (id, gift) => current.buy(id, gift), buyKit: () => current.buyKit(), defuseTime: (who) => current.defuseTime(who),
 };
+effects.setEyes(() => (match.state.eyes.on ? match.state.watching : null));
 const audio = createAudio({ bus, camera, world, characters });
 const music = createMusic({ bus });
 // Navegador que segura o som até o primeiro clique: uma tela de entrada pede esse clique antes do menu, e a música já começa ali.
@@ -256,6 +257,7 @@ function step(dt) {
     drops.update(dt);
     match.update(dt);
     killcam.update(dt, match.active);
+    match.watch(dt, killcam.on);
     view.update(dt);
     effects.update(dt);
     camera.rotation.x += effects.shake.x; camera.rotation.y += effects.shake.y; camera.rotation.z += effects.shake.roll;
@@ -279,7 +281,7 @@ function render() {
   if (mode !== 'menu') smoke.prepare();
   renderer.clear();
   renderer.render(scene, camera);
-  if (mode !== 'menu' && (killcam.on ? !killcam.scoped : !weapons.state.scoped && player.state.alive !== false)) {
+  if (mode !== 'menu' && (killcam.on ? !killcam.scoped : match.state.eyes.on ? !match.state.eyes.scoped : !weapons.state.scoped && player.state.alive !== false)) {
     renderer.clearDepth();
     // Canhoto: a cena da arma é espelhada só na hora de desenhar; animação e mãos continuam pensando como destro.
     const left = hud.settings.hand === 'canhoto';

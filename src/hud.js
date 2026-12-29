@@ -314,6 +314,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
         flag('hud', 'dead', !alive); flag('watch', 'on', !alive && s.phase !== 'end');
         if (!alive) {
           const c = s.watching; text('watchWhy', death || 'Você caiu'); flag('watch', 'alone', !c);
+          const e = s.eyes; flag('hud', 'eyes', !!e?.on); flag('hud', 'zoomed', !!e?.scoped); flag('watch', 'swap', !!e?.swap); text('watchSwap', e?.on ? 'terceira pessoa' : 'primeira pessoa');
           text('watchName', c ? c.name : us ? '' : 'Nenhum aliado vivo'); if (c) text('watchHp', Math.ceil(c.health));
         }
         flag('kitOn', 'on', s.kit); flag('vestOn', 'on', s.vest > 0); if (s.vest > 0) text('vest', Math.ceil(s.vest)); flag('helmetOn', 'on', !!s.helmet);

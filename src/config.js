@@ -23,6 +23,7 @@ export const CONFIG = {
       plant: 4, defuse: 8, defuseKit: 4, bomb: 30, slip: 0.5, defuseReach: 1.5, // slip: quanto dá para sair do lugar plantando antes de cancelar
       blast: { damage: 150, full: 6, radius: 12 }, // C4: dano cheio até full, some em radius
       deathCam: 1.1, // antes de assistir um aliado
+      watchThird: true, // morto pode trocar a câmera do aliado para terceira pessoa; competitivo e clã-fronto ficam sem isto (só primeira)
       // carry: quantas de cada por rodada. Arremesso longo atravessa o mapa: o pavio espera a granada encostar em algo (touch = tempo mínimo depois disso; limit = teto no ar).
       grenades: { carry: { he: 1, flash: 2, smoke: 1 }, speed: 30, up: 0.12, fuse: { he: 1.9, flash: 1.6, smoke: 1.5 }, touch: 0.35, limit: 6 },
     },

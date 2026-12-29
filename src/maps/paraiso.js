@@ -332,8 +332,8 @@ export function buildParaiso() {
   }
   const areaAt = (x, z) => covers(x, z).sort((p, q) => q.h - p.h)[0];
   const SA = 0xb0642a, SB = COL.blueDark;
-  sign(120, 160, 3, 'B', 1.05, SB); sign(60, 97, 3, 'B', 1.05, SB); sign(150, 132, 3, '< B', 0.55, SB); sign(207, 148, 2.9, '< B', 0.55, SB); sign(204, 300, 3, 'A', 1.05, SA); sign(242, 340, 2.9, 'A', 1.05, SA); sign(300, 260, 2.8, '< A', 0.55, SA); sign(332, 262, 3.4, '< A', 0.55, SA); sign(364, 200, 3.2, 'A >', 0.55, SA);
-  sign(363, 150, 2.9, "PARAI'SO", 0.55, COL.white, COL.blueDark); sign(130, 290, 3, 'A >', 0.55, SA); sign(128, 258, 3.2, '< B', 0.55, SB); sign(345, 105, 3.3, 'B >', 0.8, SB); sign(291, 116, 3.2, 'MEIO >', 0.45, COL.olive); sign(166, 258, 2.9, 'A >', 0.55, SA); sign(376, 262, 2.8, "PALA'CIO >", 0.4, SA);
+  sign(120, 160, 3, 'B', 1.05, SB); sign(60, 97, 3, 'B', 1.05, SB); sign(150, 132, 3, 'B >', 0.55, SB); sign(207, 148, 2.9, '< B', 0.55, SB); sign(204, 300, 3, 'A', 1.05, SA); sign(242, 340, 2.9, 'A', 1.05, SA); sign(300, 260, 2.8, '< A', 0.55, SA); sign(332, 262, 3.4, '< A', 0.55, SA); sign(364, 200, 3.2, 'A >', 0.55, SA);
+  sign(363, 150, 2.9, "PARAI'SO", 0.55, COL.white, COL.blueDark); sign(130, 290, 3, 'A >', 0.55, SA); sign(128, 258, 3.2, 'B >', 0.55, SB); sign(345, 105, 3.3, 'B >', 0.8, SB); sign(291, 116, 3.2, '< MEIO', 0.45, COL.olive); sign(166, 258, 2.9, '< A', 0.55, SA); sign(376, 262, 2.8, "PALA'CIO >", 0.4, SA);
   // Um elemento a cada 3,6 m nas paredes a céu aberto, sempre os mesmos
   let decoN = 0;
   for (const f of faces) {

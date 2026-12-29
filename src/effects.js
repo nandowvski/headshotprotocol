@@ -751,13 +751,13 @@ export function createEffects({ scene, camera, world, bus }) {
     t.live = t.fresh = tracersOn = true; t.spec = TRACER[category] || TRACER.rifle; t.to.copy(e.end);
   });
   // Tiro dos outros: sai da boca da arma deles, com clarão curto. Marca e lascas só perto, onde dá para ver.
-  let nextFlash = 0;
+  let nextFlash = 0, eyes = null; const seen = new THREE.Vector3(); // eyes: de quem são os olhos agora; o tiro dele sai da arma na tela
   bus.on('botShot', (e) => {
     if (!e.origin || !e.end || !Number.isFinite(e.origin.x + e.origin.y + e.origin.z + e.end.x + e.end.y + e.end.z)) return;
     const kind = CONFIG.weapons[e.weapon]?.category ?? 'rifle', t = tracers[nextTracer = (nextTracer + 1) % TRACERS];
-    t.live = tracersOn = true; t.fresh = false; t.spec = TRACER[kind] || TRACER.rifle; t.from.copy(e.origin); t.to.copy(e.end); t.head = t.spec[1] * 0.75;
-    const far = camera.position.distanceTo(e.origin), k = (kind === 'sniper' ? 1.5 : kind === 'pistol' ? 0.75 : 1) * Math.min(Math.max(far / 16, 0.8), 2) * rand(0.85, 1.15);
-    p.subVectors(e.end, e.origin).normalize().multiplyScalar(0.08).add(e.origin);
+    t.live = tracersOn = true; t.fresh = false; t.spec = TRACER[kind] || TRACER.rifle; const from = !e.replay && eyes?.() === e.character ? muzzle(seen) : e.origin; t.from.copy(from); t.to.copy(e.end); t.head = t.spec[1] * 0.75;
+    const far = camera.position.distanceTo(from), k = (kind === 'sniper' ? 1.5 : kind === 'pistol' ? 0.75 : 1) * Math.min(Math.max(far / 16, 0.8), 2) * rand(0.85, 1.15);
+    p.subVectors(e.end, from).normalize().multiplyScalar(0.08).add(from);
     let o = fill(clouds.items[CLOUDS + (nextFlash = (nextFlash + 1) % FLASHES)], GLOW, FULL, p, C.flash, 1, 0.042, 0.17 * k, 0.24 * k, -999); o.hold = 0.5; o.grow = 40;
     o = fill(clouds.items[CLOUDS + (nextFlash = (nextFlash + 1) % FLASHES)], GLOW, FULL, p, C.halo, 0.55, 0.075, 0.42 * k, 0.55 * k, -999); o.hold = 0;
     if (e.hit === 'world' && e.surface && e.normal) { const d = camera.position.distanceTo(e.end); if (d < 40) impact(e.end, e.normal, e.surface, kind, d < 12 ? 0.6 : 0.3, d < 25); }
@@ -893,7 +893,7 @@ export function createEffects({ scene, camera, world, bus }) {
       best.left = along - near;
       best.at.copy(position); best.seen = clock;
     },
-    setMuzzleSource(fn) { muzzle = fn; },
+    setMuzzleSource(fn) { muzzle = fn; }, setEyes(fn) { eyes = fn; },
     update(dt) {
       clock += dt;
       if (shaking) updateShake(dt);

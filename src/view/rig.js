@@ -465,5 +465,5 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   reset();
   /** Mostra a arma de outra pessoa (câmera da morte): estados no formato de weapons.state e player.state. null volta para a sua. */
   function act(w, p) { W = w ?? weapons.state; P = w ? p : player.state; reset(); if (w && DEFS[W.id]) { show(W.id); lower = 0; } }
-  return { act, kick, muzzleWorld, update, reset, setQuality, setSun, drawIcon, models, holder, get shown() { return shown; } };
+  return { act, kick, muzzleWorld, update, reset, setQuality, setSun, drawIcon, models, holder, get shown() { return shown; }, get acting() { return W === weapons.state ? null : W; } };
 }

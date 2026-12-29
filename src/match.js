@@ -5,6 +5,7 @@
 // então a ordem entre match e bots não importa e o empate entre desarme e explosão é decidido pelo instante exato, em qualquer FPS.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { createSpectator } from './spectator.js';
 import { EXTRAS, botShop, charge, clampMoney, freezeTime, killReward, refund, refusal, roundPay, shield } from './economy.js';
 
 const M = CONFIG.modes.destruicao;
@@ -14,7 +15,7 @@ const SITE_HIGH = 1.7; // m acima do chão do bomb em que ainda dá para plantar
 const EPS = 1e-9;
 const other = (side) => (side === 'tr' ? 'ct' : 'tr');
 
-export function createMatch({ bus, world, player, weapons, characters, drops, input, camera, grenades = null, random = Math.random }) {
+export function createMatch({ bus, world, player, weapons, characters, drops, input, camera, view = null, grenades = null, random = Math.random }) {
   const bomb = { state: 'carried', carrier: null, position: new THREE.Vector3(), site: null, left: 0 };
   const state = {
     side: 'tr', phase: 'end', time: 0, round: 0, score: { tr: 0, ct: 0 }, need: M.need, canBuy: false, winner: null, reason: null,
@@ -26,16 +27,16 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   let active = false;
   const losses = { tr: 0, ct: 0 }; // derrotas seguidas de cada lado
   const dealt = new Map(); // vítima -> Map(quem -> dano nesta rodada), para a assistência
-  let tick = 0, deadFor = 0, tail = 0; // tail: quanto a C4 ainda conta depois de a rodada acabar
+  let tick = 0, tail = 0; // tail: quanto a C4 ainda conta depois de a rodada acabar
   let planter = null; // quem plantou
   const action = { kind: '', who: null, progress: 0, time: 0 }; // o objeto que aparece em state.action
   let spent = 0; // segundos já feitos da ação atual
   const start0 = new THREE.Vector3(); // onde a ação começou
   let asked = null, askedKind = ''; // pedido deste quadro de quem está fazendo a ação
   let nextWho = null, nextKind = ''; // pedido de quem ainda não começou
-  let camFixed = false, owed = 0; // owed: punição a cumprir na próxima rodada
-  const camPos = new THREE.Vector3(), camRot = new THREE.Euler(0, 0, 0, 'YXZ'), aim = new THREE.Vector3(), dir = new THREE.Vector3(), eye = new THREE.Vector3(), spot = new THREE.Vector3(), push = new THREE.Vector3();
-  let camYaw = 0, camPitch = 0;
+  const spectator = createSpectator({ bus, world, player, characters, input, camera, view, state, rules: M });
+  let owed = 0; // owed: punição a cumprir na próxima rodada
+  const dir = new THREE.Vector3(), eye = new THREE.Vector3(), spot = new THREE.Vector3(), push = new THREE.Vector3();
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const hurt = { by: null, part: 'torso', weapon: 'c4', blast: true, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0 };
   const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position };
@@ -90,7 +91,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   /** Sai da partida em qualquer momento e devolve mapa, personagens e regras do treino. */
   function stop() {
     if (!active) return;
-    clear();
+    clear(); spectator.restart();
     active = false;
     state.phase = 'end'; strip(state); state.money = 0; player.setGear?.(null);
     weapons.setRules(); weapons.setInfinite(CONFIG.training.infinite);
@@ -104,8 +105,8 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   /** Solta tudo que estava em andamento. */
   function clear() {
     cancel();
-    asked = nextWho = null; state.hint = null; state.watching = null; state.winner = state.reason = null;
-    planter = null; camFixed = false; deadFor = tail = 0; closeShop(); dealt.clear();
+    asked = nextWho = null; state.hint = null; spectator.reset(); state.winner = state.reason = null;
+    planter = null; tail = 0; closeShop(); dealt.clear();
     bomb.state = 'carried'; bomb.carrier = null; bomb.site = null; bomb.left = 0;
     weapons.clearSlot('bomb'); drops.reset(); grenades?.reset();
   }
@@ -441,43 +442,10 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     weapons.die();
     weapons.setRules({ locked: true, buy: false });
     strip(state); state.me.deaths++; state.canBuy = false; state.hint = null;
-    deadFor = 0; camFixed = false;
+    spectator.fell();
     credit(e.by, 'player', e);
     count();
   });
-
-  // ---------- Câmera de quem morreu ----------
-  function watchNext(step = 1) {
-    const list = characters.list, n = list.length, at = state.watching ? list.indexOf(state.watching) : -1;
-    for (let k = 1; k <= n; k++) {
-      const c = list[(((at + step * k) % n) + n) % n];
-      if (c.alive && c.team === 'ally') { if (c !== state.watching) { state.watching = c; camYaw = c.yaw; camPitch = c.move?.pitch ?? 0; } return; }
-    }
-    state.watching = null;
-  }
-  function watch(dt) {
-    if (player.state.alive) return;
-    deadFor += dt;
-    const next = input.pressed('fire'), back = input.pressed('alt'); // esquerdo: próximo aliado; direito: o anterior
-    if (deadFor < M.deathCam && !next && !back) return; // primeiro, o próprio lugar (quem põe é o player.js)
-    deadFor = Math.max(deadFor, M.deathCam);
-    if (!state.watching?.alive || next || back) watchNext(back && !next ? -1 : 1);
-    const c = state.watching;
-    if (c) {
-      const k = 1 - Math.exp(-dt * 12), turn = c.yaw - camYaw;
-      camYaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
-      camPitch += ((c.move?.pitch ?? 0) * 0.7 - 0.08 - camPitch) * k;
-      camRot.set(camPitch, camYaw, 0);
-      aim.set(c.position.x, c.position.y + (c.crouching ? 1.25 : 1.75), c.position.z);
-      dir.set(0.42, 0.18, 1.9).applyEuler(camRot);
-      const l = dir.length();
-      dir.multiplyScalar(1 / l);
-      const room = world.raycast(aim, dir, l + 0.2, ray) ? Math.max(ray.distance - 0.2, 0.05) : l;
-      camPos.copy(aim).addScaledVector(dir, room);
-      camFixed = true;
-    }
-    if (camFixed) { camera.position.copy(camPos); camera.rotation.copy(camRot); } // sem aliado vivo: parada onde estava
-  }
 
   // ---------- Quadro ----------
   function update(dt) {
@@ -486,7 +454,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     const p = player.state;
     state.hint = !p.alive || !fighting() || state.action ? null : can('player', 'plant', false) ? 'plant' : can('player', 'defuse', false) ? 'defuse' : null;
     weapons.setRules(state.hint || state.action?.who === 'player' ? NO_USE : USE);
-    watch(dt);
+    spectator.update(dt);
   }
   const USE = { use: true }, NO_USE = { use: false };
 
@@ -523,6 +491,6 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     beep(dt);
   }
 
-  const api = { state, start, stop, update, hold, buy, buyKit, defuseTime, onLoad: null, onSwap: null, get active() { return active; }, get buyLeft() { return state.buy.left; }, get planter() { return planter; } };
+  const api = { state, start, stop, update, watch: spectator.show, hold, buy, buyKit, defuseTime, onLoad: null, onSwap: null, get active() { return active; }, get buyLeft() { return state.buy.left; }, get planter() { return planter; } };
   return api;
 }

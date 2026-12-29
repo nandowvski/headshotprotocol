@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { EXTRAS, armored, carryMax, charge, refund, refusal } from '../economy.js';
+import { createSpectator } from '../spectator.js';
 import { SLOTS, createServer } from './server.js';
 import { ACT, F, clean, isObject, num, own, pack3, packUp, readDown, r3, str, vec, weapon } from './wire.js';
 
@@ -12,7 +13,7 @@ const other = (side) => (side === 'tr' ? 'ct' : 'tr');
 const slotOf = (id) => (id === 'c4' ? 'bomb' : SLOTS.find((s) => CONFIG.slots[s].includes(id)));
 const sideOk = (s) => s === 'tr' || s === 'ct';
 
-export function createOnline({ bus, world, player, weapons, characters, drops, input, camera, grenades = null, random = Math.random }) {
+export function createOnline({ bus, world, player, weapons, characters, drops, input, camera, view = null, grenades = null, random = Math.random }) {
   const bomb = { state: 'carried', carrier: null, position: new THREE.Vector3(), site: null, left: 0 };
   const state = {
     side: 'tr', phase: 'end', time: 0, round: 0, score: { tr: 0, ct: 0 }, need: M.need, canBuy: false, winner: null, reason: null,
@@ -23,7 +24,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   let active = false, transport = null, server = null, self = null, members = [], owner = '', saved = null, off = [];
   let inbox = [], clock = 0, session = '', welcomed = false, helloIn = 0, needBag = false, down = false, playing = false; // playing: estou nesta rodada
   const rows = new Map(), chars = new Map(), slots = new Map(); // id → linha do placar; id → personagem; vaga → id
-  let planter = null, tick = 0, deadFor = 0, camFixed = false, roster = '';
+  let planter = null, tick = 0, roster = '';
   const action = { kind: '', who: null, progress: 0, time: 0 };
   let want = '', wantIn = 0, askIn = 0, buying = 0;
   let hitN = 0, shotN = 0, nadeN = 0, tagN = 0;
@@ -32,8 +33,8 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   let poseIn = 0, flushIn = 0, pingIn = 0, poseAt = -9, stillFor = 0;
   const sent = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, gun: '' };
   const stats = { bad: 0 };
-  const v1 = new THREE.Vector3(), dir = new THREE.Vector3(), eye = new THREE.Vector3(), aim = new THREE.Vector3(), camPos = new THREE.Vector3(), camRot = new THREE.Euler(0, 0, 0, 'YXZ');
-  let camYaw = 0, camPitch = 0;
+  const v1 = new THREE.Vector3(), dir = new THREE.Vector3(), eye = new THREE.Vector3();
+  const spectator = createSpectator({ bus, world, player, characters, input, camera, view, state, rules: M });
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position }, evKill = { killer: null, victim: null, weapon: '', head: false, part: '', how: 0, blast: false, assist: null };
   const evShot = { character: null, weapon: '', origin: new THREE.Vector3(), direction: dir, end: new THREE.Vector3(), hit: null, normal: ray.normal, surface: '', moving: false };
@@ -98,7 +99,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   }
   function stop() {
     if (!active) return;
-    clear(); active = false;
+    clear(); spectator.restart(); active = false;
     for (const f of off) f?.(); off = [];
     transport?.close(); transport = server = null; inbox = []; chars.clear(); rows.clear(); slots.clear();
     state.phase = 'end'; state.waiting = ''; state.money = 0; strip(); closeShop();
@@ -107,7 +108,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     world.load?.('treino'); characters.load(world.bots); player.reset(); weapons.reset();
   }
   function clear() {
-    stopAction(); state.hint = null; state.watching = null; state.winner = state.reason = null; planter = null; camFixed = false; deadFor = 0; state.penalty = 0; pending.clear(); acts.length = 0; want = '';
+    stopAction(); state.hint = null; spectator.reset(); state.winner = state.reason = null; planter = null; state.penalty = 0; pending.clear(); acts.length = 0; want = '';
     bomb.state = 'carried'; bomb.carrier = null; bomb.site = null; bomb.left = 0; tick = 0;
     weapons.clearSlot('bomb'); drops.reset(); grenades?.reset();
   }
@@ -191,7 +192,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     player.spawnAt(playing ? { x: w.p[0], y: w.p[1], z: w.p[2], yaw: num(w.yaw) ?? 0 } : s);
     player.setFrozen(state.phase === 'freeze'); buying = 0;
     weapons.setRules({ locked: !playing || !fighting(), use: true, buy: false, bomb: state.side === 'tr', nades: M.grenades.carry, pay: buy, sell, shield: null }); state.canBuy = false;
-    if (!playing) { player.state.alive = false; player.state.health = 0; deadFor = 99; strip(); weapons.setInventory({}); }
+    if (!playing) { player.state.alive = false; player.state.health = 0; strip(); weapons.setInventory({}); }
     state.waiting = playing ? '' : 'spectate'; sent.x = NaN; openIf();
   }
 
@@ -317,12 +318,12 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     // Já mostrado na hora do tiro: agora só o corpo. Se a morte veio de surpresa (outro também acertou), o aviso de morte sai agora.
     if (d > 0 || dead) characters.damage(v, Math.max(d, 0.01), { sure: true, health: dead ? 0 : hp, by, part, weapon: gun, direction: n.lengthSq() ? n : undefined, blast: blast > 0, distance: blast, quiet: !!p && (!dead || p.dead) });
     for (const q of pending.values()) if (q.c === v && v.alive) v.health = Math.max(0.01, v.health - q.d);
-    if (dead) { if (state.watching === v) deadFor = 0; tell(by, v, gun, way); }
+    if (dead) tell(by, v, gun, way);
   }
   function tell(killer, victim, gun, way = {}) { evKill.killer = killer; evKill.victim = victim; evKill.weapon = gun; evKill.part = way.part ?? ''; evKill.head = way.part === 'head'; evKill.how = way.how ?? 0; evKill.blast = !!way.blast; evKill.assist = way.assist ?? null; bus.emit('kill', evKill); }
   /** Eu morri. */
   function gone(by, gun, way) {
-    stopAction(); weapons.die(); weapons.setRules({ locked: true, buy: false }); strip(); state.canBuy = false; state.hint = null; deadFor = 0; camFixed = false; want = '';
+    stopAction(); weapons.die(); weapons.setRules({ locked: true, buy: false }); strip(); state.canBuy = false; state.hint = null; spectator.fell(); want = '';
     tell(by, 'player', gun, way);
   }
 
@@ -444,33 +445,6 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     bus.emit('botShot', evShot);
   }
 
-  // ---------- Câmera de quem morreu (a mesma de match.js) ----------
-  function watchNext(step = 1) {
-    const list = characters.list, n = list.length, at = state.watching ? list.indexOf(state.watching) : -1;
-    for (let k = 1; k <= n; k++) {
-      const c = list[(((at + step * k) % n) + n) % n];
-      if (c.alive && c.team === 'ally') { if (c !== state.watching) { state.watching = c; camYaw = c.yaw; camPitch = c.move?.pitch ?? 0; } return; }
-    }
-    state.watching = null;
-  }
-  function watch(dt) {
-    if (player.state.alive) return;
-    deadFor += dt;
-    const next = input.pressed('fire'), back = input.pressed('alt');
-    if (deadFor < M.deathCam && !next && !back) return;
-    deadFor = Math.max(deadFor, M.deathCam);
-    if (!state.watching?.alive || next || back) watchNext(back && !next ? -1 : 1);
-    const c = state.watching;
-    if (c) {
-      const k = 1 - Math.exp(-dt * 12), turn = c.yaw - camYaw;
-      camYaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * k; camPitch += ((c.move?.pitch ?? 0) * 0.7 - 0.08 - camPitch) * k;
-      camRot.set(camPitch, camYaw, 0); aim.set(c.position.x, c.position.y + (c.crouching ? 1.25 : 1.75), c.position.z);
-      dir.set(0.42, 0.18, 1.9).applyEuler(camRot); const l = dir.length(); dir.multiplyScalar(1 / l);
-      camPos.copy(aim).addScaledVector(dir, world.raycast(aim, dir, l + 0.2, ray) ? Math.max(ray.distance - 0.2, 0.05) : l); camFixed = true;
-    } else if (!playing && !camFixed) { const s = world.info.spawns[state.side][0]; camPos.set(s.x, s.y + 3.2, s.z); camRot.set(-0.15, s.yaw, 0); camFixed = true; }
-    if (camFixed) { camera.position.copy(camPos); camera.rotation.copy(camRot); }
-  }
-
   // ---------- Quadro ----------
   /** Entrega o que chegou. Um pacote ruim é contado e jogado fora. */
   function drain() {
@@ -505,7 +479,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     const mine = state.action && action.who === 'player';
     state.hint = !fighting() || state.action ? null : can('plant') ? 'plant' : can('defuse') ? 'defuse' : null;
     weapons.setRules(state.hint || mine ? NO_USE : USE);
-    watch(dt);
+    spectator.update(dt, playing);
   }
   const USE = { use: true }, NO_USE = { use: false };
   function advance(dt) {
@@ -522,7 +496,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
 
   const defuseTime = (w) => ((w === 'player' ? state.kit : w?.kit) ? M.defuseKit : M.defuse);
   return {
-    state, start() {}, stop, update, hold, buy, buyKit, defuseTime, join, room, chat, stats,
+    state, start() {}, stop, update, watch: spectator.show, hold, buy, buyKit, defuseTime, join, room, chat, stats,
     /** O dono encerra; só ele tem o servidor. */
     get server() { return server; }, get hosting() { return hosting(); }, get transport() { return transport; }, get owner() { return owner; }, person: (id) => chars.get(id),
     /** O servidor já respondeu a esta ligação? */

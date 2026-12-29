@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="7eb41597bff4">
+<meta name="versao" content="653b54250adf">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -183,7 +183,7 @@ body[data-game=destruicao] #chat{bottom:164px}body[data-map=direita] #map{left:a
 #hurt i{position:absolute;left:calc(50% - 17vh);top:calc(50% - 17vh);width:34vh;height:34vh;opacity:0;border-radius:50%;background:radial-gradient(circle closest-side,transparent 87%,#ff3b28 88% 99%,transparent);-webkit-mask:conic-gradient(from -26deg,transparent,#000 14deg 38deg,transparent 52deg);mask:conic-gradient(from -26deg,transparent,#000 14deg 38deg,transparent 52deg)}
 #hud.covered :is(#banner,#prompt,#work,#hint){visibility:hidden}#hud.ended{visibility:hidden}
 #hud.dead :is(#life,#ammo,#cross,#scope,#c4,#kills,#bigName,#hint){display:none!important}#ammo.none{display:none}
-#replay{display:none;position:absolute;left:50%;bottom:24px;transform:translateX(-50%);flex-direction:column;align-items:center;gap:5px;padding:10px 24px 12px;background:rgb(21 23 26/.82);border-radius:4px;border-bottom:4px solid var(--red);white-space:nowrap}#replay strong{font:800 32px/1 var(--big);color:#fff}#replay small{font-size:14px;color:var(--mute)}#hud.replay #replay{display:flex}#hud.replay :is(#watch,#hurt,#prompt){display:none!important}#hud.dead.replay:not(.zoom) #cross{display:block!important}#hud.dead.replay.zoom #scope{display:block!important}
+#replay{display:none;position:absolute;left:50%;bottom:24px;transform:translateX(-50%);flex-direction:column;align-items:center;gap:5px;padding:10px 24px 12px;background:rgb(21 23 26/.82);border-radius:4px;border-bottom:4px solid var(--red);white-space:nowrap}#replay strong{font:800 32px/1 var(--big);color:#fff}#replay small{font-size:14px;color:var(--mute)}#hud.replay #replay{display:flex}#hud.replay :is(#watch,#hurt,#prompt){display:none!important}#hud.dead.replay:not(.zoom) #cross,#hud.dead.eyes:not(.replay,.zoomed) #cross{display:block!important}#hud.dead.eyes.zoomed:not(.replay) #scope{display:block!important}#watch:not(.swap) .swap{display:none}#hud.dead.replay.zoom #scope{display:block!important}
 #watch{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);flex-direction:column;align-items:center;gap:5px;padding:10px 24px 12px;background:rgb(21 23 26/.82);border-radius:4px;border-bottom:4px solid var(--blue);white-space:nowrap}#watch p{margin:0;display:flex;align-items:center;gap:10px}#watch strong{font:800 32px/1 var(--big);color:#fff}#watch .who{display:inline-flex;align-items:center;gap:5px}#watch svg{width:18px;fill:var(--red)}#watch small{font-size:14px;color:var(--mute)}#watch.alone .who{display:none}#watch.alone{border-color:var(--mute)}
 #end{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);max-height:96vh;overflow:hidden;background:rgb(21 23 26/.96);border-radius:4px;border-top:6px solid var(--red);padding:20px 26px 24px}#end.win{border-color:var(--blue)}
 #end header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}#end h2,#end header strong{font:800 68px/1 var(--big);color:#fff;margin:0}#end .row{margin-top:16px}#end button.hover{filter:brightness(1.25)}#again{background:var(--red);border-color:var(--red);color:#fff}
@@ -298,7 +298,7 @@ body:not([data-mode=playing]) #scoreTip,body:not([data-mode=menu]) #menuCard{dis
   <div id="work"><p><span id="workText"></span><strong id="workTime"></strong></p><div><i id="workBar"></i></div></div>
   <div id="prompt"><kbd id="promptKey"></kbd><span id="promptText"></span></div>
   <div id="replay"><span>Replay pela tela de</span><strong id="replayName"></strong><small id="replayGun"></small><small><kbd data-key="fire"></kbd> pular</small></div>
-  <div id="watch"><span id="watchWhy"></span><p><span class="who">Assistindo</span> <strong id="watchName"></strong> <span class="who"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span id="watchHp"></span></span></p><small class="who"><kbd data-key="fire"></kbd> próximo <kbd data-key="alt"></kbd> anterior</small></div>
+  <div id="watch"><span id="watchWhy"></span><p><span class="who">Assistindo</span> <strong id="watchName"></strong> <span class="who"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span id="watchHp"></span></span></p><small class="who"><kbd data-key="fire"></kbd> próximo <kbd data-key="alt"></kbd> anterior <span class="swap"><kbd data-key="jump"></kbd> <span id="watchSwap"></span></span></small></div>
   <div id="c4"><svg viewBox="0 0 24 24"><use href="#bombShape"/></svg><span id="c4Who"></span></div>
   <canvas id="map"></canvas>
   <div id="life"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong><span id="vestOn"><svg viewBox="0 0 24 24"><use href="#vestShape"/></svg><strong id="vest"></strong></span><svg id="helmetOn" viewBox="0 0 24 24"><use href="#helmetShape"/></svg><span id="kitOn">Kit</span></div>
@@ -515,7 +515,7 @@ var __export = (target, all) => {
 };
 
 // src/main.js
-import * as THREE30 from "three";
+import * as THREE31 from "three";
 
 // src/config.js
 var gun = (o) => ({ kind: "gun", inspect: 3, ballistics: "hitscan", pellets: 1, head: 100, ...o });
@@ -586,6 +586,8 @@ var CONFIG = {
       // C4: dano cheio até full, some em radius
       deathCam: 1.1,
       // antes de assistir um aliado
+      watchThird: true,
+      // morto pode trocar a câmera do aliado para terceira pessoa; competitivo e clã-fronto ficam sem isto (só primeira)
       // carry: quantas de cada por rodada. Arremesso longo atravessa o mapa: o pavio espera a granada encostar em algo (touch = tempo mínimo depois disso; limit = teto no ar).
       grenades: { carry: { he: 1, flash: 2, smoke: 1 }, speed: 30, up: 0.12, fuse: { he: 1.9, flash: 1.6, smoke: 1.5 }, touch: 0.35, limit: 6 }
     }
@@ -2931,7 +2933,7 @@ function buildParaiso() {
   const SA = 11559978, SB = COL2.blueDark;
   sign(120, 160, 3, "B", 1.05, SB);
   sign(60, 97, 3, "B", 1.05, SB);
-  sign(150, 132, 3, "< B", 0.55, SB);
+  sign(150, 132, 3, "B >", 0.55, SB);
   sign(207, 148, 2.9, "< B", 0.55, SB);
   sign(204, 300, 3, "A", 1.05, SA);
   sign(242, 340, 2.9, "A", 1.05, SA);
@@ -2940,10 +2942,10 @@ function buildParaiso() {
   sign(364, 200, 3.2, "A >", 0.55, SA);
   sign(363, 150, 2.9, "PARAI'SO", 0.55, COL2.white, COL2.blueDark);
   sign(130, 290, 3, "A >", 0.55, SA);
-  sign(128, 258, 3.2, "< B", 0.55, SB);
+  sign(128, 258, 3.2, "B >", 0.55, SB);
   sign(345, 105, 3.3, "B >", 0.8, SB);
-  sign(291, 116, 3.2, "MEIO >", 0.45, COL2.olive);
-  sign(166, 258, 2.9, "A >", 0.55, SA);
+  sign(291, 116, 3.2, "< MEIO", 0.45, COL2.olive);
+  sign(166, 258, 2.9, "< A", 0.55, SA);
   sign(376, 262, 2.8, "PALA'CIO >", 0.4, SA);
   let decoN = 0;
   for (const f of faces) {
@@ -8830,18 +8832,20 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     t.spec = TRACER[category] || TRACER.rifle;
     t.to.copy(e.end);
   });
-  let nextFlash = 0;
+  let nextFlash = 0, eyes = null;
+  const seen = new THREE6.Vector3();
   bus2.on("botShot", (e) => {
     if (!e.origin || !e.end || !Number.isFinite(e.origin.x + e.origin.y + e.origin.z + e.end.x + e.end.y + e.end.z)) return;
     const kind = CONFIG.weapons[e.weapon]?.category ?? "rifle", t = tracers[nextTracer = (nextTracer + 1) % TRACERS];
     t.live = tracersOn = true;
     t.fresh = false;
     t.spec = TRACER[kind] || TRACER.rifle;
-    t.from.copy(e.origin);
+    const from = !e.replay && eyes?.() === e.character ? muzzle(seen) : e.origin;
+    t.from.copy(from);
     t.to.copy(e.end);
     t.head = t.spec[1] * 0.75;
-    const far2 = camera2.position.distanceTo(e.origin), k = (kind === "sniper" ? 1.5 : kind === "pistol" ? 0.75 : 1) * Math.min(Math.max(far2 / 16, 0.8), 2) * rand(0.85, 1.15);
-    p.subVectors(e.end, e.origin).normalize().multiplyScalar(0.08).add(e.origin);
+    const far2 = camera2.position.distanceTo(from), k = (kind === "sniper" ? 1.5 : kind === "pistol" ? 0.75 : 1) * Math.min(Math.max(far2 / 16, 0.8), 2) * rand(0.85, 1.15);
+    p.subVectors(e.end, from).normalize().multiplyScalar(0.08).add(from);
     let o = fill2(clouds.items[CLOUDS + (nextFlash = (nextFlash + 1) % FLASHES)], GLOW, FULL, p, C3.flash, 1, 0.042, 0.17 * k, 0.24 * k, -999);
     o.hold = 0.5;
     o.grow = 40;
@@ -9055,6 +9059,9 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     },
     setMuzzleSource(fn) {
       muzzle = fn;
+    },
+    setEyes(fn) {
+      eyes = fn;
     },
     update(dt) {
       clock += dt;
@@ -14712,6 +14719,8 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
   }
   return { act, kick, muzzleWorld, update, reset, setQuality, setSun, drawIcon, models, holder, get shown() {
     return shown;
+  }, get acting() {
+    return W3 === weapons2.state ? null : W3;
   } };
 }
 
@@ -19011,6 +19020,11 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
           const c = s.watching;
           text4("watchWhy", death || "Você caiu");
           flag("watch", "alone", !c);
+          const e = s.eyes;
+          flag("hud", "eyes", !!e?.on);
+          flag("hud", "zoomed", !!e?.scoped);
+          flag("watch", "swap", !!e?.swap);
+          text4("watchSwap", e?.on ? "terceira pessoa" : "primeira pessoa");
           text4("watchName", c ? c.name : us ? "" : "Nenhum aliado vivo");
           if (c) text4("watchHp", Math.ceil(c.health));
         }
@@ -20137,15 +20151,203 @@ function dot2() {
 }
 
 // src/match.js
+import * as THREE26 from "three";
+
+// src/spectator.js
 import * as THREE25 from "three";
+var HIDDEN = 7;
+function createSpectator({ bus: bus2, world: world2, player: player2, characters: characters2, input: input2, camera: camera2, view: view3 = null, state, rules }) {
+  const eyes = state.eyes = { on: false, scoped: false, swap: !!rules.watchThird };
+  const pos = new THREE25.Vector3(), rot = new THREE25.Euler(0, 0, 0, "YXZ"), aim = new THREE25.Vector3(), dir = new THREE25.Vector3();
+  const ray = { distance: 0, point: new THREE25.Vector3(), normal: new THREE25.Vector3(), surface: "" };
+  let third = false, fixed = false, deadFor = 0, yaw = 0, pitch = 0, fresh = true, height = 0, hidden = null;
+  let gun2 = "", since = 9, reload = 9, steady = 0;
+  const act = { id: "", action: "idle", progress: 0, shotAge: 9, ads: 0, mag: 30, reserve: 90, kind: "none", throwKind: "long", raise: 0, turn: 0, scoped: false };
+  const me = { yaw: 0, pitch: 0, velocity: new THREE25.Vector3(), speed: 0, onGround: true, running: false, stride: 0, crouch: 0, alive: true };
+  const GONE = 1 << HIDDEN, masks = /* @__PURE__ */ new WeakMap();
+  const vanish = (o) => {
+    const m = o.layers.mask;
+    if (m !== GONE) {
+      masks.set(o, (masks.get(o) ?? 0) | m & ~GONE);
+      o.layers.mask = GONE;
+    }
+  };
+  const appear = (o) => {
+    if (masks.has(o)) {
+      o.layers.mask = masks.get(o) | o.layers.mask & ~GONE;
+      masks.delete(o);
+    }
+  };
+  function hide(c) {
+    if (hidden && hidden !== c) hidden.rig.root.traverse(appear);
+    hidden = c;
+    if (c) c.rig.root.traverse(vanish);
+  }
+  function leave() {
+    if (hidden) hide(null);
+    eyes.on = eyes.scoped = false;
+    if (view3?.acting === act) view3.act(null);
+  }
+  bus2.on("botShot", (e) => {
+    if (eyes.on && !e.replay && e.character === state.watching) {
+      act.shotAge = 0;
+      view3.kick(e);
+    }
+  });
+  bus2.on("botReload", (e) => {
+    if (e.character === state.watching) reload = 0;
+  });
+  function pick2(step2) {
+    const list2 = characters2.list, n2 = list2.length, at = state.watching ? list2.indexOf(state.watching) : -1;
+    for (let k = 1; k <= n2; k++) {
+      const c = list2[((at + step2 * k) % n2 + n2) % n2];
+      if (c.alive && c.team === "ally") {
+        if (c !== state.watching) {
+          state.watching = c;
+          fresh = true;
+        }
+        return;
+      }
+    }
+    state.watching = null;
+  }
+  function update(dt, playing2 = true) {
+    if (player2.state.alive) return;
+    deadFor += dt;
+    const next = input2.pressed("fire"), back2 = input2.pressed("alt");
+    if (playing2 && deadFor < rules.deathCam && !next && !back2) return;
+    deadFor = Math.max(deadFor, rules.deathCam);
+    if (!state.watching?.alive || next || back2) pick2(back2 && !next ? -1 : 1);
+    const c = state.watching;
+    if (c) {
+      const first = !third && !!view3, look = c.drive?.pitch ?? 0, tall = c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
+      if (fresh) {
+        fresh = false;
+        yaw = c.yaw;
+        pitch = look;
+        height = tall;
+        gun2 = "";
+        reload = 9;
+        steady = 0;
+        act.shotAge = 9;
+        me.stride = 0;
+      }
+      const k = 1 - Math.exp(-dt * (first ? 30 : 12));
+      yaw += wrap(c.yaw - yaw) * k;
+      pitch += ((first ? look : look * 0.7 - 0.08) - pitch) * k;
+      height += (tall - height) * (1 - Math.exp(-14 * dt));
+      rot.set(pitch, yaw, 0);
+      if (first) pos.set(c.position.x, c.position.y + height - CONFIG.player.eyeOffset, c.position.z);
+      else {
+        aim.set(c.position.x, c.position.y + (c.crouching ? 1.25 : 1.75), c.position.z);
+        dir.set(0.42, 0.18, 1.9).applyEuler(rot);
+        const l = dir.length();
+        dir.multiplyScalar(1 / l);
+        pos.copy(aim).addScaledVector(dir, world2.raycast(aim, dir, l + 0.2, ray) ? Math.max(ray.distance - 0.2, 0.05) : l);
+      }
+      fixed = true;
+    } else if (!playing2 && !fixed) {
+      const s = world2.info.spawns[state.side][0];
+      pos.set(s.x, s.y + 3.2, s.z);
+      rot.set(-0.15, s.yaw, 0);
+      fixed = true;
+    }
+    if (fixed) {
+      camera2.position.copy(pos);
+      camera2.rotation.copy(rot);
+    }
+  }
+  function show(dt, busy) {
+    const c = player2.state.alive || busy ? null : state.watching;
+    if (c?.alive && eyes.swap && input2.pressed("jump")) {
+      third = !third;
+      fresh = true;
+    }
+    if (!c?.alive || third || !view3 || fresh) {
+      leave();
+      return;
+    }
+    const id = c.weapon || "none", cfg = CONFIG.weapons[id], work = state.action?.who === c && state.action.kind === "plant" ? state.action : null;
+    const fast = Math.hypot(c.velocity.x, c.velocity.z), first = view3.acting !== act;
+    if (gun2 !== id) {
+      since = gun2 ? 0 : 9;
+      gun2 = id;
+      reload = 9;
+      act.shotAge = 9;
+    } else since += dt;
+    act.shotAge += dt;
+    reload += dt;
+    me.yaw = yaw;
+    me.pitch = pitch;
+    me.velocity.copy(c.velocity);
+    me.speed = fast;
+    me.onGround = c.onGround;
+    me.running = fast > 3.6;
+    me.crouch = c.crouching ? 1 : 0;
+    if (c.onGround) me.stride += fast * dt * 0.55;
+    act.id = work ? "c4" : id;
+    act.kind = work ? "bomb" : cfg?.kind ?? "none";
+    act.action = "idle";
+    act.progress = 0;
+    if (work) {
+      act.action = "plant";
+      act.progress = work.progress;
+    } else if (cfg?.reload && reload < cfg.reload) {
+      act.action = "reload";
+      act.progress = reload / cfg.reload;
+    } else if (cfg?.boltTime && act.shotAge < cfg.boltTime) {
+      act.action = "bolt";
+      act.progress = act.shotAge / cfg.boltTime;
+    } else if (cfg?.equip && since < cfg.equip) {
+      act.action = "equip";
+      act.progress = since / cfg.equip;
+    }
+    steady = cfg?.category === "sniper" && act.action === "idle" && c.drive?.aim > 0.5 && fast < 1.2 ? steady + dt : 0;
+    eyes.on = true;
+    eyes.scoped = steady > 0.2;
+    hide(c);
+    if (eyes.scoped) {
+      const half = Math.tan(camera2.fov * Math.PI / 360) * cfg.adsFov;
+      camera2.fov = Math.atan(half) * 360 / Math.PI;
+      camera2.updateProjectionMatrix();
+    }
+    if (first) view3.act(act, me);
+  }
+  return {
+    update,
+    show,
+    /** O jogador acabou de cair: conta de novo o tempo no próprio lugar. */
+    fell() {
+      deadFor = 0;
+      fixed = false;
+    },
+    /** Rodada nova ou partida desmontada. */
+    reset() {
+      leave();
+      state.watching = null;
+      deadFor = 0;
+      fixed = false;
+      fresh = true;
+    },
+    /** Partida nova começa em primeira pessoa. */
+    restart() {
+      third = false;
+    },
+    get third() {
+      return third;
+    }
+  };
+}
+
+// src/match.js
 var M3 = CONFIG.modes.destruicao;
 var NAMES3 = { ally: ["Carcará", "Jaguar", "Sabiá", "Tatu", "Guará"], enemy: ["Lobo", "Víbora", "Falcão", "Urso", "Escorpião"] };
 var HEIGHTS2 = [1.05, 1.6, 0.4];
 var SITE_HIGH = 1.7;
 var EPS = 1e-9;
 var other = (side3) => side3 === "tr" ? "ct" : "tr";
-function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, drops: drops3, input: input2, camera: camera2, grenades: grenades2 = null, random: random2 = Math.random }) {
-  const bomb = { state: "carried", carrier: null, position: new THREE25.Vector3(), site: null, left: 0 };
+function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, drops: drops3, input: input2, camera: camera2, view: view3 = null, grenades: grenades2 = null, random: random2 = Math.random }) {
+  const bomb = { state: "carried", carrier: null, position: new THREE26.Vector3(), site: null, left: 0 };
   const state = {
     side: "tr",
     phase: "end",
@@ -20181,18 +20383,18 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
   let active = false;
   const losses = { tr: 0, ct: 0 };
   const dealt = /* @__PURE__ */ new Map();
-  let tick = 0, deadFor = 0, tail = 0;
+  let tick = 0, tail = 0;
   let planter = null;
   const action = { kind: "", who: null, progress: 0, time: 0 };
   let spent = 0;
-  const start0 = new THREE25.Vector3();
+  const start0 = new THREE26.Vector3();
   let asked = null, askedKind = "";
   let nextWho = null, nextKind = "";
-  let camFixed = false, owed = 0;
-  const camPos = new THREE25.Vector3(), camRot = new THREE25.Euler(0, 0, 0, "YXZ"), aim = new THREE25.Vector3(), dir = new THREE25.Vector3(), eye = new THREE25.Vector3(), spot = new THREE25.Vector3(), push = new THREE25.Vector3();
-  let camYaw = 0, camPitch = 0;
-  const ray = { distance: 0, point: new THREE25.Vector3(), normal: new THREE25.Vector3(), surface: "" };
-  const hurt = { by: null, part: "torso", weapon: "c4", blast: true, point: new THREE25.Vector3(), direction: new THREE25.Vector3(), distance: 0 };
+  const spectator = createSpectator({ bus: bus2, world: world2, player: player2, characters: characters2, input: input2, camera: camera2, view: view3, state, rules: M3 });
+  let owed = 0;
+  const dir = new THREE26.Vector3(), eye = new THREE26.Vector3(), spot = new THREE26.Vector3(), push = new THREE26.Vector3();
+  const ray = { distance: 0, point: new THREE26.Vector3(), normal: new THREE26.Vector3(), surface: "" };
+  const hurt = { by: null, part: "torso", weapon: "c4", blast: true, point: new THREE26.Vector3(), direction: new THREE26.Vector3(), distance: 0 };
   const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position };
   const evKill = { killer: null, victim: null, weapon: "", head: false, part: "", how: 0, blast: false };
   const isPlayer = (who) => who === "player";
@@ -20208,7 +20410,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
   const fighting = () => state.phase === "live" || state.phase === "planted";
   function spotsFor(side3) {
     const list2 = [], mine2 = world2.info.spawns[side3], theirs = world2.info.spawns[other(side3)];
-    const add2 = (team, s, p, i) => list2.push({ team, side: s, name: NAMES3[team][i], position: new THREE25.Vector3(p.x, p.y, p.z), yaw: p.yaw, brain: true, weapon: M3.start[s] });
+    const add2 = (team, s, p, i) => list2.push({ team, side: s, name: NAMES3[team][i], position: new THREE26.Vector3(p.x, p.y, p.z), yaw: p.yaw, brain: true, weapon: M3.start[s] });
     for (let i = 0; i < 4; i++) add2("ally", side3, mine2[i + 1], i);
     for (let i = 0; i < 5; i++) add2("enemy", other(side3), theirs[i], i);
     return list2;
@@ -20246,6 +20448,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
   function stop() {
     if (!active) return;
     clear();
+    spectator.restart();
     active = false;
     state.phase = "end";
     strip(state);
@@ -20265,11 +20468,10 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     cancel();
     asked = nextWho = null;
     state.hint = null;
-    state.watching = null;
+    spectator.reset();
     state.winner = state.reason = null;
     planter = null;
-    camFixed = false;
-    deadFor = tail = 0;
+    tail = 0;
     closeShop();
     dealt.clear();
     bomb.state = "carried";
@@ -20690,59 +20892,17 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     state.me.deaths++;
     state.canBuy = false;
     state.hint = null;
-    deadFor = 0;
-    camFixed = false;
+    spectator.fell();
     credit(e.by, "player", e);
     count();
   });
-  function watchNext(step2 = 1) {
-    const list2 = characters2.list, n2 = list2.length, at = state.watching ? list2.indexOf(state.watching) : -1;
-    for (let k = 1; k <= n2; k++) {
-      const c = list2[((at + step2 * k) % n2 + n2) % n2];
-      if (c.alive && c.team === "ally") {
-        if (c !== state.watching) {
-          state.watching = c;
-          camYaw = c.yaw;
-          camPitch = c.move?.pitch ?? 0;
-        }
-        return;
-      }
-    }
-    state.watching = null;
-  }
-  function watch(dt) {
-    if (player2.state.alive) return;
-    deadFor += dt;
-    const next = input2.pressed("fire"), back2 = input2.pressed("alt");
-    if (deadFor < M3.deathCam && !next && !back2) return;
-    deadFor = Math.max(deadFor, M3.deathCam);
-    if (!state.watching?.alive || next || back2) watchNext(back2 && !next ? -1 : 1);
-    const c = state.watching;
-    if (c) {
-      const k = 1 - Math.exp(-dt * 12), turn2 = c.yaw - camYaw;
-      camYaw += Math.atan2(Math.sin(turn2), Math.cos(turn2)) * k;
-      camPitch += ((c.move?.pitch ?? 0) * 0.7 - 0.08 - camPitch) * k;
-      camRot.set(camPitch, camYaw, 0);
-      aim.set(c.position.x, c.position.y + (c.crouching ? 1.25 : 1.75), c.position.z);
-      dir.set(0.42, 0.18, 1.9).applyEuler(camRot);
-      const l = dir.length();
-      dir.multiplyScalar(1 / l);
-      const room = world2.raycast(aim, dir, l + 0.2, ray) ? Math.max(ray.distance - 0.2, 0.05) : l;
-      camPos.copy(aim).addScaledVector(dir, room);
-      camFixed = true;
-    }
-    if (camFixed) {
-      camera2.position.copy(camPos);
-      camera2.rotation.copy(camRot);
-    }
-  }
   function update(dt) {
     if (!active) return;
     if (dt > 0) advance2(dt);
     const p = player2.state;
     state.hint = !p.alive || !fighting() || state.action ? null : can("player", "plant", false) ? "plant" : can("player", "defuse", false) ? "defuse" : null;
     weapons2.setRules(state.hint || state.action?.who === "player" ? NO_USE : USE);
-    watch(dt);
+    spectator.update(dt);
   }
   const USE = { use: true }, NO_USE = { use: false };
   function advance2(dt) {
@@ -20801,7 +20961,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     }
     beep(dt);
   }
-  const api = { state, start, stop, update, hold, buy, buyKit, defuseTime, onLoad: null, onSwap: null, get active() {
+  const api = { state, start, stop, update, watch: spectator.show, hold, buy, buyKit, defuseTime, onLoad: null, onSwap: null, get active() {
     return active;
   }, get buyLeft() {
     return state.buy.left;
@@ -20812,7 +20972,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
 }
 
 // src/bots.js
-import * as THREE26 from "three";
+import * as THREE27 from "three";
 
 // src/nav.js
 var CELL4 = 0.4;
@@ -21303,8 +21463,8 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
   const stats = { shots: 0, hits: 0, heads: 0, maxStuck: 0, repaths: 0, plants: 0 };
   let ready = "", clock = 0, plan = { tr: null, ct: null }, sites = null, mid = null, playerScan = 0;
   const alarm = { A: -99, B: -99 }, heat = { A: 0, B: 0 };
-  const eye = new THREE26.Vector3(), aimP = new THREE26.Vector3(), dir = new THREE26.Vector3(), end = new THREE26.Vector3(), v1 = new THREE26.Vector3(), v2 = new THREE26.Vector3(), muzzle = new THREE26.Vector3();
-  const hitW = { distance: 0, point: new THREE26.Vector3(), normal: new THREE26.Vector3(), surface: "" }, hitC = { character: null, part: "", distance: 0, point: new THREE26.Vector3(), normal: new THREE26.Vector3() };
+  const eye = new THREE27.Vector3(), aimP = new THREE27.Vector3(), dir = new THREE27.Vector3(), end = new THREE27.Vector3(), v1 = new THREE27.Vector3(), v2 = new THREE27.Vector3(), muzzle = new THREE27.Vector3();
+  const hitW = { distance: 0, point: new THREE27.Vector3(), normal: new THREE27.Vector3(), surface: "" }, hitC = { character: null, part: "", distance: 0, point: new THREE27.Vector3(), normal: new THREE27.Vector3() };
   const evShot = { character: null, weapon: "", origin: muzzle, direction: dir, end, hit: null, normal: hitW.normal, surface: "" };
   const evReload = { character: null, weapon: "" };
   const info = { by: null, part: "", point: null, direction: dir, distance: 0, weapon: "", moving: false };
@@ -21359,12 +21519,12 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
       const a = path2.points[k], b = path2.points[k - 1], dx = nav.x[b] - nav.x[a], dz = nav.z[b] - nav.z[a], l = Math.hypot(dx, dz);
       if (l >= left) {
         const u = left / l;
-        return new THREE26.Vector3(nav.x[a] + dx * u, nav.y[a] + (nav.y[b] - nav.y[a]) * u + 1.5, nav.z[a] + dz * u);
+        return new THREE27.Vector3(nav.x[a] + dx * u, nav.y[a] + (nav.y[b] - nav.y[a]) * u + 1.5, nav.z[a] + dz * u);
       }
       left -= l;
     }
     const q = path2.points[0];
-    return new THREE26.Vector3(nav.x[q], nav.y[q] + 1.5, nav.z[q]);
+    return new THREE27.Vector3(nav.x[q], nav.y[q] + 1.5, nav.z[q]);
   }
   function routes(a, b) {
     const base3 = nav.solve(a, b), out = [{ path: base3, via: -1, length: base3.length }], avoid = [];
@@ -21397,7 +21557,7 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
   }
   function holdSpots(S2, rMin, rMax, threats, want, far2) {
     const early = far2 && threats.map((p) => far2.tr[nav.nearest(p.x, p.y - 1.5, p.z, 2)] ?? 50);
-    const cand = [], probe = new THREE26.Vector3(), to = new THREE26.Vector3(), step2 = Math.max(1, Math.floor(nav.count / 3500));
+    const cand = [], probe = new THREE27.Vector3(), to = new THREE27.Vector3(), step2 = Math.max(1, Math.floor(nav.count / 3500));
     const pool = [];
     for (let i = 0; i < nav.count; i += step2) {
       if (!nav.room[i] || nav.low[i] || nav.gap[i] > 2) continue;
@@ -21459,7 +21619,7 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
     done: false,
     via: -1,
     spot: null,
-    look: new THREE26.Vector3(),
+    look: new THREE27.Vector3(),
     holdT: 0,
     wait: 0,
     role: "A",
@@ -21482,7 +21642,7 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
     expo: new Float32Array(16),
     memory: Array.from({ length: 16 }, () => ({ t: -99, x: 0, y: 0, z: 0 })),
     noise: { t: -99, x: 0, y: 0, z: 0 },
-    aim: new THREE26.Vector3(),
+    aim: new THREE27.Vector3(),
     err: 0,
     ex: 0,
     ey: 0,
@@ -22449,10 +22609,10 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
 }
 
 // src/net/client.js
-import * as THREE28 from "three";
+import * as THREE29 from "three";
 
 // src/net/server.js
-import * as THREE27 from "three";
+import * as THREE28 from "three";
 
 // src/net/wire.js
 var GUNS3 = Object.keys(CONFIG.weapons);
@@ -22579,12 +22739,12 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
   const people2 = /* @__PURE__ */ new Map();
   const items = /* @__PURE__ */ new Map();
   const score = { tr: 0, ct: 0 }, losses = { tr: 0, ct: 0 };
-  const bomb = { state: "carried", carrier: null, pos: new THREE27.Vector3(), yaw: 0, site: null, left: 0, item: 0 };
+  const bomb = { state: "carried", carrier: null, pos: new THREE28.Vector3(), yaw: 0, site: null, left: 0, item: 0 };
   let phase = "end", time = 0, round = 0, need = M4.need, overtime = false, pistol = false, flipped = false, winner = null, reason = null;
   let buyLeft = 0, tail = 0, clock = 0, vacant = 0, vacantSide = null, lastUid = 0, planter = null;
   let action = null;
   let dirty = false, statsIn = 0, syncIn = SYNC, started = false, saved = null;
-  const eye = new THREE27.Vector3(), dir = new THREE27.Vector3(), spot = new THREE27.Vector3(), ray = { distance: 0, point: new THREE27.Vector3(), normal: new THREE27.Vector3(), surface: "" };
+  const eye = new THREE28.Vector3(), dir = new THREE28.Vector3(), spot = new THREE28.Vector3(), ray = { distance: 0, point: new THREE28.Vector3(), normal: new THREE28.Vector3(), surface: "" };
   const all = () => [...people2.values()];
   const fighting = () => phase === "live" || phase === "planted";
   const living = (side3) => {
@@ -22620,7 +22780,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       in: false,
       alive: false,
       hp: 0,
-      pos: new THREE27.Vector3(),
+      pos: new THREE28.Vector3(),
       yaw: 0,
       ground: true,
       spot: 0,
@@ -23483,8 +23643,8 @@ var PING = 1.5;
 var other3 = (side3) => side3 === "tr" ? "ct" : "tr";
 var slotOf2 = (id) => id === "c4" ? "bomb" : SLOTS3.find((s) => CONFIG.slots[s].includes(id));
 var sideOk = (s) => s === "tr" || s === "ct";
-function createOnline({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, drops: drops3, input: input2, camera: camera2, grenades: grenades2 = null, random: random2 = Math.random }) {
-  const bomb = { state: "carried", carrier: null, position: new THREE28.Vector3(), site: null, left: 0 };
+function createOnline({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, drops: drops3, input: input2, camera: camera2, view: view3 = null, grenades: grenades2 = null, random: random2 = Math.random }) {
+  const bomb = { state: "carried", carrier: null, position: new THREE29.Vector3(), site: null, left: 0 };
   const state = {
     side: "tr",
     phase: "end",
@@ -23521,7 +23681,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   let active = false, transport = null, server = null, self2 = null, members = [], owner = "", saved = null, off = [];
   let inbox = [], clock = 0, session2 = "", welcomed = false, helloIn = 0, needBag = false, down2 = false, playing2 = false;
   const rows3 = /* @__PURE__ */ new Map(), chars = /* @__PURE__ */ new Map(), slots2 = /* @__PURE__ */ new Map();
-  let planter = null, tick = 0, deadFor = 0, camFixed = false, roster = "";
+  let planter = null, tick = 0, roster = "";
   const action = { kind: "", who: null, progress: 0, time: 0 };
   let want = "", wantIn = 0, askIn = 0, buying = 0;
   let hitN = 0, shotN = 0, nadeN = 0, tagN = 0;
@@ -23530,11 +23690,11 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   let poseIn = 0, flushIn = 0, pingIn = 0, poseAt = -9, stillFor = 0;
   const sent = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, gun: "" };
   const stats = { bad: 0 };
-  const v1 = new THREE28.Vector3(), dir = new THREE28.Vector3(), eye = new THREE28.Vector3(), aim = new THREE28.Vector3(), camPos = new THREE28.Vector3(), camRot = new THREE28.Euler(0, 0, 0, "YXZ");
-  let camYaw = 0, camPitch = 0;
-  const ray = { distance: 0, point: new THREE28.Vector3(), normal: new THREE28.Vector3(), surface: "" };
+  const v1 = new THREE29.Vector3(), dir = new THREE29.Vector3(), eye = new THREE29.Vector3();
+  const spectator = createSpectator({ bus: bus2, world: world2, player: player2, characters: characters2, input: input2, camera: camera2, view: view3, state, rules: M5 });
+  const ray = { distance: 0, point: new THREE29.Vector3(), normal: new THREE29.Vector3(), surface: "" };
   const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position }, evKill = { killer: null, victim: null, weapon: "", head: false, part: "", how: 0, blast: false, assist: null };
-  const evShot = { character: null, weapon: "", origin: new THREE28.Vector3(), direction: dir, end: new THREE28.Vector3(), hit: null, normal: ray.normal, surface: "", moving: false };
+  const evShot = { character: null, weapon: "", origin: new THREE29.Vector3(), direction: dir, end: new THREE29.Vector3(), hit: null, normal: ray.normal, surface: "", moving: false };
   const hosting = () => !!server;
   const who = (id) => id && id === self2?.id ? "player" : chars.get(id) ?? null;
   const placeOf = (w) => w === "player" ? player2.state.position : w.position;
@@ -23664,6 +23824,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   function stop() {
     if (!active) return;
     clear();
+    spectator.restart();
     active = false;
     for (const f of off) f?.();
     off = [];
@@ -23694,11 +23855,9 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   function clear() {
     stopAction();
     state.hint = null;
-    state.watching = null;
+    spectator.reset();
     state.winner = state.reason = null;
     planter = null;
-    camFixed = false;
-    deadFor = 0;
     state.penalty = 0;
     pending.clear();
     acts.length = 0;
@@ -23883,7 +24042,6 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     if (!playing2) {
       player2.state.alive = false;
       player2.state.health = 0;
-      deadFor = 99;
       strip();
       weapons2.setInventory({});
     }
@@ -24157,10 +24315,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     v.vest = num(m.vs, 0, 100) ?? 0;
     if (d > 0 || dead) characters2.damage(v, Math.max(d, 0.01), { sure: true, health: dead ? 0 : hp, by, part, weapon: gun2, direction: n2.lengthSq() ? n2 : void 0, blast: blast > 0, distance: blast, quiet: !!p && (!dead || p.dead) });
     for (const q of pending.values()) if (q.c === v && v.alive) v.health = Math.max(0.01, v.health - q.d);
-    if (dead) {
-      if (state.watching === v) deadFor = 0;
-      tell(by, v, gun2, way);
-    }
+    if (dead) tell(by, v, gun2, way);
   }
   function tell(killer, victim, gun2, way = {}) {
     evKill.killer = killer;
@@ -24180,8 +24335,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     strip();
     state.canBuy = false;
     state.hint = null;
-    deadFor = 0;
-    camFixed = false;
+    spectator.fell();
     want = "";
     tell(by, "player", gun2, way);
   }
@@ -24381,51 +24535,6 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     }
     bus2.emit("botShot", evShot);
   }
-  function watchNext(step2 = 1) {
-    const list2 = characters2.list, n2 = list2.length, at = state.watching ? list2.indexOf(state.watching) : -1;
-    for (let k = 1; k <= n2; k++) {
-      const c = list2[((at + step2 * k) % n2 + n2) % n2];
-      if (c.alive && c.team === "ally") {
-        if (c !== state.watching) {
-          state.watching = c;
-          camYaw = c.yaw;
-          camPitch = c.move?.pitch ?? 0;
-        }
-        return;
-      }
-    }
-    state.watching = null;
-  }
-  function watch(dt) {
-    if (player2.state.alive) return;
-    deadFor += dt;
-    const next = input2.pressed("fire"), back2 = input2.pressed("alt");
-    if (deadFor < M5.deathCam && !next && !back2) return;
-    deadFor = Math.max(deadFor, M5.deathCam);
-    if (!state.watching?.alive || next || back2) watchNext(back2 && !next ? -1 : 1);
-    const c = state.watching;
-    if (c) {
-      const k = 1 - Math.exp(-dt * 12), turn2 = c.yaw - camYaw;
-      camYaw += Math.atan2(Math.sin(turn2), Math.cos(turn2)) * k;
-      camPitch += ((c.move?.pitch ?? 0) * 0.7 - 0.08 - camPitch) * k;
-      camRot.set(camPitch, camYaw, 0);
-      aim.set(c.position.x, c.position.y + (c.crouching ? 1.25 : 1.75), c.position.z);
-      dir.set(0.42, 0.18, 1.9).applyEuler(camRot);
-      const l = dir.length();
-      dir.multiplyScalar(1 / l);
-      camPos.copy(aim).addScaledVector(dir, world2.raycast(aim, dir, l + 0.2, ray) ? Math.max(ray.distance - 0.2, 0.05) : l);
-      camFixed = true;
-    } else if (!playing2 && !camFixed) {
-      const s = world2.info.spawns[state.side][0];
-      camPos.set(s.x, s.y + 3.2, s.z);
-      camRot.set(-0.15, s.yaw, 0);
-      camFixed = true;
-    }
-    if (camFixed) {
-      camera2.position.copy(camPos);
-      camera2.rotation.copy(camRot);
-    }
-  }
   function drain() {
     for (let i = 0; i < inbox.length && active; i++) {
       const [from, m] = inbox[i];
@@ -24484,7 +24593,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     const mine2 = state.action && action.who === "player";
     state.hint = !fighting() || state.action ? null : can("plant") ? "plant" : can("defuse") ? "defuse" : null;
     weapons2.setRules(state.hint || mine2 ? NO_USE : USE);
-    watch(dt);
+    spectator.update(dt, playing2);
   }
   const USE = { use: true }, NO_USE = { use: false };
   function advance2(dt) {
@@ -24516,6 +24625,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     },
     stop,
     update,
+    watch: spectator.show,
     hold,
     buy,
     buyKit,
@@ -46714,7 +46824,7 @@ function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transp
 }
 
 // src/killcam.js
-import * as THREE29 from "three";
+import * as THREE30 from "three";
 var STEP5 = 1 / 30;
 var FRAMES = 110;
 var SIZE3 = 11;
@@ -46732,12 +46842,12 @@ var ALIVE = 1;
 var GROUND2 = 2;
 var CROUCH2 = 4;
 function createKillcam({ scene: scene2, camera: camera2, characters: characters2, player: player2, weapons: weapons2, view: view3, input: input2, bus: bus2 }) {
-  const group = new THREE29.Group();
+  const group = new THREE30.Group();
   group.name = "replay";
   group.visible = false;
   scene2.add(group);
   const ring2 = Array.from({ length: FRAMES }, () => ({ t: -1, a: new Float32Array(SIZE3 * 17), guns: [] }));
-  const shots2 = Array.from({ length: 80 }, () => ({ t: -1, who: null, weapon: "", hit: null, surface: "", end: new THREE29.Vector3(), origin: new THREE29.Vector3(), normal: new THREE29.Vector3(), flat: false }));
+  const shots2 = Array.from({ length: 80 }, () => ({ t: -1, who: null, weapon: "", hit: null, surface: "", end: new THREE30.Vector3(), origin: new THREE30.Vector3(), normal: new THREE30.Vector3(), flat: false }));
   const mine2 = [];
   let cast = [], n2 = 0, shotN = 0, clock = 0, acc = 0, plan = null, on = false, t = 0;
   const now3 = new Float32Array(SIZE3), spare = { ally: [], enemy: [] }, puppets = [];
@@ -46811,8 +46921,8 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
   }
   const oldest = () => ring2[Math.max(0, n2 - FRAMES + 1) % FRAMES].t;
   const act = { id: "none", action: "idle", progress: 0, shotAge: 9, ads: 0, mag: 30, reserve: 90, kind: "gun", throwKind: "long", raise: 0, turn: 0, scoped: false };
-  const me = { yaw: 0, pitch: 0, velocity: new THREE29.Vector3(), speed: 0, onGround: true, running: false, stride: 0, crouch: 0, alive: true };
-  const ev = { on: false, name: "", weapon: "", scoped: false }, evShot = { replay: true, character: null, weapon: "", origin: new THREE29.Vector3(), end: null, hit: null, surface: "", normal: null };
+  const me = { yaw: 0, pitch: 0, velocity: new THREE30.Vector3(), speed: 0, onGround: true, running: false, stride: 0, crouch: 0, alive: true };
+  const ev = { on: false, name: "", weapon: "", scoped: false }, evShot = { replay: true, character: null, weapon: "", origin: new THREE30.Vector3(), end: null, hit: null, surface: "", normal: null };
   const tell = () => {
     ev.on = on;
     ev.scoped = scoped;
@@ -46865,7 +46975,7 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
         puppets[i] = null;
         continue;
       }
-      const team = i ? cast[i - 1].team : "ally", rig = spare[team].pop() ?? new Rig(team), p = puppets[i] = { rig, team, alive: true, hurt: 0, drive: { position: new THREE29.Vector3(), velocity: new THREE29.Vector3(), yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 1, brain: true, ground } };
+      const team = i ? cast[i - 1].team : "ally", rig = spare[team].pop() ?? new Rig(team), p = puppets[i] = { rig, team, alive: true, hurt: 0, drive: { position: new THREE30.Vector3(), velocity: new THREE30.Vector3(), yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 1, brain: true, ground } };
       rig.setDetail(level);
       group.add(rig.root);
       rig.root.visible = true;
@@ -47679,18 +47789,18 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
 
 // src/main.js
 var canvas = document.getElementById("game");
-var renderer = new THREE30.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
-renderer.shadowMap.type = THREE30.PCFShadowMap;
+var renderer = new THREE31.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
+renderer.shadowMap.type = THREE31.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
-renderer.toneMapping = THREE30.ACESFilmicToneMapping;
+renderer.toneMapping = THREE31.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 renderer.autoClear = false;
 renderer.info.autoReset = false;
-var scene = new THREE30.Scene();
-var camera = new THREE30.PerspectiveCamera(60, 1, 0.05, 260);
+var scene = new THREE31.Scene();
+var camera = new THREE31.PerspectiveCamera(60, 1, 0.05, 260);
 camera.rotation.order = "YXZ";
-var viewScene = new THREE30.Scene();
-var viewCamera = new THREE30.PerspectiveCamera(50, 1, 0.01, 6);
+var viewScene = new THREE31.Scene();
+var viewCamera = new THREE31.PerspectiveCamera(50, 1, 0.01, 6);
 var bus = createBus();
 var input = createInput({ canvas, bus });
 var world = createWorld({ scene, renderer, bus });
@@ -47705,7 +47815,7 @@ var view2 = createView({ viewScene, viewCamera, camera, player, weapons, bus });
 effects.setMuzzleSource((out) => view2.muzzleWorld(out, hud.settings.hand === "canhoto"));
 var drops2 = createDrops({ scene, world, bus });
 weapons.setDrops(drops2);
-var parts2 = { bus, world, player, weapons, characters, drops: drops2, input, camera, grenades };
+var parts2 = { bus, world, player, weapons, characters, drops: drops2, input, camera, view: view2, grenades };
 var botMatch = createMatch(parts2);
 var online = createOnline(parts2);
 var bots2 = createBots({ world, characters, player, match: botMatch, bus, effects, smoke: smoke2 });
@@ -47726,11 +47836,13 @@ var match = {
   },
   stop: () => current.stop(),
   update: (dt) => current.update(dt),
+  watch: (dt, busy) => current.watch(dt, busy),
   hold: (who, kind) => current.hold(who, kind),
   buy: (id, gift) => current.buy(id, gift),
   buyKit: () => current.buyKit(),
   defuseTime: (who) => current.defuseTime(who)
 };
+effects.setEyes(() => match.state.eyes.on ? match.state.watching : null);
 var audio = createAudio({ bus, camera, world, characters });
 var music = createMusic({ bus });
 bus.on("soundBlocked", () => {
@@ -48049,6 +48161,7 @@ function step(dt) {
     drops2.update(dt);
     match.update(dt);
     killcam.update(dt, match.active);
+    match.watch(dt, killcam.on);
     view2.update(dt);
     effects.update(dt);
     camera.rotation.x += effects.shake.x;
@@ -48073,7 +48186,7 @@ function render() {
   if (mode !== "menu") smoke2.prepare();
   renderer.clear();
   renderer.render(scene, camera);
-  if (mode !== "menu" && (killcam.on ? !killcam.scoped : !weapons.state.scoped && player.state.alive !== false)) {
+  if (mode !== "menu" && (killcam.on ? !killcam.scoped : match.state.eyes.on ? !match.state.eyes.scoped : !weapons.state.scoped && player.state.alive !== false)) {
     renderer.clearDepth();
     const left = hud.settings.hand === "canhoto";
     if (left) viewScene.scale.x = -1;
@@ -48119,7 +48232,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE: THREE30, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { music, THREE: THREE31, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);
