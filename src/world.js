@@ -8,10 +8,12 @@ import { PALETTE } from './look.js';
 import * as treino from './map.js';
 import { buildFabrica } from './maps/fabrica.js';
 import { buildParaiso } from './maps/paraiso.js';
+import { buildIlha } from './maps/ilha.js';
+import { createScenery } from './br/paisagem.js';
 
 const KIND = treino.KIND;
 // Dados de cada mapa; só são montados quando alguém pede. half = meia largura do piso e da grade de colisão (m).
-const MAPS = { treino: () => ({ ...treino, half: 44, shadow: [30, 22, 105], trees: true }), fabrica: buildFabrica, paraiso: buildParaiso };
+const MAPS = { treino: () => ({ ...treino, half: 44, shadow: [30, 22, 105], trees: true }), fabrica: buildFabrica, paraiso: buildParaiso, ilha: buildIlha };
 
 const CELL = 2; // células de 2 m
 const AIR_STEP = 0.1;    // folga para o pé que raspa na borda da caixa durante o pulo
@@ -20,7 +22,7 @@ const LEDGE_RISE = 4;    // m/s ao completar a subida numa borda
 
 export function createWorld({ scene, renderer }) {
   // ---------- Colisores ----------
-  let G0X = 0, G0Z = 0, GN = 0, HALF = 44, BOUNDS = null, floors = null, moveCells = null, rayCells = null, rayList = null; // do mapa em uso
+  let G0X = 0, G0Z = 0, GN = 0, HALF = 44, BOUNDS = null, floors = null, moveCells = null, rayCells = null, rayList = null, terrain = null; // do mapa em uso; terrain: relevo, só na ilha
   const cellOf = (v, o) => { const c = Math.floor((v - o) / CELL); return c < 0 ? 0 : c >= GN ? GN - 1 : c; };
   /** Colisores e grade de um mapa. Sólido com `poly` é um prisma convexo em pé (caixa girada, parede diagonal, tambor). */
   function buildSolids(data) {
@@ -31,7 +33,7 @@ export function createWorld({ scene, renderer }) {
       y1: s.y1, my1: s.cap ? data.capTop : s.y1, // my1: topo para o movimento (paredes altas seguem até o céu)
       axis: s.axis === 'x' ? 1 : s.axis === 'z' ? 2 : 0, h0: s.h0, h1: s.h1,
       slope: s.axis ? (s.h1 - s.h0) / (s.axis === 'x' ? s.x1 - s.x0 : s.z1 - s.z0) : 0,
-      surface: s.surface, move: s.move, ray: s.ray, stamp: 0, E: s.poly ? edgesOf(s.poly) : null,
+      surface: s.surface, move: s.move, ray: s.ray, tag: s.tag, stamp: 0, E: s.poly ? edgesOf(s.poly) : null,
     }));
     for (let i = 0; i < N * N; i++) { moves.push([]); rays.push([]); }
     for (const b of list) {
@@ -42,7 +44,7 @@ export function createWorld({ scene, renderer }) {
       }
     }
     return {
-      G0, GN: N, moves, rays, rayList: list.filter((b) => b.ray),
+      G0, GN: N, moves, rays, tagged: list.filter((b) => b.tag), rayList: list.filter((b) => b.ray),
       colliders: list.filter((b) => b.move && !b.axis).map((b) => ({ min: new THREE.Vector3(b.x0, b.y0, b.z0), max: new THREE.Vector3(b.x1, b.my1, b.z1), surface: b.surface })),
     };
   }
@@ -98,9 +100,9 @@ export function createWorld({ scene, renderer }) {
 
   // ---------- Chão ----------
   const sup = { y: 0, center: 0, body: null };
-  let centerB = null; // sólido que segura o centro do corpo
+  let centerB = null, low = 0; // sólido que segura o centro do corpo; low: altura do chão nu ali
   function centerSupport(x, z, limit) {
-    let best = 0; centerB = null;
+    let best = low = terrain ? terrain.base(x, z, limit) : 0; centerB = null;
     for (let i = 0; i < nearN; i++) {
       const b = near[i];
       if (!inside(b, x, z)) continue;
@@ -127,7 +129,7 @@ export function createWorld({ scene, renderer }) {
     }
     sup.center = center;
     // Borda alta: apoio plano até o fim. Degrau baixo: sobe e desce em linha com a distância até ele.
-    if (flat - center > stepNow + 1e-3) { sup.y = flat; sup.body = flatB; } else { sup.y = Math.max(curve, center); sup.body = sup.y > 1e-4 ? curveB : null; }
+    if (flat - center > stepNow + 1e-3) { sup.y = flat; sup.body = flatB; } else { sup.y = Math.max(curve, center); sup.body = sup.y > low + 1e-4 ? curveB ?? centerB : null; }
     return sup.y;
   }
   let stepNow = 0.4;
@@ -344,6 +346,7 @@ export function createWorld({ scene, renderer }) {
       const t = -ry / dy;
       if (t < Q.tBest && Math.abs(rx + dx * t) <= HALF && Math.abs(rz + dz * t) <= HALF) { Q.tBest = t; floorHit = true; Q.nX = Q.nZ = 0; Q.nY = 1; }
     }
+    if (terrain) { const g = terrain.ray(rx, ry, rz, dx, dy, dz, Q.tBest); if (g) { Q.tBest = g.t; floorHit = true; Q.nX = g.nx; Q.nY = g.ny; Q.nZ = g.nz; } }
     stamp++;
     // Caminha pela grade (DDA) até passar do acerto mais próximo.
     let i = Math.floor((rx - G0X) / CELL), k = Math.floor((rz - G0Z) / CELL);
@@ -409,7 +412,7 @@ export function createWorld({ scene, renderer }) {
     }
     if (!last) return false;
     const x = o[0] + d[0] * end, y = o[1] + d[1] * end, z = o[2] + d[2] * end;
-    if (y < 0.001 || x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ) return false;
+    if (y < 0.001 || (terrain && y < terrain.height(x, z)) || x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ) return false;
     out.distance = end; out.point.set(x, y, z);
     if (last.axis === 3) out.normal.set(last.b.axis === 1 ? -last.b.slope : 0, 1, last.b.axis === 2 ? -last.b.slope : 0).normalize();
     else if (last.axis === 4) out.normal.set(last.b.E[last.face + 2], 0, last.b.E[last.face + 3]);
@@ -444,10 +447,13 @@ export function createWorld({ scene, renderer }) {
     const data = MAPS[name](), rec = { name, data, solids: buildSolids(data), ground: buildGroundMap(data) };
     // Um material do cenário por nível de detalhe (0 Baixo, 1 Médio, 2 Alto), todos sobre a mesma malha; 0 e 2 nascem no primeiro uso.
     rec.looks = [null, mapMaterial(noise, rec.ground, data), null];
-    rec.mesh = new THREE.Mesh(buildGeometry(data), rec.looks[1]);
+    rec.mesh = new THREE.Mesh(buildGeometry(data.chunks ? { ...data, ...data.chunks[0] } : data), rec.looks[1]);
     rec.mesh.name = 'cenario';
     rec.mesh.castShadow = rec.mesh.receiveShadow = true;
     rec.mesh.matrixAutoUpdate = false;
+    rec.pieces = [rec.mesh]; // mapa em pedaços: a placa só desenha os que aparecem
+    for (const c of data.chunks?.slice(1) ?? []) { const m = new THREE.Mesh(buildGeometry({ ...data, ...c }), rec.looks[1]); m.name = 'cenario'; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; rec.mesh.add(m); rec.pieces.push(m); }
+    if (data.terrain) { rec.scenery = createScenery(data, { sun, hemi, sunDir, noise, renderer }); rec.mesh.add(rec.scenery.group); }
     rec.glass = buildGlass(data);
     if (rec.glass) rec.glass.matrixAutoUpdate = false;
     return rec;
@@ -457,7 +463,7 @@ export function createWorld({ scene, renderer }) {
     cur = rec;
     const c = rec.solids;
     G0X = G0Z = c.G0; GN = c.GN; moveCells = c.moves; rayCells = c.rays; rayList = c.rayList;
-    HALF = rec.data.half; BOUNDS = rec.data.BOUNDS; floors = rec.data.floors;
+    HALF = rec.data.half; BOUNDS = rec.data.BOUNDS; floors = rec.data.floors; terrain = rec.data.terrain ?? null;
   }
   use(cache.treino = build('treino'));
   const sun = new THREE.DirectionalLight(0xffe9c8, 3.9);
@@ -513,7 +519,7 @@ export function createWorld({ scene, renderer }) {
     if (detail === 2 && !richReady) return prepareRich();
   }
   function sizeShadow() { // mapa maior, sombra maior: o mesmo tamanho de texel no chão
-    const n = shadowSize * (cur.data.shadowScale ?? 1);
+    const n = Math.min(4096, shadowSize * (cur.data.shadowScale ?? 1));
     if (sun.shadow.mapSize.x === n) return;
     sun.shadow.mapSize.set(n, n);
     sun.shadow.map?.dispose(); sun.shadow.map = null;
@@ -521,11 +527,12 @@ export function createWorld({ scene, renderer }) {
   const lookOf = (d) => cur.looks[d] ??= d === 0 ? plainMapMaterial(cur.ground, sun, hemi, cur.data) : richMapMaterial(noise, cur.ground, rich.surfaces, cur.data);
   function show() {
     const d = detail === 2 && !richReady ? 1 : detail;
-    cur.mesh.material = lookOf(d);
+    for (const m of cur.pieces) m.material = lookOf(d);
+    cur.scenery?.setDetail(d);
     if (d > 0) { sky.material = skies[d]; trees.material = leaves[d]; }
-    sky.visible = hills.visible = d > 0;
+    sky.visible = d > 0; hills.visible = d > 0 && !cur.scenery;
     trees.visible = d > 0 && !!cur.data.trees;
-    if (plain) plain.visible = d === 0;
+    if (plain) plain.visible = d === 0 && !cur.scenery;
   }
   let richReady = false, preparing = null;
   function prepareRich() {
@@ -557,7 +564,7 @@ export function createWorld({ scene, renderer }) {
   setQuality({ shadows: true, shadowSize: 1024 });
 
   const world = {
-    moveBody, canStand, raycast, exit, nearEdge, setQuality, sun, group, load, siteAt,
+    moveBody, canStand, raycast, exit, nearEdge, setQuality, sun, group, load, siteAt, toggle, groundAt: (x, z) => groundAt(x, z), get scenery() { return cur.scenery ?? null; },
     name: '', colliders: null, bounds: null, spawn: null, bots: null, menuCamera: null, info: null,
   };
   function publish() {
@@ -577,11 +584,16 @@ export function createWorld({ scene, renderer }) {
     group.add(cur.mesh); if (cur.glass) group.add(cur.glass);
     group.updateMatrixWorld(true);
     sc.updateProjectionMatrix();
+    sun.shadow.bias = next.data.shadowBias ?? -0.0016;
     if (sun.castShadow) sizeShadow();
     if (renderer?.shadowMap) renderer.shadowMap.needsUpdate = true;
     show();
     publish();
   }
+  /** Liga ou desliga os colisores com esta marca (a porta secreta da ilha). */
+  function toggle(tag, on) { for (const b of cur.solids.tagged) if (b.tag === tag) { b.home ??= [b.y0, b.y1, b.my1]; [b.y0, b.y1, b.my1] = on ? b.home : [-90, -90, -90]; } }
+  /** Altura do chão nu num ponto (0 nos mapas planos). */
+  const groundAt = (x, z) => (terrain ? terrain.height(x, z) : 0);
   /** Em que bomb está este ponto: 'A', 'B' ou null. */
   function siteAt(x, z) {
     const sites = world.info?.sites;
@@ -613,7 +625,7 @@ function inPolygon(poly, x, z) {
 // ---------- Construção da malha ----------
 const FAR = 1000; // distância falsa: face sem quina
 
-function buildGeometry({ solids: MAP, floors, decals, meshes, cull = true, dirt = PALETTE.sand }) {
+function buildGeometry({ solids: MAP, floors, decals, meshes, cull = true, dirt = PALETTE.sand, bare = false }) {
   const pos = [], nor = [], col = [], edge = [], kind = [];
   const c = new THREE.Color();
   // Polígono convexo anti-horário; e = distâncias (esquerda, direita, baixo, cima) por vértice.
@@ -701,7 +713,7 @@ function buildGeometry({ solids: MAP, floors, decals, meshes, cull = true, dirt 
   });
   // Piso: um plano só; areia, concreto e sujeira são misturados no shader pelo mapa do chão.
   const f = floors[0];
-  poly([[f.x0, 0, f.z1], [f.x1, 0, f.z1], [f.x1, 0, f.z0], [f.x0, 0, f.z0]], [0, 1, 0], dirt, null, KIND.floor + 0.5);
+  if (!bare) poly([[f.x0, 0, f.z1], [f.x1, 0, f.z1], [f.x1, 0, f.z0], [f.x0, 0, f.z0]], [0, 1, 0], dirt, null, KIND.floor + 0.5);
   // Pintura no piso e nas paredes
   const dirs = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+z': [0, 0, 1], '-z': [0, 0, -1], up: [0, 1, 0] };
   for (const d of decals) {
@@ -780,8 +792,8 @@ function buildNoise() {
   return t;
 }
 /** Mapa do chão, 20 cm por texel: r = sombra de contato, g = distância com sinal até a borda do concreto (±1 m). */
-function buildGroundMap({ solids: MAP, floors, BOUNDS }) {
-  const S = 0.2, W = Math.round((BOUNDS.maxX - BOUNDS.minX) / S), H = Math.round((BOUNDS.maxZ - BOUNDS.minZ) / S), d = new Uint8Array(W * H * 4);
+function buildGroundMap({ solids: MAP, floors, BOUNDS, texel: S = 0.2 }) {
+  const W = Math.round((BOUNDS.maxX - BOUNDS.minX) / S), H = Math.round((BOUNDS.maxZ - BOUNDS.minZ) / S), d = new Uint8Array(W * H * 4);
   const slabs = floors.filter((f) => f.surface === 'concrete'), shade = new Float64Array(W * H);
   for (const s of MAP) { // cada sólido só escurece os texels perto dele
     if (!(s.move && s.y0 < 0.1 && s.y1 > 0.3)) continue;
