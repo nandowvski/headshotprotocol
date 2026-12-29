@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { ACTIONS, ACTIONS_BR, DEFAULTS, DEFAULTS_BR, allowed, assign, cleanKeys, keyName, moveKeysBR } from './keys.js';
+import { ACTIONS, ACTIONS_BR, DEFAULTS, DEFAULTS_BR, allowed, assign, cleanKeys, keyName, moveKeysBR, table } from './keys.js';
+import { createKeymap } from './keymap.js';
 import { cash } from './info.js';
 import { createMapDemo, createMinimap } from './minimap.js';
 import { HOW } from './ballistics.js';
@@ -69,40 +70,51 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   // ---------- Troca de teclas ----------
   // Duas guias: a do jogo e a do Battle Royale, cada uma com o próprio conjunto (settings.keys e settings.keysBR).
   const keyRows = [];
-  let waiting = null, keySet = 'keys'; // linha esperando a tecla nova; guia aberta
+  let waiting = null, keySet = 'keys', swapped = ''; // linha esperando a tecla nova; guia aberta; aviso da última troca
+  const canUse = (code) => allowed(code) || (keySet === 'keysBR' && code === 'AltLeft');
+  const doing = () => table(settings[keySet], keySet === 'keys' ? ACTIONS : ACTIONS_BR), actName = (a) => (keySet === 'keys' ? ACTIONS : ACTIONS_BR)[a]?.[0] ?? '';
+  const keyboard = createKeymap($('keyboard'), {
+    text: (code) => { const a = doing()[code]; return `${keyName(code)}: ${a ? actName(a) : 'livre'}`; },
+    pick(code) { if (waiting) { setKey(code); return; } const a = doing()[code]; waiting = keyRows.find((r) => r.set === keySet && r.a === a) ?? null; paintKeys(); waiting?.b.scrollIntoView({ block: 'nearest' }); }, // sem ação escolhida: escolhe a que está nessa tecla
+  });
+  function setKey(code) {
+    const { set, a, name } = waiting, keys = settings[set], other = Object.keys(keys).find((b) => b !== a && keys[b] === code);
+    assign(keys, a, code); swapped = `${name} agora é ${keyName(code)}.${other ? ` ${actName(other)} ficou em ${keyName(keys[other])}.` : ''}`; waiting = null; changed();
+  }
+  function showPart(part) { $('options').dataset.part = part; waiting = null; for (const b of document.querySelectorAll('[data-part]')) if (b !== $('options')) b.setAttribute('aria-pressed', b.dataset.part === part); if (part === 'teclas') paintKeys(); }
+  for (const b of document.querySelectorAll('#options button[data-part]')) b.addEventListener('click', () => { swapped = ''; showPart(b.dataset.part); });
   for (const [set, actions, list] of [['keys', ACTIONS, 'keyList'], ['keysBR', ACTIONS_BR, 'keyListBR']]) for (const a in actions) {
     const row = document.createElement('p'), b = document.createElement('button'), r = { set, a, b, name: actions[a][0] };
     b.type = 'button'; keyRows.push(r);
     row.append(r.name, b); $(list).append(row);
-    b.addEventListener('click', () => { waiting = r; paintKeys(); });
+    row.addEventListener('click', () => { waiting = waiting === r ? null : r; swapped = ''; paintKeys(); });
   }
   function showKeys(set) { keySet = set; $('keyList').hidden = set !== 'keys'; $('keyListBR').hidden = set === 'keys'; for (const b of document.querySelectorAll('[data-keys]')) b.setAttribute('aria-pressed', b.dataset.keys === set); }
-  for (const b of document.querySelectorAll('[data-keys]')) b.addEventListener('click', () => { waiting = null; showKeys(b.dataset.keys); paintKeys(); });
+  for (const b of document.querySelectorAll('[data-keys]')) b.addEventListener('click', () => { waiting = null; swapped = ''; showKeys(b.dataset.keys); paintKeys(); });
   showKeys('keys');
   function paintKeys() {
-    for (const r of keyRows) { const w = waiting === r; r.b.textContent = w ? 'Aperte...' : keyName(settings[r.set][r.a]); r.b.classList.toggle('wait', w); r.b.setAttribute('aria-label', `${r.name}: ${r.b.textContent}`); }
+    for (const r of keyRows) { const w = waiting === r; r.b.parentNode.classList.toggle('on', w); r.b.textContent = w ? 'Escolha a tecla' : keyName(settings[r.set][r.a]); r.b.classList.toggle('wait', w); r.b.setAttribute('aria-label', `${r.name}: ${r.b.textContent}`); }
+    keyboard.paint({ main: new Set(Object.values(settings[keySet])), map: doing(), chosen: waiting ? settings[waiting.set][waiting.a] : '', waiting: !!waiting, can: canUse, line: waiting ? `Agora clique na tecla para: ${waiting.name}` : swapped || 'Passe o mouse numa tecla para ver o que ela faz.' });
     for (const k of document.querySelectorAll('[data-key]')) k.textContent = k.closest('#royaleMenu') ? keyName(settings.keysBR[k.dataset.key]) : label(k.dataset.key);
     shown.delete('hint');
   }
   function take(e, code) {
     if (!waiting) return;
     e.preventDefault(); e.stopPropagation();
-    if (code !== 'Escape' && !allowed(code) && !(waiting.set === 'keysBR' && code === 'AltLeft')) return; // continua esperando uma tecla que possa ser usada
-    if (code !== 'Escape') assign(settings[waiting.set], waiting.a, code);
-    waiting = null;
-    changed();
+    if (code !== 'Escape' && !canUse(code)) return; // continua esperando uma tecla que possa ser usada
+    if (code !== 'Escape') setKey(code); else { waiting = null; paintKeys(); }
   }
   addEventListener('keydown', (e) => take(e, e.code), true);
   let swallow = false; // o clique que escolheu um botão do mouse não pode apertar mais nada na tela
-  addEventListener('mousedown', (e) => { swallow = !!waiting; take(e, `Mouse${e.button}`); }, true);
+  addEventListener('mousedown', (e) => { swallow = !!waiting && e.button > 0; if (swallow) take(e, `Mouse${e.button}`); }, true);
   for (const n of ['mouseup', 'click', 'auxclick', 'contextmenu']) addEventListener(n, (e) => { if (!swallow) return; e.preventDefault(); e.stopPropagation(); if (n === 'click' || n === 'auxclick') swallow = false; }, true);
-  $('keysReset').addEventListener('click', () => { if (keySet === 'keys') settings.keys = { ...DEFAULTS }; else settings.keysBR = { ...DEFAULTS_BR }; changed(); });
+  $('keysReset').addEventListener('click', () => { if (keySet === 'keys') settings.keys = { ...DEFAULTS }; else settings.keysBR = { ...DEFAULTS_BR }; waiting = null; swapped = 'Controles padrão de volta.'; changed(); });
   /** Telas do menu: home, gear (equipamento), modes, options e as de src/lobby.js (maps, login, room, friends). Avisa em `screen`; o lobby pede em `goto`. */
   const FOCUS = { modes: 'play', maps: 'makeRoom', royale: 'playRoyale' };
   function showScreen(name) {
     const gate = document.body.dataset.gate; if (gate && gate !== 'wait') name = gate; // sem conta ou sem nick: só essa tela
     const from = document.body.dataset.screen;
-    document.body.dataset.screen = name; if (name === 'options' && from !== name) { showKeys(document.body.dataset.game === 'royale' && document.body.dataset.mode === 'paused' ? 'keysBR' : 'keys'); }
+    document.body.dataset.screen = name; if (name !== 'options') waiting = null; if (name === 'options' && from !== name) { showPart('geral'); showKeys(document.body.dataset.game === 'royale' && document.body.dataset.mode === 'paused' ? 'keysBR' : 'keys'); }
     for (const id of ['toOptions', 'pauseOptions']) $(id).setAttribute('aria-expanded', name === 'options');
     if (from !== name) $(name === 'modes' && from === 'maps' ? 'toMaps' : name === 'modes' && from === 'royale' ? 'toRoyale' : FOCUS[name] ?? (name === 'home' && from === 'modes' ? 'toModes' : ''))?.focus({ preventScroll: true });
     document.dispatchEvent(new CustomEvent('screen', { detail: { name, from } }));

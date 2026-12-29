@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="676dbdd75b9a">
+<meta name="versao" content="e83b7017c6eb">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -111,9 +111,7 @@ body[data-game=destruicao] #gearbar{bottom:156px}#gearbar .nades span{display:fl
 body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
 .col{display:flex;flex-direction:column;gap:12px}.col p{margin:0}.col>p{color:var(--mute);font-size:15px}#options h2{font-size:38px;margin:0}
 #options{display:none;gap:36px}body:is([data-mode=paused],[data-mode=menu])[data-screen=options] #options{display:grid}
-#keyList{display:grid;gap:5px}#keyList p{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#keyList button{min-height:32px;width:150px;flex:none;padding:5px 8px;font-size:14px}#keyList button.wait{background:var(--paper);color:var(--ink)}
-@media(min-width:1000px){#options{position:fixed;left:404px;right:44px;top:28px;max-width:940px;max-height:calc(100vh - 56px);overflow-y:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:rgb(21 23 26/.94);border-radius:4px;padding:20px 24px}#keyList{gap:4px}body[data-mode=paused] #options{left:450px;right:20px}}
+@media(min-width:1000px){#options{position:fixed;left:404px;right:44px;top:28px;max-width:940px;max-height:calc(100vh - 56px);overflow-y:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:rgb(21 23 26/.94);border-radius:4px;padding:20px 24px}body[data-mode=paused] #options{left:450px;right:20px}}
 .panel>*{flex-shrink:0}
 /* Ficha do item */
 .sheet{background:#1e2125;border-radius:4px;padding:14px 16px;align-self:start}.sheet h3{font-size:30px;margin:0;color:#fff}.sheet .kind{margin:2px 0 8px!important;color:var(--mute);font-size:14px}
@@ -297,7 +295,16 @@ body:not([data-mode=playing]) #scoreTip,body:not([data-mode=menu]) #menuCard{dis
 #brTable.on{display:block;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,80vw);max-height:84vh;overflow:hidden;padding:16px 20px;background:rgb(21 23 26/.94);border-radius:4px}#brTable table,#brEnd table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}:is(#brTable,#brEnd) :is(th,td){text-align:left;padding:2px 8px;font-size:15px}:is(#brTable,#brEnd) .me td{color:#ffe935;font-weight:700}
 #brEnd{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,92vw);max-height:92vh;overflow-y:auto;padding:24px 28px;background:rgb(21 23 26/.95);border-top:4px solid var(--red);border-radius:4px}#brEnd h2{color:#fff}#brEnd .sub{margin:0 0 12px}#brEnd dl{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-flow:column;grid-template-rows:auto auto;margin:0 0 16px}#brEnd dt{color:var(--mute);font-weight:700}#brEnd dd{margin:0;font:800 38px/1 var(--big);color:#fff}#brEnd .row{margin-top:18px}body:not([data-mode=playing]) #brEnd{display:none}
 body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visibility:hidden}body[data-game=royale] #bigName{display:none}
-#keyListBR{display:grid;gap:4px}#keyListBR[hidden],#keyList[hidden]{display:none}#keyListBR p{display:flex;align-items:center;justify-content:space-between;gap:12px}#keyListBR button{min-height:32px;width:150px;flex:none;padding:5px 8px;font-size:14px}#keyListBR button.wait{background:var(--paper);color:var(--ink)}
+#options .optHead{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:20px}.optHead .keyTabs{width:min(340px,60%)}.keyTabs svg{width:26px;height:17px;vertical-align:-3px;margin-right:9px}
+#options[data-part=geral] .part-teclas,#options[data-part=teclas] .part-geral{display:none}
+#keysPart{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}#keysPart p{margin:0}.kbSide{order:2;display:grid;gap:10px}.kbList{max-height:max(260px,calc(100vh - 290px));overflow-y:auto;scrollbar-width:thin}
+:is(#keyList,#keyListBR){display:grid;gap:2px}:is(#keyList,#keyListBR)[hidden]{display:none}.kbList p{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 4px 3px 9px;border-radius:3px;cursor:pointer;font-size:15px;line-height:1.15}.kbList p:hover{background:#2a2d31}.kbList p.on{background:var(--red);color:#fff}
+.kbList button{min-height:30px;min-width:74px;flex:none;padding:4px 8px;font-size:14px}.kbList .on button{background:var(--paper);color:var(--ink)}
+.kbBox{display:grid;gap:14px}.kbBox>p{color:var(--mute);font-size:15px}#keyboard{display:grid;gap:14px}.kbMain,.kbPad,.kbArrows{display:grid;gap:4px}.kbRow{display:flex;gap:4px}.kbRow>*{flex:1 1 0;min-width:0}
+#keyboard button{min-height:40px;padding:0 2px;font-size:14px;overflow:hidden;color:#85898c;background:#1d2023;border-color:#383c41}#keyboard button.extra{color:var(--paper)}#keyboard button.used{color:var(--paper);background:#3d444c;border-color:#717981}#keyboard button:disabled{opacity:.35;cursor:default;filter:none}#keyboard button.chosen{background:var(--red);border-color:var(--red);color:#fff}#keyboard.pick button:not(:disabled):hover{background:var(--paper);color:var(--ink)}
+.kbUnder{display:flex;align-items:end;justify-content:space-between;gap:20px}.kbArrows{width:132px}.kbPad{width:190px}#keyboard :is(.kbPad,.kbArrows) button{min-height:34px}.kbMouse{display:grid;grid-template-columns:1fr 54px 1fr;grid-template-rows:52px 34px;gap:4px;width:236px;padding:0 0 8px}#keyboard .kbMouse button{font-size:13px}#keyboard .Mouse0{border-radius:22px 4px 4px 4px}#keyboard .Mouse2{border-radius:4px 22px 4px 4px}#keyboard .Mouse4{grid-area:2/1}#keyboard .Mouse3{grid-area:2/3}
+.kbSay{min-height:24px;color:var(--paper);font-weight:700;font-size:17px}
+@media(min-width:1000px){#options[data-part=teclas]{max-width:1180px}}@media(min-width:1000px) and (max-width:1240px){body #options[data-part=teclas]{left:28px;right:28px;z-index:6}}@media(max-width:999px){#keyboard button{font-size:12px}}@media(max-width:760px){#keysPart{grid-template-columns:minmax(0,1fr)}.kbSide{order:0}.kbUnder{flex-wrap:wrap}}
 .keyTabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}.keyTabs button{min-height:40px}.keyTabs [aria-pressed=true]{background:var(--paper);color:var(--ink)}
 #brPack{position:fixed;inset:0;z-index:4;display:grid;grid-template-columns:minmax(240px,310px) minmax(240px,310px) minmax(320px,430px);grid-template-rows:minmax(0,1fr) auto;gap:14px;justify-content:center;align-content:center;padding:92px 24px 24px;background:rgb(21 23 26/.62);max-height:100vh}#brPack[hidden]{display:none}
 #brPack>div{display:flex;flex-direction:column;gap:8px;min-height:0;height:min(600px,100vh - 180px);padding:14px;background:rgb(21 23 26/.88);border-radius:4px}#brPack h2{margin:0;font-size:28px;color:#fff}#brPack .list{display:grid;gap:5px;align-content:start;overflow:hidden;flex:1}#brPack .over{box-shadow:inset 0 0 0 2px var(--paper)}#brPack .none{margin:0;color:var(--mute)}
@@ -377,8 +384,8 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
   <p class="how">Aperte o número do tipo e depois o do item, ou clique. <span class="fight"><b>Botão direito</b> devolve o que você comprou agora. <b>Ctrl + clique</b> compra e joga no chão para um colega.</span> <kbd data-key="buy"></kbd> ou <kbd>Esc</kbd> fecha.</p>
 </section>
 <section id="options" aria-label="Configurações">
-<div class="col">
-  <h2>Configurações</h2>
+<div class="optHead"><h2>Configurações</h2><div class="keyTabs" role="group" aria-label="Parte das configurações"><button type="button" data-part="geral">Geral</button><button type="button" data-part="teclas"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M2 2h26v16H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 6h3v2H6zM11 6h3v2h-3zM16 6h3v2h-3zM21 6h3v2h-3zM6 10h3v2H6zM11 10h3v2h-3zM16 10h3v2h-3zM21 10h3v2h-3zM9 14h12v2H9z" fill="currentColor"/></svg>Teclas</button></div></div>
+<div class="col part-geral">
   <label for="sens">Sensibilidade horizontal <output id="sensOut"></output></label>
   <input id="sens" type="range" min="0.1" max="5" step="0.1">
   <label for="sensY">Sensibilidade vertical <output id="sensYOut"></output></label>
@@ -399,6 +406,8 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
     <label class="check" for="mapTurn"><input id="mapTurn" type="checkbox"> Minimapa gira com você (desligado: fica parado)</label>
     <label class="check" for="mapRight"><input id="mapRight" type="checkbox"> Minimapa na direita e lista de mortes na esquerda</label>
   </div><canvas id="mapDemo" aria-hidden="true"></canvas></div>
+</div>
+<div class="col part-geral">
   <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
   <label for="crossW">Largura da mira (horizontal) <output id="crossWOut"></output></label>
   <input id="crossW" type="range" min="0" max="30" step="1">
@@ -433,12 +442,13 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
   <label class="check" for="scopeToggle"><input id="scopeToggle" type="checkbox"> Luneta das snipers por clique (desligado: segurar)</label>
   <label class="check" for="fpsToggle"><input id="fpsToggle" type="checkbox"> Mostrar contador de FPS</label>
 </div>
-<div class="col">
-  <h2>Controles</h2>
-  <p>Clique em uma tecla e aperte a nova. Vale também para os botões do mouse. A roda sempre troca de arma.</p>
+<div class="part-teclas" id="keysPart">
+  <div class="kbSide">
   <div class="keyTabs" role="group" aria-label="Teclas de qual modo"><button type="button" data-keys="keys">Jogo</button><button type="button" data-keys="keysBR">Battle Royale</button></div>
-  <div id="keyList"></div><div id="keyListBR" hidden></div>
+  <div class="kbList"><div id="keyList"></div><div id="keyListBR" hidden></div></div>
   <button id="keysReset" type="button">Voltar aos controles padrão</button>
+  </div>
+  <div class="kbBox"><p>Clique no que você quer fazer, na lista, e depois na tecla do desenho. Também pode apertar a tecla no seu teclado. A roda do mouse sempre troca de arma.</p><div id="keyboard"></div></div>
 </div>
 </section>
 <svg id="cursor" viewBox="0 0 24 24" hidden><path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/></svg>
@@ -800,7 +810,7 @@ var ACTIONS = {
   slot1: ["Arma principal", "Digit1", "Numpad1"],
   slot2: ["Pistola", "Digit2", "Numpad2"],
   slot3: ["Faca", "Digit3", "Numpad3"],
-  slot4: ["Granadas (de novo troca)", "Digit4", "Numpad4"],
+  slot4: ["Lançar granada (de novo troca)", "Digit4", "Numpad4"],
   slot5: ["Flashbang direto", "Digit5", "Numpad5"],
   slot6: ["C4", "Digit6", "Numpad6"],
   slot7: ["Smoke direto", "Digit7", "Numpad7"],
@@ -825,7 +835,7 @@ var ACTIONS_BR = {
   slot3: ["Faca ou punhos", "Digit3", "Numpad3"],
   last: ["Arma anterior", "KeyQ"],
   drop: ["Soltar a arma da mão", "KeyG"],
-  nade: ["Granadas (de novo troca)", "Digit4", "Numpad4"],
+  nade: ["Lançar granada (de novo troca)", "Digit4", "Numpad4"],
   heal: ["Bandagens (usa a melhor para a hora)", "Digit5", "Numpad5"],
   boost: ["Energético", "Digit6", "Numpad6"],
   slot7: ["Kit médico", "Digit7", "Numpad7"],
@@ -892,7 +902,12 @@ var NAMES = {
   IntlBackslash: "\\",
   IntlRo: "/",
   Minus: "-",
-  Equal: "="
+  Equal: "=",
+  NumpadAdd: "Num +",
+  NumpadSubtract: "Num -",
+  NumpadMultiply: "Num *",
+  NumpadDivide: "Num /",
+  NumpadDecimal: "Num ,"
 };
 var keyName = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "Num ");
 
@@ -2710,13 +2725,13 @@ function buildParaiso() {
       return [(e[0] - s[0]) / l, (e[1] - s[1]) / l, l];
     };
     for (let i = 0; i < m; i++) {
-      const A0 = p[i], d = dir(i), L4 = d[2], n2 = [-d[1], d[0]], at2 = (u, v) => [A0[0] + d[0] * u + n2[0] * v, A0[1] + d[1] * u + n2[1] * v];
-      const [ox, oz] = at2(0, NEAR), cutsU = [0, L4];
+      const A0 = p[i], d = dir(i), L5 = d[2], n2 = [-d[1], d[0]], at2 = (u, v) => [A0[0] + d[0] * u + n2[0] * v, A0[1] + d[1] * u + n2[1] * v];
+      const [ox, oz] = at2(0, NEAR), cutsU = [0, L5];
       for (const b of areas) if (b !== a) for (let j = 0; j < b.poly.length; j++) {
         const [x1, z1] = b.poly[j], [x2, z2] = b.poly[(j + 1) % b.poly.length], s1 = (x1 - ox) * n2[0] + (z1 - oz) * n2[1], s2 = (x2 - ox) * n2[0] + (z2 - oz) * n2[1];
         if (s1 > 0 === s2 > 0) continue;
         const t = s1 / (s1 - s2), u = (x1 + (x2 - x1) * t - ox) * d[0] + (z1 + (z2 - z1) * t - oz) * d[1];
-        if (u > 0.05 && u < L4 - 0.05) cutsU.push(u);
+        if (u > 0.05 && u < L5 - 0.05) cutsU.push(u);
       }
       cutsU.sort((s, t) => s - t);
       const runs = [];
@@ -2733,7 +2748,7 @@ function buildParaiso() {
       for (const run of runs) for (const [lo, hi] of run.r) {
         const mid = (Math.max(lo, a.min) + hi) / 2, taken = (x, z) => covers(x, z, a).some((b) => b.base < hi - 0.1 && (b.ceil ?? Infinity) > mid);
         const tip = (u, s) => {
-          const vertex = s < 0 ? u < 1e-6 : u > L4 - 1e-6;
+          const vertex = s < 0 ? u < 1e-6 : u > L5 - 1e-6;
           if (taken(...at2(u + s * NEAR, NEAR))) return -0.01;
           if (!vertex || taken(...at2(u + s * NEAR, -NEAR))) return 0;
           const e = s < 0 ? dir(i - 1) : dir(i + 1), cos = d[0] * e[0] + d[1] * e[1], t = T2 * Math.sqrt(Math.max(0, (1 - cos) / (1 + cos))), ext = Math.min(t, T2 * 1.5);
@@ -2867,9 +2882,9 @@ function buildParaiso() {
       cz += Math.sin(a0) * lean / n2 * (i + 1) * 0.4;
     }
     for (let i = 0; i < 9; i++) {
-      const a = a0 + i * 0.698, c = Math.cos(a), s = Math.sin(a), L4 = 2.1 + i * 7 % 4 * 0.18, up3 = i % 2 ? 0.55 : 0.15, pts = [];
+      const a = a0 + i * 0.698, c = Math.cos(a), s = Math.sin(a), L5 = 2.1 + i * 7 % 4 * 0.18, up3 = i % 2 ? 0.55 : 0.15, pts = [];
       for (let k = 0; k <= 4; k++) {
-        const t = k / 4, r = L4 * t, yy = y + h + up3 * Math.sin(t * 2.6) - t * t * 1.35, w = 0.3 * Math.sin(Math.min(1, t * 1.25 + 0.12) * Math.PI) + 0.02;
+        const t = k / 4, r = L5 * t, yy = y + h + up3 * Math.sin(t * 2.6) - t * t * 1.35, w = 0.3 * Math.sin(Math.min(1, t * 1.25 + 0.12) * Math.PI) + 0.02;
         pts.push([cx + c * r - s * w, yy - w * 0.35, cz + s * r + c * w], [cx + c * r + s * w, yy - w * 0.35, cz + s * r - c * w]);
       }
       leaf(pts, i % 3 ? COL2.palm : 6459471);
@@ -3872,12 +3887,12 @@ function build(flats) {
   }
   chunk(10);
   region = -1;
-  for (const [x, z, way, L4] of BRIDGES) {
+  for (const [x, z, way, L5] of BRIDGES) {
     const y = 6.62, o = { color: C2.wood, kind: K4.wood, surface: "wood" }, put3 = (a, b, c, d, e, f) => way === "x" ? P6.box(x + a, x + b, z + c, z + d, e, f, o) : P6.box(x + c, x + d, z + a, z + b, e, f, o);
-    put3(-L4, L4, -2.4, 2.4, y - 0.35, y);
+    put3(-L5, L5, -2.4, 2.4, y - 0.35, y);
     for (const s of [-2.4, 2.25]) {
-      put3(-L4, L4, s, s + 0.15, y + 0.75, y + 0.95);
-      for (let u = -L4 + 0.5; u <= L4; u += 5) put3(u - 0.1, u + 0.1, s, s + 0.15, BEDROCK, y + 0.75);
+      put3(-L5, L5, s, s + 0.15, y + 0.75, y + 0.95);
+      for (let u = -L5 + 0.5; u <= L5; u += 5) put3(u - 0.1, u + 0.1, s, s + 0.15, BEDROCK, y + 0.75);
     }
   }
   for (const q of lonely) {
@@ -3898,10 +3913,10 @@ function build(flats) {
   for (const l of ROADS) {
     let last2 = null, left = 12;
     for (let i = 1; i < l.length; i++) {
-      const [ax, az] = l[i - 1], [bx, bz] = l[i], L4 = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L4, uz = (bz - az) / L4;
+      const [ax, az] = l[i - 1], [bx, bz] = l[i], L5 = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L5, uz = (bz - az) / L5;
       for (let d = left; ; d += 30) {
-        if (d > L4) {
-          left = d - L4;
+        if (d > L5) {
+          left = d - L5;
           break;
         }
         const x = ax + ux * d - uz * 4.4, z = az + uz * d + ux * 4.4, y = ground(x, z);
@@ -4069,9 +4084,9 @@ function pine() {
     for (let i = 0; i < n2; i++) {
       const a = turn2 + i / n2 * TAU + (rnd2() - 0.5) * 0.22, r = R * (0.84 + rnd2() * 0.3), c = Math.cos(a), s = Math.sin(a), w = r * 0.36, lift = 0.5 + rnd2() * 0.12;
       const at = (u, v, h) => [c * u - s * v, y + h, s * u + c * v], N2 = (u, v) => unit(c * u - s * v, 0.75, s * u + c * v);
-      const O3 = at(0.04, 0, lift), M7 = at(r * 0.55, 0, lift * 0.42), P6 = at(r, 0, -0.2 * r), L4 = at(r * 0.5, w, lift * 0.1 - 0.1), Q2 = at(r * 0.5, -w, lift * 0.1 - 0.1), L22 = at(r * 0.78, w * 0.62, -0.16 * r), Q22 = at(r * 0.78, -w * 0.62, -0.16 * r);
+      const O3 = at(0.04, 0, lift), M7 = at(r * 0.55, 0, lift * 0.42), P6 = at(r, 0, -0.2 * r), L5 = at(r * 0.5, w, lift * 0.1 - 0.1), Q2 = at(r * 0.5, -w, lift * 0.1 - 0.1), L22 = at(r * 0.78, w * 0.62, -0.16 * r), Q22 = at(r * 0.78, -w * 0.62, -0.16 * r);
       const tone2 = 0.86 + rnd2() * 0.28, tip = shade(lit, tone2 * (0.8 + k * 0.35)), mid = shade(lit, tone2 * 0.62), n0 = N2(0.3, 0), nl = N2(0.8, 0.7), nr = N2(0.8, -0.7), np = N2(1, 0), e = 0.25 + k * 0.6;
-      S2.tri(O3, L4, M7, n0, nl, n0, heart, mid, mid, e * 0.3, e, e * 0.6);
+      S2.tri(O3, L5, M7, n0, nl, n0, heart, mid, mid, e * 0.3, e, e * 0.6);
       S2.tri(O3, M7, Q2, n0, n0, nr, heart, mid, mid, e * 0.3, e * 0.6, e);
       S2.tri(M7, L22, P6, n0, nl, np, mid, tip, tip, e * 0.6, e, e);
       S2.tri(M7, P6, Q22, n0, np, nr, mid, tip, tip, e * 0.6, e, e);
@@ -4119,8 +4134,8 @@ function palm() {
     }
   }
   for (let i = 0; i < 11; i++) {
-    const a = i / 11 * TAU + (rnd2() - 0.5) * 0.3, L4 = 2.35 + rnd2() * 0.5, low = i % 2, c = Math.cos(a), s = Math.sin(a), n2 = 9, spine = (t) => {
-      const r = L4 * t * (1 - 0.14 * t);
+    const a = i / 11 * TAU + (rnd2() - 0.5) * 0.3, L5 = 2.35 + rnd2() * 0.5, low = i % 2, c = Math.cos(a), s = Math.sin(a), n2 = 9, spine = (t) => {
+      const r = L5 * t * (1 - 0.14 * t);
       return [r, 4.42 + (low ? 0.45 : 0.95) * t - (low ? 1.9 : 1.75) * t * t];
     };
     const at = (r, v, y) => [0.55 + c * r - s * v, y, s * r + c * v], tone2 = 0.84 + rnd2() * 0.3;
@@ -4236,8 +4251,8 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
     group.add(m);
     return { m, per, tile, home: new Array(CELLS).fill(""), todo: [] };
   }
-  function fill2(L4, slot, tx, tz) {
-    const { m, per, tile } = L4, rnd2 = roll((Math.imul(tx + 500, 73856093) ^ Math.imul(tz + 500, 19349663)) >>> 0), arr = m.instanceMatrix.array, cols = m.instanceColor.array;
+  function fill2(L5, slot, tx, tz) {
+    const { m, per, tile } = L5, rnd2 = roll((Math.imul(tx + 500, 73856093) ^ Math.imul(tz + 500, 19349663)) >>> 0), arr = m.instanceMatrix.array, cols = m.instanceColor.array;
     rnd2();
     for (let i = 0; i < per; i++) {
       const x = (tx + rnd2()) * tile, z = (tz + rnd2()) * tile, turn2 = rnd2() * TAU, big = 0.7 + rnd2() * 0.75, o = slot * per + i, a = Math.floor((x + HALF) / cell), b = Math.floor((z + HALF) / cell), q = b * PX + a;
@@ -4262,16 +4277,16 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
     m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
   }
   function mow(x, z, all) {
-    const L4 = lawn, cx = Math.floor(x / L4.tile), cz = Math.floor(z / L4.tile), h = (SIDE2 - 1) / 2;
-    L4.m.instanceMatrix.clearUpdateRanges();
-    L4.m.instanceColor.clearUpdateRanges();
+    const L5 = lawn, cx = Math.floor(x / L5.tile), cz = Math.floor(z / L5.tile), h = (SIDE2 - 1) / 2;
+    L5.m.instanceMatrix.clearUpdateRanges();
+    L5.m.instanceColor.clearUpdateRanges();
     let left = all ? CELLS : 3;
     for (let r = 0; r <= h && left; r++) for (let k = cz - r; k <= cz + r && left; k++) for (let i = cx - r; i <= cx + r && left; i++) {
       if (Math.max(Math.abs(i - cx), Math.abs(k - cz)) !== r) continue;
       const slot = (k % SIDE2 + SIDE2) % SIDE2 * SIDE2 + (i % SIDE2 + SIDE2) % SIDE2, id = `${i},${k}`;
-      if (L4.home[slot] === id) continue;
-      L4.home[slot] = id;
-      fill2(L4, slot, i, k);
+      if (L5.home[slot] === id) continue;
+      L5.home[slot] = id;
+      fill2(L5, slot, i, k);
       left--;
     }
   }
@@ -4555,8 +4570,8 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
       }
       parts3.push(tinted(T1, 9270096, 0.75, lit));
       for (let i = 0; i < 9; i++) {
-        const a = i / 9 * 6.283 + i % 2 * 0.2, L4 = 2.3 + i % 3 * 0.25, seg = lod ? 4 : 2, q = [], at = (t, side3) => {
-          const r = L4 * t, y = 4.45 + 0.75 * t - 1.9 * t * t, w = 0.36 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) * side3;
+        const a = i / 9 * 6.283 + i % 2 * 0.2, L5 = 2.3 + i % 3 * 0.25, seg = lod ? 4 : 2, q = [], at = (t, side3) => {
+          const r = L5 * t, y = 4.45 + 0.75 * t - 1.9 * t * t, w = 0.36 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) * side3;
           return [0.54 + Math.cos(a) * r - Math.sin(a) * w, y - Math.abs(side3) * 0.16 * (t > 0 ? 1 : 0), Math.sin(a) * r + Math.cos(a) * w];
         };
         for (let s = 0; s < seg; s++) for (const side3 of [1, -1]) {
@@ -10676,7 +10691,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
   bus2.on("explode", (e) => burst(e, HE));
   bus2.on("bombExplode", (e) => burst(e, C4));
   function burst(e, K9) {
-    const surface2 = findFloor(e.position, 1.4), s = SURFACES[surface2 || e.surface] || SURFACES.concrete, g = blast.grow * K9.size, S2 = K9.size, V2 = K9.speed, L4 = K9.life, low = floor.y;
+    const surface2 = findFloor(e.position, 1.4), s = SURFACES[surface2 || e.surface] || SURFACES.concrete, g = blast.grow * K9.size, S2 = K9.size, V2 = K9.speed, L5 = K9.life, low = floor.y;
     const shade2 = shadeAt(e.position);
     let room = 0;
     if (surface2) room = floorN.y > 0.98 ? scorch(floor, floorN, K9.scorch) : 0;
@@ -10688,10 +10703,10 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     if (room) {
       p.copy(floor);
       p.y += 0.04;
-      o = puff(GLOW, FLAT, p, C5.halo, 0.85, 0.3 * L4, 5.5 * room * S2, 6 * room * S2, -999);
+      o = puff(GLOW, FLAT, p, C5.halo, 0.85, 0.3 * L5, 5.5 * room * S2, 6 * room * S2, -999);
       o.hold = 0;
-      o = puff(RING, FLAT, p, tone2.copy(s.dustColor).multiplyScalar(shade2), 0.55, 0.42 * L4, 0.6, 5.2 * room * S2, low);
-      o.grow = 9 / L4;
+      o = puff(RING, FLAT, p, tone2.copy(s.dustColor).multiplyScalar(shade2), 0.55, 0.42 * L5, 0.6, 5.2 * room * S2, low);
+      o.grow = 9 / L5;
       o.hold = 0.15;
     }
     if (surface2) {
@@ -10701,7 +10716,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
         p.copy(floor);
         p.y += 0.22;
         dir.set(Math.cos(a), 0, Math.sin(a));
-        o = puff(CLOUD, FULL, p, tone2.copy(s.dustColor).multiplyScalar(shade2 * rand(0.7, 0.95)), 0.5, rand(0.75, 1.15) * L4, 0.3 * g, rand(0.65, 0.95) * g, low);
+        o = puff(CLOUD, FULL, p, tone2.copy(s.dustColor).multiplyScalar(shade2 * rand(0.7, 0.95)), 0.5, rand(0.75, 1.15) * L5, 0.3 * g, rand(0.65, 0.95) * g, low);
         o.drag = 4.2;
         o.rise = rand(0.1, 0.35);
         o.spin = rand(-0.8, 0.8);
@@ -10714,7 +10729,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
         p.copy(floor);
         p.y += 0.1;
         dir.set(Math.cos(a), up3, Math.sin(a)).normalize();
-        o = puff(CLOUD, JET, p, tone2.copy(s.dustColor).multiplyScalar(shade2 * rand(0.28, 0.45)), 0.85, rand(0.45, 0.7) * L4, 0.14 * S2, rand(0.3, 0.42) * S2, low);
+        o = puff(CLOUD, JET, p, tone2.copy(s.dustColor).multiplyScalar(shade2 * rand(0.28, 0.45)), 0.85, rand(0.45, 0.7) * L5, 0.14 * S2, rand(0.3, 0.42) * S2, low);
         o.drag = 5;
         o.stretch = rand(2.6, 3.8);
         o.hold = 0.2;
@@ -10725,9 +10740,9 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     }
     for (let i = 0; i < blast.smoke * K9.many; i++) {
       dir.set(rand(-1, 1), rand(0, 0.8), rand(-1, 1)).normalize();
-      o = puff(CLOUD, FULL, centre, tone2.setRGB(1.06, 1, 0.94).multiplyScalar(rand(0.06, 0.13) * shade2), 0.7, rand(1.6, 2.05) * L4, 0.6 * g, rand(1.2, 1.7) * g, low);
+      o = puff(CLOUD, FULL, centre, tone2.setRGB(1.06, 1, 0.94).multiplyScalar(rand(0.06, 0.13) * shade2), 0.7, rand(1.6, 2.05) * L5, 0.6 * g, rand(1.2, 1.7) * g, low);
       o.heat = rand(0.6, 0.85);
-      o.cool = rand(0.35, 0.55) * L4;
+      o.cool = rand(0.35, 0.55) * L5;
       o.rise = rand(1.2, 1.9) * V2;
       o.spin = rand(-0.5, 0.5);
       o.grow = 2.6;
@@ -10737,9 +10752,9 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     }
     for (let i = 0; i < blast.fire * K9.many; i++) {
       dir.set(rand(-1, 1), rand(-0.15, 1), rand(-1, 1)).normalize();
-      o = puff(CLOUD, FULL, centre, tone2.setRGB(1.08, 1, 0.92).multiplyScalar(rand(0.04, 0.1) * shade2), 0.95, rand(0.8, 1.35) * L4, 0.5 * g, rand(0.85, 1.35) * g, low);
+      o = puff(CLOUD, FULL, centre, tone2.setRGB(1.08, 1, 0.92).multiplyScalar(rand(0.04, 0.1) * shade2), 0.95, rand(0.8, 1.35) * L5, 0.5 * g, rand(0.85, 1.35) * g, low);
       o.heat = rand(0.85, 1.15);
-      o.cool = rand(0.4, 0.7) * L4;
+      o.cool = rand(0.4, 0.7) * L5;
       o.rise = rand(0.6, 1.3) * V2;
       o.spin = rand(-0.9, 0.9);
       o.grow = 9;
@@ -10748,15 +10763,15 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
       o.wear = 0.7;
       push(o, rand(5, 15) * V2);
     }
-    o = puff(GLOW, FULL, centre, C5.flash, 1, 0.085 * Math.sqrt(L4), 2.6 * K9.flash, 3.8 * K9.flash, low);
+    o = puff(GLOW, FULL, centre, C5.flash, 1, 0.085 * Math.sqrt(L5), 2.6 * K9.flash, 3.8 * K9.flash, low);
     o.grow = 30;
     o.hold = 0.55;
-    o = puff(GLOW, FULL, centre, C5.halo, 0.6, 0.26 * L4, 4 * K9.flash, 5.4 * K9.flash, low);
+    o = puff(GLOW, FULL, centre, C5.halo, 0.6, 0.26 * L5, 4 * K9.flash, 5.4 * K9.flash, low);
     o.hold = 0;
     const size = sizeFor(centre);
     for (let i = 0; i < blast.sparks * K9.bits; i++) {
       o = spawn2(sparkles, centre, UP3, rand(1, 6) * V2, rand(6, 15) * V2, Math.random() < 0.5 ? C5.hot : C5.ember);
-      o.life = rand(0.35, 0.9) * L4;
+      o.life = rand(0.35, 0.9) * L5;
       o.drag = 1.9;
       o.gravity = 9;
       o.size = 0.022 * size * rand(0.7, 1.3);
@@ -10764,7 +10779,7 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     }
     for (let i = 0; i < blast.bits * K9.bits; i++) {
       o = spawn2(bits, centre, UP3, rand(3, 8) * V2, rand(3, 7) * V2, s.chipColor);
-      o.life = rand(0.6, 1.1) * L4;
+      o.life = rand(0.6, 1.1) * L5;
       o.drag = 0.8;
       o.gravity = 15;
       o.size = 0.045 * K9.bits * Math.min(size, 2) * rand(0.6, 1.5);
@@ -12190,17 +12205,17 @@ function thumbFrame(a, b, roll2) {
 }
 function chain(curl, i) {
   const P6 = [], D = [], N2 = [];
-  let p, u, v, ang, L4, o;
+  let p, u, v, ang, L5, o;
   if (i < 4) {
     o = i * 4;
-    L4 = BONES2[i];
+    L5 = BONES2[i];
     p = KNUCKLE[i].slice();
     const s = curl[o];
     u = [0, Math.sin(s), -Math.cos(s)];
     v = [1, 0, 0];
     ang = [curl[o + 1], curl[o + 1] + curl[o + 2], curl[o + 1] + curl[o + 2] + curl[o + 3]];
   } else {
-    L4 = THUMB.bones;
+    L5 = THUMB.bones;
     p = THUMB.root.slice();
     const [d, e] = thumbFrame(curl[16], curl[17], curl[18]);
     u = d;
@@ -12213,7 +12228,7 @@ function chain(curl, i) {
     const d = [u[0] * c - v[0] * s, u[1] * c - v[1] * s, u[2] * c - v[2] * s];
     D.push(d);
     N2.push([v[0] * c + u[0] * s, v[1] * c + u[1] * s, v[2] * c + u[2] * s]);
-    p = [p[0] + d[0] * L4[k], p[1] + d[1] * L4[k], p[2] + d[2] * L4[k]];
+    p = [p[0] + d[0] * L5[k], p[1] + d[1] * L5[k], p[2] + d[2] * L5[k]];
     P6.push(p);
   }
   return { P: P6, D, N: N2, ang };
@@ -12347,17 +12362,17 @@ function rows(light) {
   return layout[light] = R;
 }
 function finger(P6, o, curl, i, light) {
-  const { P: J, D, N: N2, ang } = chain(curl, i), L4 = i < 4 ? BONES2[i] : THUMB.bones, seg = light ? 7 : 12, R = rows(light);
+  const { P: J, D, N: N2, ang } = chain(curl, i), L5 = i < 4 ? BONES2[i] : THUMB.bones, seg = light ? 7 : 12, R = rows(light);
   const A3 = [N2[0][1] * D[0][2] - N2[0][2] * D[0][1], N2[0][2] * D[0][0] - N2[0][0] * D[0][2], N2[0][0] * D[0][1] - N2[0][1] * D[0][0]];
   for (const q of R) {
     const k = q.k, base3 = i < 4 ? RADII[i] : THUMB.radii[k] * (q.t !== void 0 ? 0.98 : 1);
     let r = base3 * q.r, c, n2;
     if (q.t === void 0) {
-      const s = L4[k] * q.u;
+      const s = L5[k] * q.u;
       c = [0, 1, 2].map((a) => J[k][a] + D[k][a] * s);
       n2 = N2[k];
     } else {
-      const b = ang[k + 1] - ang[k], f0 = L4[k] * 0.24, f1 = L4[k + 1] * 0.26, t = q.t, w0 = (1 - t) * (1 - t), w1 = t * t, push = 4 * t * (1 - t) * Math.sin(Math.min(1.6, Math.abs(b)) / 2);
+      const b = ang[k + 1] - ang[k], f0 = L5[k] * 0.24, f1 = L5[k + 1] * 0.26, t = q.t, w0 = (1 - t) * (1 - t), w1 = t * t, push = 4 * t * (1 - t) * Math.sin(Math.min(1.6, Math.abs(b)) / 2);
       const h = b * t, ch = Math.cos(h), sh = Math.sin(h);
       n2 = [0, 1, 2].map((a) => N2[k][a] * ch + D[k][a] * sh);
       c = [0, 1, 2].map((a) => J[k + 1][a] - D[k][a] * f0 * w0 + D[k + 1][a] * f1 * w1 + n2[a] * push * 28e-4);
@@ -12807,7 +12822,7 @@ function autoReload(id, g) {
   const [dx, dy, dz] = g.axis;
   const at = (d, x = 0, y = 0, z = 0) => [dx * d + x, dy * d + y, dz * d + z];
   const { L: hold, mag: M7, bolt: SL } = GRIPS[id];
-  const L4 = (t, p, grip) => [t, p[0], p[1], p[2], ...grip.slice(3)];
+  const L5 = (t, p, grip) => [t, p[0], p[1], p[2], ...grip.slice(3)];
   const onMag = (d, x = 0, y = 0, z = 0) => {
     const q = at(d, x, y, z);
     return [q[0] + M7[0], q[1] + M7[1], q[2] + M7[2]];
@@ -12835,21 +12850,21 @@ function autoReload(id, g) {
     carry: [[a + 0.14, 0.33, -0.13, 0.05], [b - 0.17, 0.15, -0.045, 0.02], [b - 0.09, 0.075, 0, 0], [b - 0.035, 0.05, 0, 0], [b, 0, 0, 0]],
     // d, x, z
     hand: [
-      L4(0, hold, hr),
-      L4(a * 0.6, [hold[0] - 0.06, hold[1] - 0.05, hold[2] + 0], free),
-      L4(a + 0.14, onMag(0.33, -0.13, 0, 0.05), mr),
-      L4(b - 0.17, onMag(0.15, -0.045, 0, 0.02), mr),
-      L4(b - 0.09, onMag(0.075), mr),
-      L4(b - 0.035, onMag(0.05), mr),
-      L4(b, onMag(0), mr),
-      L4(b + 0.04, onMag(4e-3), mr),
-      L4((b + c) / 2 + 0.01, [SL[0] - 0.07, SL[1] - 0.02, SL[2] + 0.01], reach),
-      L4(c - 0.075, SL, sr),
-      L4(c - 0.012, [SL[0], SL[1], SL[2] + g.travel], sr),
-      L4(c + 0.045, [SL[0] - 0.02, SL[1] + 0.012, SL[2] + g.travel + 0.018], reach),
-      L4(c + 0.13, [hold[0] - 0.06, hold[1] + 0.02, hold[2] + 5e-3], free),
-      L4(0.97, hold, hr),
-      L4(1, hold, hr)
+      L5(0, hold, hr),
+      L5(a * 0.6, [hold[0] - 0.06, hold[1] - 0.05, hold[2] + 0], free),
+      L5(a + 0.14, onMag(0.33, -0.13, 0, 0.05), mr),
+      L5(b - 0.17, onMag(0.15, -0.045, 0, 0.02), mr),
+      L5(b - 0.09, onMag(0.075), mr),
+      L5(b - 0.035, onMag(0.05), mr),
+      L5(b, onMag(0), mr),
+      L5(b + 0.04, onMag(4e-3), mr),
+      L5((b + c) / 2 + 0.01, [SL[0] - 0.07, SL[1] - 0.02, SL[2] + 0.01], reach),
+      L5(c - 0.075, SL, sr),
+      L5(c - 0.012, [SL[0], SL[1], SL[2] + g.travel], sr),
+      L5(c + 0.045, [SL[0] - 0.02, SL[1] + 0.012, SL[2] + g.travel + 0.018], reach),
+      L5(c + 0.13, [hold[0] - 0.06, hold[1] + 0.02, hold[2] + 5e-3], free),
+      L5(0.97, hold, hr),
+      L5(1, hold, hr)
     ],
     rack: [[c - 0.075, 0], [c - 0.012, 1]]
   };
@@ -13233,7 +13248,7 @@ var HOLDER = [0.06, 0.75, 0.75, 0.4, 0, 0.8, 0.8, 0.45, -0.05, 0.85, 0.85, 0.45,
 var FLAT2 = [0.05, 0.25, 0.3, 0.2, 0, 0.28, 0.32, 0.2, -0.04, 0.3, 0.35, 0.2, -0.1, 0.35, 0.4, 0.25, 0.7, 0.3, 0.7, 0.15, 0.2];
 var PR = (() => {
   const { magout: a, magin: b, bolt: c } = CONFIG.weapons.python.phases, h = GRIPS.python.L, hr = h.slice(3), free = ajar(h).slice(3);
-  const L4 = (t, x, y, z, r) => [t, x, y, z, ...r];
+  const L5 = (t, x, y, z, r) => [t, x, y, z, ...r];
   const KX = -0.068, KY = 8e-3, KZ = 0.026, push = [0.1, -0.5, 0.2, ...POKE], load2 = [0.25, -0.35, 0.5, ...HOLDER], shut = [0.15, -0.5, 0.1, ...FLAT2];
   return {
     a,
@@ -13258,23 +13273,23 @@ var PR = (() => {
     ],
     open: [[a * 0.36, 0], [a * 0.72, 1.05], [a * 0.86, 1], [c - 0.07, 1], [c, 0]],
     hand: [
-      L4(0, h[0], h[1], h[2], hr),
-      L4(a * 0.17, h[0] - 0.04, h[1] - 0.01, h[2], free),
-      L4(a * 0.34, -0.03, 0.02, -0.03, push),
-      L4(a * 0.72, -0.075, 0.012, -0.035, push),
-      L4(a, -0.1, -0.02, -0.03, push),
-      L4(a + 0.121, KX - 0.16, KY - 0.38, KZ + 0.05, load2),
-      L4(b - 0.13, KX - 0.05, KY - 0.03, KZ + 0.075, load2),
-      L4(b - 0.05, KX, KY, KZ + 0.034, load2),
-      L4(b, KX, KY, KZ, load2),
-      L4(b + 0.012, KX, KY, KZ, load2),
-      L4(b + 0.05, KX - 0.02, KY - 6e-3, KZ + 0.02, load2),
-      L4((b + c) / 2 + 0.02, -0.15, -0.09, 0.05, shut),
-      L4(c - 0.07, -0.082, 0.03, -0.022, shut),
-      L4(c, -0.038, 0.034, -0.022, shut),
-      L4(c + 0.03, -0.036, 0.034, -0.022, shut),
-      L4(0.96, h[0], h[1], h[2], hr),
-      L4(1, h[0], h[1], h[2], hr)
+      L5(0, h[0], h[1], h[2], hr),
+      L5(a * 0.17, h[0] - 0.04, h[1] - 0.01, h[2], free),
+      L5(a * 0.34, -0.03, 0.02, -0.03, push),
+      L5(a * 0.72, -0.075, 0.012, -0.035, push),
+      L5(a, -0.1, -0.02, -0.03, push),
+      L5(a + 0.121, KX - 0.16, KY - 0.38, KZ + 0.05, load2),
+      L5(b - 0.13, KX - 0.05, KY - 0.03, KZ + 0.075, load2),
+      L5(b - 0.05, KX, KY, KZ + 0.034, load2),
+      L5(b, KX, KY, KZ, load2),
+      L5(b + 0.012, KX, KY, KZ, load2),
+      L5(b + 0.05, KX - 0.02, KY - 6e-3, KZ + 0.02, load2),
+      L5((b + c) / 2 + 0.02, -0.15, -0.09, 0.05, shut),
+      L5(c - 0.07, -0.082, 0.03, -0.022, shut),
+      L5(c, -0.038, 0.034, -0.022, shut),
+      L5(c + 0.03, -0.036, 0.034, -0.022, shut),
+      L5(0.96, h[0], h[1], h[2], hr),
+      L5(1, h[0], h[1], h[2], hr)
     ],
     // Caminhos [t, x, y, z] no espaço do gatilho, convertidos para o tambor aberto.
     out: spin([[a - 0.045, 0, 0, 0], [a, 0, 0, 0.022], [a + 0.025, 0, -0.012, 0.036], [a + 0.12, 0.01, -0.42, 0.12]]),
@@ -16002,8 +16017,8 @@ function poseSwing(m, s, A3) {
     g.rotation.y += a[4] * k;
     g.rotation.z += a[5] * k;
   }
-  const { swing: w = 0, beat = 0, run = 0, time = 0 } = m.gait ?? {}, L4 = m.handL, up3 = s.action === "inspect" ? s.raise : 0, hit = s.action === "heavy" || s.action === "quick" ? Math.sin(PI3 * Math.min(1, s.progress * 1.15)) : 0;
-  setPose(L4, A3.left);
+  const { swing: w = 0, beat = 0, run = 0, time = 0 } = m.gait ?? {}, L5 = m.handL, up3 = s.action === "inspect" ? s.raise : 0, hit = s.action === "heavy" || s.action === "quick" ? Math.sin(PI3 * Math.min(1, s.progress * 1.15)) : 0;
+  setPose(L5, A3.left);
   g.position.x -= 0.01 * w;
   g.position.y += 0.012 * beat + 6e-3 * run;
   g.position.z -= 0.034 * w;
@@ -16011,12 +16026,12 @@ function poseSwing(m, s, A3) {
   g.rotation.y += 0.05 * w;
   g.rotation.z += 0.07 * w;
   const calm = 1 - run, b12 = Math.sin(time * 1.5 + 0.6) * calm, b2 = Math.sin(time * 0.8) * calm;
-  L4.position.x += 0.016 * w + 0.03 * run - 0.03 * hit;
-  L4.position.y += 0.014 * beat + 35e-4 * b12 - 0.13 * up3 * up3 - 0.03 * hit;
-  L4.position.z += 0.06 * w + 2e-3 * b2 + 0.05 * hit;
-  L4.rotation.x += -0.2 * w + 0.02 * b12;
-  L4.rotation.z += 0.12 * w + 0.02 * b2;
-  const c = L4.userData.curl, close = 0.55 * run + 0.35 * hit + 0.05 * b2;
+  L5.position.x += 0.016 * w + 0.03 * run - 0.03 * hit;
+  L5.position.y += 0.014 * beat + 35e-4 * b12 - 0.13 * up3 * up3 - 0.03 * hit;
+  L5.position.z += 0.06 * w + 2e-3 * b2 + 0.05 * hit;
+  L5.rotation.x += -0.2 * w + 0.02 * b12;
+  L5.rotation.z += 0.12 * w + 0.02 * b2;
+  const c = L5.userData.curl, close = 0.55 * run + 0.35 * hit + 0.05 * b2;
   for (let i = 0; i < 16; i++) if (i % 4) c[i] += 0.6 * close;
 }
 var RM = [0.4, 1.06, -0.74];
@@ -17242,9 +17257,9 @@ function* convolve(t, source, name, spec, swap = false) {
   }
   yield;
   yield* fft(re, im);
-  const L4 = t.ch[swap ? 1 : 0], R = t.ch[swap ? 0 : 1];
+  const L5 = t.ch[swap ? 1 : 0], R = t.ch[swap ? 0 : 1];
   for (let i = 0; i < t.n; i++) {
-    L4[i] += re[i] / SIZE2;
+    L5[i] += re[i] / SIZE2;
     R[i] -= im[i] / SIZE2;
   }
   yield;
@@ -20397,6 +20412,76 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
 // src/hud.js
 import * as THREE25 from "three";
 
+// src/keymap.js
+var L4 = (s) => [...s].map((c) => /\d/.test(c) ? `Digit${c}` : `Key${c}`);
+var ROWS2 = [
+  ["Backquote", ...L4("1234567890"), "Minus", "Equal", ["Backspace", 2]],
+  [["Tab", 1.5], ...L4("QWERTYUIOP"), "BracketLeft", "BracketRight", ["Enter", 1.5]],
+  [["CapsLock", 1.75], ...L4("ASDFGHJKL"), "Semicolon", "Quote", "Backslash", ["Enter", 1.25, ""]],
+  [["ShiftLeft", 1.25], "IntlBackslash", ...L4("ZXCVBNM"), "Comma", "Period", "Slash", "IntlRo", ["ShiftRight", 1.75, "Shift"]],
+  [["ControlLeft", 1.5], ["-Win", 1.25, "Win"], ["AltLeft", 1.25], ["Space", 6.75], ["-AltGr", 1.25, "AltGr"], ["-Menu", 1.25, "Menu"], ["ControlRight", 1.75, "Ctrl"]]
+];
+var ARROWS = [["", "ArrowUp", ""], ["ArrowLeft", "ArrowDown", "ArrowRight"]];
+var PAD2 = [["Numpad7", "Numpad8", "Numpad9", "NumpadDivide"], ["Numpad4", "Numpad5", "Numpad6", "NumpadMultiply"], ["Numpad1", "Numpad2", "Numpad3", "NumpadSubtract"], [["Numpad0", 2], "NumpadDecimal", "NumpadAdd"]];
+var MOUSE = [["Mouse0", "Esquerdo"], ["Mouse1", "Meio"], ["Mouse2", "Direito"], ["Mouse4", "Lateral 2"], ["Mouse3", "Lateral 1"]];
+function createKeymap(root, { pick: pick3, text: text4 }) {
+  const keys = [], el8 = (cls, ...kids) => {
+    const e = document.createElement("div");
+    e.className = cls;
+    e.append(...kids);
+    return e;
+  };
+  const say2 = document.createElement("p");
+  say2.className = "kbSay";
+  say2.setAttribute("role", "status");
+  let rest2 = "";
+  function key3(k) {
+    const [raw, size = 1, label2] = Array.isArray(k) ? k : [k];
+    if (!raw) return el8("gap");
+    const off = raw[0] === "-", code = off ? raw.slice(1) : raw, b = document.createElement("button");
+    b.type = "button";
+    b.dataset.code = code;
+    b.style.flexGrow = size;
+    b.disabled = off;
+    b.textContent = label2 ?? keyName(code).replace(/^Num /, "");
+    if (off) return b;
+    b.addEventListener("click", () => pick3(code));
+    b.addEventListener("pointerenter", () => {
+      say2.textContent = text4(code);
+    });
+    b.addEventListener("pointerleave", () => {
+      say2.textContent = rest2;
+    });
+    b.addEventListener("focus", () => {
+      say2.textContent = text4(code);
+    });
+    keys.push({ code, b });
+    return b;
+  }
+  const block2 = (cls, rows3) => el8(cls, ...rows3.map((r) => el8("kbRow", ...r.map(key3))));
+  const mouse = el8("kbMouse", ...MOUSE.map(([c, n2]) => {
+    const b = key3([c, 1, n2]);
+    b.classList.add(c);
+    return b;
+  }));
+  root.append(block2("kbMain", ROWS2), el8("kbUnder", mouse, block2("kbArrows", ARROWS), block2("kbPad", PAD2)), say2);
+  return {
+    /** main: tecla principal de cada ação em uso; map: tudo o que faz alguma coisa; chosen: tecla da ação escolhida; can: se pode ser usada. */
+    paint({ main, map, chosen, waiting, can, line: line2 }) {
+      rest2 = line2;
+      say2.textContent = line2;
+      root.classList.toggle("pick", waiting);
+      for (const { code, b } of keys) {
+        b.classList.toggle("used", main.has(code));
+        b.classList.toggle("extra", !main.has(code) && code in map);
+        b.classList.toggle("chosen", code === chosen);
+        b.disabled = !can(code);
+        b.setAttribute("aria-label", text4(code));
+      }
+    }
+  };
+}
+
 // src/info.js
 var n = (v, d = 0) => v.toLocaleString("pt-BR", { maximumFractionDigits: d });
 var el2 = (tag, cls, text4) => {
@@ -21102,15 +21187,52 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     changed();
   });
   const keyRows = [];
-  let waiting = null, keySet = "keys";
+  let waiting = null, keySet = "keys", swapped = "";
+  const canUse = (code) => allowed(code) || keySet === "keysBR" && code === "AltLeft";
+  const doing = () => table(settings[keySet], keySet === "keys" ? ACTIONS : ACTIONS_BR), actName = (a) => (keySet === "keys" ? ACTIONS : ACTIONS_BR)[a]?.[0] ?? "";
+  const keyboard = createKeymap($("keyboard"), {
+    text: (code) => {
+      const a = doing()[code];
+      return `${keyName(code)}: ${a ? actName(a) : "livre"}`;
+    },
+    pick(code) {
+      if (waiting) {
+        setKey(code);
+        return;
+      }
+      const a = doing()[code];
+      waiting = keyRows.find((r) => r.set === keySet && r.a === a) ?? null;
+      paintKeys();
+      waiting?.b.scrollIntoView({ block: "nearest" });
+    }
+    // sem ação escolhida: escolhe a que está nessa tecla
+  });
+  function setKey(code) {
+    const { set, a, name } = waiting, keys = settings[set], other4 = Object.keys(keys).find((b) => b !== a && keys[b] === code);
+    assign(keys, a, code);
+    swapped = `${name} agora é ${keyName(code)}.${other4 ? ` ${actName(other4)} ficou em ${keyName(keys[other4])}.` : ""}`;
+    waiting = null;
+    changed();
+  }
+  function showPart(part) {
+    $("options").dataset.part = part;
+    waiting = null;
+    for (const b of document.querySelectorAll("[data-part]")) if (b !== $("options")) b.setAttribute("aria-pressed", b.dataset.part === part);
+    if (part === "teclas") paintKeys();
+  }
+  for (const b of document.querySelectorAll("#options button[data-part]")) b.addEventListener("click", () => {
+    swapped = "";
+    showPart(b.dataset.part);
+  });
   for (const [set, actions, list2] of [["keys", ACTIONS, "keyList"], ["keysBR", ACTIONS_BR, "keyListBR"]]) for (const a in actions) {
     const row = document.createElement("p"), b = document.createElement("button"), r = { set, a, b, name: actions[a][0] };
     b.type = "button";
     keyRows.push(r);
     row.append(r.name, b);
     $(list2).append(row);
-    b.addEventListener("click", () => {
-      waiting = r;
+    row.addEventListener("click", () => {
+      waiting = waiting === r ? null : r;
+      swapped = "";
       paintKeys();
     });
   }
@@ -21122,6 +21244,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   }
   for (const b of document.querySelectorAll("[data-keys]")) b.addEventListener("click", () => {
     waiting = null;
+    swapped = "";
     showKeys(b.dataset.keys);
     paintKeys();
   });
@@ -21129,10 +21252,12 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   function paintKeys() {
     for (const r of keyRows) {
       const w = waiting === r;
-      r.b.textContent = w ? "Aperte..." : keyName(settings[r.set][r.a]);
+      r.b.parentNode.classList.toggle("on", w);
+      r.b.textContent = w ? "Escolha a tecla" : keyName(settings[r.set][r.a]);
       r.b.classList.toggle("wait", w);
       r.b.setAttribute("aria-label", `${r.name}: ${r.b.textContent}`);
     }
+    keyboard.paint({ main: new Set(Object.values(settings[keySet])), map: doing(), chosen: waiting ? settings[waiting.set][waiting.a] : "", waiting: !!waiting, can: canUse, line: waiting ? `Agora clique na tecla para: ${waiting.name}` : swapped || "Passe o mouse numa tecla para ver o que ela faz." });
     for (const k of document.querySelectorAll("[data-key]")) k.textContent = k.closest("#royaleMenu") ? keyName(settings.keysBR[k.dataset.key]) : label2(k.dataset.key);
     shown.delete("hint");
   }
@@ -21140,16 +21265,18 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     if (!waiting) return;
     e.preventDefault();
     e.stopPropagation();
-    if (code !== "Escape" && !allowed(code) && !(waiting.set === "keysBR" && code === "AltLeft")) return;
-    if (code !== "Escape") assign(settings[waiting.set], waiting.a, code);
-    waiting = null;
-    changed();
+    if (code !== "Escape" && !canUse(code)) return;
+    if (code !== "Escape") setKey(code);
+    else {
+      waiting = null;
+      paintKeys();
+    }
   }
   addEventListener("keydown", (e) => take(e, e.code), true);
   let swallow = false;
   addEventListener("mousedown", (e) => {
-    swallow = !!waiting;
-    take(e, `Mouse${e.button}`);
+    swallow = !!waiting && e.button > 0;
+    if (swallow) take(e, `Mouse${e.button}`);
   }, true);
   for (const n2 of ["mouseup", "click", "auxclick", "contextmenu"]) addEventListener(n2, (e) => {
     if (!swallow) return;
@@ -21160,6 +21287,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   $("keysReset").addEventListener("click", () => {
     if (keySet === "keys") settings.keys = { ...DEFAULTS };
     else settings.keysBR = { ...DEFAULTS_BR };
+    waiting = null;
+    swapped = "Controles padrão de volta.";
     changed();
   });
   const FOCUS = { modes: "play", maps: "makeRoom", royale: "playRoyale" };
@@ -21168,7 +21297,9 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     if (gate && gate !== "wait") name = gate;
     const from2 = document.body.dataset.screen;
     document.body.dataset.screen = name;
+    if (name !== "options") waiting = null;
     if (name === "options" && from2 !== name) {
+      showPart("geral");
       showKeys(document.body.dataset.game === "royale" && document.body.dataset.mode === "paused" ? "keysBR" : "keys");
     }
     for (const id of ["toOptions", "pauseOptions"]) $(id).setAttribute("aria-expanded", name === "options");
@@ -21331,7 +21462,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       return `${Math.floor(n2 / 60)}:${String(n2 % 60).padStart(2, "0")}`;
     };
     let clockAt = NaN;
-    let bannerT = 0, bannerIs = "", swapped = false;
+    let bannerT = 0, bannerIs = "", swapped2 = false;
     function banner(kind, title, sub, time) {
       bannerIs = kind;
       bannerT = time;
@@ -21340,7 +21471,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       $("bannerSub").textContent = sub;
     }
     function orders() {
-      const s = match2.state, now3 = `${swapped ? "Troca de lado. Agora v" : "V"}ocê é ${SIDES[s.side]}: `;
+      const s = match2.state, now3 = `${swapped2 ? "Troca de lado. Agora v" : "V"}ocê é ${SIDES[s.side]}: `;
       banner("round", s.overtime ? `Desempate, rodada ${s.round}` : s.pistol ? `Rodada ${s.round}, só de pistola` : `Rodada ${s.round}`, now3 + (s.side === "tr" ? "plante a C4 no bomb A ou B." : "defenda os bombs A e B."), 4);
     }
     const when = (name, fn) => bus2.on(name, (e) => {
@@ -21351,14 +21482,14 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       blooded = firstNow = false;
       wipe();
       orders();
-      swapped = false;
+      swapped2 = false;
     });
     when("sideSwap", () => {
       if (bannerIs === "round" && bannerT > 0) {
-        swapped = true;
+        swapped2 = true;
         orders();
-        swapped = false;
-      } else swapped = true;
+        swapped2 = false;
+      } else swapped2 = true;
     });
     when("roundLive", (e) => banner("live", "Valendo!", e?.penalty ? `Você matou um aliado: ${e.penalty} segundos parado.` : match2.state.side === "tr" ? "A rodada começou. Leve a C4 até um bomb." : "A rodada começou. Vá para a sua posição.", 3));
     when("teamKill", (e) => banner("lose", "Você matou um aliado", `Na próxima rodada você começa ${e.time} segundos parado.`, 4));
@@ -21513,7 +21644,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         clockAt = NaN;
         bannerT = 0;
         bannerIs = "";
-        swapped = false;
+        swapped2 = false;
         $("banner").className = "";
         purse = -1;
         $("cashUp").classList.remove("go");
@@ -23825,14 +23956,14 @@ function createNav(world2, { crouchHeight = 1.25 } = {}) {
         seen[live.a] = stamp;
         push(live.a, 0);
       }
-      const L4 = live;
+      const L5 = live;
       while (budget > 0 && heapN > 0) {
         const i = pop();
         budget--;
         if (seen[i] === -stamp) continue;
         seen[i] = -stamp;
-        if (i === L4.b) {
-          finish(L4);
+        if (i === L5.b) {
+          finish(L5);
           budget -= 30;
           break;
         }
@@ -23841,8 +23972,8 @@ function createNav(world2, { crouchHeight = 1.25 } = {}) {
           const j = link[i * 8 + d];
           if (j < 0 || seen[j] === -stamp) continue;
           const drop = y[i] - y[j];
-          let c = CELL4 * LEN[d] * (1 + WALLS[gap2[j]] + (low[j] ? 0.9 : 0) + (L4.taste ? noise3(j, L4.taste) : 0)) + (drop > 0.6 ? 1.5 : 0);
-          const A3 = L4.avoid;
+          let c = CELL4 * LEN[d] * (1 + WALLS[gap2[j]] + (low[j] ? 0.9 : 0) + (L5.taste ? noise3(j, L5.taste) : 0)) + (drop > 0.6 ? 1.5 : 0);
+          const A3 = L5.avoid;
           if (A3) for (let q = 0; q < A3.length; q++) {
             const e = A3[q], ex = x[j] - e.x, ez = z[j] - e.z;
             if (ex * ex + ez * ez < e.r * e.r) c += e.cost * CELL4;
@@ -23852,30 +23983,30 @@ function createNav(world2, { crouchHeight = 1.25 } = {}) {
             g[j] = t;
             from2[j] = i;
             seen[j] = stamp;
-            if (heapN < heap.length) push(j, t + octile(j, L4.b));
+            if (heapN < heap.length) push(j, t + octile(j, L5.b));
           }
         }
       }
-      if (live === L4 && heapN <= 0) {
-        L4.ready = true;
-        L4.ok = false;
+      if (live === L5 && heapN <= 0) {
+        L5.ready = true;
+        L5.ok = false;
         live = null;
       }
     }
   }
   const chain2 = [];
-  function finish(L4) {
+  function finish(L5) {
     live = null;
     chain2.length = 0;
     let len = 0;
-    for (let i = L4.b; i >= 0; i = from2[i]) {
+    for (let i = L5.b; i >= 0; i = from2[i]) {
       chain2.push(i);
       if (from2[i] >= 0) len += Math.hypot(x[i] - x[from2[i]], z[i] - z[from2[i]]);
     }
     chain2.reverse();
-    L4.n = 0;
-    L4.points[L4.n++] = chain2[0];
-    L4.length = len;
+    L5.n = 0;
+    L5.points[L5.n++] = chain2[0];
+    L5.length = len;
     for (let a = 0; a < chain2.length - 1; ) {
       let b = a + 1, tight = gap2[chain2[a]];
       const far3 = Math.min(chain2.length - 1, a + 26);
@@ -23888,9 +24019,9 @@ function createNav(world2, { crouchHeight = 1.25 } = {}) {
         } else bad++;
       }
       a = b;
-      L4.points[L4.n++] = chain2[a];
+      L5.points[L5.n++] = chain2[a];
     }
-    L4.ready = L4.ok = true;
+    L5.ready = L5.ok = true;
   }
   function trace(a, b, least = 0) {
     let i = a;
@@ -50633,7 +50764,7 @@ function openLoot(rnd2) {
   return r < 0.35 ? withAmmo(draw(HOUSE_GUNS.pistol, rnd2), 1) : r < 0.5 ? withAmmo(draw(HOUSE_GUNS.smg, rnd2), 1) : r < 0.72 ? [{ kind: "med", what: rnd2() < 0.65 ? "bandagem" : "energetico" }] : r < 0.8 ? [{ kind: "helmet", what: "epico" }] : [{ kind: "ammo", what: "mm9", n: AMMO_PACK.mm9 }];
 }
 function nuclearCode(rnd2) {
-  const L4 = "ABCDEFGHJKLMNPRSTUVXZ", N2 = "23456789", l = () => L4[Math.floor(rnd2() * L4.length)], n2 = () => N2[Math.floor(rnd2() * N2.length)];
+  const L5 = "ABCDEFGHJKLMNPRSTUVXZ", N2 = "23456789", l = () => L5[Math.floor(rnd2() * L5.length)], n2 = () => N2[Math.floor(rnd2() * N2.length)];
   return rnd2() < 0.5 ? `${l()}${n2()}${l()}` : `${n2()}${l()}${n2()}`;
 }
 function lottery(seed) {
@@ -51806,7 +51937,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
   const kinds = {}, tint = TIERS.map((t) => new THREE37.Color(t.color));
   const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 5e-3, size: sizeOf3(k) } : (() => {
     const w = worldItem(k);
-    return { mesh: inst(w.geometry, w.material, 32), lift: w.half + 0.01, size: 1 };
+    return { mesh: inst(w.geometry, w.material, 32), lift: NADES3[k] ? 0.09 : w.half + 0.01, size: NADES3[k] ? 1.9 : 1 };
   })();
   const far3 = inst(new THREE37.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(16777215), MAX4);
   far3.setColorAt(0, tint[0]);

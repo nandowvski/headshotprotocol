@@ -68,8 +68,8 @@
   <p class="how">Aperte o número do tipo e depois o do item, ou clique. <span class="fight"><b>Botão direito</b> devolve o que você comprou agora. <b>Ctrl + clique</b> compra e joga no chão para um colega.</span> <kbd data-key="buy"></kbd> ou <kbd>Esc</kbd> fecha.</p>
 </section>
 <section id="options" aria-label="Configurações">
-<div class="col">
-  <h2>Configurações</h2>
+<div class="optHead"><h2>Configurações</h2><div class="keyTabs" role="group" aria-label="Parte das configurações"><button type="button" data-part="geral">Geral</button><button type="button" data-part="teclas"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M2 2h26v16H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 6h3v2H6zM11 6h3v2h-3zM16 6h3v2h-3zM21 6h3v2h-3zM6 10h3v2H6zM11 10h3v2h-3zM16 10h3v2h-3zM21 10h3v2h-3zM9 14h12v2H9z" fill="currentColor"/></svg>Teclas</button></div></div>
+<div class="col part-geral">
   <label for="sens">Sensibilidade horizontal <output id="sensOut"></output></label>
   <input id="sens" type="range" min="0.1" max="5" step="0.1">
   <label for="sensY">Sensibilidade vertical <output id="sensYOut"></output></label>
@@ -90,6 +90,8 @@
     <label class="check" for="mapTurn"><input id="mapTurn" type="checkbox"> Minimapa gira com você (desligado: fica parado)</label>
     <label class="check" for="mapRight"><input id="mapRight" type="checkbox"> Minimapa na direita e lista de mortes na esquerda</label>
   </div><canvas id="mapDemo" aria-hidden="true"></canvas></div>
+</div>
+<div class="col part-geral">
   <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
   <label for="crossW">Largura da mira (horizontal) <output id="crossWOut"></output></label>
   <input id="crossW" type="range" min="0" max="30" step="1">
@@ -124,12 +126,13 @@
   <label class="check" for="scopeToggle"><input id="scopeToggle" type="checkbox"> Luneta das snipers por clique (desligado: segurar)</label>
   <label class="check" for="fpsToggle"><input id="fpsToggle" type="checkbox"> Mostrar contador de FPS</label>
 </div>
-<div class="col">
-  <h2>Controles</h2>
-  <p>Clique em uma tecla e aperte a nova. Vale também para os botões do mouse. A roda sempre troca de arma.</p>
+<div class="part-teclas" id="keysPart">
+  <div class="kbSide">
   <div class="keyTabs" role="group" aria-label="Teclas de qual modo"><button type="button" data-keys="keys">Jogo</button><button type="button" data-keys="keysBR">Battle Royale</button></div>
-  <div id="keyList"></div><div id="keyListBR" hidden></div>
+  <div class="kbList"><div id="keyList"></div><div id="keyListBR" hidden></div></div>
   <button id="keysReset" type="button">Voltar aos controles padrão</button>
+  </div>
+  <div class="kbBox"><p>Clique no que você quer fazer, na lista, e depois na tecla do desenho. Também pode apertar a tecla no seu teclado. A roda do mouse sempre troca de arma.</p><div id="keyboard"></div></div>
 </div>
 </section>
 <svg id="cursor" viewBox="0 0 24 24" hidden><path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/></svg>

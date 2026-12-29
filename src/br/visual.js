@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { matte } from '../look.js';
 import { worldItem } from '../view/world.js';
-import { TIERS } from './regras.js';
+import { NADES, TIERS } from './regras.js';
 import { createSecrets } from './segredos.js';
 
 const NEAR = 38, MAX = 900, CHUTE = 0.7;
@@ -61,7 +61,7 @@ export function createVisual({ scene, camera, info }) {
 
   // ---------- Itens ----------
   const kinds = {}, tint = TIERS.map((t) => new THREE.Color(t.color));
-  const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 0.005, size: sizeOf(k) } : (() => { const w = worldItem(k); return { mesh: inst(w.geometry, w.material, 32), lift: w.half + 0.01, size: 1 }; })();
+  const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 0.005, size: sizeOf(k) } : (() => { const w = worldItem(k); return { mesh: inst(w.geometry, w.material, 32), lift: NADES[k] ? 0.09 : w.half + 0.01, size: NADES[k] ? 1.9 : 1 }; })();
   const far = inst(new THREE.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(0xffffff), MAX); far.setColorAt(0, tint[0]);
   // Brilho da raridade: um fio de luz macio, sempre de frente para a câmera, e uma auréola no chão. De perto quase some, para não cobrir o item; de longe alarga e continua visível.
   const beamGeo = new THREE.BufferGeometry();

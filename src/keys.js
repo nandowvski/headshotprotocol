@@ -4,7 +4,7 @@ export const ACTIONS = {
   jump: ['Pular', 'Space'], crouch: ['Agachar', 'ControlLeft', 'ControlRight', 'KeyC'], walk: ['Andar sem barulho', 'ShiftLeft', 'ShiftRight'],
   fire: ['Atirar', 'Mouse0'], alt: ['Mirar / golpe forte', 'Mouse2'], reload: ['Recarregar', 'KeyR'], inspect: ['Inspecionar a arma', 'KeyF'],
   slot1: ['Arma principal', 'Digit1', 'Numpad1'], slot2: ['Pistola', 'Digit2', 'Numpad2'], slot3: ['Faca', 'Digit3', 'Numpad3'],
-  slot4: ['Granadas (de novo troca)', 'Digit4', 'Numpad4'], slot5: ['Flashbang direto', 'Digit5', 'Numpad5'], slot6: ['C4', 'Digit6', 'Numpad6'], slot7: ['Smoke direto', 'Digit7', 'Numpad7'], last: ['Arma anterior', 'KeyQ'],
+  slot4: ['Lançar granada (de novo troca)', 'Digit4', 'Numpad4'], slot5: ['Flashbang direto', 'Digit5', 'Numpad5'], slot6: ['C4', 'Digit6', 'Numpad6'], slot7: ['Smoke direto', 'Digit7', 'Numpad7'], last: ['Arma anterior', 'KeyQ'],
   use: ['Plantar, desarmar, trocar arma', 'KeyE'], drop: ['Soltar o que está na mão', 'KeyG'],
   buy: ['Comprar armas', 'KeyB'], score: ['Placar', 'Tab'], chatTeam: ['Chat da equipe', 'KeyY'], chatAll: ['Chat geral', 'KeyT'],
 };
@@ -13,7 +13,7 @@ const same = (...l) => Object.fromEntries(l.map((a) => [a, ACTIONS[a]]));
 export const ACTIONS_BR = {
   ...same('forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'alt', 'reload'), use: ['Pegar, abrir, levantar aliado', 'KeyE'], bag: ['Mochila', 'Tab'], map: ['Mapa grande', 'KeyM'], inspect: ['Pular, paraquedas, aparelho de ressurreição', 'KeyF'], free: ['Olhar em volta', 'AltLeft'],
   slot1: ['Arma 1', 'Digit1', 'Numpad1'], slot2: ['Arma 2', 'Digit2', 'Numpad2'], slot3: ['Faca ou punhos', 'Digit3', 'Numpad3'], last: ['Arma anterior', 'KeyQ'], drop: ['Soltar a arma da mão', 'KeyG'],
-  nade: ['Granadas (de novo troca)', 'Digit4', 'Numpad4'], heal: ['Bandagens (usa a melhor para a hora)', 'Digit5', 'Numpad5'], boost: ['Energético', 'Digit6', 'Numpad6'], slot7: ['Kit médico', 'Digit7', 'Numpad7'], score: ['Placar', 'KeyL'], ping: ['Marcar lugar ou inimigo', 'Mouse1'], chatAll: ['Chat', 'KeyT'],
+  nade: ['Lançar granada (de novo troca)', 'Digit4', 'Numpad4'], heal: ['Bandagens (usa a melhor para a hora)', 'Digit5', 'Numpad5'], boost: ['Energético', 'Digit6', 'Numpad6'], slot7: ['Kit médico', 'Digit7', 'Numpad7'], score: ['Placar', 'KeyL'], ping: ['Marcar lugar ou inimigo', 'Mouse1'], chatAll: ['Chat', 'KeyT'],
 };
 export const DEFAULTS_BR = Object.fromEntries(Object.entries(ACTIONS_BR).map(([a, v]) => [a, v[1]]));
 export const DEFAULTS = Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));
@@ -52,5 +52,6 @@ const NAMES = {
   Space: 'Espaço', ControlLeft: 'Ctrl', ControlRight: 'Ctrl direito', ShiftLeft: 'Shift', ShiftRight: 'Shift direito', Tab: 'Tab', AltLeft: 'Alt', CapsLock: 'Caps', Enter: 'Enter', Backspace: 'Apagar',
   ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Mouse0: 'Botão esquerdo', Mouse1: 'Botão do meio', Mouse2: 'Botão direito', Mouse3: 'Lateral 1', Mouse4: 'Lateral 2',
   Comma: ',', Period: '.', Semicolon: 'Ç', Quote: '~', Slash: ';', Backquote: "'", BracketLeft: '´', BracketRight: '[', Backslash: ']', IntlBackslash: '\\', IntlRo: '/', Minus: '-', Equal: '=',
+  NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num *', NumpadDivide: 'Num /', NumpadDecimal: 'Num ,',
 };
 export const keyName = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
