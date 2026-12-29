@@ -57,7 +57,7 @@ begin
   perform private.tidy(c);
   if not exists (select 1 from public.rooms where code = c) then raise exception 'sala_nao_existe'; end if;
   select count(*) filter (where side = 'tr'), count(*) filter (where side = 'ct') into tr, ct from public.room_members where code = c;
-  if tr + ct >= case when r.map = 'ilha' then 8 else 10 end then raise exception 'sala_cheia'; end if;
+  if tr + ct >= (case when r.map = 'ilha' then 8 else 10 end) then raise exception 'sala_cheia'; end if;
   perform private.exit_room(p);
   insert into public.room_members (code, player, name, side)
     select c, p, pr.name, case when tr <= ct and tr < 5 then 'tr' when ct < 5 then 'ct' else 'tr' end from public.profiles pr where pr.id = p;
