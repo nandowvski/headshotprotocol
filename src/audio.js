@@ -201,6 +201,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   }
 
   // Quanto a parede tampa: 0 livre, 0,6 só o caminho direto, 1 também por cima. Vidro não conta.
+  const isle = () => world?.name === 'ilha', HEAR = 5.6; // Battle Royale: passo só se ouve de perto (5 m), mais alto a 3 m e muito a 1 m
   const arena = () => !!world && !!world.name && world.name !== 'treino';
   const ear = { x: 0, y: 0, z: 0 }, ray = { x: 0, y: 0, z: 0 };
   function wall(x, y, z, d) {
@@ -488,6 +489,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     if (!position || Math.hypot(position.x - e[12], position.z - e[14]) <= 1.5) return play(name, o);
     if (!arena()) return playAt(name, position, o);
     const d = Math.hypot(position.x - e[12], position.y - e[13], position.z - e[14]); // no Destruição o passo dos outros é informação: mais alto, e perto ganha de um impacto qualquer
+    if (isle()) { if (d < HEAR) playAt(name, position, { ...o, gain: o.gain * (d < 1.4 ? 3 : d < 3.2 ? 2 : 1), near: 5, priority: PRIORITY.normal }); return; }
     if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.9, near: 7.5, priority: d < 14 ? PRIORITY.normal : o.priority });
   };
   function step(position, surface, gait, foot) {

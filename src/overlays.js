@@ -293,6 +293,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     if (id === 'leave' || id === 'backRoom') { close(true); input.release(); onExit?.(); } else { close(true); onRestart?.(); }
   }
 
+  function fade(dt) { for (const l of lines) if (l.t > 0 && (l.t -= dt) <= 0) l.li.classList.add('old'); }
   return {
     me, menuKit,
     get shown() { return shown; },
@@ -304,6 +305,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
       const ended = fighting() && match.state.phase === 'end';
       if (ended ? shown !== 'end' : shown === 'end') { close(true); if (ended) openEnd(); }
       if (shown === 'end') return;
+      if (match?.royale) { if (!shown && input.pressed('chatAll')) openChat(false); fade(dt); return; } // Battle Royale: sem loja, e o placar é o dele
       if (shown === 'buy' && !canBuy()) close();
       if (shown === 'buy' && (shopAge += dt) > 0.1) { shopAge = 0; shop.paint(); }
       if (shown === 'buy' ? input.pressed('buy') : !shown && input.pressed('buy')) { if (shown) close(); else openBuy(); }
@@ -313,10 +315,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
       const want = shown === 'score' || (input.isDown('score') && !shown);
       if (want !== scoreOn) { tip(null); scoreOn = want; if (want) $('score').prepend($('scoreTitle'), $('scoreTables')); $('score').hidden = !want; cover('covered', want || shown === 'buy'); scoreAge = 1; }
       if (scoreOn && (scoreAge += dt) > 0.25) { scoreAge = 0; paintScore(); }
-      for (let i = lines.length - 1; i >= 0; i--) {
-        const l = lines[i]; if (l.t <= 0) continue;
-        l.t -= dt; if (l.t <= 0) l.li.classList.add('old');
-      }
+      fade(dt);
     },
     reset() {
       close(true);

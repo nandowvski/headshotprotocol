@@ -10,7 +10,7 @@ const REACH = 0.55; // distância para considerar o ponto da rota alcançado
 const BLIND_FADE = 0.8; // nos últimos instantes de cegueira o braço vai baixando
 const THROW = [1.45, 0.6], THROW_FAR = 8.5, DRAG = 7; // corpo jogado pela explosão: metros de perto e de longe; freio do corpo no chão
 const BRAIN_TURN = 14, SETTLED = 2.6; // IA: giro máximo do corpo (rad/s); corpo caído para de animar depois deste tempo
-const MAX_LIST = 16;
+const MAX_LIST = 40; // o Battle Royale usa até 31 corpos
 const KEEP = 24, GUESS = 0.12; // rede: posições guardadas de cada um; s que o corpo ainda segue em frente se a próxima atrasar
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -29,7 +29,7 @@ export function createCharacters({ scene, world, player, bus }) {
 
   // Sombra redonda barata: uma chamada de desenho para todos.
   const named = { enemy: 0, ally: 0 }, spare = { enemy: [], ally: [] }; // spare: bonecos guardados para a próxima troca
-  let detail = 1, xray = false;
+  let detail = 1, xray = false, lined = true; // lined: contorno de time (no Battle Royale não há)
   const blobGeo = new THREE.RingGeometry(0, 1.25, 20, 4).rotateX(-Math.PI / 2), bpos = blobGeo.attributes.position;
   const fade = new Float32Array(bpos.count * 4).fill(1); // borda macia: alfa por vértice
   for (let i = 0; i < bpos.count; i++) { const k = 1 - Math.hypot(bpos.getX(i), bpos.getZ(i)) / 1.25; fade[i * 4 + 3] = clamp(k * k * (3 - 2 * k) * 1.25, 0, 1); }
@@ -44,12 +44,13 @@ export function createCharacters({ scene, world, player, bus }) {
     const position = new THREE.Vector3(), velocity = new THREE.Vector3();
     const body = { position, velocity, radius: CC.radius, height: CC.height, active: true };
     const team = spot.team === 'ally' ? 'ally' : 'enemy', rig = spare[team].pop() || new Rig(team);
-    rig.setDetail(detail); rig.setXray(xray); group.add(rig.root);
+    rig.setDetail(detail); rig.setXray(xray); rig.outline.visible = lined; group.add(rig.root);
     const c = {
       index, team, position, velocity, body, rig, yaw: 0, health: CC.health, alive: true, state: 'alive', time: 0, spawnAge: 9,
       home: new THREE.Vector3().copy(spot.position), homeYaw: spot.yaw || 0, route: spot.route?.length ? spot.route : null, waypoint: 0, gait: 'idle',
       drive: { position, velocity, yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 0, brain: !!spot.brain, ground },
-      name: spot.name || `${team === 'ally' ? 'Aliado' : 'Inimigo'} ${++named[team]}`, deaths: 0, kills: 0, side: spot.side || null, weapon: spot.weapon || (spot.side === 'ct' ? 'm4' : 'ak47'), brain: !!spot.brain, seen: false, ghost: 0,
+      name: spot.name || `${team === 'ally' ? 'Aliado' : 'Inimigo'} ${++named[team]}`, deaths: 0, kills: 0, side: spot.side || null, weapon: spot.weapon || (spot.side === 'ct' ? 'm4' : 'ak47'), brain: !!spot.brain, held: !!spot.held, puppet: false, skip: false, far: false, seen: false, ghost: 0, // held: o dano quem decide é o servidor; puppet: outro módulo move o corpo; skip: não anima neste quadro; far: sem sombra
+     
       move: { x: 0, z: 0, yaw: spot.yaw || 0, pitch: 0, gait: 'idle', jump: false, aim: undefined }, blindTime: 0, thrown: false,
       opts: { radius: CC.radius, height: CC.height, stepHeight: CONFIG.player.stepHeight, wasOnGround: true },
       onGround: true, jumped: false, jumpWait: 0, legLength: 0, stuck: 0, best: Infinity, hop: 0, shoved: 0, yawVel: 0, nudgeX: 0, nudgeZ: 0, dodge: index % 2 ? 1 : -1, crouching: false, returning: false,
@@ -268,14 +269,14 @@ export function createCharacters({ scene, world, player, bus }) {
   function separate(dt) {
     const nk = 1 - Math.exp(-9 * dt);
     for (let i = 0; i < list.length; i++) { // encostou: o bot cede devagar, com começo e fim suaves
-      const a = list[i]; if (!a.alive || a.net) continue; // quem vem da rede está onde a rede diz
+      const a = list[i]; if (!a.alive || a.net || a.puppet) continue; // quem vem da rede está onde a rede diz
       const x = a.position.x - playerBody.position.x, z = a.position.z - playerBody.position.z, d = Math.hypot(x, z);
       const touch = playerBody.active && d > 1e-3 && d < CC.radius + playerBody.radius + 0.05 && Math.abs(a.position.y - playerBody.position.y) < 1.5;
       a.nudgeX += ((touch ? x / d * 1.4 : 0) - a.nudgeX) * nk; a.nudgeZ += ((touch ? z / d * 1.4 : 0) - a.nudgeZ) * nk;
       if (a.nudgeX * a.nudgeX + a.nudgeZ * a.nudgeZ > 1e-3) shove(a, a.nudgeX * dt, a.nudgeZ * dt, dt);
     }
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < list.length; i++) {
-      const a = list[i]; if (!a.alive || a.net) continue;
+      const a = list[i]; if (!a.alive || a.net || a.puppet) continue;
       for (let j = i + 1; j <= list.length; j++) {
         const isP = j === list.length, b = isP ? null : list[j], o = isP ? playerBody : b.body;
         if (!o.active || (!isP && (!b.alive || a.ghost > 0 || b.ghost > 0))) continue;
@@ -331,6 +332,9 @@ export function createCharacters({ scene, world, player, bus }) {
   /** Contorno azul dos aliados através da parede (só no Destruição). Inimigo nunca. */
   function setXray(on) { xray = !!on; for (const c of list) c.rig.setXray(xray); }
 
+  /** Contorno de time em volta de todos. Ligado sempre, menos no Battle Royale. */
+  function setOutline(on) { lined = !!on; for (const c of list) c.rig.outline.visible = lined; for (const k in spare) for (const r of spare[k]) r.outline.visible = lined; }
+
   const evHit = { character: null, by: 'player', part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, helmet: false };
   const evDeath = { character: null, by: 'player', part: '', weapon: undefined, how: 0, blast: false, position: new THREE.Vector3() }, evRespawn = { character: null };
 
@@ -358,7 +362,7 @@ export function createCharacters({ scene, world, player, bus }) {
   /** info.sure: veio do servidor, com info.health = vida que sobrou; info.quiet: a tela já mostrou este golpe. */
   function damage(c, amount, info = {}) {
     if (!c.alive || !(amount > 0)) return false;
-    if (c.net && !info.sure) return remote ? remote(c, amount, info) : false;
+    if ((c.net || c.held) && !info.sure) return remote ? remote(c, amount, info) : false;
     const { part = 'torso', distance = 0, blast = false, weapon, by = 'player' } = info;
     c.health = info.sure ? info.health : Math.max(0, c.health - amount);
     if (c.health < 1e-6) c.health = 0;
@@ -445,7 +449,7 @@ export function createCharacters({ scene, world, player, bus }) {
   function shadows() {
     if (detail === 0) return; // Baixo: sem sombra no chão, nem os raios para achá-lo
     for (let i = 0; i < list.length; i++) {
-      const c = list[i], r = c.rig, s = r.root.visible ? r.scale : 0;
+      const c = list[i], r = c.rig, s = r.root.visible && !c.far ? r.scale : 0;
       gOut.y = c.position.y; gOut.nx = gOut.nz = 0; 
       const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), px = c.position.x + cy * r.pelvis.x + sy * r.pelvis.z, pz = c.position.z - sy * r.pelvis.x + cy * r.pelvis.z;
       from.set(px, c.position.y + 0.5, pz);
@@ -473,6 +477,7 @@ export function createCharacters({ scene, world, player, bus }) {
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
       if (c.shown !== c.weapon) { c.shown = c.weapon; c.rig.setWeapon?.(c.weapon); }
+      if (c.puppet) { if (!c.alive) c.time += dt; continue; }
       if (c.alive && c.net) { follow(c, dt); continue; }
       if (c.alive) { if (c.brain) steer(c, dt); else think(c, dt); move(c, dt); continue; }
       c.time += dt;
@@ -492,7 +497,7 @@ export function createCharacters({ scene, world, player, bus }) {
       } else if (c.time >= CC.respawn) respawnAt(c);
     }
     separate(dt);
-    for (let i = 0; i < list.length; i++) if (list[i].rig.root.visible && (list[i].alive || !list[i].brain || list[i].time <= SETTLED + 0.1)) animate(list[i], dt);
+    for (let i = 0; i < list.length; i++) if (list[i].rig.root.visible && !list[i].skip && (list[i].alive || !list[i].brain || list[i].time <= SETTLED + 0.1)) animate(list[i], dt);
     shadows();
   }
 
@@ -508,6 +513,6 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   load(world.bots);
-  return { group, list, bodies, load, revive, setXray, muzzle: muzzleOf, raycast, damage, blind, update, reset, setQuality,
+  return { group, list, bodies, load, revive, setXray, setOutline, muzzle: muzzleOf, raycast, damage, blind, update, reset, setQuality,
     pose, announce, /** fn(c, dano, info): recebe os golpes locais em quem vem da rede e devolve se mataria. */ setRemote(fn) { remote = fn; } };
 }

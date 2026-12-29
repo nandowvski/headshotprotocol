@@ -25,6 +25,7 @@ import { createProfiles } from './perfil.js';
 import { createKillcam } from './killcam.js';
 import { createUpdater } from './update.js';
 import { createLobby } from './lobby.js';
+import { createRoyale } from './br/partida.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
@@ -63,7 +64,7 @@ botMatch.onLoad = bots.load;
 let current = botMatch;
 /** O que HUD e telas enxergam: a partida ligada agora, seja qual for. */
 const match = {
-  get state() { return current.state; }, get active() { return current.active; }, get buyLeft() { return current.buyLeft; }, get planter() { return current.planter; },
+  get state() { return current.state; }, get active() { return current.active; }, get royale() { return !!current.royale; }, get buyLeft() { return current.buyLeft; }, get planter() { return current.planter; },
   stop: () => current.stop(), update: (dt) => current.update(dt), watch: (dt, busy) => current.watch(dt, busy), hold: (who, kind) => current.hold(who, kind), buy: (id, gift) => current.buy(id, gift), buyKit: () => current.buyKit(), defuseTime: (who) => current.defuseTime(who),
 };
 effects.setEyes(() => (match.state.eyes.on ? match.state.watching : null));
@@ -83,6 +84,7 @@ hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
 bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); smoke.reset(); });
 
+const royale = createRoyale({ ...parts, scene, settings: hud.settings, onAgain: async () => { await input.capture(); restart(); }, onExit: exit });
 let updater = null; // atualização sozinha, só fora dos testes
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
@@ -118,8 +120,9 @@ function pause() {
 }
 function resetGame() { killcam.stop(); input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); smoke.reset(); effects.reset(); drops.reset(); hud.reset(); overlays.reset(); }
 function begin() {
-  match.stop(); resetGame();
+  match.stop(); if (current === royale) current = botMatch; resetGame();
   if (game === 'destruicao') { bots.setLevel(hud.settings.level); botMatch.start(side, place); }
+  if (game === 'royale') { current = royale; royale.start(side); }
   view.reset();
 }
 function restart() {
@@ -130,7 +133,7 @@ function exit() {
   if (session) { backToRoom(); return; }
   home();
 }
-function home() { match.stop(); resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); updater?.check(); }
+function home() { match.stop(); if (current === royale) current = botMatch; resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); updater?.check(); }
 bus.on('releaseInput', pause); // Esc, perda do mouse ou da janela
 
 // ---------- Partida online ----------
@@ -236,7 +239,7 @@ function applySettings(s) {
     quality = s.quality;
     const q = CONFIG.quality[quality];
     renderer.shadowMap.enabled = q.shadows;
-    world.setQuality(q); effects.setQuality(q); smoke.setQuality(q); characters.setQuality(q); view.setQuality(q);
+    world.setQuality(q); effects.setQuality(q); smoke.setQuality(q); characters.setQuality(q); view.setQuality(q); royale.setQuality(q);
     scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     renderer.shadowMap.needsUpdate = true;
     resize();
@@ -281,7 +284,7 @@ function render() {
   if (mode !== 'menu') smoke.prepare();
   renderer.clear();
   renderer.render(scene, camera);
-  if (mode !== 'menu' && (killcam.on ? !killcam.scoped : match.state.eyes.on ? !match.state.eyes.scoped : !weapons.state.scoped && player.state.alive !== false)) {
+  if (mode !== 'menu' && (killcam.on ? !killcam.scoped : match.state.eyes.on ? !match.state.eyes.scoped : !weapons.state.scoped && player.state.alive !== false && !match.state.falling)) {
     renderer.clearDepth();
     // Canhoto: a cena da arma é espelhada só na hora de desenhar; animação e mãos continuam pensando como destro.
     const left = hud.settings.hand === 'canhoto';
@@ -321,6 +324,6 @@ resize();
 hud.setMode('menu');
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke, gearbar, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { music, THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke, gearbar, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, royale, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);

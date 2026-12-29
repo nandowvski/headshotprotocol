@@ -1,0 +1,168 @@
+// Quem manda na partida do Battle Royale. Roda no navegador do dono da sala (ou aqui mesmo, contra bots) e não desenha nada:
+// recebe pedidos por handle(id, msg) e avisa todo mundo por emit(evento). Posição de cada um é lida de actor.pos.
+import * as R from './regras.js';
+
+const REACH = 3.2; // m para pegar coisas (com folga da rede)
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/**
+ * info: o da ilha; mode: 'big' | 'mini'; people: [{ id, name, team, bot, pos }]; ground(x, z): altura do chão.
+ * basic: versão de teste, só com o essencial (sem ficar caído, sem drops e sem aparelhos). O resto é o protocolo 2.
+ * Estados de cada um: air (avião ou queda), play, down (caído), wait (vai renascer), out (fora da partida).
+ */
+export function createServer({ info, mode: modeId, people, seed, ground, emit, basic = true }) {
+  const mode = R.MODES[modeId], rnd = R.lottery(seed), actors = new Map(), items = new Map();
+  let time = 0, next = 1, phase = 'play', dropN = 0, placed = people.length, won = null;
+  const say = (type, more) => emit({ type, ...more });
+  for (const p of people) actors.set(p.id, { ...p, hp: 100, state: 'air', vest: null, helmet: '', device: 0, boost: 0, kills: 0, assists: 0, damage: 0, place: 0, lived: 0, left: 0, tick: 0, hurt: new Map(), helper: null, helped: 0, lastBy: null, shield: 0 });
+  const list = [...actors.values()], teams = [...new Set(list.map((a) => a.team))];
+
+  // ---------- Sorteios da partida ----------
+  const a = rnd() * 6.283, last = { x: Math.cos(a) * rnd() ** 0.5 * 150, z: Math.sin(a) * rnd() ** 0.5 * 120 };
+  for (let i = 0; i < 30 && ground(last.x, last.z) < 5.4; i++) { last.x *= 0.85; last.z *= 0.85; }
+  const zone = { x: 0, z: 0, r: 999 }, code = R.nuclearCode(rnd);
+  const secret = Math.floor(rnd() * info.pits.length); // a única sala que existe de verdade nesta partida
+  const computer = info.nooks.length ? info.nooks[Math.floor(rnd() * info.nooks.length)] : null;
+  const angle = rnd() * 6.283, side = (rnd() - 0.5) * 120, plane = { x: Math.cos(angle) * -390 - Math.sin(angle) * side, z: Math.sin(angle) * -390 + Math.cos(angle) * side, dx: Math.cos(angle), dz: Math.sin(angle), speed: 21, y: 128, long: 780 };
+
+  // ---------- Itens ----------
+  function put(it, x, y, z, spread = 0) {
+    const id = next++, w = spread * 2.4 + id; const o = { ...it, id, x: x + (spread ? Math.cos(w) * 0.55 : 0), y, z: z + (spread ? Math.sin(w) * 0.55 : 0), yaw: (id * 2.4) % 6.283, tier: R.itemTier(it) };
+    items.set(id, o); return o;
+  }
+  const spill = (goods, x, y, z) => { const made = goods.map((it, i) => put(it, x, y, z, i + 1)); if (time > 0) say('items', { list: made }); return made; };
+  const tierAt = (region) => info.regions[region]?.tier ?? 0, seen = {};
+  for (const s of info.loot) { const t = tierAt(s.region), n = seen[s.region] = (seen[s.region] ?? 0) + 1; spill(R.groundLoot(t, rnd, t === 0 && n % 3 === 1, basic ? R.BASIC_GUNS : R.GUNS), s.x, s.y, s.z); } // região rara: a cada três pontos, um com arma, munição e bandagem
+  if (basic) for (const c of info.chests) spill(R.groundLoot(tierAt(c.region), rnd, false, R.BASIC_GUNS), c.x, c.y, c.z); // sem baús: o ponto deles vira item no chão
+  const chests = basic ? [] : info.chests.map((c, i) => ({ ...c, i, tier: R.chestTier(tierAt(c.region), rnd), open: false }));
+  if (!basic) info.devices.forEach((d) => put({ kind: 'device', what: 'device' }, d.x, d.y, d.z));
+  const crates = [];
+  const panel = { tries: 0, lock: 0, open: false }; let souvenir = null;
+
+  // ---------- Vida ----------
+  const mates = (p) => list.filter((q) => q !== p && q.team === p.team);
+  const free = () => time < R.FREE_TIME;
+  const standing = (q) => q.state === 'play' || q.state === 'air';
+  function credit(p, by, weapon, extra) {
+    const k = by && by !== p && by.team !== p.team ? by : p.lastBy;
+    if (k && k !== p) { k.kills++; for (const [q, d] of p.hurt) if (q !== k && d >= 35 && q.team !== p.team) { q.assists++; } }
+    p.hurt.clear(); p.lastBy = null;
+    say('kill', { killer: k?.id ?? null, victim: p.id, weapon, down: false, ...extra });
+  }
+  function knock(p, by, weapon, info2) {
+    p.state = 'down'; p.hp = R.DOWN_LIFE; p.tick = 0; p.helper = null; p.lastBy = by && by !== p ? by : p.lastBy; p.downWeapon = weapon;
+    const team = mates(p).some(standing); p.left = team ? (free() ? 30 : 15) : free() ? 6 : p.device ? 15 : 0.01;
+    say('down', { id: p.id, by: by?.id ?? null, weapon, left: p.left, team, ...info2 });
+  }
+  function fall(p, by, weapon, extra = {}) { // acabou: volta de paraquedas nos primeiros cinco minutos, ou está fora
+    credit(p, by, weapon ?? p.downWeapon ?? '', extra);
+    const back = free() && !extra.final, loot = []; p.vest?.left > 0 && loot.push({ kind: 'vest', what: p.vest.kind, left: p.vest.left }); p.helmet && loot.push({ kind: 'helmet', what: p.helmet }); for (let i = 0; i < p.device; i++) loot.push({ kind: 'device', what: 'device' });
+    if (p.bot && p.gun) { const c = R.caliber(p.gun); loot.push({ kind: 'gun', what: p.gun, mag: 20 }, { kind: 'ammo', what: c, n: R.AMMO_PACK[c] }, { kind: 'med', what: 'bandagem' }); }
+    if (loot.length) spill(loot, p.pos.x, ground.under?.(p.pos) ?? p.pos.y, p.pos.z);
+    p.vest = null; p.helmet = ''; p.device = 0; p.boost = 0; p.gun = ''; p.hp = 0;
+    if (back) { p.state = 'wait'; p.left = 4; } else { p.state = 'out'; p.lived = time; }
+    say('dead', { id: p.id, back, by: by?.id ?? p.lastBy?.id ?? null, weapon });
+    if (!back) judge();
+  }
+  /** Uma equipe caiu inteira? Quem está só caído, sem ninguém de pé, não espera. */
+  function judge() {
+    if (phase !== 'play') return;
+    for (const t of teams) { const all = list.filter((p) => p.team === t); if (all.some((p) => p.state === 'down') && !all.some((p) => standing(p) || p.state === 'wait') && !free()) for (const p of all) if (p.state === 'down' && !p.device) { p.left = Math.min(p.left, 0.01); } }
+    const up = teams.filter((t) => list.some((p) => p.team === t && p.state !== 'out'));
+    for (const t of teams) if (!up.includes(t)) { const all = list.filter((p) => p.team === t); if (!all[0].place) for (const p of all) p.place = up.length + 1; }
+    if (up.length <= 1) finish(up[0] ?? list.reduce((x, y) => (y.lived > x.lived ? y : x)).team, 'last');
+  }
+  function finish(team, why, who = null) {
+    if (phase !== 'play') return; phase = 'end'; won = team;
+    const rest = teams.filter((t) => t !== team && !list.find((p) => p.team === t).place).sort((x, y) => sum(y) - sum(x));
+    rest.forEach((t, i) => { for (const p of list) if (p.team === t) p.place = i + 2; });
+    for (const p of list) { if (p.team === team) p.place = 1; if (p.state !== 'out') p.lived = time; }
+    say('end', { team, why, who, table: list.map((p) => ({ id: p.id, name: p.name, team: p.team, bot: !!p.bot, place: p.place, kills: p.kills, assists: p.assists, damage: Math.round(p.damage), lived: Math.round(p.lived), points: R.pointsFor(p.place) + p.kills })) });
+  }
+  const sum = (t) => list.reduce((s, p) => s + (p.team === t ? p.kills : 0), 0);
+
+  /** amount: antes do colete. Devolve o que tirou de verdade. */
+  function hurt(p, by, weapon, part, amount, extra = {}) {
+    if (phase !== 'play' || (p.state !== 'play' && p.state !== 'down') || p.shield > 0 || (by && by !== p && by.team === p.team)) return 0;
+    let d = R.settle(weapon, part, amount, p.state === 'down' ? { vest: null, helmet: p.helmet } : p); d = Math.min(d, p.hp);
+    p.hp -= d; if (p.hp < 0.5) p.hp = 0;
+    if (by && by !== p) { by.damage += d; p.hurt.set(by, (p.hurt.get(by) ?? 0) + d); p.lastBy = by; }
+    if (p.helped) stopHelp(p);
+    if (p.helping) { const q = actors.get(p.helping); if (q) stopHelp(q); }
+    say('hurt', { id: p.id, by: by?.id ?? null, weapon, part, amount: d, hp: p.hp, vest: p.vest ? { ...p.vest } : null, state: p.state, ...extra });
+    if (p.hp <= 0) { if (p.state === 'down' || basic) fall(p, by, weapon, { part, ...extra }); else knock(p, by, weapon, { part }); }
+    return d;
+  }
+  function stopHelp(p) { const q = p.helper; p.helper = null; p.helped = 0; if (q) q.helping = null; say('help', { id: p.id, by: q?.id ?? null, on: false }); }
+  function raise(p, hp, by, how) { p.state = 'play'; p.hp = hp; p.left = 0; p.helped = 0; if (p.helper) p.helper.helping = null; p.helper = null; p.hurt.clear(); say('up', { id: p.id, hp, by: by?.id ?? null, how }); }
+
+  // ---------- Pedidos ----------
+  const near = (p, o, r = REACH) => dist(p.pos, o) < r;
+  const actions = {
+    ground(p) { if (p.state === 'air') { p.state = 'play'; p.shield = 0; say('land', { id: p.id }); } },
+    hit(p, m) { const q = actors.get(m.to); if (q && p.state === 'play') return hurt(q, p, m.weapon, m.part, Math.min(m.amount, 200), { how: m.how, distance: m.distance, point: m.point, direction: m.direction, walls: m.walls }); },
+    take(p, m) {
+      const it = items.get(m.item); if (!it || p.state !== 'play' || !(p.bot || near(p, it))) return;
+      if (it.kind === 'vest') { const old = p.vest; if (old && !m.swap && R.VESTS[old.kind].tier >= it.tier && old.left > (it.left ?? R.VESTS[it.what].wear)) return; p.vest = { kind: it.what, left: it.left ?? R.VESTS[it.what].wear }; if (old) spill([{ kind: 'vest', what: old.kind, left: old.left }], p.pos.x, it.y, p.pos.z); }
+      if (it.kind === 'helmet') { const old = p.helmet; if (old === it.what) return; p.helmet = it.what; if (old) spill([{ kind: 'helmet', what: old }], p.pos.x, it.y, p.pos.z); }
+      if (it.kind === 'device') p.device++;
+      if (it.what === 'souvenir') souvenir = null;
+      items.delete(it.id); say('taken', { item: it.id, by: p.id, it, vest: p.vest ? { ...p.vest } : null, helmet: p.helmet, device: p.device });
+    },
+    drop(p, m) { if (p.state === 'out' && !m.last) return; spill(m.goods.slice(0, 24).map((g) => ({ kind: g.kind, what: g.what, n: g.n, mag: g.mag })), m.x ?? p.pos.x, m.y ?? p.pos.y, m.z ?? p.pos.z); },
+    chest(p, m) { const c = chests[m.i]; if (!c || c.open || p.state !== 'play' || !near(p, c)) return; c.open = true; say('chest', { i: c.i, by: p.id }); spill(R.chestLoot(c.tier, rnd), c.x + Math.sin(c.yaw) * -0.9, c.y, c.z - Math.cos(c.yaw) * 0.9); },
+    crate(p, m) { const c = crates[m.i]; if (!c || c.open || c.land > time || p.state !== 'play' || !near(p, c, 4)) return; c.open = true; say('crate', { i: m.i, by: p.id }); spill(R.dropLoot(), c.x + 1.4, c.y, c.z); },
+    heal(p, m) { const s = R.SUPPLIES[m.what]; if (!s || p.state !== 'play') return; if (s.heal) p.hp = Math.min(100, p.hp + s.heal); else p.boost = R.BOOST.time; say('heal', { id: p.id, hp: p.hp, what: m.what, boost: p.boost }); },
+    help(p, m) { // começou ou largou de levantar alguém
+      const q = actors.get(m.to); if (!q) return;
+      if (!m.on) { if (q.helper === p) stopHelp(q); return; }
+      if (q.state !== 'down' || q.team !== p.team || p.state !== 'play' || q.helper || !near(p, q.pos)) return;
+      q.helper = p; q.helped = 0; p.helping = q.id; say('help', { id: q.id, by: p.id, on: true });
+    },
+    device(p, m) { // em si mesmo caído, ou num amigo caído ao lado
+      const q = actors.get(m.to ?? p.id); if (!q || !p.device || q.state !== 'down' || q.team !== p.team || (q !== p && (p.state !== 'play' || !near(p, q.pos)))) return;
+      p.device--; if (q !== p) p.assists++; raise(q, 100, p, 'device'); say('gear', { id: p.id, device: p.device });
+    },
+    ping(p, m) { say('ping', { id: p.id, team: p.team, kind: m.kind, x: m.x, y: m.y, z: m.z, name: m.name }); },
+    panel(p, m) {
+      const at = info.pits[secret]; if (panel.open || time < panel.lock || p.bot || flat(p.pos, at.door) > 5) return;
+      if (String(m.code) !== '420') { if (++panel.tries % 3 === 0) { panel.lock = time + 8; } say('panel', { ok: false, by: p.id, lock: Math.max(0, panel.lock - time) }); return; }
+      panel.open = true; souvenir = put({ kind: 'vest', what: 'souvenir' }, at.room.x, at.room.y, at.room.z); say('panel', { ok: true, by: p.id, pit: secret }); say('items', { list: [souvenir] });
+    },
+    nuke(p, m) {
+      if (!computer || p.bot || free() || phase !== 'play' || p.state !== 'play' || !near(p, computer, 4)) return;
+      if (String(m.code).toUpperCase() !== code) { say('nuke', { ok: false, by: p.id }); return; }
+      say('nuke', { ok: true, by: p.id }); for (const q of list) if (q.team !== p.team && q.state !== 'out') { q.state = 'out'; q.hp = 0; q.lived = time; say('dead', { id: q.id, back: false, by: null, weapon: 'nuke' }); }
+      finish(p.team, 'nuke', p.id);
+    },
+  };
+
+  // ---------- Relógio ----------
+  function update(dt) {
+    if (phase !== 'play') return; time += dt; R.zoneAt(time, mode, last, zone);
+    const burn = R.zoneDamage(time, mode);
+    for (const p of list) {
+      if (p.shield > 0) p.shield -= dt; if (p.boost > 0) p.boost = Math.max(0, p.boost - dt);
+      if (p.state === 'wait' && (p.left -= dt) <= 0) { p.state = 'air'; p.hp = 100; p.shield = 60; p.hurt.clear(); const q = rnd() * 6.283, r = Math.min(zone.r * 0.6, 150) * Math.sqrt(rnd()), mate = mates(p).find((o) => o.state === 'play'), at = mate ? mate.pos : { x: zone.x + Math.cos(q) * r, z: zone.z + Math.sin(q) * r }; say('back', { id: p.id, x: at.x + (mate ? rnd() * 20 - 10 : 0), z: at.z + (mate ? rnd() * 20 - 10 : 0) }); continue; }
+      if (p.state === 'down') {
+        if (p.helper) { if (p.helper.state !== 'play' || !near(p.helper, p.pos)) stopHelp(p); else if ((p.helped += dt) >= 10) { p.helper.assists++; raise(p, 50, p.helper, 'friend'); continue; } } // o relógio para enquanto alguém ajuda
+        else if ((p.left -= dt) <= 0) { fall(p, null, p.downWeapon); continue; }
+      }
+      if (p.state !== 'play' && p.state !== 'down') continue;
+      if (Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) > zone.r) { if ((p.tick += dt) >= 1) { p.tick -= 1; hurt(p, null, 'zona', 'torso', burn * (p.boost > 0 ? R.BOOST.zone : 1)); } } else p.tick = 0;
+    }
+    if (!basic && dropN < mode.drops.length && time >= mode.drops[dropN]) {
+      let x = 0, z = 0; for (let i = 0; i < 60; i++) { const q = rnd() * 6.283, r = zone.r * 0.8 * Math.sqrt(rnd()); x = zone.x + Math.cos(q) * Math.min(r, 210); z = zone.z + Math.sin(q) * Math.min(r, 210); if (ground(x, z) > 5.2 && (!ground.clear || ground.clear(x, z))) break; }
+      const c = { i: dropN++, x, z, y: ground(x, z), land: time + 18, open: false }; crates.push(c); say('airdrop', { ...c });
+    }
+    if (time > mode.zone.close + 40) { for (const p of list) if (p.state === 'play') hurt(p, null, 'zona', 'torso', 40 * dt); } // ninguém segura a partida para sempre
+  }
+
+  return {
+    actors, list, items, chests, crates, zone, last, plane, code, secret, computer, mode, seed, update, hurt,
+    get time() { return time; }, get phase() { return phase; }, get free() { return free(); }, set time(v) { time = v; },
+    handle(id, m) { const p = actors.get(id); return p && phase === 'play' && Object.hasOwn(actions, m.type) ? actions[m.type](p, m) : undefined; },
+    get alive() { let n = 0; for (const p of list) if (p.state !== 'out') n++; return n; },
+    get teamsAlive() { let n = 0; for (const t of teams) if (list.some((p) => p.team === t && p.state !== 'out')) n++; return n; },
+  };
+}

@@ -103,7 +103,9 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   /** Limites da partida; o treino usa sempre estes. O match muda e devolve com setRules(). */
   // locked: não atira; use: E pega do chão; bomb: pode pegar a C4; nades > 0: quantas de cada granada, compradas
   // pay(id): cobra e devolve '' ou o motivo da recusa (só na partida); shield(arma, parte, dano, quem): desconta o colete de quem levou (no online quem faz isso é o servidor)
-  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pay: null, sell: null, shield: null };
+  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pay: null, sell: null, shield: null,
+    // Só no Battle Royale: royale liga o modo; toss(id, pente) recebe o que foi solto; damage(id, parte, metros, parte do dano que sobrou); range em metros; punch: soco de mãos vazias.
+    royale: false, toss: null, damage: null, ballistics: '', range: 0, punch: false };
   const rules = { ...FREE };
   let resume = ''; // o que estava na mão antes de começar a plantar
   let cfg = null;
@@ -159,6 +161,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
 
   /** Coloca a arma na mão, já zerada de qualquer ação anterior. */
   function hold(id) {
+    state.fists = rules.punch;
     if (state.action === 'reload') reloadEvent('cancel');
     setAiming(false);
     cfg = CONFIG.weapons[id];
@@ -209,8 +212,9 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function readSelection() {
     if (state.action === 'plant') return;
     let slot = null;
-    for (const key in DIRECT) if (input.pressed(key)) slot = DIRECT[key];
-    if (input.pressed('slot4')) { // 4: a primeira granada que tiver; de novo, a próxima
+    for (const key in DIRECT) if (input.pressed(key) && (!rules.royale || key < 'slot4')) slot = DIRECT[key];
+    if (rules.royale && slot && !chosen[slot]) { if (slot === 'knife' && state.kind !== 'none' && state.action !== 'throw') draw('none'); return; } // sem faca, a tecla 3 guarda a arma e levanta os punhos
+    if (input.pressed('slot4') && !rules.royale) { // 4: a primeira granada que tiver; de novo, a próxima
       const i = NADES.findIndex(onHand); slot = NADES[0];
       for (let n = 1; n <= NADES.length; n++) { const s = NADES[(i + n) % NADES.length]; if (has(s)) { slot = s; break; } }
     }
@@ -381,15 +385,16 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     evShot.moving = !p.onGround || p.speed > CONFIG.moving.speed;
     const pace = evShot.moving ? CONFIG.moving.factor : 1; // em movimento, 25% menos dano
     let left = 1, gone = 0, walls = 0, inside = 0, corner = true; // dano que sobra, metros já percorridos até shot.origin, obstáculos varados, metros por dentro deles, se varou só perto de bordas
+    const range = rules.range || MAX_RANGE; shot.travel = 0;
     for (;;) {
-      BALLISTICS[cfg.ballistics](env, shot, MAX_RANGE - gone);
+      BALLISTICS[rules.ballistics || cfg.ballistics](env, shot, range - gone, cfg); gone += shot.travel;
       if (first) { evShot.weapon = id; evShot.hit = shot.hit; bus.emit('shot', evShot); first = false; }
       if (shot.hit === 'character') {
         const b = shot.body;
         b.distance += gone;
         // Deagle e AWP: na cabeça o movimento não tira nada, e varar bem no canto também não. Pelo meio, tira.
         const sure = cfg.headAlways && b.part === 'head', k = sure ? 1 : pace, rest = sure && corner && inside <= CONFIG.pierce.reach ? 1 : left;
-        const killed = hurt(b, shotDamage(cfg, b.part, b.distance, rest * k), walls, k < 1);
+        const killed = hurt(b, rules.damage ? rules.damage(id, b.part, b.distance, left * (b.part === 'head' ? 1 : pace)) : shotDamage(cfg, b.part, b.distance, rest * k), walls, k < 1);
         // Cabeça de quem morreu não segura a bala: ela segue e pega quem está atrás (morto já não conta na próxima busca).
         // De sniper, o corpo inteiro: mata quem está na frente e quem está atrás com o mesmo dano.
         if (killed && (b.part === 'head' || cfg.category === 'sniper')) continue;
@@ -405,7 +410,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
           gone += w.distance;
           mark(w);
           shot.origin.copy(w.point);
-          if (gone < MAX_RANGE) continue;
+          if (gone < range) continue;
         }
       }
       break;
@@ -417,7 +422,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function hurt(body, amount, walls = 0, moving = false) {
     hitInfo.weapon = state.id; hitInfo.walls = walls; hitInfo.moving = moving;
     hitInfo.how = (player.state.onGround ? 0 : HOW.air) | (walls ? HOW.wall : 0) | (cfg.category === 'sniper' && !state.scoped ? HOW.noscope : 0);
-    amount = friendly(body.character.team, amount);
+    if (!rules.royale) amount = friendly(body.character.team, amount);
     if (rules.shield) amount = rules.shield(state.id, body.part, amount, body.character);
     hitInfo.part = body.part; hitInfo.point = body.point; hitInfo.distance = body.distance;
     return characters.damage(body.character, amount, hitInfo);
@@ -431,7 +436,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
       BALLISTICS.hitscan(env, shot, cfg.reach);
       if (shot.hit !== 'character') continue;
       const b = shot.body, c = b.character;
-      const damage = cfg[heavy ? 'heavy' : 'quick'].damage * (c.isBehind(player.state.position) ? cfg.backMultiplier : 1);
+      const damage = cfg.kind === 'none' && b.part === 'head' ? cfg.quick.head : cfg[heavy ? 'heavy' : 'quick'].damage * (c.isBehind(player.state.position) ? cfg.backMultiplier ?? 1 : 1);
       evKnife.target = 'character'; evKnife.point = b.point; evKnife.normal = b.normal; evKnife.surface = null;
       bus.emit('knifeHit', evKnife);
       hurt(b, damage);
@@ -454,8 +459,9 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
 
   function useTrigger() {
     const firing = input.isDown('fire');
-    if (state.action !== 'idle' || cool > 1e-9 || rules.locked || state.kind === 'none' || state.kind === 'bomb') return;
+    if (state.action !== 'idle' || cool > 1e-9 || rules.locked || (state.kind === 'none' && !rules.punch) || state.kind === 'bomb') return;
     const ready = Math.max(-cool, 0);
+    if (state.kind === 'none') { if (click > 0 || firing) { state.shotIndex++; swing(false, 0); } return; } // cada soco com uma mão
     if (state.kind === 'knife') {
       if (altClick > 0 || input.isDown('alt')) swing(true, Math.min(ready, altClick > 0 ? KNIFE_BUFFER - altClick : altHeld));
       else if (click > 0 || firing) swing(false, Math.min(ready, click > 0 ? KNIFE_BUFFER - click : held));
@@ -480,6 +486,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   }
 
   function update(dt) {
+    if (rules.royale && ammo[state.id]) state.reserve = ammo[state.id].reserve;
     if (input.pressed('drop')) drop();
     if (drops) collect();
     advance(dt);
@@ -510,6 +517,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   const swapFor = (it) => it.id !== 'c4' && !isNade(it.id) && !!chosen[slotOf[it.id]];
 
   function launchItem(id, speed, lift, mag = ammo[id].mag, reserve = ammo[id].reserve, gift = false) {
+    if (rules.toss) { rules.toss(id, mag); return; }
     readCamera();
     evWhere.copy(shot.origin); evWhere.y -= 0.22;
     push.copy(forward).multiplyScalar(speed); push.y += lift;
@@ -682,7 +690,20 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function setScopeToggle(rifle, sniper) { if (rifle !== scopeClick.rifle || sniper !== scopeClick.sniper) { scopeClick = { rifle, sniper }; scopeOn = false; } }
   function setLoadout(map) { for (const slot of KITS) if (CONFIG.slots[slot].includes(map[slot])) loadout[slot] = map[slot]; }
 
+  // Battle Royale: os dois primeiros slots levam qualquer arma de fogo, e a reserva é uma só por calibre.
+  const homeSlot = { ...slotOf };
+  /** Põe a arma num dos slots ('primary' ou 'pistol'), com a munição do pente, no lugar da que estiver lá. */
+  function carry(id, slot, mag) {
+    clearSlot(slot);
+    slotOf[id] = slot; ammo[id].mag = mag; chosen[slot] = id;
+    if (state.kind === 'none') draw(id);
+  }
+  /** pool[calibre] = balas soltas; caliber(id) diz o calibre. */
+  function share(pool, caliber) { for (const id in ammo) { const k = caliber(id); if (k) Object.defineProperty(ammo[id], 'reserve', { configurable: true, enumerable: true, get: () => pool[k], set: (v) => { pool[k] = v; } }); } }
+  function unshare() { for (const id in ammo) { Object.defineProperty(ammo[id], 'reserve', { configurable: true, enumerable: true, writable: true, value: 0 }); slotOf[id] = homeSlot[id]; } }
+
   function reset() {
+    if (rules.royale) unshare();
     for (const id in ammo) fill(id);
     for (const slot of SLOTS) chosen[slot] = loadout[slot] ?? null;
     moving = airborne = 0;
@@ -696,7 +717,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
 
   return {
     state, loadout, update, reset, select, buy, sell, setLoadout, setAutoReload, setScopeToggle,
-    drop, give, die, plant, clearSlot, has, counts, setCount, setInventory, setInfinite, setRules, rules,
+    ammo, carry, share, drop, give, die, plant, clearSlot, has, counts, setCount, setInventory, setInfinite, setRules, rules,
     /** Liga os itens do chão (createDrops), quando não vieram na criação. */
     setDrops(d) { drops = d; },
   };

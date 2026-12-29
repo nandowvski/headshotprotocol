@@ -6,6 +6,7 @@ export const ACTIONS = {
   slot1: ['Arma principal', 'Digit1', 'Numpad1'], slot2: ['Pistola', 'Digit2', 'Numpad2'], slot3: ['Faca', 'Digit3', 'Numpad3'],
   slot4: ['Granadas (de novo troca)', 'Digit4', 'Numpad4'], slot5: ['Flashbang direto', 'Digit5', 'Numpad5'], slot6: ['C4', 'Digit6', 'Numpad6'], slot7: ['Smoke direto', 'Digit7', 'Numpad7'], last: ['Arma anterior', 'KeyQ'],
   use: ['Plantar, desarmar, trocar arma', 'KeyE'], drop: ['Soltar o que está na mão', 'KeyG'],
+  free: ['Olhar em volta (Battle Royale)', 'AltLeft'], ping: ['Marcar para a equipe (Battle Royale)', 'KeyZ'], map: ['Mapa grande (Battle Royale)', 'KeyM'],
   buy: ['Comprar armas', 'KeyB'], score: ['Placar', 'Tab'], chatTeam: ['Chat da equipe', 'KeyY'], chatAll: ['Chat geral', 'KeyT'],
 };
 export const DEFAULTS = Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));

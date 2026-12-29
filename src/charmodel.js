@@ -711,7 +711,7 @@ export class Rig {
     for (const b of this.bones) this.mesh.add(b);
     this.feet = [newFoot(-1), newFoot(1)];
     this.crouch = sp(); this.dip = sp(); this.fx = sp(); this.fz = sp(); this.fy = sp(); this.hx = sp(); this.hz = sp(); this.lean = sp(); this.turn = sp(); this.acc = sp(); this.ready = sp(); this.blind = sp();
-    this.groundHit = { y: 0, nx: 0, nz: 0 };
+    this.groundHit = { y: 0, nx: 0, nz: 0 }; this.jab = 0; // 1 = golpe começando agora
     this.fallDir = V(); this.pelvis = V();
     this.reset(null);
   }
@@ -1006,6 +1006,7 @@ export class Rig {
       qe(q2, ap, 0, 0); tmp.set(hold[0], hold[1] - 0.02 * cr, hold[2]).applyQuaternion(q2).add(H); tmp.y += this.fx.x * 0.05;
       rp.lerp(tmp, ar); Qr.slerp(q2, ar);
     }
+    if (this.jab > 0 && !this.dead) { this.jab = Math.max(0, this.jab - dt / 0.42); tmp.set(-0.12, 0.26, -0.34).applyQuaternion(qe(q2, ap, 0, 0)); rp.addScaledVector(tmp, Math.sin(Math.PI * Math.min(1, (1 - this.jab) * 1.25))); } // soco ou facada: a mão direita vai à frente do rosto
     if (this.dead) { // o rifle escapa e cai ao lado
       const u = clamp((this.deadT - 0.04) / 0.6, 0, 1), g = u * u, f = this.fallDir, sd = this.fallSide || 1;
       tmp.set(f.x * 0.75 + -f.z * 0.42 * sd, HOLD[this.kind].lie ?? 0.034, f.z * 0.75 + f.x * 0.42 * sd);

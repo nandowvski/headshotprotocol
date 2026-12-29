@@ -94,13 +94,13 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   for (const n of ['mouseup', 'click', 'auxclick', 'contextmenu']) addEventListener(n, (e) => { if (!swallow) return; e.preventDefault(); e.stopPropagation(); if (n === 'click' || n === 'auxclick') swallow = false; }, true);
   $('keysReset').addEventListener('click', () => { settings.keys = { ...DEFAULTS }; changed(); });
   /** Telas do menu: home, gear (equipamento), modes, options e as de src/lobby.js (maps, login, room, friends). Avisa em `screen`; o lobby pede em `goto`. */
-  const FOCUS = { modes: 'play', maps: 'makeRoom' };
+  const FOCUS = { modes: 'play', maps: 'makeRoom', royale: 'playRoyale' };
   function showScreen(name) {
     const gate = document.body.dataset.gate; if (gate && gate !== 'wait') name = gate; // sem conta ou sem nick: só essa tela
     const from = document.body.dataset.screen;
     document.body.dataset.screen = name;
     for (const id of ['toOptions', 'pauseOptions']) $(id).setAttribute('aria-expanded', name === 'options');
-    if (from !== name) $(name === 'modes' && from === 'maps' ? 'toMaps' : FOCUS[name] ?? (name === 'home' && from === 'modes' ? 'toModes' : ''))?.focus({ preventScroll: true });
+    if (from !== name) $(name === 'modes' && from === 'maps' ? 'toMaps' : name === 'modes' && from === 'royale' ? 'toRoyale' : FOCUS[name] ?? (name === 'home' && from === 'modes' ? 'toModes' : ''))?.focus({ preventScroll: true });
     document.dispatchEvent(new CustomEvent('screen', { detail: { name, from } }));
   }
   document.addEventListener('goto', (e) => showScreen(e.detail));
@@ -108,12 +108,14 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   $('toModes').addEventListener('click', () => showScreen('modes'));
   $('toMaps').addEventListener('click', () => showScreen('maps'));
   for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => showScreen(b.dataset.back || 'home'));
-  addEventListener('keydown', (e) => { const { mode, screen, room } = document.body.dataset; if (e.code === 'Escape' && !waiting && mode === 'paused') showScreen('home'); if (e.code === 'Escape' && !waiting && mode === 'menu') showScreen(screen === 'maps' ? 'modes' : screen === 'friends' && room ? 'room' : 'home'); });
+  addEventListener('keydown', (e) => { const { mode, screen, room } = document.body.dataset; if (e.code === 'Escape' && !waiting && mode === 'paused') showScreen('home'); if (e.code === 'Escape' && !waiting && mode === 'menu') showScreen(screen === 'maps' || screen === 'royale' ? 'modes' : screen === 'friends' && room ? 'room' : 'home'); });
   document.querySelectorAll('input[name=place]').forEach((r) => r.addEventListener('change', () => { settings.place = r.value; save(); }));
   document.querySelectorAll('input[name=side]').forEach((r) => r.addEventListener('change', () => { settings.side = r.value; save(); }));
   document.querySelectorAll('input[name=level]').forEach((r) => r.addEventListener('change', () => { settings.level = r.value; save(); }));
   $('play').addEventListener('click', () => onPlay('treino'));
   $('playBomb').addEventListener('click', () => onPlay('destruicao', settings.side, settings.place));
+  $('toRoyale').addEventListener('click', () => showScreen('royale'));
+  $('playRoyale').addEventListener('click', () => onPlay('royale', document.querySelector('input[name=brSize]:checked').value));
   $('resume').addEventListener('click', () => onPlay());
   $('restart').addEventListener('click', onRestart);
   $('exit').addEventListener('click', onExit);
@@ -129,14 +131,14 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   bus.on('hit', (h) => {
     if (!mine(h)) return; // tiro de bot em bot não é assunto da mira do jogador
     const p = pops[nextPop++ % pops.length];
-    p.t = document.body.dataset.game === 'destruicao' ? 0 : 1.1; // o número do dano só aparece no treino
+    p.t = ['destruicao', 'royale'].includes(document.body.dataset.game) ? 0 : 1.1; // o número do dano só aparece no treino
     p.at.copy(h.point);
     p.el.textContent = `${h.character.team === 'ally' ? 'Aliado: ' : ''}${h.blast ? 'Explosão' : PARTS[h.part]} — ${Math.round(h.damage)}${h.walls || h.moving ? ` (${[h.walls && 'varado', h.moving && 'em movimento'].filter(Boolean).join(', ')})` : ''}`;
     p.el.className = h.character.team === 'ally' ? 'ally' : h.part === 'head' ? 'head' : h.killed ? 'down' : '';
     $('marker').className.baseVal = p.el.className;
     markT = h.part === 'head' ? 0.42 : h.killed ? 0.28 : 0.15;
     if (h.character.team === 'ally') return;
-    if (!h.killed) return; // aviso só para quem morreu: acertar a cabeça sem matar não é headshot
+    if (!h.killed || document.body.dataset.game === 'royale') return; // Battle Royale: sem aviso de headshot nem de sequência. Aviso só para quem morreu: acertar a cabeça sem matar não é headshot
     if (h.part === 'head' && !h.blast) { heads++; $('headshotText').textContent = heads > 1 ? `Headshot x${heads}` : 'Headshot'; notice(true); }
     else { downs++; if (!heads) { $('headshotText').textContent = downs > 1 ? `Kill x${downs}` : 'Kill'; notice(false); } }
     countKill(h.part === 'head' && !h.blast);
@@ -273,7 +275,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       reset() { for (const r of feed) { r.t = 0; r.li.hidden = true; } wipe(); clockAt = NaN; bannerT = 0; bannerIs = ''; swapped = false; $('banner').className = ''; purse = -1; $('cashUp').classList.remove('go'); },
       update(dt, pl) {
         const active = !!match?.active;
-        if (active !== on) { on = active; document.body.dataset.game = on ? 'destruicao' : 'treino'; if (!on) { flag('hud', 'dead', false); flag('life', 'low', false); } }
+        if (active !== on) { on = active; document.body.dataset.game = on ? 'destruicao' : match?.royale ? 'royale' : 'treino'; if (!on) { flag('hud', 'dead', false); flag('life', 'low', false); } }
         if (!on) return;
         const s = match.state, bomb = s.bomb, tr = s.side === 'tr', planted = s.phase === 'planted', alive = pl.alive !== false, over = s.phase === 'over' || s.phase === 'end';
         minimap.update(dt);

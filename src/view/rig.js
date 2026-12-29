@@ -8,11 +8,11 @@ import { MODELS as PISTOLS } from './pistols.js';
 import { MODELS as KNIVES } from './knives.js';
 import { MODELS as GRENADES } from './grenades.js';
 import { MODELS as BOMB } from './bomb.js';
+import { MODELS as FISTS } from './fists.js';
 import { addMarks } from './marks.js';
 import { key, Spring, clamp, clamp01, lerp, smooth, VIEW_MATERIALS, makeViewMaterial, makeEnvironment, mergePieces, turn } from './util.js';
 
-const EMPTY = { none: { build: () => ({ root: new THREE.Group(), parts: {} }), hip: { p: [0.1, -0.1, -0.4], r: [0, 0, 0] }, ads: null, pose() {} } }; // mãos vazias
-const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES, ...GRENADES, ...BOMB, ...EMPTY };
+const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES, ...GRENADES, ...BOMB, ...FISTS };
 const BLEND = 0.17; // s para desfazer a diferença quando uma ação é interrompida
 const DROP = 0.085; // s para a arma antiga sair da tela
 const FLASH = 0.04;

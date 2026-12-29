@@ -75,9 +75,13 @@ export function createPlayer({ camera, world, input, bus }) {
   let turn = 0; // giro do mouse neste quadro (rad)
   let recoilHold = 0, recoilW = 12;
 
+  // Só o Battle Royale mexe nestes: quem dirige o corpo no lugar do jogador (avião, paraquedas), o freio e a câmera livre.
+  let driver = null;
+  const limit = { speed: 1, low: false }, free = { on: false, yaw: 0, pitch: 0 };
   function lookAround() {
     const l = input.consumeLook(), k = Math.exp(zoom.x);
     let up = -l.y * k, left = -l.x * k;
+    if (free.on) { free.yaw = clamp(free.yaw + left, -2.6, 2.6); free.pitch = clamp(free.pitch + up, -P.maxPitch - state.pitch, P.maxPitch - state.pitch); turn = 0; return; }
     up = compensate(up, goalP, kickP); left = compensate(left, goalY, kickY);
     state.yaw += left; turn = left;
     state.pitch = clamp(state.pitch + up, -P.maxPitch, P.maxPitch);
@@ -91,7 +95,7 @@ export function createPlayer({ camera, world, input, bus }) {
   }
 
   function updateCrouch(dt) {
-    const want = input.isDown('crouch') || (crouchT > 0 && !world.canStand(state.position, P.radius, P.standHeight));
+    const want = input.isDown('crouch') || limit.low || (crouchT > 0 && !world.canStand(state.position, P.radius, P.standHeight));
     crouchT = clamp(crouchT + (want ? dt : -dt) / P.crouchTime, 0, 1);
     state.crouch = smooth(crouchT);
     body.height = lerp(P.standHeight, P.crouchHeight, state.crouch);
@@ -167,12 +171,12 @@ export function createPlayer({ camera, world, input, bus }) {
     if (moving) {
       target = state.running ? weight.run : weight.walk;
       target = lerp(target, weight.walk * (scoped ? P.scopeFactor : P.adsFactor), ads);
-      target *= lerp(1, P.crouchFactor, state.crouch);
+      target *= lerp(1, P.crouchFactor, state.crouch) * limit.speed;
     }
     const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const tx = (m.x * cos - m.y * sin) * target, tz = (-m.x * sin - m.y * cos) * target;
 
-    buffer = !frozen && input.pressed('jump') ? P.jumpBuffer : Math.max(0, buffer - dt);
+    buffer = !frozen && !limit.low && input.pressed('jump') ? P.jumpBuffer : Math.max(0, buffer - dt);
     const wasOnGround = state.onGround;
     sinceGround = wasOnGround ? 0 : sinceGround + dt;
     let leaping = false;
@@ -261,7 +265,7 @@ export function createPlayer({ camera, world, input, bus }) {
     const bx = Math.sin(phase) * 0.012 * bob.x, by = -Math.cos(phase * 2) * 0.02 * bob.x;
     const eye = Math.max(body.height - P.eyeOffset + by + dip.x + stepOffset - fallen * 1.3, 0.3);
     camera.position.set(p.x + cos * bx, p.y + eye, p.z - sin * bx);
-    camera.rotation.set(clamp(state.pitch + kickP.x, -P.maxPitch, P.maxPitch), state.yaw + kickY.x, roll.x, 'YXZ');
+    camera.rotation.set(clamp(state.pitch + kickP.x + free.pitch, -P.maxPitch, P.maxPitch), state.yaw + kickY.x + free.yaw, roll.x, 'YXZ');
     const h = Math.min(baseFov.x + runFov.x, MAX_FOV) * DEG;
     const fov = (Math.atan(Math.tan(h / 2) * (9 / 16) * Math.exp(zoom.x)) * 2) / DEG;
     if (Math.abs(fov - camera.fov) > 1e-4) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -279,7 +283,7 @@ export function createPlayer({ camera, world, input, bus }) {
     input.consumeLook();
   }
 
-  function reset() { home = null; frozen = false; revive(); }
+  function reset() { home = driver = null; frozen = false; limit.speed = 1; limit.low = false; free.on = false; free.yaw = free.pitch = 0; revive(); }
   function revive() {
     respawn();
     state.health = P.health; state.alive = true; fallen = 0;
@@ -319,6 +323,8 @@ export function createPlayer({ camera, world, input, bus }) {
         return;
       }
       lookAround();
+      if (!free.on && (free.yaw || free.pitch)) { const k = Math.exp(-14 * dt); free.yaw = Math.abs(free.yaw) < 1e-3 ? 0 : free.yaw * k; free.pitch = Math.abs(free.pitch) < 1e-3 ? 0 : free.pitch * k; }
+      if (driver?.(dt)) { updateRecoil(Math.min(dt, 0.1)); updateEffects(Math.min(dt, 0.1)); place(); return; }
       if (dt > 0) {
         dt = Math.min(dt, 0.1);
         updateRecoil(dt);
@@ -335,6 +341,8 @@ export function createPlayer({ camera, world, input, bus }) {
     spawnAt(spot) { home = { x: spot.x, y: spot.y ?? 0, z: spot.z, yaw: spot.yaw ?? 0 }; revive(); },
     /** Olha e troca de arma, mas não anda nem pula. */
     setFrozen(on) { frozen = !!on; },
+    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low }. */
+    setDriver(fn) { driver = fn; }, limit, free,
     setBodies(list) { bodies = list || []; },
     setCategory(cat) { if (CONFIG.weight[cat]) state.category = cat; },
     setAds(amount, fovFactor = 1, isScoped = false) {

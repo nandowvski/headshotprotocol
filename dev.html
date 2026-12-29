@@ -152,7 +152,7 @@
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v16a14 14 0 0 1-28 0zM18 12H8q0 14 11 15M46 12h10q0 14-11 15M32 38v10M20 56h24M24 56q1-8 8-8t8 8"/></svg><strong>Competitivo</strong><span>Partida em rodadas, um time contra o outro.</span><em>Em breve</em></button>
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><use class="full" href="#skullShape" x="7" y="6" width="50" height="50"/></svg><strong>Deathmatch</strong><span>Todo mundo renasce na hora. Ganha quem abater mais.</span><em>Em breve</em></button>
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 58V8M10 10h22l-5 8 5 8H10M54 58V8M54 32H32l5 8-5 8h22"/></svg><strong>Clã-fronto</strong><span>Seu clã contra outro clã.</span><em>Em breve</em></button>
-    <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 28a24 22 0 0 1 48 0q-6-5-12 0-6-5-12 0-6-5-12 0-6-5-12 0zM8 28l20 20M56 28L36 48M20 28l10 20M44 28L34 48M25 48h14v11H25z"/></svg><strong>Battle Royale</strong><span>32 jogadores no mesmo mapa. Vence quem sobreviver por último. Solo, dupla ou até 4 pessoas.</span><em>Em breve</em></button>
+    <button id="toRoyale" type="button" class="mode"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 28a24 22 0 0 1 48 0q-6-5-12 0-6-5-12 0-6-5-12 0-6-5-12 0zM8 28l20 20M56 28L36 48M20 28l10 20M44 28L34 48M25 48h14v11H25z"/></svg><strong>Battle Royale <small>beta</small></strong><span>Uma ilha, 32 bots e vence quem sobreviver por último. Por enquanto, sozinho contra bots.</span><em>Escolher</em></button>
     </div>
   </section>
   <section id="maps" class="board" aria-label="Destruição: mapa e adversários">
@@ -172,6 +172,13 @@
       <fieldset class="levels"><legend>Dificuldade dos bots</legend><label><input type="radio" name="level" value="facil"><span>Fácil</span></label><label><input type="radio" name="level" value="medio"><span>Médio</span></label><label><input type="radio" name="level" value="dificil"><span>Difícil</span></label><label><input type="radio" name="level" value="tryhard"><span>Tryhard</span></label></fieldset>
       <button id="playBomb" type="button">Jogar contra bots</button></section>
     </div>
+  </section>
+  <section id="royaleMenu" class="board" aria-label="Battle Royale: tamanho da partida">
+    <div class="top"><h2>Battle Royale</h2><button type="button" data-back="modes">Voltar</button></div>
+    <p>Versão de teste, contra bots. Todos pulam do avião sem nada: armas, faca, colete e capacete você acha pela ilha. Nos primeiros 5 minutos quem morre volta; depois disso, é para valer.</p>
+    <fieldset class="sizes"><legend>Tamanho da partida</legend><label><input type="radio" name="brSize" value="big" checked><span><b>32 bots</b>Partida cheia, uns 14 minutos</span></label><label><input type="radio" name="brSize" value="mini"><span><b>9 bots</b>Partida curta, uns 10 minutos</span></label></fieldset>
+    <ul class="brKeys"><li><kbd data-key="inspect"></kbd> Pular do avião e abrir o paraquedas</li><li><kbd data-key="use"></kbd> Pegar item</li><li><kbd data-key="slot4"></kbd> Energético <kbd data-key="slot5"></kbd> Bandagem <kbd data-key="slot6"></kbd> Bandagem avançada <kbd data-key="slot7"></kbd> Kit médico</li><li><kbd data-key="map"></kbd> Mapa grande <kbd data-key="score"></kbd> Placar</li><li><kbd>Alt</kbd> Olhar em volta sem virar o corpo</li><li><kbd data-key="slot3"></kbd> Faca, ou os punhos se você não tiver uma</li></ul>
+    <button id="playRoyale" type="button" class="go">Jogar contra bots</button>
   </section>
   <section id="login" class="board" aria-label="Sua conta">
     <div class="top"><h2 id="loginTitle">Entrar</h2><button type="button" data-back>Voltar</button></div>
