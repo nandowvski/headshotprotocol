@@ -1,7 +1,7 @@
 // Mochila do Battle Royale (Tab): o que está perto, o que eu levo e o que eu visto. Arrasta de um lado para o outro, como no PUBG.
 // O mouse continua preso ao jogo: o cursor é desenhado aqui, e dá para andar com ela aberta.
 import { CONFIG } from '../config.js';
-import { SUPPLIES, TIERS, VESTS, HELMETS, CALIBERS, caliber, itemName, itemTier } from './regras.js';
+import { SUPPLIES, TIERS, VESTS, HELMETS, CALIBERS, caliber, itemName, itemTier, weigh, kilos } from './regras.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const COLORS = { mm9: '#d6c25a', c556: '#6fae5a', c762: '#cf6a3a', c50: '#e0523f' };
@@ -16,10 +16,10 @@ const P = PICTURES;
 /** act: { near() → itens ao alcance, take(it, slot), wield(slot), swap(), drop(what), use(id), slots() → { primary, pistol, knife }, ammo, pool, bag, me() } */
 export function createBackpack({ bus, input, act, drawIcon, keys }) {
   const root = el('section'); root.id = 'brPack'; root.hidden = true; root.setAttribute('aria-label', 'Mochila');
-  root.innerHTML = '<div class="near" data-zone="near"><h2>Perto de você</h2><div class="list"></div></div><div class="mine" data-zone="bag"><h2>Mochila</h2><div class="list"></div></div><div class="worn"><h2>Em uso</h2><div class="gun" data-zone="primary"></div><div class="gun" data-zone="pistol"></div><div class="row"><div data-zone="knife"></div><div data-zone="vest"></div><div data-zone="helmet"></div></div></div><p class="how"></p>';
+  root.innerHTML = '<div class="near" data-zone="near"><h2>Perto de você</h2><div class="list"></div></div><div class="mine" data-zone="bag"><h2>Mochila</h2><p class="kg"><span>Peso</span><b></b></p><div class="bar"><i></i></div><div class="list"></div></div><div class="worn"><h2>Em uso</h2><div class="gun" data-zone="primary"></div><div class="gun" data-zone="pistol"></div><div class="row"><div data-zone="knife"></div><div data-zone="vest"></div><div data-zone="helmet"></div></div></div><p class="how"></p>';
   const mouse = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); mouse.setAttribute('viewBox', '0 0 24 24'); mouse.id = 'brCursor'; mouse.innerHTML = '<path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/>'; mouse.style.display = 'none';
   const ghost = el('div'); ghost.id = 'brGhost'; ghost.hidden = true; document.body.append(root, ghost, mouse);
-  const [near, mine] = root.querySelectorAll('.list'), zones = Object.fromEntries([...root.querySelectorAll('.worn [data-zone]')].map((e) => [e.dataset.zone, e]));
+  const kg = root.querySelector('.kg b'), bar = root.querySelector('.bar i'); const [near, mine] = root.querySelectorAll('.list'), zones = Object.fromEntries([...root.querySelectorAll('.worn [data-zone]')].map((e) => [e.dataset.zone, e]));
   let open = false, x = 0, y = 0, held = null, moved = 0, was = '', again = 0;
   const icons = new Map(); // as armas são desenhadas uma vez só e copiadas
   function picture(it) {
@@ -30,12 +30,13 @@ export function createBackpack({ bus, input, act, drawIcon, keys }) {
     const b = el('div', 'it'); b._it = it; b._from = from; Object.assign(b, data); b.style.setProperty('--tier', TIERS[itemTier(it)].color);
     const t = el('p'); t.append(el('b', '', it.kind === 'ammo' ? `Munição ${CALIBERS[it.what]}` : itemName(it)), el('span', '', sub)); b.append(picture(it), t); return b;
   }
-  const tag = (it) => (it.kind === 'ammo' ? `${it.n} balas` : it.kind === 'gun' ? `${TIERS[itemTier(it)].name}, usa ${CALIBERS[caliber(it.what)]}` : it.kind === 'vest' && it.left ? `${Math.round(it.left / VESTS[it.what].wear * 100)}%` : TIERS[itemTier(it)].name);
+  const tag = (it) => (it.kind === 'ammo' ? `${it.n} balas, ${kilos(weigh(it))}` : it.kind === 'med' ? `${TIERS[itemTier(it)].name}, ${kilos(weigh(it))}` : it.kind === 'gun' ? `${TIERS[itemTier(it)].name}, usa ${CALIBERS[caliber(it.what)]}` : it.kind === 'vest' && it.left ? `${Math.round(it.left / VESTS[it.what].wear * 100)}%` : TIERS[itemTier(it)].name);
   function paint(force) {
     const list = act.near(), own = act.slots(), me = act.me(), hand = act.hand();
     const key = JSON.stringify([list.map((i) => i.id), own, act.pool, act.bag, me.vest, me.helmet, hand, own.primary && act.ammo[own.primary].mag, own.pistol && act.ammo[own.pistol].mag]); if (!force && key === was) return; was = key;
+    { const w = act.weight(), l = act.limit(); kg.textContent = `${kilos(w)} de ${kilos(l)}`; bar.style.transform = `scaleX(${Math.min(1, w / l)})`; bar.classList.toggle('full', w > l * 0.92); }
     near.replaceChildren(...list.map((it) => card(it, 'near', tag(it)))); if (!list.length) near.append(el('p', 'none', 'Nada por perto. Chegue mais perto dos itens.'));
-    const got = [...Object.keys(act.pool).filter((k) => act.pool[k] > 0).map((k) => card({ kind: 'ammo', what: k, n: act.pool[k] }, 'bag', `${act.pool[k]} balas`)), ...Object.keys(act.bag).filter((k) => act.bag[k] > 0).map((k) => card({ kind: 'med', what: k }, 'bag', `${act.bag[k]} de ${SUPPLIES[k].max}`))];
+    const got = [...Object.keys(act.pool).filter((k) => act.pool[k] > 0).map((k) => card({ kind: 'ammo', what: k, n: act.pool[k] }, 'bag', `${act.pool[k]} balas, ${kilos(weigh({ kind: 'ammo', what: k, n: act.pool[k] }))}`)), ...Object.keys(act.bag).filter((k) => act.bag[k] > 0).map((k) => card({ kind: 'med', what: k }, 'bag', `${act.bag[k]} de ${SUPPLIES[k].max}, ${kilos(act.bag[k] * weigh({ kind: 'med', what: k }))}`))];
     mine.replaceChildren(...got); if (!got.length) mine.append(el('p', 'none', 'Vazia. Arraste os itens para cá.'));
     const put = (z, name, it, sub) => { zones[z].classList.toggle('hand', !!it && hand === z); zones[z].replaceChildren(el('small', '', name)); if (it) zones[z].append(card(it, z, sub)); };
     for (const [z, name] of [['primary', 'Arma 1'], ['pistol', 'Arma 2']]) { const id = own[z]; put(z, name, id && { kind: 'gun', what: id }, id && `${act.ammo[id].mag} no pente, ${act.pool[caliber(id)]} de ${CALIBERS[caliber(id)]}`); }
@@ -47,7 +48,7 @@ export function createBackpack({ bus, input, act, drawIcon, keys }) {
   function letGo() { held = null; ghost.hidden = true; ghost.replaceChildren(); hover(); }
   /** Clique sem arrastar: a ação mais óbvia de cada lugar. */
   function tap({ _it: it, _from: from }, right) {
-    if (from === 'near') act.take(it); else if (right) act.drop(from === 'bag' ? it : { kind: from }); else if (from === 'bag') { if (it.kind === 'med') { toggle(false); act.use(it.what); } } else if (from === 'primary' || from === 'pistol' || from === 'knife') act.wield(from);
+    if (from === 'near') act.take(it); else if (right) act.drop(from === 'bag' ? it : { kind: from }, true); else if (from === 'bag') { if (it.kind === 'med') { toggle(false); act.use(it.what); } } else if (from === 'primary' || from === 'pistol' || from === 'knife') act.wield(from);
   }
   function release(zone) {
     const { _it: it, _from: from } = held;
@@ -61,7 +62,7 @@ export function createBackpack({ bus, input, act, drawIcon, keys }) {
   bus.on('uiEsc', (e) => { if (open) { toggle(false); e.handled = true; } });
   function toggle(v) {
     if (v === open) return; open = v; root.hidden = !v; mouse.style.display = v ? '' : 'none'; document.getElementById('hud').classList.toggle('packed', v); letGo(); input.setUi(v ? 'bag' : null);
-    if (v) { x = innerWidth / 2; y = innerHeight / 2; mouse.style.transform = `translate(${x}px,${y}px)`; root.querySelector('.how').textContent = `Arraste para pegar, equipar ou soltar. Clique num item perto para pegar, numa arma para pôr na mão, num remédio para usar. Botão direito solta no chão. ${keys('bag')} fecha.`; paint(true); }
+    if (v) { x = innerWidth / 2; y = innerHeight / 2; mouse.style.transform = `translate(${x}px,${y}px)`; root.querySelector('.how').textContent = `Arraste para pegar, equipar ou soltar. Clique num item perto para pegar, numa arma para pôr na mão, num remédio para usar. Botão direito solta no chão, um pacote de balas por vez. ${keys('bag')} fecha.`; paint(true); }
   }
   return { toggle, get open() { return open; }, update(dt) { if (open && !held && (again -= dt) <= 0) { again = 0.12; paint(); } } };
 }

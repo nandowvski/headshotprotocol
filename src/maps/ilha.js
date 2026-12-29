@@ -82,7 +82,7 @@ function build(flats) {
   const spot = (x, y, z, inside = true) => (inside ? loot : posts).push({ x: x + shift[0], y, z: z + shift[1], region, inside, room });
   /** Monta uma construção e marca os pontos dela. */
   const inRoom = (fn) => (...a) => { room = ++rooms; const r = fn(...a); room = 0; return r; };
-  const chest = (x, y, z, yaw = 0) => chests.push({ x: x + shift[0], y, z: z + shift[1], yaw, region, room });
+  const chest = (x, y, z, yaw = 0) => chests.push({ x: x + shift[0], y, z: z + shift[1], yaw: yaw + Math.PI, region, room });
   /** Canto onde o computador nuclear pode estar. */
   const nook = (x, y, z, yaw = 0) => nooks.push({ x: x + shift[0], y, z: z + shift[1], yaw, region });
   /** Rampa numa peça girada: sobe de h0 (em u0 ou v0) até h1. along: 'u' ou 'v'. y0: base. */

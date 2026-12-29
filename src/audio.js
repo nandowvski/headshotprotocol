@@ -416,6 +416,10 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   on('sell', () => { fadeTag('buy', 0.015); play('buy', { group: 'feedback', gain: 0.5, rate: 0.78, priority: PRIORITY.feedback, tag: 'buy', wobble: 0.01 }); });
   on('chat', ({ team }) => play('chat', { group: 'ui', gain: 0.5, rate: team ? 0.84 : 1, wobble: 0 }));
 
+  // ---------- Battle Royale ----------
+  /** Som avulso: { name, position?, gain, near, rate, air, solid }. */
+  on('som', ({ name, position, ...o }) => (position ? playAt(name, position, o) : play(name, o)));
+
   // ---------- Modo Destruição ----------
   // Tiro de bot: a mesma arma, no lugar dela. De longe o estalo se perde antes da cauda.
   on('botShot', ({ character, weapon, origin, end, hit, surface }) => {

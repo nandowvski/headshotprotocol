@@ -747,6 +747,18 @@ add('scout.close', 0.34, 2, function* (t) { t.slide(0, 0.12, 0.6, 1600, 0.7); yi
 add('equip.smg', 0.36, 3, function* (t) { t.cloth(0, 0.2, 0.3); t.thud(0.1, 0.5, 115, 330, 0.015); t.clank(0.1, 0.55, 1600 * t.vary(0.08), 1); yield; t.clank(0.155, 0.36, 2300, 0.7); t.rattle(0.175, 0.13, 2500, 4, 0.017); return t.finish(0.4, 0.04); });
 for (const [id, f, size, low, hits] of [['rifle', 1150, 1.25, 100, 4], ['smg', 1350, 1.1, 120, 4]]) add(`fall.${id}`, 0.54, 2, tumble(f, size, low, hits));
 
+// ---------- Battle Royale ----------
+// Baú fechado: madeira que respira e um tilintar por dentro. Raro é claro e alegre, épico mais fundo, lendário quase um sussurro de vidro.
+for (const [n, notes, len] of [[0, [523, 784, 1047], 0.16], [1, [330, 494, 740], 0.2], [2, [880, 1319, 1760], 0.24]]) add(`bau.${n}`, 1.5, 2, function* (t) {
+  t.strike({ g: 0.35, lo: 140, hi: 420, n: 5, d: 0.05, dur: 0.004, grit: 0.4 });
+  for (const [i, f] of notes.entries()) { t.strike({ at: 0.03 + i * len, g: 0.6, lo: f * 0.997, hi: f * 1.004, n: 3, d: 0.3, damp: 0, dur: 0.0025, grit: 0.05 }); t.strike({ at: 0.03 + i * len, g: 0.16, lo: f * 2.76, hi: f * 2.78, n: 2, d: 0.12, damp: 0, dur: 0.0012, grit: 0.1 }); yield; }
+  return t.finish(0.5, 0.2);
+});
+add('bau.abre', 0.95, 2, function* (t) { // trinco, dobradiça e a tampa batendo atrás
+  t.clank(0, 0.7, 1300, 1); t.clank(0.05, 0.4, 1900, 0.7); yield; t.rub({ at: 0.09, dur: 0.34, g: 0.22, f0: 620, f1: 980, q: 3, rough: 0.95, grain: 0.012, peak: 0.6 }); yield;
+  t.strike({ at: 0.45, g: 0.9, lo: 130, hi: 900, n: 12, d: 0.045, dur: 0.0016, grit: 0.45 }); t.thud(0.45, 0.6, 80, 220, 0.028); yield; t.rattle(0.5, 0.2, 1700, 4, 0.03); t.cloth(0.5, 0.3, 0.12); return t.finish(0.6, 0.06);
+});
+
 // As pistolas de graça são ouvidas já na primeira rodada: ficam prontas junto com as outras armas. A semente continua sendo a da posição na lista.
 const EARLY = new Set(['glock', 'usp'].flatMap((id) => [`shot.${id}`, `tail.${id}`]));
 

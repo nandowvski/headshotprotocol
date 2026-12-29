@@ -123,7 +123,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     taken(e) { visual.dirty(); if (e.by === ME) { const { it } = e; bus.emit('pick', { id: it.what, position: me.pos }); if (auto) hud.got(R.itemName(it), it.tier); stow(it); } },
     airdrop() { hud.note('Um drop está caindo', 'Quadrado vermelho no mapa. Traz AWP e munição .50.', 6); },
     crate() { visual.dirty(); },
-    chest() { visual.chests(server.chests); visual.dirty(); },
+    chest(e) { const c = server.chests[e.i]; visual.chests(server.chests); visual.dirty(); bus.emit('som', { name: 'bau.abre', position: c, gain: 0.8, near: 4 }); },
     hurt(e) {
       const who = e.by === ME ? 'player' : by.get(e.by) ?? null;
       if (e.id === ME) { if (work) cancel(); player.state.health = e.hp + e.amount; player.damage(e.amount, { by: who, part: e.part, weapon: e.weapon, direction: e.direction, helmet: !!me.helmet, how: e.how ?? 0 }); return; }
@@ -154,8 +154,12 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   const left = new Set(); let leaving = false, auto = false, autoT = 0;
   function leave(m) { leaving = true; server.handle(ME, m); leaving = false; }
   /** Vale pegar sozinho? Só o que faz falta: lugar vazio, munição das armas que levo, cura que ainda cabe, colete ou capacete melhor. */
+  const weight = () => R.load(pool, bag, me.device), limit = () => R.capacity(me.vest);
+  /** Quantas balas deste monte ainda cabem no peso. */
+  const fits = (it) => Math.min(it.n, Math.floor((limit() - weight()) / R.AMMO_KG[it.what] + 1e-6));
+  function grab(it) { server.handle(ME, { type: 'take', item: it.id, swap: true, n: it.kind === 'ammo' ? fits(it) : undefined }); }
   function needs(it) {
-    if (left.has(it.id) || refusal(it)) return false;
+    if (left.has(it.id) || refusal(it)) return false; if (it.kind === 'ammo' && (fits(it) < it.n || (pool[it.what] >= R.AMMO_PACK[it.what] * 2 && weight() > limit() * 0.7))) return false; // não enche a mochila de bala sozinho: sobra lugar para cura
     if (it.kind === 'gun') return !own('primary') || !own('pistol'); if (it.kind === 'knife') return !own('knife'); if (it.kind === 'med') return true;
     if (it.kind === 'ammo') return pool[it.what] > 0 || ['primary', 'pistol'].some((s) => own(s) && R.caliber(own(s)) === it.what);
     if (it.kind === 'helmet') return !me.helmet || R.HELMETS[it.what].tier > R.HELMETS[me.helmet].tier;
@@ -168,7 +172,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     for (const it of server.items.values()) {
       if (Math.abs(it.x - p.x) > 1.1 || Math.abs(it.z - p.z) > 1.1 || Math.hypot(it.x - p.x, it.z - p.z) > 1.1 || Math.abs(it.y - p.y) > 0.9 || !needs(it)) continue;
       a.set(p.x, p.y + 1, p.z); b.set(it.x, it.y + 0.3, it.z).sub(a); const l = b.length(); if (world.raycast(a, b.multiplyScalar(1 / l), l - 0.1, ray)) continue; // do outro lado da parede não vale
-      auto = true; server.handle(ME, { type: 'take', item: it.id, swap: true }); auto = false; autoT = 0.05; return;
+      auto = true; grab(it); auto = false; autoT = 0.05; return;
     }
   }
   function toss(id, mag) { if (!server || !me || me.state !== 'play') return; leave({ type: 'drop', goods: [{ kind: CONFIG.weapons[id].kind === 'knife' ? 'knife' : 'gun', what: id, mag }], ...front() }); }
@@ -177,7 +181,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     for (const k in pool) { if (pool[k] > 0) goods.push({ kind: 'ammo', what: k, n: pool[k] }); pool[k] = 0; } for (const k in bag) { for (let i = 0; i < bag[k]; i++) goods.push({ kind: 'med', what: k }); bag[k] = 0; }
     if (goods.length) server.handle(ME, { type: 'drop', last: true, goods, x: me.pos.x, y: ground.under(me.pos), z: me.pos.z });
   }
-  function refusal(it) { return it.kind === 'gun' && (own('primary') === it.what || own('pistol') === it.what) ? 'Você já tem esta arma' : it.kind === 'knife' && own('knife') === it.what ? 'Você já tem esta faca' : it.kind === 'med' && bag[it.what] >= R.SUPPLIES[it.what].max ? 'Não cabe mais' : it.kind === 'helmet' && me.helmet === it.what ? 'Você já tem este capacete' : it.kind === 'vest' && me.vest?.kind === it.what && me.vest.left >= (it.left ?? R.VESTS[it.what].wear) ? 'O seu está melhor' : ''; }
+  function refusal(it) { return it.kind === 'gun' && (own('primary') === it.what || own('pistol') === it.what) ? 'Você já tem esta arma' : it.kind === 'knife' && own('knife') === it.what ? 'Você já tem esta faca' : it.kind === 'med' && bag[it.what] >= R.SUPPLIES[it.what].max ? 'Não cabe mais' : (it.kind === 'ammo' ? fits(it) < 1 : R.weigh(it) > limit() - weight() + 1e-6) ? 'Mochila cheia: solte algum peso' : it.kind === 'helmet' && me.helmet === it.what ? 'Você já tem este capacete' : it.kind === 'vest' && me.vest?.kind === it.what && me.vest.left >= (it.left ?? R.VESTS[it.what].wear) ? 'O seu está melhor' : ''; }
   function stow(it) {
     if (it.kind === 'ammo') { pool[it.what] += it.n; return; } if (it.kind === 'med') { bag[it.what]++; return; }
     if (it.kind === 'knife') { const old = own('knife'), held = weapons.state.kind === 'knife'; if (old) { toss(old, 1); weapons.clearSlot('knife'); } weapons.give(it.what); if (held) weapons.select(it.what); return; }
@@ -189,12 +193,13 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   const NEARBY = 2.6, pack = createBackpack({ bus, input, drawIcon, keys: keyOf, act: {
     pool, bag, ammo: weapons.ammo, me: () => me, slots: () => ({ primary: own('primary'), pistol: own('pistol'), knife: own('knife') }), hand: () => (weapons.state.id === 'none' ? '' : weapons.state.id === own('primary') ? 'primary' : weapons.state.id === own('pistol') ? 'pistol' : 'knife'),
     near() { const p = me.pos, e = camera.position; return [...server.items.values()].filter((i) => { if (Math.hypot(i.x - p.x, i.z - p.z) > NEARBY || Math.abs(i.y - p.y) > 1.6) return false; a.set(i.x, i.y + 0.35, i.z).sub(e); const l = a.length(); return !world.raycast(e, a.multiplyScalar(1 / l), l - 0.25, ray); }).slice(0, 18); },
-    take(it, slot = null, hand = false) { const no = refusal(it); if (no) { hud.note(no, '', 1.6); return; } want = slot || hand ? { slot, hand } : null; server.handle(ME, { type: 'take', item: it.id, swap: true }); if (hand && it.kind === 'knife') weapons.select(it.what); want = null; },
+    take(it, slot = null, hand = false) { const no = refusal(it); if (no) { hud.note(no, '', 1.6); return; } want = slot || hand ? { slot, hand } : null; grab(it); if (hand && it.kind === 'knife') weapons.select(it.what); want = null; },
     wield(slot) { if (own(slot)) weapons.select(own(slot)); },
     swap() { const x = own('primary'), y = own('pistol'), h = weapons.state.id, mx = x && weapons.ammo[x].mag, my = y && weapons.ammo[y].mag; for (const s of ['primary', 'pistol']) if (own(s)) weapons.clearSlot(s); if (x) weapons.carry(x, 'pistol', mx); if (y) weapons.carry(y, 'primary', my); if (h === x || h === y) weapons.select(h); },
-    drop(it) {
+    weight, limit,
+    drop(it, part = false) {
       const at = front(); if (it.kind === 'vest' || it.kind === 'helmet') { leave({ type: 'strip', what: it.kind, ...at }); return; }
-      if (it.kind === 'ammo') { leave({ type: 'drop', goods: [{ kind: 'ammo', what: it.what, n: pool[it.what] }], ...at }); pool[it.what] = 0; return; }
+      if (it.kind === 'ammo') { leave({ type: 'drop', goods: [{ kind: 'ammo', what: it.what, n: part ? Math.min(pool[it.what], R.AMMO_PACK[it.what]) : pool[it.what] }], ...at }); pool[it.what] -= part ? Math.min(pool[it.what], R.AMMO_PACK[it.what]) : pool[it.what]; return; }
       if (it.kind === 'med') { if (bag[it.what] > 0) { bag[it.what]--; leave({ type: 'drop', goods: [{ kind: 'med', what: it.what }], ...at }); } return; }
       const id = own(it.kind); if (!id) return; const mag = weapons.ammo[id]?.mag ?? 1; weapons.clearSlot(it.kind); toss(id, mag);
     },
@@ -209,6 +214,12 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     for (const c of server.chests) if (!c.open) { const s = rate(c.x, c.y + 0.4, c.z); if (s < score) { score = s; best = { chest: c }; } }
     if (best && !best.crate) { const o = best.it ?? best.chest ?? best.crate; a.set(o.x, o.y + 0.35, o.z).sub(e); const l = a.length(); if (world.raycast(e, a.multiplyScalar(1 / l), l - 0.25, ray)) best = null; }
     return best;
+  }
+  /** Baú fechado chama baixinho: o raro bem alto, o lendário quase nada. Metros e volume por raridade. */
+  const HUM = [[15, 0.62], [9, 0.36], [4.5, 0.17]]; let humT = 0;
+  function hums(dt) {
+    if ((humT -= dt) > 0) return; humT = 0.35; const e = camera.position;
+    for (const c of server.chests) if (!c.open && server.time > (c.sing ?? 0)) { const [r, gain] = HUM[c.tier]; if (Math.hypot(c.x - e.x, (c.y - e.y) * 1.6, c.z - e.z) > r) continue; c.sing = server.time + 1.9 + Math.random() * 0.5; bus.emit('som', { name: `bau.${c.tier}`, position: { x: c.x, y: c.y + 0.4, z: c.z }, gain, near: r * 0.3, solid: 0.7 }); }
   }
   function cancel() { work = null; weapons.setRules({ locked: false }); }
   function startUse(id) { if (work || !bag[id]) return; if (R.SUPPLIES[id].heal && me.hp >= 100) { hud.note('Sua vida já está cheia', '', 1.6); return; } work = { what: id, k: 0 }; weapons.setRules({ locked: true }); bus.emit('buy', { weapon: 'm9' }); }
@@ -237,12 +248,12 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     player.limit.leap = R.LEAP; player.limit.speed = R.PACE * (me.boost > 0 ? R.BOOST.speed : 1) * (alive && me.pos.y < SEA - 0.45 ? 0.62 : 1) * (work && R.SUPPLIES[work.what].walk ? 0.7 : 1);
     me.speed = s.speed; me.low = s.crouch > 0.5;
     if (alive && input.pressed('bag')) pack.toggle(!pack.open); if (pack.open && (!alive || work)) pack.toggle(false); pack.update(dt); if (input.pressed('map')) mapOn = !mapOn;
-    prompt = null; aimed = null;
+    prompt = null; aimed = null; hums(dt);
     if (alive) {
       use(dt); if (!work) sweep(dt); aimed = work || pack.open ? null : aim();
       if (aimed) {
-        const no = aimed.it ? refusal(aimed.it) : ''; prompt = { key: 'use', text: aimed.crate ? 'Abrir o drop' : aimed.chest ? `Abrir a caixa (${R.TIERS[aimed.chest.tier].name})` : no ? `${R.itemName(aimed.it)}: ${no.toLowerCase()}` : `Pegar ${R.itemName(aimed.it)} (${R.TIERS[aimed.it.tier].name})`, tier: (aimed.it ?? aimed.chest ?? aimed.crate).tier };
-        if (input.pressed('use') && !no) server.handle(ME, aimed.crate ? { type: 'crate', i: aimed.crate.i } : aimed.chest ? { type: 'chest', i: aimed.chest.i } : { type: 'take', item: aimed.it.id, swap: true });
+        const no = aimed.it ? refusal(aimed.it) : ''; prompt = { key: 'use', text: aimed.crate ? 'Abrir o drop' : aimed.chest ? `Abrir o baú (${R.TIERS[aimed.chest.tier].name})` : no ? `${R.itemName(aimed.it)}: ${no.toLowerCase()}` : `Pegar ${R.itemName(aimed.it)} (${R.TIERS[aimed.it.tier].name})`, tier: (aimed.it ?? aimed.chest ?? aimed.crate).tier };
+        if (input.pressed('use') && !no) server.handle(ME, aimed.crate ? { type: 'crate', i: aimed.crate.i } : aimed.chest ? { type: 'chest', i: aimed.chest.i } : { type: 'take', item: aimed.it.id, swap: true, n: aimed.it.kind === 'ammo' ? fits(aimed.it) : undefined });
       }
     } else if (mine?.stage === 'plane' && server.plane.t * server.plane.speed > 90) prompt = { key: 'inspect', text: 'Pular do avião' }; else if (mine?.stage === 'fall') prompt = { key: 'inspect', text: 'Abrir o paraquedas' };
     visual.zone(server.zone); visual.update(dt, server.items); world.scenery?.update(dt, camera.position); paint(dt);
@@ -259,7 +270,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
 
   return {
     state, start, stop, update, royale: true, active: false, closePack: () => pack.toggle(false), pack, watch() {}, hold() {}, buy: () => false, buyKit: () => false, defuseTime: () => 8, buyLeft: 0, planter: null,
-    get on() { return on; }, get server() { return server; }, get bots() { return bots; }, get mine() { return mine; }, get bag() { return bag; }, get pool() { return pool; }, hud,
+    get on() { return on; }, get server() { return server; }, get bots() { return bots; }, get mine() { return mine; }, redraw() { visual.chests(server.chests); visual.dirty(); }, get bag() { return bag; }, get pool() { return pool; }, hud,
     setQuality(q) { self?.rig.setDetail(q.detail); },
   };
 }
