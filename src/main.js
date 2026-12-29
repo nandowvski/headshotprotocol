@@ -87,10 +87,10 @@ let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
 let entering = false;
 const killcam = createKillcam({ scene, camera, characters, player, weapons, view, input, bus });
-let game = 'treino', side = 'tr'; // o que está sendo jogado
+let game = 'treino', side = 'tr', place; // o que está sendo jogado
 
 /** kind e side vêm do menu; "Continuar" chama sem nada. */
-async function play(kind, team) {
+async function play(kind, team, map) {
   if (entering || mode === 'playing') return;
   entering = true;
   audio.unlock();
@@ -102,7 +102,7 @@ async function play(kind, team) {
   if (mode === 'menu' && session) { input.release(); return; } // ainda conectando
   const fresh = mode === 'menu' || (!!session && !session.entered);
   if (session) session.entered = true;
-  else if (fresh) { if (kind) { game = kind; side = team ?? side; } begin(); }
+  else if (fresh) { if (kind) { game = kind; side = team ?? side; place = map ?? place; } begin(); }
   mode = 'playing';
   hud.setMode(mode);
   bus.emit('ui', { kind: fresh ? 'start' : 'resume' });
@@ -118,7 +118,7 @@ function pause() {
 function resetGame() { killcam.stop(); input.standUp(); player.reset(); weapons.reset(); view.reset(); characters.reset(); grenades.reset(); smoke.reset(); effects.reset(); drops.reset(); hud.reset(); overlays.reset(); }
 function begin() {
   match.stop(); resetGame();
-  if (game === 'destruicao') { bots.setLevel(hud.settings.level); botMatch.start(side); }
+  if (game === 'destruicao') { bots.setLevel(hud.settings.level); botMatch.start(side, place); }
   view.reset();
 }
 function restart() {
@@ -153,7 +153,7 @@ function showWire(dt) {
 bus.on('net', (e) => { if (e.kind === 'lost') say('A conexão caiu. Tentando voltar...', 4); else if (e.kind === 'back') say('Conexão de volta.', 2); else if (e.kind === 'fail') say(e.text, 6); else if (e.kind === 'host') say(e.self ? 'O dono saiu. Agora a partida roda no seu computador.' : 'O dono saiu. A rodada vai recomeçar com o novo dono.', 5); });
 
 /** A partida da sala começou, ou a pessoa clicou em entrar. transport: só nos testes. */
-async function enterOnline({ code, matchNo, self, owner, members, client, clicked, transport }) {
+async function enterOnline({ code, matchNo, map, self, owner, members, client, clicked, transport }) {
   if (session?.code === code && session.matchNo === matchNo) { if (clicked && online.active) play(); return; }
   if (session) closeOnline();
   const mine = session = { code, matchNo, self, owner, members, entered: false };
@@ -167,7 +167,7 @@ async function enterOnline({ code, matchNo, self, owner, members, client, clicke
   }
   if (session !== mine) { link.close(); return; }
   botMatch.stop(); resetGame(); current = online;
-  online.join({ transport: link, self, members: mine.members, owner: mine.owner, matchNo });
+  online.join({ transport: link, self, members: mine.members, owner: mine.owner, matchNo, map });
   if (link.host !== mine.owner) link.setHost(mine.owner);
   view.reset(); flashFor = 0; mode = 'paused'; hud.setMode(mode); label(); keepAwake(true);
   $('resume').textContent = 'Entrar na partida';

@@ -28,6 +28,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   settings.sensY = Number(settings.sensY) || settings.sens; // quem já tinha uma só fica com as duas iguais
   if (settings.hand !== 'canhoto') settings.hand = 'destro';
   if (settings.side !== 'ct') settings.side = 'tr';
+  if (!(settings.place in CONFIG.modes.destruicao.maps)) settings.place = CONFIG.modes.destruicao.map;
   if (!['facil', 'medio', 'dificil', 'tryhard'].includes(settings.level)) settings.level = 'medio';
   settings.keys = cleanKeys(settings.keys);
   const label = (a) => keyName(settings.keys[a] ?? LATER[a] ?? '');
@@ -45,6 +46,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
     document.querySelector(`input[name=hand][value=${settings.hand}]`).checked = true;
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
+    document.querySelector(`input[name=place][value=${settings.place}]`).checked = true;
     document.querySelector(`input[name=level][value=${settings.level}]`).checked = true;
     for (const m of [minimap, mapDemo]) m.setView(Number(settings.mapZoom), settings.mapTurn);
     document.body.dataset.map = settings.mapRight ? 'direita' : 'esquerda';
@@ -107,10 +109,11 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   $('toMaps').addEventListener('click', () => showScreen('maps'));
   for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => showScreen(b.dataset.back || 'home'));
   addEventListener('keydown', (e) => { const { mode, screen, room } = document.body.dataset; if (e.code === 'Escape' && !waiting && mode === 'paused') showScreen('home'); if (e.code === 'Escape' && !waiting && mode === 'menu') showScreen(screen === 'maps' ? 'modes' : screen === 'friends' && room ? 'room' : 'home'); });
+  document.querySelectorAll('input[name=place]').forEach((r) => r.addEventListener('change', () => { settings.place = r.value; save(); }));
   document.querySelectorAll('input[name=side]').forEach((r) => r.addEventListener('change', () => { settings.side = r.value; save(); }));
   document.querySelectorAll('input[name=level]').forEach((r) => r.addEventListener('change', () => { settings.level = r.value; save(); }));
   $('play').addEventListener('click', () => onPlay('treino'));
-  $('playBomb').addEventListener('click', () => onPlay('destruicao', settings.side));
+  $('playBomb').addEventListener('click', () => onPlay('destruicao', settings.side, settings.place));
   $('resume').addEventListener('click', () => onPlay());
   $('restart').addEventListener('click', onRestart);
   $('exit').addEventListener('click', onExit);

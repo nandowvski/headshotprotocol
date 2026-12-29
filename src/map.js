@@ -6,7 +6,7 @@ import { PALETTE as P } from './look.js';
 export const BOUNDS = { minX: -28, maxX: 28, minZ: -20, maxZ: 20 };
 const WALL = 4, SKY = 40;
 // kind = material desenhado no shader (ver mapMaterial em world.js)
-export const KIND = { concrete: 0, wood: 1, wall: 2, container: 3, floor: 4, paint: 5, siding: 6, metal: 7, glass: 8, crate: 9, parcel: 10 };
+export const KIND = { concrete: 0, wood: 1, wall: 2, container: 3, floor: 4, paint: 5, siding: 6, metal: 7, glass: 8, crate: 9, parcel: 10, paver: 11, lime: 12 };
 
 const C = {
   crate: 0x9c7a56, crateFrame: 0xb3916a, deck: 0xa88560, deckSide: 0x8a6a49,

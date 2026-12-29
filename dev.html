@@ -159,7 +159,8 @@
     <div class="top"><h2>Destruição</h2><button type="button" data-back="modes">Voltar</button></div>
     <div class="places" role="group" aria-label="Mapa">
       <label class="place"><input type="radio" name="place" value="fabrica" checked><span><svg viewBox="0 0 96 48" aria-hidden="true"><path d="M4 44V24l16-10v10l16-10v10l16-10v30zM60 44V6h9v38M76 44V14h9v30M2 44h92M12 32h8M28 32h8M12 38h8M28 38h8"/></svg><b>A Fábrica</b></span></label>
-      <div class="place off"><b>Mapa 2</b><em>Em breve</em></div><div class="place off"><b>Mapa 3</b><em>Em breve</em></div>
+      <label class="place"><input type="radio" name="place" value="paraiso"><span><svg viewBox="0 0 96 48" aria-hidden="true"><path d="M2 44h92M8 44V26h22v18M30 44V20a13 13 0 0 1 26 0v24M43 7V3M56 44V28h16v16M16 44v-9h6v9M39 44V33a4 4 0 0 1 8 0v11M84 44q-2-14 0-26M84 18q-8-4-12 3M84 18q8-4 11 3M84 18q-5-9-11-7M84 18q5-9 10-7"/></svg><b>Paraíso</b></span></label>
+      <div class="place off"><b>Mapa 3</b><em>Em breve</em></div>
     </div>
     <div class="ways">
       <section aria-labelledby="wayOnline"><h3 id="wayOnline">Online com amigos</h3><p>De 1 contra 1 até 5 contra 5. Crie a sala e passe o código, ou entre com o código de alguém.</p>
@@ -194,7 +195,7 @@
     </form>
   </section>
   <section id="room" class="board" aria-label="Sala">
-    <div class="top"><p class="code"><span>Código da sala</span><strong id="roomCode"></strong><button id="copyCode" type="button">Copiar</button></p><button id="leaveRoom" type="button">Sair da sala</button></div>
+    <div class="top"><p class="code"><span>Código da sala</span><strong id="roomCode"></strong><button id="copyCode" type="button">Copiar</button></p><fieldset class="roomMap"><legend>Mapa</legend><label><input type="radio" name="roomPlace" value="fabrica"><span>A Fábrica</span></label><label><input type="radio" name="roomPlace" value="paraiso"><span>Paraíso</span></label></fieldset><button id="leaveRoom" type="button">Sair da sala</button></div>
     <div class="teamsUp">
       <section class="team tr" data-team="tr" aria-labelledby="trName"><button type="button" data-side="tr"><b id="trName">TR</b><span>Planta a C4</span><em id="trGo"></em></button><ul id="trList"></ul></section>
       <section class="team ct" data-team="ct" aria-labelledby="ctName"><button type="button" data-side="ct"><b id="ctName">CT</b><span>Desarma a C4</span><em id="ctGo"></em></button><ul id="ctList"></ul></section>

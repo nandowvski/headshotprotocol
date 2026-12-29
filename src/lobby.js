@@ -20,7 +20,7 @@ function fill(el, sign, build) {
 }
 
 /**
- * onMatch({ code, matchNo, self, owner, members, client, clicked }): a partida começou, a pessoa entrou no meio,
+ * onMatch({ code, matchNo, map, self, owner, members, client, clicked }): a partida começou, a pessoa entrou no meio,
  * ou clicou em "Entrar na partida" (clicked: true; pode vir de novo para o mesmo matchNo).
  * onLeave(): a pessoa não está mais na sala (saiu, caiu por tempo, trocou de sala ou de conta).
  * gate: sem conta aberta, o menu mostra só o login, e depois só a escolha do nick (body data-gate).
@@ -37,7 +37,7 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   const isOwner = () => !!room && room.owner === account.user?.id;
   function deliver(clicked) {
     called = room.matchNo;
-    onMatch({ code: room.code, matchNo: room.matchNo, self: self(), owner: room.owner, members: room.members.map(({ id, name, side }) => ({ id, name, side })), client: account.client, clicked });
+    onMatch({ code: room.code, matchNo: room.matchNo, map: room.map, self: self(), owner: room.owner, members: room.members.map(({ id, name, side }) => ({ id, name, side })), client: account.client, clicked });
   }
   function apply(next) {
     const old = room; room = next;
@@ -140,7 +140,7 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   });
 
   // ---------- Sala: botões ----------
-  on('makeRoom', () => { if (logged('maps')) act($('makeRoom'), 'mapsSay', () => enter(() => account.call('create_room', { is_private: true }))); });
+  on('makeRoom', () => { if (logged('maps')) act($('makeRoom'), 'mapsSay', () => enter(async () => { const c = await account.call('create_room', { is_private: true }), place = document.querySelector('input[name=place]:checked')?.value; if (place) await account.call('set_map', { place }); return c; })); });
   on('codeForm', () => {
     if (!logged('maps')) return;
     act($('codeForm'), 'mapsSay', async () => {
@@ -160,6 +160,7 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   });
   on('ready', () => act($('ready'), 'roomSay', async () => { await account.call('set_ready', { is_ready: !me()?.ready }); await reload(); }));
   on('roomPrivate', () => act($('roomPrivate'), 'roomSay', async () => { try { await account.call('set_private', { is_private: $('roomPrivate').checked }); } finally { await reload(); } }), 'change');
+  document.querySelectorAll('input[name=roomPlace]').forEach((el) => el.addEventListener('change', () => act(el, 'roomSay', async () => { try { await account.call('set_map', { place: el.value }); } finally { await reload(); } })));
   on('startRoom', () => act($('startRoom'), 'roomSay', async () => { await account.call('start_match'); await reload(); }));
   on('roomFriends', () => go('friends'));
   const card = people?.panel($('menuCard'));
@@ -267,6 +268,7 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
     const free = account.friends.filter((f) => f.accepted && f.online && !here(f.id));
     fill($('callList'), free.map((f) => [f.id, f.name, state(f)]), () => (free.length ? free.map((f) => { const li = make('li'); li.append(make('b', f.name), button('Convidar', f.id, (b) => invite(b, f.id, 'roomSay'))); li.lastChild.setAttribute('aria-label', `Convidar ${f.name}`); return li; }) : [make('li', 'Nenhum outro amigo online agora.', 'free')]));
     $('roomPrivate').checked = room.private; $('roomPrivate').disabled = !owner;
+    document.querySelectorAll('input[name=roomPlace]').forEach((el) => { el.checked = el.value === room.map; el.disabled = !owner || !lobby; });
     set('privateRule', room.private ? 'Entra quem tem o código, um convite ou é amigo do dono.' : 'Amigos de qualquer um da sala também entram direto.');
     $('ready').hidden = !lobby; $('ready').setAttribute('aria-pressed', !!mine?.ready); set('ready', mine?.ready ? 'Pronto, clique para cancelar' : 'Estou pronto');
     const none = !count.tr ? 'TR' : !count.ct ? 'CT' : '';

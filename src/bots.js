@@ -140,7 +140,7 @@ export function createBots({ smoke = null, world, characters, player, match, bus
 
   // ---------- Rodada ----------
   const newBrain = (c, index) => ({
-    c, index, unit: null, skill: rnd(0.85, 1.2) * level * CONFIG.edge[c.side], taste: 0, job: { points: [], n: 0, ready: true, ok: false }, wp: 0, goal: -1, goalKind: '', done: false, via: -1, spot: null, look: new THREE.Vector3(), holdT: 0, wait: 0, role: 'A', staged: false, stageT: 0,
+    c, index, unit: null, skill: rnd(0.85, 1.2) * level * (world.info.edge ?? CONFIG.edge)[c.side], taste: 0, job: { points: [], n: 0, ready: true, ok: false }, wp: 0, goal: -1, goalKind: '', done: false, via: -1, spot: null, look: new THREE.Vector3(), holdT: 0, wait: 0, role: 'A', staged: false, stageT: 0,
     yaw: 0, pitch: 0, vy: 0, vp: 0, sightT: 0, trackT: 0, thinkT: 0, clearOfAllies: true,
     target: null, visible: false, point: 0, seenT: 0, react: 0.4, lost: 0, expo: new Float32Array(16), memory: Array.from({ length: 16 }, () => ({ t: -99, x: 0, y: 0, z: 0 })), noise: { t: -99, x: 0, y: 0, z: 0 },
     aim: new THREE.Vector3(), err: 0, ex: 0, ey: 0, onT: 0, kick: 0, kickY: 0, heat: 0, burst: 0, cool: 0, mag: 30, reload: 0, style: 'stand', strafe: 1, strafeT: 0, head: false, scope: 0,

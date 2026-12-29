@@ -56,7 +56,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   }
   function hello() { helloIn = HELLO; up({ k: 'hi', s: session, knife: weapons.loadout?.knife ?? CONFIG.slots.knife[0] }); }
 
-  function join({ transport: t, self: who0, members: list, owner: boss }) {
+  function join({ transport: t, self: who0, members: list, owner: boss, map }) {
     if (active) stop();
     active = true; transport = t; self = who0; members = list; owner = boss; saved = null; inbox = []; welcomed = down = playing = false; roster = ''; clock = 0;
     session = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
@@ -64,7 +64,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     const mine = list.find((m) => m.id === self.id);
     Object.assign(state, { side: sideOk(mine?.side) ? mine.side : 'tr', phase: 'freeze', time: 0, round: 0, need: M.need, winner: null, reason: null, overtime: false, pistol: true, expelled: false, penalty: 0, money: M.money.start, waiting: '', selfId: self.id, selfName: clean(self.name, 24), empty: 0 });
     state.score.tr = state.score.ct = 0; Object.assign(state.me, { kills: 0, deaths: 0, assists: 0, teamKills: 0, ping: null });
-    world.load?.(M.map);
+    world.load?.(map in M.maps ? map : M.map);
     weapons.setInfinite(false); weapons.setDrops(netDrops); grenades?.setMode?.(M.grenades); grenades?.setNet?.(nades); player.setGear?.(null);
     characters.setRemote?.(strike); characters.load([]); characters.setXray?.(true);
     clear(); strip();
@@ -467,7 +467,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
       camRot.set(camPitch, camYaw, 0); aim.set(c.position.x, c.position.y + (c.crouching ? 1.25 : 1.75), c.position.z);
       dir.set(0.42, 0.18, 1.9).applyEuler(camRot); const l = dir.length(); dir.multiplyScalar(1 / l);
       camPos.copy(aim).addScaledVector(dir, world.raycast(aim, dir, l + 0.2, ray) ? Math.max(ray.distance - 0.2, 0.05) : l); camFixed = true;
-    } else if (!playing && !camFixed) { const s = world.info.spawns[state.side][0]; camPos.set(s.x, 3.2, s.z); camRot.set(-0.15, s.yaw, 0); camFixed = true; }
+    } else if (!playing && !camFixed) { const s = world.info.spawns[state.side][0]; camPos.set(s.x, s.y + 3.2, s.z); camRot.set(-0.15, s.yaw, 0); camFixed = true; }
     if (camFixed) { camera.position.copy(camPos); camera.rotation.copy(camRot); }
   }
 

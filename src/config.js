@@ -13,7 +13,7 @@ export const CONFIG = {
   // Destruição (beta). Tempos em segundos, distâncias em metros. O treino não lê nada daqui.
   modes: {
     destruicao: {
-      map: 'fabrica', need: 7, swapAfter: 6, freeze: 10, freezeFirst: 15, freezeLast: 8, buy: 10, round: 150, pause: 5, // freeze: compra antes de liberar (First: 1ª de cada metade; Last: rodada decisiva); buy: tolerância de compra depois de liberar; pause: entre rodadas
+      map: 'fabrica', maps: { fabrica: 'A Fábrica', paraiso: 'Paraíso' }, need: 7, swapAfter: 6, freeze: 10, freezeFirst: 15, freezeLast: 8, buy: 10, round: 150, pause: 5, // freeze: compra antes de liberar (First: 1ª de cada metade; Last: rodada decisiva); buy: tolerância de compra depois de liberar; pause: entre rodadas
       overtime: 2, // empate em need-1: melhor de 3, vence quem fizer 2, trocando de lado a cada rodada
       prices: { he: 400, flash: 400, smoke: 300, kit: 400, vest: 650, helmet: 1100, refit: 450 }, // helmet = colete + capacete; refit = só o capacete, para quem já tem colete inteiro. Preço das armas: price em weapons
       // Economia do CS com os ajustes do Nando (submetralhadora 400, faca 600). loss: bônus por derrotas seguidas.

@@ -83,12 +83,13 @@ await click(A, '#callList button'); await has(B, '#newsText', /chamou você/, 's
 await B.waitForTimeout(3000);
 ok(await B.isDisabled('#roomPrivate') && !(await B.isVisible('#startRoom')), 'só o dono mexe na sala');
 await click(A, '.team.ct button'); await has(B, '#ctList', new RegExp(who[0].name), 'troca de lado ao vivo'); ok(await A.isDisabled('#startRoom'), 'dois no mesmo lado não começa'); await click(A, '.team.tr button'); await has(A, '#trList', new RegExp(who[0].name), 'volta para o TR');
+await click(A, 'input[value=paraiso][name=roomPlace] + span'); ok(await B.waitForFunction(() => document.querySelector('input[name=roomPlace]:checked')?.value === 'paraiso' && document.querySelector('input[name=roomPlace]').disabled, null, { timeout: 9000 }).then(() => true, () => false), 'mapa trocado pelo dono aparece ao vivo e só ele troca');
 await click(A, '#roomPrivate'); await has(B, '#privateRule', /qualquer um da sala/, 'sala aberta ao vivo');
 await click(B, '#ready'); await has(A, '#ctList', /Pronto/, 'pronto ao vivo'); await layout(A, 'sala');
 await click(A, '#startRoom');
 const match = (p) => p.waitForFunction(() => log.find((x) => x[0] === 'match')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue(), () => null);
 const [ma, mb] = await Promise.all([match(A), match(B)]);
-ok(ma && mb && ma.matchNo === mb.matchNo && ma.owner === aId && ma.members.length === 2 && ma.client && mb.self.id === bId, 'onMatch nos dois com os mesmos dados'); console.log(JSON.stringify({ ...mb, self: '-', members: mb?.members.map((m) => m.side) }));
+ok(ma && mb && ma.map === 'paraiso' && mb.map === 'paraiso' && ma.matchNo === mb.matchNo && ma.owner === aId && ma.members.length === 2 && ma.client && mb.self.id === bId, 'onMatch nos dois com os mesmos dados'); console.log(JSON.stringify({ ...mb, self: '-', members: mb?.members.map((m) => m.side) }));
 await has(B, '#newsText', /já começou/, 'aviso de partida começada'); await click(B, '#newsYes'); ok(await B.evaluate(() => log.filter((x) => x[0] === 'match').at(-1)[1].clicked === true), 'Entrar na partida chama onMatch com clicked');
 await layout(B, 'partida');
 

@@ -1,6 +1,6 @@
 // Navegação dos bots: grade de pontos onde o corpo cabe, achada andando de verdade com world.moveBody a partir dos nascimentos,
 // e A* repartido entre os quadros. Vários andares na mesma coluna são pontos diferentes.
-const CELL = 0.4, SNAP = 0.21, SAME = 0.45, MAX_DROP = 2.6, CAP = 32000;
+const CELL = 0.4, SNAP = 0.21, SAME = 0.45, MAX_DROP = 2.6, CAP = 60000;
 const RADIUS = 0.36, STAND = 1.8, STEP = 0.4;
 // 0..3 = lados, 4..7 = diagonais
 const DX = [1, 0, -1, 0, 1, -1, -1, 1], DZ = [0, 1, 0, -1, 1, 1, -1, -1], LEN = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];

@@ -1,5 +1,5 @@
 // Partidas simuladas aceleradas, sem navegador: mapa, personagens, regras e itens reais; só jogador, armas e teclado são dublês.
-// Uso: node tools/bots.test.mjs [rodadas] [v = detalhes]
+// Uso: [MAPA=paraiso] node tools/bots.test.mjs [rodadas] [v = detalhes]
 import * as THREE from 'three';
 import { CONFIG } from '../src/config.js';
 import { createBus } from '../src/bus.js';
@@ -62,7 +62,7 @@ function step() {
 }
 let played = 0;
 for (let g = 0; played < ROUNDS; g++) {
-  match.start(g % 2 ? 'ct' : 'tr');
+  match.start(g % 2 ? 'ct' : 'tr', process.env.MAPA);
   while (match.state.phase !== 'end' && played < ROUNDS) { const r = match.state.round; let n = 0; while (match.state.round === r && match.state.phase !== 'end' && n++ < 60 * 200) step(); played++; }
 }
 const S = bots.stats, avg = (l) => l.reduce((s, v) => s + v, 0) / (l.length || 1);
@@ -72,7 +72,7 @@ console.log(JSON.stringify({ comColete: +(E.armor / E.n).toFixed(2), armas: E.gu
 ok(E.bad === 0 && E.awp <= 1, 'dinheiro no limite, armas do lado, pistola na rodada de pistola, uma AWP por time', JSON.stringify([E.bad, E.awp]));
 ok(E.lens.has(15) && E.lens.has(10), 'preparação de 15 e 10 s', [...E.lens].join());
 ok(Object.keys(E.guns).length >= 8 && E.armor > E.n * 0.4, 'compras variadas e com colete');
-ok(S.nav < 300, 'navegação montada (ms)', JSON.stringify({ nav: +S.nav.toFixed(0), tudo: +S.load.toFixed(0), pontos: S.nodes }));
+ok(S.nav < Math.max(300, S.nodes * 0.02), 'navegação montada (ms)', JSON.stringify({ nav: +S.nav.toFixed(0), tudo: +S.load.toFixed(0), pontos: S.nodes }));
 ok(ms < 0.6, 'custo da IA por quadro (ms)', JSON.stringify({ media: +ms.toFixed(3), pior: +worst.toFixed(1), acimaDe4ms: slow, quadros: frames }));
 ok(R.nan === 0, 'nenhum NaN', R.nan);
 ok(R.jam === 0, 'ninguém preso por mais de 3 s', JSON.stringify(R.jamAt.slice(0, 12)));
@@ -87,7 +87,7 @@ ok(R.team <= R.kills * 0.03, 'quase nenhuma morte por fogo amigo', `${R.team}/${
 { // sair da partida devolve o treino, e trocar de elenco não acumula nada
   const count = () => { let n = 0; scene.traverse(() => n++); return n; };
   match.stop(); const n0 = count(), l = characters.list, b = characters.bodies;
-  for (let i = 0; i < 6; i++) { match.start('ct'); for (let k = 0; k < 30; k++) step(); match.stop(); }
+  for (let i = 0; i < 6; i++) { match.start('ct', process.env.MAPA); for (let k = 0; k < 30; k++) step(); match.stop(); }
   ok(count() === n0 && l === characters.list && b === characters.bodies && l.length === world.bots.length && l.every((c) => !c.brain && !c.rig.xray?.visible), 'volta ao treino, sem sobra na cena', JSON.stringify([n0, count(), l.length]));
 }
 console.log(bad ? `${bad} FALHA(S)` : 'TUDO OK'); process.exit(bad ? 1 : 0);

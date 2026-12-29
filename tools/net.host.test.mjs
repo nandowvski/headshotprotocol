@@ -1,4 +1,4 @@
-// node tools/net.host.test.mjs : o dono some no meio da partida e o outro assume; o antigo volta como convidado; queda e volta; custo de um 5x5 no computador do dono.
+// [MAPA=paraiso] node tools/net.host.test.mjs : o dono some no meio da partida e o outro assume; o antigo volta como convidado; queda e volta; custo de um 5x5 no computador do dono.
 import { open } from './browser.mjs';
 const A = await open({ width: 640, height: 360 }), errors = A.errors, url = A.page.url();
 const ok = (c, name, extra = '') => { console.log(c ? 'ok   ' : 'FALHA', name, extra); if (!c) process.exitCode = 1; };
@@ -11,16 +11,16 @@ const visit = async (who) => {
   await p.goto(url); await p.waitForFunction(() => !!window.__game, null, { timeout: 30000 }); return p;
 };
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
-const enter = (page, id, owner, code, size = 1) => page.evaluate(async ({ id, owner, code, size }) => {
+const enter = (page, id, owner, code, size = 1) => page.evaluate(async ({ id, owner, code, size, map }) => {
   const g = __game, T = await import('/src/net/transport.js'), members = size === 1 ? [{ id: 'a', name: 'Ana', side: 'tr' }, { id: 'b', name: 'Bia', side: 'ct' }] : Array.from({ length: 10 }, (_, i) => ({ id: `p${i}`, name: `Jogador${i}`, side: i % 2 ? 'ct' : 'tr' }));
   g.net = []; g.bus.on('net', (e) => g.net.push(e.kind)); g.members = members;
-  await g.enterOnline({ code, matchNo: 1, self: members.find((m) => m.id === id), owner, members, transport: T.createLocal({ code, self: id, host: owner, lag: 0.02 }) });
+  await g.enterOnline({ code, matchNo: 1, map, self: members.find((m) => m.id === id), owner, members, transport: T.createLocal({ code, self: id, host: owner, lag: 0.02 }) });
   g.cost = []; let last = performance.now();
   g.loop = () => { const now = performance.now(); let left = Math.min((now - last) / 1000, 0.5) * (g.fast ?? 1); last = now; while (left > 1e-6) { const dt = Math.min(left, 0.05), t0 = performance.now(); g.step(dt); g.cost.push(performance.now() - t0); left -= dt; } };
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)']))); w.onmessage = () => { if (!g.hang) g.loop(); };
   g.wait = async (fn, s = 20) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > s * 1000) return false; await new Promise((r) => setTimeout(r, 15)); } return true; };
   g.snap = () => { const s = g.online.state; return { phase: s.phase, round: s.round, score: { ...s.score }, money: s.money, me: { ...s.me }, waiting: s.waiting, linked: g.online.linked, hosting: g.online.hosting, foe: g.characters.list[0] && [g.characters.list[0].name, g.characters.list[0].alive], net: g.net.slice(), carrier: s.bomb.carrier?.name ?? s.bomb.carrier, bad: g.online.stats.bad }; };
-}, { id, owner, code, size });
+}, { id, owner, code, size, map: process.env.MAPA });
 try {
   let a = await visit('A'); const b = await visit('B');
   await Promise.all([enter(a, 'a', 'a', 'H1'), enter(b, 'b', 'a', 'H1')]);

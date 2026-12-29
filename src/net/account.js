@@ -108,7 +108,7 @@ export function createAccount({ url = URL_BASE, key = PUBLIC_KEY, storage, trans
     room?.close();
     const filter = `code=eq.${code}`, differs = (a, b, keys) => !a || keys.some((k) => a[k] !== b[k]);
     room = listen(`sala:${code}`, [
-      [{ event: 'UPDATE', table: 'rooms', filter }, (p) => { const r = known(); if (!r || differs({ owner: r.owner, private: r.private, phase: r.phase, match_no: r.matchNo }, p.new, ['owner', 'private', 'phase', 'match_no'])) onChange(); }],
+      [{ event: 'UPDATE', table: 'rooms', filter }, (p) => { const r = known(); if (!r || differs({ owner: r.owner, private: r.private, phase: r.phase, match_no: r.matchNo, map: r.map }, p.new, ['owner', 'private', 'phase', 'match_no', 'map'])) onChange(); }],
       [{ event: 'INSERT', table: 'room_members', filter }, onChange],
       [{ event: 'UPDATE', table: 'room_members', filter }, (p) => { if (differs(known()?.members.find((m) => m.id === p.new.player), p.new, ['side', 'ready'])) onChange(); }], // batimento também muda a linha: ignora
       [{ event: 'DELETE', table: 'room_members' }, (p) => { if (known()?.members.some((m) => m.id === p.old.player)) onChange(); }],

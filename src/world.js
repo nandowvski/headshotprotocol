@@ -7,10 +7,11 @@ import * as THREE from 'three';
 import { PALETTE } from './look.js';
 import * as treino from './map.js';
 import { buildFabrica } from './maps/fabrica.js';
+import { buildParaiso } from './maps/paraiso.js';
 
 const KIND = treino.KIND;
 // Dados de cada mapa; só são montados quando alguém pede. half = meia largura do piso e da grade de colisão (m).
-const MAPS = { treino: () => ({ ...treino, half: 44, shadow: [30, 22, 105], trees: true }), fabrica: buildFabrica };
+const MAPS = { treino: () => ({ ...treino, half: 44, shadow: [30, 22, 105], trees: true }), fabrica: buildFabrica, paraiso: buildParaiso };
 
 const CELL = 2; // células de 2 m
 const AIR_STEP = 0.1;    // folga para o pé que raspa na borda da caixa durante o pulo
@@ -445,11 +446,11 @@ export function createWorld({ scene, renderer }) {
   // então as bordas saem retas e nenhum texel cai fora do mapa.
   const sc = sun.shadow.camera;
   {
-    const S = sun.position, l = S.length(), near = 12;
+    const S = sun.position, l = S.length();
     const view = new THREE.Matrix4().lookAt(S, sun.target.position, sc.up).setPosition(S); // mundo da câmera de sombra
     const ground = new THREE.Matrix4();
     sc.updateProjectionMatrix = () => {
-      const [hx, hz, far] = cur.data.shadow, dk = 2 / (far - near);
+      const [hx, hz, far, near = 12] = cur.data.shadow, dk = 2 / (far - near);
       ground.set(
         1 / hx, -S.x / S.y / hx, 0, 0,
         0, S.z / S.y / hz, -1 / hz, 0,
@@ -830,7 +831,7 @@ function mapMaterial(noise, ground, { BOUNDS, concrete = PALETTE.concrete }) {
       float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
-        float kind = floor(vKind), seed = fract(vKind);
+        float kind = floor(vKind), seed = kind == 11.0 ? 0.5 : fract(vKind);
         bool flatUp = abs(vN.y) > 0.5;
         vec3 T = flatUp ? vec3(1.0, 0.0, 0.0) : vec3(vN.z, 0.0, -vN.x), B = flatUp ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
         vec2 uv = vec2(dot(vW, T), dot(vW, B)); // metros sobre a face
@@ -910,6 +911,15 @@ function mapMaterial(noise, ground, { BOUNDS, concrete = PALETTE.concrete }) {
               col = mix(col, col * vec3(0.62, 0.52, 0.48), 0.75 * smoothstep(0.50, 0.85, drip) * smoothstep(1.9, 0.0, vEdge.w));
               col = mix(col, vec3(0.17, 0.075, 0.04), 0.75 * smoothstep(0.74, 0.82, fine.g + 0.14 * (1.0 - contact) + grain * 0.12));
             } else col = mix(col, vec3(0.62, 0.66, 0.68), 0.22); // galpões: névoa leve
+          } else if (kind == 11.0 && flatUp) { // calçada de pedra clara, em fiadas desencontradas
+            float row = floor(uv.y / 0.5), off = rnd(vec2(row, 3.0)) * 0.8, bx = (uv.x + off) / 0.8, stone = floor(bx);
+            vec2 q = vec2(abs(fract(bx) - 0.5) * 0.8, abs(fract(uv.y / 0.5) - 0.5) * 0.5); float j = min(0.4 - q.x, 0.25 - q.y), tn = rnd(vec2(stone, row + 17.0));
+            col *= 1.0 + 0.10 * grain + 0.08 * blot + 0.12 * big;
+            col *= (0.93 + 0.13 * tn) * (1.0 - 0.30 * line(j, 0.010, a)) * (1.0 - 0.07 * smoothstep(0.06, 0.01, j));
+          } else if (kind >= 11.0) { // cal: reboco pintado de branco
+            col *= 1.0 + 0.05 * grain + 0.06 * blot + 0.08 * big;
+            float drip = texture2D(tNoise, vec2(uv.y * 0.035 + seed, uv.x * 0.11)).a;
+            col *= 1.0 - 0.07 * smoothstep(0.55, 0.85, drip) * smoothstep(1.4, 0.0, vEdge.w);
           } else {
             col *= 1.0 + 0.16 * grain + 0.18 * blot + 0.22 * big;
             if (kind == 10.0) { // encomenda: fita no meio e etiqueta
@@ -922,7 +932,7 @@ function mapMaterial(noise, ground, { BOUNDS, concrete = PALETTE.concrete }) {
             col = mix(col, vec3(0.16, 0.125, 0.085), 0.30 * smoothstep(0.45, 0.0, vW.y - blot * 0.5) * (flatUp ? 0.0 : 1.0));
           }
           // Quina: chanfro que pega luz, gasto em alguns pontos, e leve sujeira logo depois
-          if (kind != 6.0) {
+          if (kind != 6.0 && kind != 11.0) {
             float bw = 0.016, near = 1.0 - smoothstep(bw - min(a, bw), bw + a, e), k = near * min(1.0, 1.6 * bw / a);
             vec3 out3 = e == vEdge.x ? -T : e == vEdge.y ? T : e == vEdge.z ? -B : B;
             bump += out3 * 0.7 * k;
@@ -964,7 +974,7 @@ function plainMapMaterial(ground, sun, hemi, { BOUNDS, concrete = PALETTE.concre
       void main() {
         float kind = floor(aKind);
         vec3 light = uSun * max(dot(normal, uSunDir), 0.0) + mix(uBelow, uAbove, 0.5 * normal.y + 0.5);
-        vec3 c = color * (kind == 5.0 ? 1.0 : 0.92 + 0.16 * fract(aKind));
+        vec3 c = color * (kind == 5.0 || kind == 11.0 ? 1.0 : 0.92 + 0.16 * fract(aKind));
         if (abs(normal.y) < 0.5 && position.y < 0.01) c *= 0.62; // pé da parede mais escuro
         vA = screenColor(c * light);
         vB = kind == 4.0 ? screenColor(uConcrete * light) : vA;
@@ -1225,7 +1235,7 @@ function richMapMaterial(noise, ground, surfaces, { BOUNDS, concrete = PALETTE.c
       }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
-        float kind = floor(vKind), seed = fract(vKind);
+        float kind = floor(vKind), seed = kind == 11.0 ? 0.5 : fract(vKind);
         bool flatUp = abs(vN.y) > 0.5;
         vec3 T = flatUp ? vec3(1.0, 0.0, 0.0) : vec3(vN.z, 0.0, -vN.x), B = flatUp ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
         vec2 uv = vec2(dot(vW, T), dot(vW, B));
@@ -1377,6 +1387,15 @@ function richMapMaterial(noise, ground, surfaces, { BOUNDS, concrete = PALETTE.c
               gloss *= 1.0 - 0.92 * rust;
             } else col = mix(col, vec3(0.62, 0.66, 0.68), 0.22); // galpões: névoa leve
             wear = 0.75 - 0.5 * s.c.r;
+          } else if (kind == 11.0 && flatUp) { // calçada de pedra clara, em fiadas desencontradas
+            float row = floor(uv.y / 0.5), off = rnd(vec2(row, 3.0)) * 0.8, bx = (uv.x + off) / 0.8, stone = floor(bx);
+            vec2 q = vec2(abs(fract(bx) - 0.5) * 0.8, abs(fract(uv.y / 0.5) - 0.5) * 0.5); float j = min(0.4 - q.x, 0.25 - q.y), tn = rnd(vec2(stone, row + 17.0));
+            s = tiled(${layer('concrete')}, uv + tn * 5.0, ${size('concrete')}, wide.b); s.n *= 0.55; col *= (1.0 + 0.08 * blot + 0.12 * big) * mix(vec3(1.0), s.c * 2.0, 0.55) * mix(0.8, 1.0, s.ao) * (1.0 + 0.15 * micro); wear = s.h;
+            col *= (0.93 + 0.13 * tn) * (1.0 - 0.30 * line(j, 0.010, a)) * (1.0 - 0.07 * smoothstep(0.06, 0.01, j));
+          } else if (kind >= 11.0) { // cal: reboco pintado de branco
+            s = tiled(${layer('plaster')}, uv + seed * 7.0, ${size('plaster')}, wide.b); s.n *= 0.6; col *= (1.0 + 0.06 * blot + 0.08 * big) * mix(vec3(1.0), s.c * 2.0, 0.4) * mix(0.85, 1.0, s.ao) * (1.0 + 0.12 * micro); wear = s.h;
+            float drip = texture2D(tNoise, vec2(uv.y * 0.035 + seed, uv.x * 0.11)).a;
+            col *= 1.0 - 0.07 * smoothstep(0.55, 0.85, drip) * smoothstep(1.4, 0.0, vEdge.w);
           } else {
             s = tiled(${layer('concrete')}, uv + seed * 7.0, ${size('concrete')}, wide.b);
             if (kind == 10.0) { s.c = mix(vec3(0.5), s.c, 0.22); s.n *= 0.15; s.ao = 0.95; } // papelão: liso, sem rachadura de concreto
@@ -1392,7 +1411,7 @@ function richMapMaterial(noise, ground, surfaces, { BOUNDS, concrete = PALETTE.c
             wear = s.h;
           }
           // Quina: chanfro irregular que pega luz, lascado em alguns pontos, e leve sujeira logo depois
-          if (kind != 6.0) {
+          if (kind != 6.0 && kind != 11.0) {
             float bw = 0.010 + 0.014 * smoothstep(0.45, 0.75, fine.g + (0.5 - wear) * 0.6), near = 1.0 - smoothstep(bw - min(a, bw), bw + a, e), k = near * min(1.0, 1.6 * bw / a);
             vec3 out3 = e == vEdge.x ? -T : e == vEdge.y ? T : e == vEdge.z ? -B : B;
             bump += out3 * 0.7 * k;

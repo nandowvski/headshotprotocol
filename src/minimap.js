@@ -15,7 +15,7 @@ function paintPlan(plan, info, k, dpr) {
   plan.width = Math.ceil((x1 - x0 + 2) * k); plan.height = Math.ceil((z1 - z0 + 2) * k);
   // Contorno antes do piso: some onde uma área emenda na outra e sobra só a parede de fora.
   p.lineJoin = 'round'; p.strokeStyle = '#c9c8c0'; p.lineWidth = 3 * dpr; each(floor, () => p.stroke());
-  p.fillStyle = '#565c62'; each(floor, () => p.fill());
+  p.fillStyle = '#565c62'; let i = 0; each(floor, () => { if (info.plan.tone) p.fillStyle = info.plan.tone[i++]; p.fill(); }); // tom mais claro = andar mais alto
   p.fillStyle = 'rgb(210 59 42/.5)'; if (info.sites) for (const s in info.sites) if (info.sites[s].poly) each([info.sites[s].poly], () => p.fill());
   p.fillStyle = '#2b2f33'; each(solids, () => p.fill());
   return [left, top];

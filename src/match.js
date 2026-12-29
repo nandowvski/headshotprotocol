@@ -73,10 +73,10 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     });
   }
 
-  /** Começa do zero, também no meio de outra partida. side: 'tr' ou 'ct'. */
-  function start(side = 'tr') {
+  /** Começa do zero, também no meio de outra partida. side: 'tr' ou 'ct'; map: uma chave de M.maps. */
+  function start(side = 'tr', map = M.map) {
     if (active) clear();
-    world.load?.(M.map);
+    world.load?.(map in M.maps ? map : M.map);
     active = true;
     state.side = side === 'ct' ? 'ct' : 'tr';
     state.round = 0; state.score.tr = state.score.ct = 0; state.me.kills = state.me.deaths = state.me.assists = state.me.teamKills = 0;
