@@ -1,4 +1,4 @@
--- Salas do Battle Royale. AINDA NÃO APLICADA: espera o sim do Nando. Depois de aplicar, ligar ROYALE_ROOMS em src/lobby.js.
+-- Salas do Battle Royale. Aplicada em 29/12/2026.
 -- Só acrescenta: contas, amigos e salas da Destruição seguem iguais.
 alter table public.rooms add column if not exists opts jsonb not null default '{}'::jsonb;
 alter table public.room_members add column if not exists squad smallint not null default 0 check (squad between 0 and 8);

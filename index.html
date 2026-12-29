@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="b4d8d175aaad">
+<meta name="versao" content="e0712a979c49">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -49643,7 +49643,7 @@ var $3 = (id) => document.getElementById(id);
 var SIDES2 = { tr: "TR", ct: "CT" };
 var ROYALE = "ilha";
 var SQUAD = { solo: 1, dupla: 2, esquadrao: 4 };
-var ROYALE_ROOMS = false;
+var ROYALE_ROOMS = true;
 var optsOf = (r) => ({ size: r.opts?.size === "mini" ? "mini" : "big", team: SQUAD[r.opts?.team] ? r.opts.team : "solo", games: r.opts?.games === 2 ? 2 : 1 });
 var go = (screen) => document.dispatchEvent(new CustomEvent("goto", { detail: screen }));
 var screenNow = () => document.body.dataset.screen;

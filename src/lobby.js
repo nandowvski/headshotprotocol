@@ -3,7 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const SIDES = { tr: 'TR', ct: 'CT' };
 const ROYALE = 'ilha', SQUAD = { solo: 1, dupla: 2, esquadrao: 4 };
-export const ROYALE_ROOMS = false; // salas do Battle Royale: ligar depois da mudança no banco (rooms.opts, room_members.squad)
+export const ROYALE_ROOMS = true; // salas do Battle Royale (rooms.opts, room_members.squad)
 const optsOf = (r) => ({ size: r.opts?.size === 'mini' ? 'mini' : 'big', team: SQUAD[r.opts?.team] ? r.opts.team : 'solo', games: r.opts?.games === 2 ? 2 : 1 });
 const go = (screen) => document.dispatchEvent(new CustomEvent('goto', { detail: screen }));
 const screenNow = () => document.body.dataset.screen;
