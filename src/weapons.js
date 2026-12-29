@@ -103,7 +103,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   /** Limites da partida; o treino usa sempre estes. O match muda e devolve com setRules(). */
   // locked: não atira; use: E pega do chão; bomb: pode pegar a C4; nades > 0: quantas de cada granada, compradas
   // pay(id): cobra e devolve '' ou o motivo da recusa (só na partida); shield(arma, parte, dano, quem): desconta o colete de quem levou (no online quem faz isso é o servidor)
-  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pay: null, shield: null };
+  const FREE = { locked: false, use: true, buy: true, bomb: false, nades: 0, pay: null, sell: null, shield: null };
   const rules = { ...FREE };
   let resume = ''; // o que estava na mão antes de começar a plantar
   let cfg = null;
@@ -330,13 +330,14 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     if (state.shotAge > cfg.recoilRecover && state.shotAge > interval[state.id] * 1.25) state.shotIndex = 0;
     // A sniper só fica precisa com a luneta aberta de verdade. A luneta leve é mira de rifle.
     const sniper = cfg.scope && !cfg.light, focus = sniper ? clamp01((state.ads - 0.7) / 0.3) : state.ads;
-    // Agachado no chão a bala sai exatamente no centro da mira, até na rajada (o recuo continua mexendo a mira).
+    // Parado ou agachado a bala sai exatamente no centro da mira, até na rajada (o recuo continua mexendo a mira); só o movimento e o pulo espalham.
     // A sniper sem luneta é a exceção.
     const low = clamp01(p.crouch) * (1 - airborne), exact = low * (sniper ? focus : 1);
-    const cone = (lerp(cfg.spreadHip, cfg.spreadAds, focus) + heat * lerp(1, 0.45, focus)) * (1 - exact)
+    const stir = sniper ? 1 : clamp01(Math.max(moving * 5, airborne)); // 0 parado
+    const cone = (lerp(cfg.spreadHip, cfg.spreadAds, focus) + heat * lerp(1, 0.45, focus)) * (1 - exact) * lerp(1, stir, sniper ? focus : 1)
       + cfg.spreadMove * moving * lerp(1, 0.6, focus) * lerp(1, 0.35, low)
       + cfg.spreadAir * airborne;
-    state.spread = cone < 1e-4 ? 0 : cone;
+    state.spread = cone < (sniper && focus < 1 ? 1e-4 : 8e-4) ? 0 : cone; // resto da freada não conta
   }
 
   function readCamera() {
@@ -508,13 +509,14 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   const emptyFor = (it) => slotOf[it.id] && (!has(slotOf[it.id]) || (isNade(it.id) && !!rules.nades && ammo[it.id].mag < most(it.id))) && (it.id !== 'c4' || rules.bomb);
   const swapFor = (it) => it.id !== 'c4' && !isNade(it.id) && !!chosen[slotOf[it.id]];
 
-  function launchItem(id, speed, lift, mag = ammo[id].mag) {
+  function launchItem(id, speed, lift, mag = ammo[id].mag, reserve = ammo[id].reserve, gift = false) {
     readCamera();
     evWhere.copy(shot.origin); evWhere.y -= 0.22;
     push.copy(forward).multiplyScalar(speed); push.y += lift;
     if (player.state.velocity) push.addScaledVector(player.state.velocity, 0.6);
-    spare.mag = mag; spare.reserve = ammo[id].reserve;
-    drops?.spawn(id, evWhere, push, spare);
+    spare.mag = mag; spare.reserve = reserve; spare.gift = gift;
+    const it = drops?.spawn(id, evWhere, push, spare); spare.gift = false;
+    if (it) it.gift = gift; // presente: não volta sozinho para quem jogou, só com E
   }
   /** Tira o item do slot sem deixar nada no chão. Se estava na mão, passa para o próximo. */
   function clearSlot(slot) {
@@ -550,7 +552,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   function collect() {
     if (player.state.alive === false || state.action === 'plant') return;
     const at = player.state.position;
-    let it = drops.nearest(at, PICK.reach, emptyFor);
+    let it = drops.nearest(at, PICK.reach, (q) => !q.gift && emptyFor(q));
     if (it) { take(it); return; }
     if (!rules.use || !input.pressed('use')) return;
     it = drops.nearest(at, PICK.use, emptyFor) ?? drops.nearest(at, PICK.use, swapFor);
@@ -574,6 +576,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   }
   /** Começo de rodada: o inventário inteiro { slot: id }, cheio, com a primeira arma na mão. Slot que faltar fica vazio. Sem argumento, vale a escolha do menu. */
   function setInventory(items = loadout) {
+    for (const k in before) before[k] = null;
     if (state.action === 'reload') reloadEvent('cancel');
     state.action = 'idle';
     for (const slot of SLOTS) {
@@ -626,8 +629,9 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
    * Compra: a arma vem cheia e já na mão. No treino é de graça e troca a do slot; na partida quem cobra é rules.pay, e a antiga cai no chão.
    * Devolve false se não deu; o motivo sai em noBuy { reason, id }.
    */
-  function buy(id) {
+  function buy(id, gift = false) {
     const slot = slotOf[id], extra = EXTRAS.includes(id);
+    if (gift && !extra && slot !== 'knife') return present(id);
     if (!extra && (!slot || slot === 'bomb')) return false;
     if (!rules.buy || player.state.alive === false || state.action === 'plant') return refuse(id, 'time');
     if (extra && !rules.pay) return refuse(id, 'free'); // colete, capacete e kit só servem na partida
@@ -638,11 +642,40 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     }
     if (extra) { if (id !== 'kit') { evOne.weapon = id; bus.emit('buy', evOne); } return true; }
     const old = chosen[slot];
+    if (!isNade(id)) before[slot] = old !== id ? old : null;
     if (rules.pay && old && old !== id && !isNade(old) && slot !== 'knife') { launchItem(old, 2.2, 1.2); chosen[slot] = null; if (previous === old) previous = ''; }
     if (isNade(id) && rules.nades && has(slot)) ammo[id].mag++; else fill(id);
     chosen[slot] = id;
     if (isNade(id) && state.id === id) state.mag = ammo[id].mag; else draw(id);
     evOne.weapon = id; bus.emit('buy', evOne);
+    return true;
+  }
+  /** Ctrl na loja: paga e joga a arma no chão, para um colega; o que está comigo não muda. */
+  function present(id) {
+    const cfg = CONFIG.weapons[id];
+    if (!slotOf[id] || slotOf[id] === 'bomb') return false;
+    if (!rules.buy || player.state.alive === false || state.action === 'plant') return refuse(id, 'time');
+    const why = rules.pay?.(id, true); if (why) return refuse(id, why);
+    launchItem(id, 4.6, 1.5, cfg.mag && cfg.kind !== 'grenade' ? cfg.mag : 1, cfg.reserve ?? 0, true);
+    evOne.weapon = id; bus.emit('buy', evOne);
+    return true;
+  }
+  const before = {}; // slot → o que foi trocado pela última compra
+  /** Botão direito na loja: devolve o que foi comprado nesta rodada e ainda não foi usado. */
+  function sell(id) {
+    const slot = slotOf[id], extra = EXTRAS.includes(id), cfg = CONFIG.weapons[id];
+    if (!rules.sell || (!extra && (!slot || slot === 'bomb'))) return false;
+    if (!rules.buy || player.state.alive === false || state.action === 'plant') return refuse(id, 'time');
+    if (!extra && (chosen[slot] !== id || !has(slot))) return refuse(id, 'sell');
+    if (cfg?.kind === 'gun' && (ammo[id].mag < cfg.mag || ammo[id].reserve < cfg.reserve)) return refuse(id, 'used');
+    const why = rules.sell(id); if (why) return refuse(id, why);
+    if (!extra) {
+      if (isNade(id)) setCount(id, ammo[id].mag - 1); else {
+        const old = before[slot]; before[slot] = null; clearSlot(slot);
+        const it = old && drops?.nearest(player.state.position, 5, (q) => q.id === old); if (it) take(it); // a antiga, que caiu no chão, volta
+      }
+    }
+    evOne.weapon = id; bus.emit('sell', evOne);
     return true;
   }
   function setAutoReload(on) { autoReload = on; }
@@ -662,7 +695,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   reset();
 
   return {
-    state, loadout, update, reset, select, buy, setLoadout, setAutoReload, setScopeToggle,
+    state, loadout, update, reset, select, buy, sell, setLoadout, setAutoReload, setScopeToggle,
     drop, give, die, plant, clearSlot, has, counts, setCount, setInventory, setInfinite, setRules, rules,
     /** Liga os itens do chão (createDrops), quando não vieram na criação. */
     setDrops(d) { drops = d; },

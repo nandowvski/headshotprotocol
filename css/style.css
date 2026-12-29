@@ -100,7 +100,7 @@ body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
 #options{display:none;gap:36px}body[data-mode=paused] #options,body[data-mode=menu][data-screen=options] #options{display:grid}
 #keyList{display:grid;gap:5px}#keyList p{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #keyList button{min-height:32px;width:150px;flex:none;padding:5px 8px;font-size:14px}#keyList button.wait{background:var(--paper);color:var(--ink)}
-@media(min-width:1000px){#options{position:fixed;left:404px;right:44px;top:28px;max-width:940px;max-height:calc(100vh - 56px);overflow-y:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:rgb(21 23 26/.94);border-radius:4px;padding:20px 24px}#keyList{gap:4px}}
+@media(min-width:1000px){#options{position:fixed;left:404px;right:44px;top:28px;max-width:940px;max-height:calc(100vh - 56px);overflow-y:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:rgb(21 23 26/.94);border-radius:4px;padding:20px 24px}#keyList{gap:4px}body[data-mode=paused] #options{left:450px;right:20px}}
 .panel>*{flex-shrink:0}
 /* Ficha do item */
 .sheet{background:#1e2125;border-radius:4px;padding:14px 16px;align-self:start}.sheet h3{font-size:30px;margin:0;color:#fff}.sheet .kind{margin:2px 0 8px!important;color:var(--mute);font-size:14px}
@@ -164,8 +164,8 @@ body[data-game=destruicao] #headshot{top:30%}
 #prompt{position:absolute;left:50%;top:67%;transform:translateX(-50%);align-items:center;gap:10px;padding:7px 14px 7px 8px;background:rgb(21 23 26/.78);border-radius:4px;font-weight:700;font-size:17px;white-space:nowrap}#prompt kbd{font-size:17px;padding:7px 10px;margin:0;background:var(--paper);border-color:var(--paper);color:var(--ink)}
 body[data-game=destruicao] #hint{top:55%}
 #c4{position:absolute;right:20px;bottom:112px;align-items:center;gap:9px;padding:6px 14px 6px 10px;background:rgb(21 23 26/.72);border-radius:4px;font-weight:700;font-size:15px}#c4 svg{width:26px;fill:#ffb02e}#c4.me{background:#ffb02e;color:var(--ink)}#c4.me svg{fill:var(--ink)}
-#map{position:absolute;left:20px;bottom:20px;width:var(--map);height:var(--map);background:rgb(21 23 26/.72);border-radius:4px;box-shadow:0 0 0 1px rgb(230 228 220/.25)}
-body[data-game=destruicao] #life{left:calc(var(--map) + 32px)}body[data-game=destruicao] #chat{bottom:calc(var(--map) + 34px)}#life.low{background:rgb(140 30 20/.85)}#life.low svg{fill:#fff}
+#map{position:absolute;left:20px;top:20px;width:var(--map);height:var(--map);background:rgb(21 23 26/.72);border-radius:4px;box-shadow:0 0 0 1px rgb(230 228 220/.25)}
+body[data-game=destruicao] #chat{bottom:164px}body[data-map=direita] #map{left:auto;right:20px;top:40px}body[data-map=direita] #feed{right:auto;left:20px;top:20px;justify-items:start}#life.low{background:rgb(140 30 20/.85)}#life.low svg{fill:#fff}
 #hurt{--red:0;position:absolute;inset:0}#hurt::before{content:'';position:absolute;inset:0;opacity:var(--red);background:radial-gradient(ellipse at center,transparent 52%,rgb(196 30 18/.6))}
 #hurt i{position:absolute;left:calc(50% - 17vh);top:calc(50% - 17vh);width:34vh;height:34vh;opacity:0;border-radius:50%;background:radial-gradient(circle closest-side,transparent 87%,#ff3b28 88% 99%,transparent);-webkit-mask:conic-gradient(from -26deg,transparent,#000 14deg 38deg,transparent 52deg);mask:conic-gradient(from -26deg,transparent,#000 14deg 38deg,transparent 52deg)}
 #hud.covered :is(#banner,#prompt,#work,#hint){visibility:hidden}#hud.ended{visibility:hidden}
@@ -227,12 +227,12 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 .wares kbd{grid-row:1/3;margin:0;text-align:center;padding:4px 0;background:var(--ink)}.wares :is(canvas,svg){grid-row:1/3;width:92px;height:37px;object-fit:contain;fill:var(--paper)}.wares strong{font:800 19px/1.05 var(--big);color:#fff;grid-column:3}.wares b{grid-column:4;grid-row:1/3;font:800 22px/1 var(--big);color:#ffb22e}
 .wares small{grid-column:3;font:500 12.5px/1.1 var(--text);color:var(--mute)}.wares small:empty{display:none}.wares button:has(small:empty){grid-template-rows:1fr 0}
 .wares .on,.on .wares button:not(.off,.have){border-color:#8a9097}.wares button.hover{border-color:var(--paper);background:#373b41}.wares .off{background:#212428;border-color:#363a3f}.wares .off :is(canvas,svg,strong){opacity:.42}.wares .off b{color:#8d7a55}.wares .off small{color:#ff9a8c}
-.wares .have{border-color:#4f8d5e}.wares .have small{color:#8fd8a0}.wares .no{animation:no .22s}@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.wares .have{border-color:#4f8d5e}.wares .have small{color:#8fd8a0}.wares .lock{opacity:.5;border-style:dashed}.wares .back{border-color:#ffb22e}.wares .back small::after{content:' · direito devolve';color:#ffb22e}body:not([data-game=destruicao]) #buy .fight{display:none}.wares .no{animation:no .22s}@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 #shopSheet{align-self:stretch}@media(min-height:801px){.shop{min-height:596px}}
 @media(max-height:800px){#buy{padding:12px 18px 8px}#buy header{margin-bottom:8px}#buy .how{margin-top:7px}.wares button{min-height:47px}.sheet{padding:10px 14px}.sheet h3{font-size:27px}.sheet .kind{margin-bottom:4px!important}.sheet dl{gap:3px;font-size:13px}.figure table td{padding:2px 0 3px;font-size:21px}}
 /* Dinheiro, colete e luneta leve no HUD */
 :is(#cash,#vestOn,#helmetOn,#wait){display:none}body[data-game=destruicao] #cash{display:flex}
-#cash{position:absolute;left:calc(var(--map) + 32px);bottom:88px;align-items:center;gap:12px;background:rgb(21 23 26/.72);border-radius:4px;padding:6px 16px 8px;font-variant-numeric:tabular-nums}#cash strong{font:800 42px/1 var(--big);color:#ffb22e}#cash small{font-size:14px;font-weight:700;color:var(--paper);line-height:1.15}
+#cash{position:absolute;left:20px;bottom:88px;align-items:center;gap:12px;background:rgb(21 23 26/.72);border-radius:4px;padding:6px 16px 8px;font-variant-numeric:tabular-nums}#cash strong{font:800 42px/1 var(--big);color:#ffb22e}#cash small{font-size:14px;font-weight:700;color:var(--paper);line-height:1.15}
 #cashUp{position:absolute;left:14px;bottom:100%;font:800 34px/1 var(--big);color:#7be08a;opacity:0;white-space:nowrap;text-shadow:0 0 4px var(--ink),0 1px 3px var(--ink)}#cashUp.down{color:#ff8375}#cashUp.go{animation:cash 1.9s both}@keyframes cash{0%{opacity:0;transform:translateY(16px)}10%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
 #cash.late small{color:#ffb22e}#cash.closed small{color:var(--mute);font-weight:500}
 #vestOn.on{display:flex;align-items:center;gap:7px;margin-left:8px}#life #vestOn svg,#life #helmetOn{width:26px;fill:#8cc0ff}#life #helmetOn.on{display:block}#life #vestOn strong{font-size:30px}

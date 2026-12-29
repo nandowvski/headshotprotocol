@@ -22,10 +22,26 @@ export function refusal(id, who, pistol) {
   if (!allowedFor(id, who.side)) return 'side';
   if (pistol && (id === 'helmet' || CONFIG.slots.primary.includes(id))) return 'pistol';
   if (id === 'vest' && who.vest >= 100) return 'have';
-  if (id === 'helmet' && who.helmet && who.vest >= 100) return 'have';
+  if (id === 'helmet' && who.helmet) return 'have'; // capacete não gasta: colete furado se refaz comprando só o colete
   if (id === 'kit' && who.kit) return 'have';
   if (carryMax(id) && who.given?.[id] >= carryMax(id)) return 'have';
   return priceOf(id, who) > who.money ? 'money' : '';
+}
+/** Compra: cobra, entrega o que não é arma e anota em who.bought como desfazer. gift: a arma vai para o chão e não volta mais. */
+export function charge(who, id, gift = false) {
+  const price = priceOf(id, who), was = { price, vest: who.vest, helmet: who.helmet };
+  who.money -= price;
+  if (id === 'vest') who.vest = 100; else if (id === 'helmet') { who.vest = 100; who.helmet = true; } else if (id === 'kit') who.kit = true; else if (who.given && id in who.given) who.given[id]++;
+  if (!gift) ((who.bought ??= {})[id] ??= []).push(was);
+}
+/** Devolve o que foi comprado nesta rodada, pelo mesmo preço. '' = feito; 'sell' = não foi comprado agora. */
+export function refund(who, id) {
+  const list = who.bought?.[id]; if (!list?.length) return 'sell';
+  if ((id === 'vest' || id === 'helmet') && who.vest < 100) return 'used';
+  if (id === 'vest' && who.bought.helmet?.length) refund(who, 'helmet'); // o capacete veio por cima deste colete
+  const was = list.pop(); who.money = clampMoney(who.money + was.price);
+  if (id === 'vest' || id === 'helmet') { who.vest = was.vest; who.helmet = was.helmet; } else if (id === 'kit') who.kit = false; else if (who.given && id in who.given) who.given[id] = Math.max(0, who.given[id] - 1);
+  return '';
 }
 /** Prêmio por eliminação. C4 e queda não pagam. */
 export const killReward = (weapon) => M.money.reward[CONFIG.weapons[weapon]?.kind === 'grenade' ? 'grenade' : CONFIG.weapons[weapon]?.kind === 'knife' ? 'knife' : CONFIG.weapons[weapon]?.kind === 'gun' ? CONFIG.weapons[weapon].category : ''] ?? 0;

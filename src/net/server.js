@@ -3,7 +3,7 @@
 // Quem atira decide se acertou; aqui se confere de leve e se aplica colete, vida, morte, dinheiro, C4, itens, tempo e placar.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { armored, carryMax, clampMoney, freezeTime, killReward, priceOf, refusal, roundPay } from '../economy.js';
+import { armored, carryMax, charge, clampMoney, freezeTime, killReward, refund, refusal, roundPay } from '../economy.js';
 import { blastDamage } from '../ballistics.js';
 import { F, clean, isObject, newer, num, own, packDown, r2, r3, readUp, str, vec, weapon } from './wire.js';
 
@@ -46,7 +46,7 @@ export function createServer({ world, send, random = Math.random }) {
       id: m.id, name: clean(m.name, 24) || 'Jogador', slot, side: flipped ? other(m.side) : m.side, member: true, on: false, seen: false, session: '',
       in: false, alive: false, hp: 0, pos: new THREE.Vector3(), yaw: 0, ground: true, spot: 0, deadAt: -9, goneIn: 0,
       money: M.money.start, vest: 0, helmet: false, kit: false, given: { he: 0, flash: 0, smoke: 0 }, inv: emptyBag(), left: { he: 0, flash: 0, smoke: 0 }, knife: CONFIG.slots.knife[0], loose: new Map(),
-      kills: 0, deaths: 0, assists: 0, teamKills: 0, owed: 0, kicked: false, ping: null, want: '', from: new Map(), guns: new Map(), shot: -1, struck: new Set(), nades: new Map(), chatAt: -9, shed: false, pose: null, poseAt: -1, fresh: false,
+      kills: 0, deaths: 0, assists: 0, teamKills: 0, owed: 0, kicked: false, ping: null, want: '', from: new Map(), guns: new Map(), shot: -1, struck: new Set(), nades: new Map(), chatAt: -9, bought: {}, gifts: [], shed: false, pose: null, poseAt: -1, fresh: false,
     };
     people.set(p.id, p);
     return p;
@@ -89,7 +89,7 @@ export function createServer({ world, send, random = Math.random }) {
   function place(p, at) {
     const s = world.info.spawns[p.side][at];
     p.in = p.alive = true; p.hp = CONFIG.player.health; p.spot = at; p.pos.set(s.x, s.y ?? 0, s.z); p.yaw = s.yaw; p.ground = true;
-    p.want = ''; p.from.clear(); p.nades.clear(); p.loose.clear(); p.fresh = false; p.pose = null; p.goneIn = 0;
+    p.want = ''; p.from.clear(); p.nades.clear(); p.loose.clear(); p.fresh = false; p.pose = null; p.goneIn = 0; p.bought = {}; p.gifts.length = 0;
     p.inv.pistol ??= M.start[p.side];
     p.inv.knife = p.knife; p.inv.bomb = null;
     for (const id in p.left) p.given[id] = p.left[id] = p.inv[id] ? Math.max(p.left[id], 1) : 0;
@@ -270,15 +270,26 @@ export function createServer({ world, send, random = Math.random }) {
     if (!id || (!extra && (!slot || slot === 'bomb' || slot === 'knife'))) return;
     const late = phase === 'freeze' || (fighting() && buyLeft > -LATE_BUY);
     const why = !p.in || !p.alive || !late ? 'time' : refusal(id, p, pistol);
+    const gift = m.x === 1 && !extra;
     if (!why) {
-      p.money -= priceOf(id, p);
-      if (extra) { if (id === 'kit') p.kit = true; else { p.vest = 100; if (id === 'helmet') p.helmet = true; } } else {
+      charge(p, id, gift);
+      if (gift) { p.gifts.push(id); if (p.gifts.length > 20) p.gifts.shift(); } else if (!extra) {
         if (p.inv[slot] && p.inv[slot] !== id) p.loose.set(p.inv[slot], clock + 2); // a arma antiga pode cair no chão agora
-        if (id in p.given) { p.given[id]++; hand(p, id, 1); } else p.inv[slot] = id;
+        if (id in p.given) hand(p, id, 1); else p.inv[slot] = id;
       }
       touch();
     }
     tell(p, { k: 'buy', id, why, ...(why ? { bag: bag(p) } : { m: p.money, v: p.vest, h: p.helmet, kt: p.kit }) });
+  }
+
+  /** Devolve uma compra desta rodada. */
+  function onSell(p, m) {
+    const id = str(m.id, 20), extra = id === 'vest' || id === 'helmet' || id === 'kit', slot = id && !extra ? slotOf(id) : null;
+    if (!id || (!extra && !slot)) return;
+    const late = phase === 'freeze' || (fighting() && buyLeft > -LATE_BUY);
+    const why = !p.in || !p.alive || !late ? 'time' : slot && p.inv[slot] !== id ? 'sell' : refund(p, id);
+    if (!why) { if (slot) { if (id in p.left) hand(p, id, -1); else p.inv[slot] = null; } touch(); }
+    tell(p, { k: 'buy', id, why, sold: 1, ...(why ? { bag: bag(p) } : { m: p.money, v: p.vest, h: p.helmet, kt: p.kit }) });
   }
 
   // ---------- Itens no chão ----------
@@ -294,7 +305,7 @@ export function createServer({ world, send, random = Math.random }) {
   function onDrop(p, m) {
     const id = str(m.id, 20), slot = id && slotOf(id), at = vec(m.p), v = vec(m.v, 20);
     if (!slot || !at || !v || !p.in || (phase === 'end')) return;
-    if (p.inv[slot] === id) { if (id in p.left) hand(p, id, -1); else p.inv[slot] = null; } else if (p.loose.has(id)) p.loose.delete(id); else { tell(p, { k: 'gone', t: m.t }); return; }
+    if (m.x === 1) { const i = p.gifts.indexOf(id); if (i < 0) { tell(p, { k: 'gone', t: m.t }); return; } p.gifts.splice(i, 1); } else if (p.inv[slot] === id) { if (id in p.left) hand(p, id, -1); else p.inv[slot] = null; } else if (p.loose.has(id)) p.loose.delete(id); else { tell(p, { k: 'gone', t: m.t }); return; }
     if (id === 'c4' && bomb.carrier !== p) return;
     if (Math.hypot(at[0] - p.pos.x, at[2] - p.pos.z) > 6) at.splice(0, 3, r3(p.pos.x), r3(p.pos.y + 1), r3(p.pos.z));
     if (!p.alive && id !== 'c4') p.shed = true; // morto larga uma arma só
@@ -444,7 +455,7 @@ export function createServer({ world, send, random = Math.random }) {
     p.pose = q; p.fresh = true;
   }
   const HANDLE = {
-    hit: onHit, buy: onBuy, drop: onDrop, pick: onPick, nade: onNade, boom: onBoom,
+    hit: onHit, buy: onBuy, sell: onSell, drop: onDrop, pick: onPick, nade: onNade, boom: onBoom,
     use: (p, m) => { p.want = m.a === 'plant' || m.a === 'defuse' ? m.a : ''; },
     chat: (p, m) => {
       const x = typeof m.x === 'string' ? clean(m.x.slice(0, 400), 120) : ''; if (!x || clock - p.chatAt < 0.4) return;

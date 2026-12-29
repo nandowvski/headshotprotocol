@@ -96,10 +96,11 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
           const why = !m ? (extra ? 'free' : owned(id) && !isNade(id) ? 'have' : '') : owned(id) && !isNade(id) ? 'have' : refusal(id, m, m.pistol);
           const tag = !m ? (extra ? '' : 'grátis') : price ? cash(price) : 'grátis';
           const many = m && carryMax(id) > 1 ? `${Math.min(m.given[id], carryMax(id))} de ${carryMax(id)}` : '';
-          const note = many && (!why || why === 'have') ? many : why === 'have' ? 'você já tem' : why === 'pistol' ? `libera na ${m.round + 1}ª rodada` : why === 'money' ? `faltam ${cash(price - m.money)}` : !m && extra ? 'só vale na partida' : !m && side ? `só ${side.toUpperCase()}` : '';
-          const is = `${at}|${why}|${tag}|${note}`; if (c.was === is) continue;
+          const worn = id === 'vest' && m?.vest > 0 && m.vest < 100 ? `o seu está em ${Math.ceil(m.vest)}%` : '', back = !!m?.bought?.[id]?.length;
+          const note = many && (!why || why === 'have') ? many : why === 'have' ? 'você já tem' : why === 'pistol' ? `libera na ${m.round + 1}ª rodada` : why === 'money' ? `faltam ${cash(price - m.money)}` : !m && extra ? 'só vale na partida' : !m && side ? `só ${side.toUpperCase()}` : worn;
+          const is = `${at}|${why}|${tag}|${note}|${back}`; if (c.was === is) continue;
           c.was = is; c.b.hidden = at < 0; c.key.textContent = at + 1; c.price.textContent = tag; c.note.textContent = note;
-          c.b.className = why === 'have' ? 'have' : why ? 'off' : ''; if (c.b === hovered) c.b.classList.add('hover');
+          c.b.className = why === 'have' ? (extra ? 'have lock' : 'have') : why ? 'off' : ''; c.b.classList.toggle('back', back); if (c.b === hovered) c.b.classList.add('hover');
         }
       });
       const buying = m?.buy ?? { phase: 'open', left: 0 }, left = Math.ceil(buying.left - 1e-3), text = !m ? 'Treino: tudo grátis, dos dois lados' : buying.phase === 'closed' ? 'Fechada' : buying.phase === 'late' ? `Rodada valendo: fecha em ${left} s` : `Aberta: a rodada começa em ${left} s`;
@@ -111,22 +112,25 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
       open() { type = -1; look = ''; info.setFree(!fighting()); paint(); this.preview(null); },
       preview(b) { const id = b?.dataset.id ?? (look || weapons.state.id); look = id in cards ? id : CONFIG.slots.pistol[0]; info.show(look); }, // passar o cursor mostra a ficha; sair deixa a última
       /** Números: primeiro o tipo, depois a arma. Tipo com um item só compra direto; 0 volta. */
-      digit(n) {
-        if (type < 0 || n === 0) { type = n && groups[n - 1]?.now.length ? n - 1 : -1; if (type >= 0 && groups[type].now.length === 1) { const id = groups[type].now[0]; type = -1; take(id); return; } paint(); return; }
+      digit(n, ctrl = false) {
+        if (type < 0 || n === 0) { type = n && groups[n - 1]?.now.length ? n - 1 : -1; if (type >= 0 && groups[type].now.length === 1) { const id = groups[type].now[0]; type = -1; take(id, ctrl); return; } paint(); return; }
         const id = groups[type].now[n - 1]; if (!id) return;
-        type = -1; paint(); take(id);
+        type = -1; paint(); take(id, ctrl);
       },
-      act(at) { const b = at?.closest?.('#shopCols [data-id]'); if (b) take(b.dataset.id); },
+      act(at, e) { const b = at?.closest?.('#shopCols [data-id]'); if (!b) return; if (e?.right) giveBack(b.dataset.id); else take(b.dataset.id, !!e?.ctrl); },
       icons() { for (const id in cards) if (cards[id].pic.tagName === 'CANVAS') drawIcon(id, cards[id].pic); },
     };
   }
   /** Compra do item. No treino a escolha também vira o equipamento salvo; na partida, só a faca. */
-  function take(id) {
-    const ok = weapons.buy(id), slot = slotFor(id), train = !fighting();
+  function take(id, gift = false) {
+    const ok = weapons.buy(id, gift), slot = slotFor(id), train = !fighting();
+    if (gift && !EXTRAS.includes(id)) { if (shown === 'buy') { shop.paint(); if (!ok) shake(id); } return; }
     if (ok && slot && (train || slot === 'knife')) { loadout[slot] = id; save(); weapons.setLoadout(loadout); menuKit.paint(); }
     if (ok && train) { close(); return; }
     if (shown === 'buy') { shop.paint(); shop.preview(hovered?.dataset.id ? hovered : { dataset: { id } }); if (!ok) shake(id); }
   }
+  /** Botão direito: devolve o que foi comprado nesta rodada. No treino é tudo grátis e não há o que devolver. */
+  function giveBack(id) { if (!fighting()) return; const ok = weapons.sell(id); if (shown === 'buy') { shop.paint(); if (!ok) shake(id); } }
   function shake(id) { const b = document.querySelector(`#shopCols [data-id=${id}]`); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); }
   $('kitMenu').addEventListener('click', (e) => { if (e.target.closest('[data-slot]')) openGear(); menuKit.act(e.target); });
 
@@ -179,12 +183,13 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     if (!silent) bus.emit('ui', { kind: 'close' });
   }
   bus.on('uiMove', (e) => movePointer(e.x, e.y));
-  bus.on('uiClick', () => {
+  bus.on('uiEsc', (e) => { if (shown === 'buy' || shown === 'chat') { close(); e.handled = true; } });
+  bus.on('uiClick', (e) => {
     const at = document.elementFromPoint(pointer.x, pointer.y);
-    if (shown === 'buy') shop.act(at);
-    else if (shown === 'end' && at?.closest('#end button')) { bus.emit('button', { el: at.closest('button'), click: true }); choose(at.closest('button').id); }
+    if (shown === 'buy') shop.act(at, e);
+    else if (shown === 'end' && !e?.right && at?.closest('#end button')) { bus.emit('button', { el: at.closest('button'), click: true }); choose(at.closest('button').id); }
   });
-  bus.on('uiDigit', ({ n }) => { if (shown === 'buy') shop.digit(n); });
+  bus.on('uiDigit', ({ n, ctrl }) => { if (shown === 'buy') shop.digit(n, ctrl); });
 
   // ---------- Chat ----------
   // O que se escreve sai em `chat { text, team }`; o dos outros chega em `chatIn { name, text, team, side }`. É texto de estranhos: só textContent.

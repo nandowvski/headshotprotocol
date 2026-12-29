@@ -2,7 +2,7 @@
 // Quem atira vê o acerto na hora; vida, morte, dinheiro, C4 e placar só valem quando o servidor confirma. O dono da sala roda o servidor aqui dentro.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { EXTRAS, armored, carryMax, priceOf, refusal } from '../economy.js';
+import { EXTRAS, armored, carryMax, charge, refund, refusal } from '../economy.js';
 import { SLOTS, createServer } from './server.js';
 import { ACT, F, clean, isObject, num, own, pack3, packUp, readDown, r3, str, vec, weapon } from './wire.js';
 
@@ -68,7 +68,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     weapons.setInfinite(false); weapons.setDrops(netDrops); grenades?.setMode?.(M.grenades); grenades?.setNet?.(nades); player.setGear?.(null);
     characters.setRemote?.(strike); characters.load([]); characters.setXray?.(true);
     clear(); strip();
-    weapons.setRules({ locked: true, use: true, buy: false, bomb: false, nades: M.grenades.carry, pay: buy, shield: null });
+    weapons.setRules({ locked: true, use: true, buy: false, bomb: false, nades: M.grenades.carry, pay: buy, sell, shield: null });
     player.spawnAt(world.info.spawns[state.side][0]); player.setFrozen(true); weapons.setInventory({ knife: weapons.loadout?.knife });
     off = [
       transport.on('message', (from, m) => { if (inbox.length < 6000 && (server ? from !== self.id : from === owner)) inbox.push([from, m]); }),
@@ -185,11 +185,12 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     return at.get(self.id);
   }
   function spawn(w) {
+    state.bought = {};
     playing = !!w && w.alive !== false; needBag = true;
     const s = world.info.spawns[state.side][0];
     player.spawnAt(playing ? { x: w.p[0], y: w.p[1], z: w.p[2], yaw: num(w.yaw) ?? 0 } : s);
     player.setFrozen(state.phase === 'freeze'); buying = 0;
-    weapons.setRules({ locked: !playing || !fighting(), use: true, buy: false, bomb: state.side === 'tr', nades: M.grenades.carry, pay: buy, shield: null }); state.canBuy = false;
+    weapons.setRules({ locked: !playing || !fighting(), use: true, buy: false, bomb: state.side === 'tr', nades: M.grenades.carry, pay: buy, sell, shield: null }); state.canBuy = false;
     if (!playing) { player.state.alive = false; player.state.health = 0; deadFor = 99; strip(); weapons.setInventory({}); }
     state.waiting = playing ? '' : 'spectate'; sent.x = NaN; openIf();
   }
@@ -251,8 +252,9 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
       const id = str(m.id, 20), slot = id && slotOf(id), b = isObject(m.bag) ? m.bag : null; if (!b) return;
       gear(b);
       if (slot && carryMax(id)) weapons.setCount(id, num(b.n?.[id], 0, 9) ?? 0);
+      else if (slot && m.sold && b.inv?.[slot] === id && weapons.state.owned[slot] !== id) weapons.give(id); // a devolução não valeu: a arma volta
       else if (slot && weapons.state.owned[slot] === id && b.inv?.[slot] !== id) { weapons.clearSlot(slot); if (CONFIG.slots[slot].includes(b.inv?.[slot])) weapons.give(b.inv[slot]); }
-      bus.emit('noBuy', { reason: ['time', 'side', 'pistol', 'have', 'money'].includes(m.why) ? m.why : 'time', id });
+      bus.emit('noBuy', { reason: ['time', 'side', 'pistol', 'have', 'money', 'sell', 'used'].includes(m.why) ? m.why : 'time', id });
     },
     hurt: onHurt,
     no(m) { const p = pending.get(m.n); if (!p) return; pending.delete(m.n); if (p.c.alive) p.c.health = Math.min(100, p.c.health + p.d); },
@@ -346,16 +348,21 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     boom(g, at) { up({ k: 'boom', g, p: pack3(at) }); },
   };
   /** Compra conferida aqui com as mesmas contas e confirmada pelo servidor. '' = feita; senão, o motivo. */
-  function buy(id) {
+  function buy(id, gift = false) {
     if (!active || !state.canBuy || !player.state.alive) return 'time';
     if (!EXTRAS.includes(id) && !SLOTS.some((s) => CONFIG.slots[s].includes(id))) return 'have';
     if (CONFIG.slots.knife.includes(id)) return '';
     const why = refusal(id, state, state.pistol); if (why) return why;
-    state.money -= priceOf(id, state);
-    if (id === 'vest') state.vest = 100; else if (id === 'helmet') { state.vest = 100; state.helmet = true; } else if (id === 'kit') state.kit = true; else if (id in state.given) state.given[id]++;
-    buying++; up({ k: 'buy', id });
+    charge(state, id, gift);
+    buying++; up(gift ? { k: 'buy', id, x: 1 } : { k: 'buy', id });
     if (id === 'kit') bus.emit('kit', { who: 'player' });
     return '';
+  }
+  /** Devolve uma compra desta rodada; o servidor confirma. */
+  function sell(id) {
+    if (!active || !state.canBuy || !player.state.alive) return 'time';
+    const why = refund(state, id); if (why) return why;
+    buying++; up({ k: 'sell', id }); return '';
   }
   function buyKit() { const reason = buy('kit'); if (reason) bus.emit('noBuy', { reason, id: 'kit' }); return !reason; }
 
@@ -366,7 +373,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     spawn(id, at, vel, load) {
       const p = pack3(at), v = pack3(vel ?? { x: 0, y: 0, z: 0 }), it = drops.spawn(id, eye.set(...p), v1.set(...v), load);
       it.uid = 0; it.tag = ++tagN;
-      up({ k: 'drop', id, m: Number.isFinite(load?.mag) ? load.mag : 1, r: Number.isFinite(load?.reserve) ? load.reserve : 0, p, v, t: it.tag });
+      up({ k: 'drop', id, m: Number.isFinite(load?.mag) ? load.mag : 1, r: Number.isFinite(load?.reserve) ? load.reserve : 0, p, v, t: it.tag, ...(load?.gift ? { x: 1 } : {}) });
       return it;
     },
     nearest: (at, reach, test) => drops.nearest(at, reach, (it) => !!it.uid && (!test || test(it))),

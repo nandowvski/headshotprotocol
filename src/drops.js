@@ -42,7 +42,7 @@ export function createDrops({ scene, world, bus }) {
     const cfg = CONFIG.weapons[id];
     it.id = id; it.kind = cfg.kind; it.order = ++count;
     it.mag = ammo?.mag ?? cfg.mag ?? 1; it.reserve = ammo?.reserve ?? cfg.reserve ?? 0;
-    it.live = true; it.rest = it.planted = false; it.age = 0;
+    it.live = true; it.rest = it.planted = false; it.age = 0; it.gift = false;
     it.position.copy(position); it.prev.copy(position); it.origin.copy(position);
     if (velocity) it.velocity.copy(velocity); else it.velocity.set(0, 0, 0);
     it.normal.set(0, 1, 0);

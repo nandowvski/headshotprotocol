@@ -5,7 +5,7 @@
 // então a ordem entre match e bots não importa e o empate entre desarme e explosão é decidido pelo instante exato, em qualquer FPS.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { EXTRAS, botShop, clampMoney, freezeTime, killReward, priceOf, refusal, roundPay, shield } from './economy.js';
+import { EXTRAS, botShop, charge, clampMoney, freezeTime, killReward, refund, refusal, roundPay, shield } from './economy.js';
 
 const M = CONFIG.modes.destruicao;
 const NAMES = { ally: ['Carcará', 'Jaguar', 'Sabiá', 'Tatu', 'Guará'], enemy: ['Lobo', 'Víbora', 'Falcão', 'Urso', 'Escorpião'] };
@@ -117,6 +117,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     if (!had) strip(state);
     for (const c of characters.list) if (!c.alive) strip(c);
     clear();
+    state.bought = {}; for (const c of characters.list) c.bought = {};
     state.round++;
     state.pistol = M.pistolRounds.includes(state.round);
     let keep = had ?? {};
@@ -139,7 +140,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
       const p = c.team === 'ally' ? spots[++a % 5] : foes[++b % 5];
       characters.revive(c, spot.set(p.x, p.y, p.z), p.yaw);
     }
-    weapons.setRules({ locked: true, use: true, buy: true, bomb: state.side === 'tr', nades: M.grenades.carry, pay: buy, shield });
+    weapons.setRules({ locked: true, use: true, buy: true, bomb: state.side === 'tr', nades: M.grenades.carry, pay: buy, sell, shield });
     weapons.setInventory({ primary: keep.primary, pistol: keep.pistol ?? M.start[state.side], knife: keep.knife ?? weapons.loadout?.knife ?? CONFIG.slots.knife[0], he: keep.he, flash: keep.flash, smoke: keep.smoke, count: keep.count });
     // C4: na primeira rodada de TR vai para o jogador; depois, sorteio.
     const first = state.side === 'tr' && (state.round === 1 || state.round === M.swapAfter + 1);
@@ -170,18 +171,19 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
   }
   function closeShop() { state.buy.phase = 'closed'; state.buy.left = 0; state.canBuy = false; }
   /** Compra: cobra e entrega colete, capacete e kit em quem comprou. Arma e granada quem entrega é weapons.js. Devolve '' ou o motivo. */
-  function charge(who, id) {
+  function pay(who, id, gift) {
     const why = refusal(id, who, state.pistol);
     if (why) return why;
-    who.money -= priceOf(id, who);
-    if (id === 'vest') who.vest = 100; else if (id === 'helmet') { who.vest = 100; who.helmet = true; } else if (id === 'kit') who.kit = true; else if (id in who.given) who.given[id]++;
+    charge(who, id, gift);
     return '';
   }
-  /** Compra do jogador. '' = feita; senão, o motivo: 'time', 'side', 'pistol', 'have' ou 'money'. */
-  function buy(id) {
+  /** Devolve uma compra desta rodada. */
+  function sell(id) { return !active || !state.canBuy || !player.state.alive ? 'time' : refund(state, id); }
+  /** Compra do jogador. '' = feita; senão, o motivo: 'time', 'side', 'pistol', 'have' ou 'money'. gift: arma jogada no chão para um colega. */
+  function buy(id, gift = false) {
     if (!active || !state.canBuy || !player.state.alive) return 'time';
     if (!EXTRAS.includes(id) && !Object.values(CONFIG.slots).some((l) => l.includes(id))) return 'have';
-    const why = charge(state, id);
+    const why = pay(state, id, gift);
     if (!why && id === 'kit') bus.emit('kit', { who: 'player' });
     return why;
   }
@@ -197,7 +199,7 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
       const all = state.overtime || state.round === M.swapAfter || s[other(side)] === state.need - 1;
       botShop(characters.list.filter((c) => c.side === side), { pistol: state.pistol, all, random }, (c, id) => {
         const slot = CONFIG.slots.primary.includes(id) ? 'primary' : CONFIG.slots.pistol.includes(id) ? 'pistol' : '';
-        if (c.guns[slot] === id || charge(c, id)) return false;
+        if (c.guns[slot] === id || pay(c, id)) return false;
         if (slot) c.guns[slot] = id;
         return true;
       });

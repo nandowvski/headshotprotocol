@@ -74,7 +74,7 @@ export function createInfo(root) {
       row('Varando vidro, chapa, parede', [through('glass', 0.05), through('metal', 0.05), through('concrete', 0.34)].join(' · '));
       row('Recuo', w.recoil < 0.85 ? 'fraco' : w.recoil < 1.5 ? 'médio' : 'forte', w.recoil / TOP.recoil);
       const strong = w.scope && !w.light, still = strong ? w.spreadAds : w.spreadHip, walk = still + w.spreadMove * walking(w) * (strong ? 0.6 : 1);
-      row(`Erro a 10 m${strong ? ', de luneta' : ''}`, `${miss(still)} parado, ${miss(walk)} andando`);
+      row(`Erro a 10 m${strong ? ', de luneta' : ''}`, `nenhum parado, ${miss(walk)} andando`);
       row('Atirando andando', w.headAlways ? '−25% de dano, menos na cabeça' : '−25% de dano');
       row('Velocidade correndo', `${n(weightOf(w).run, 1)} m/s`, weightOf(w).run / TOP.run);
     } else if (w.kind === 'knife') {

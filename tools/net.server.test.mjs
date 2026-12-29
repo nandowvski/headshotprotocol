@@ -65,6 +65,15 @@ test('preparação, compra e preços: vale a economia da casa', () => {
   assert.equal(g.buy('t0', 'vest'), ''); assert.equal(g.P('t0').money, 150); assert.equal(g.buy('t0', 'he'), 'money');
   g.live(); assert.equal(g.buy('c0', 'he'), ''); g.run(M.buy + 0.5); assert.equal(g.buy('c0', 'flash'), 'time'); // tolerância com a rodada andando, depois fecha
 });
+test('loja: devolver pelo mesmo preço, colete só se furado e comprar jogando no chão', () => {
+  const g = game(1, 1), q = g.P('t0'), sell = (w) => { g.s.receive('t0', { k: 'sell', id: w }); return g.inbox.t0.filter((m) => m.k === 'buy').at(-1).why; }, items = () => g.log.filter((l) => l[1].k === 'item').length;
+  g.buy('t0', 'deagle'); assert.equal(q.money, 100); assert.equal(sell('deagle'), ''); assert.equal(q.money, 800); assert.equal(q.inv.pistol === 'deagle', false); assert.equal(sell('deagle'), 'sell'); assert.equal(sell('glock'), 'sell'); assert.equal(q.money, 800);
+  g.buy('t0', 'he'); assert.equal(sell('he'), ''); assert.equal(sell('he'), 'sell'); assert.equal(q.money, 800);
+  g.buy('t0', 'vest'); assert.equal(g.buy('t0', 'vest') !== '', true); assert.equal(sell('vest'), ''); assert.equal(q.vest, 0); assert.equal(q.money, 800);
+  const n = items(); g.s.receive('t0', { k: 'buy', id: 'deagle', x: 1 }); assert.equal(q.money, 100); assert.notEqual(q.inv.pistol, 'deagle'); const drop = () => g.s.receive('t0', { k: 'drop', id: 'deagle', x: 1, p: [0, 1, 20], v: [0, 0, 0], m: 7, r: 35, t: 1 });
+  drop(); assert.equal(items(), n + 1); drop(); assert.equal(items(), n + 1); assert.equal(sell('deagle'), 'sell'); // um presente pago, um só no chão, e sem dinheiro de volta
+  q.money = 5000; g.buy('t0', 'vest'); q.vest = 60; q.helmet = true; assert.equal(sell('vest'), 'used'); assert.equal(g.buy('t0', 'vest'), ''); assert.equal(q.vest, 100); assert.equal(q.helmet, true); assert.equal(g.buy('t0', 'vest'), 'have');
+});
 test('acerto: colete, arma que tem, cadência, aliado e alvo morto', () => {
   const g = game(2, 1); g.buy('c0', 'vest'); g.live(); g.pose('t0', 0, 0); g.pose('t1', 0, 3); g.pose('c0', 5, 0);
   g.hit('t0', 'c0', 'ak47', 35); assert.equal(g.P('c0').hp, 100, 'não tem AK'); assert.equal(g.inbox.t0.at(-1).k, 'no');

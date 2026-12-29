@@ -411,6 +411,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     fadeTag('buy', 0.015);
     play('buy', { group: 'feedback', gain: 0.6, rate: { rifle: 0.94, smg: 1.04, sniper: 0.86, grenade: 1.1, knife: 1.14 }[weaponOf(weapon)?.category] || 1, priority: PRIORITY.feedback, tag: 'buy', wobble: 0.01 });
   });
+  on('sell', () => { fadeTag('buy', 0.015); play('buy', { group: 'feedback', gain: 0.5, rate: 0.78, priority: PRIORITY.feedback, tag: 'buy', wobble: 0.01 }); });
   on('chat', ({ team }) => play('chat', { group: 'ui', gain: 0.5, rate: team ? 0.84 : 1, wobble: 0 }));
 
   // ---------- Modo Destruição ----------

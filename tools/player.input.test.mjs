@@ -37,7 +37,7 @@ try {
     const K = 0.0022;
 
     kd('KeyW'); mm(50, 0); t('solto: teclas e mouse ignorados', !input.isDown('forward') && input.consumeLook().x === 0); t('solto: não bloqueia o navegador', !kd('Tab').defaultPrevented);
-    plan = ['NotSupportedError', 'ok']; t('sem leitura crua cai para a normal', await input.capture() && calls.join() === 'true,false', calls); t('Esc fora da trava de teclado', keysLocked && !keysLocked.includes('Escape') && keysLocked.includes('KeyW') && !keysLocked.includes('Tab'));
+    plan = ['NotSupportedError', 'ok']; t('sem leitura crua cai para a normal', await input.capture() && calls.join() === 'true,false', calls); t('Esc na trava de teclado (fecha a loja) e Tab fora', keysLocked && keysLocked.includes('Escape') && keysLocked.includes('KeyW') && !keysLocked.includes('Tab'));
     mm(500, 300); let l = input.consumeLook(); t('primeiro evento descartado', l.x === 0 && l.y === 0); mm(10, -4); l = input.consumeLook(); t('mouse vira radianos', Math.abs(l.x - 10 * K) < 1e-12 && Math.abs(l.y + 4 * K) < 1e-12); l = input.consumeLook(); t('consumeLook zera', l.x === 0);
     mm(900, 0); mm(10, 0); l = input.consumeLook(); t('salto isolado descartado', Math.abs(l.x - 10 * K) < 1e-12); mm(900, 0); mm(950, 0); l = input.consumeLook(); t('giro rápido de verdade passa', l.x > 940 * K); mm(20000, 0); t('absurdo descartado', input.consumeLook().x === 0);
     input.setSensitivity(4); mm(10, 0); t('sensibilidade', Math.abs(input.consumeLook().x - 0.044) < 1e-12); input.setSensitivity(2);

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="863f8988a080">
+<meta name="versao" content="255ff812e748">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -111,7 +111,7 @@ body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
 #options{display:none;gap:36px}body[data-mode=paused] #options,body[data-mode=menu][data-screen=options] #options{display:grid}
 #keyList{display:grid;gap:5px}#keyList p{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #keyList button{min-height:32px;width:150px;flex:none;padding:5px 8px;font-size:14px}#keyList button.wait{background:var(--paper);color:var(--ink)}
-@media(min-width:1000px){#options{position:fixed;left:404px;right:44px;top:28px;max-width:940px;max-height:calc(100vh - 56px);overflow-y:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:rgb(21 23 26/.94);border-radius:4px;padding:20px 24px}#keyList{gap:4px}}
+@media(min-width:1000px){#options{position:fixed;left:404px;right:44px;top:28px;max-width:940px;max-height:calc(100vh - 56px);overflow-y:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:rgb(21 23 26/.94);border-radius:4px;padding:20px 24px}#keyList{gap:4px}body[data-mode=paused] #options{left:450px;right:20px}}
 .panel>*{flex-shrink:0}
 /* Ficha do item */
 .sheet{background:#1e2125;border-radius:4px;padding:14px 16px;align-self:start}.sheet h3{font-size:30px;margin:0;color:#fff}.sheet .kind{margin:2px 0 8px!important;color:var(--mute);font-size:14px}
@@ -175,8 +175,8 @@ body[data-game=destruicao] #headshot{top:30%}
 #prompt{position:absolute;left:50%;top:67%;transform:translateX(-50%);align-items:center;gap:10px;padding:7px 14px 7px 8px;background:rgb(21 23 26/.78);border-radius:4px;font-weight:700;font-size:17px;white-space:nowrap}#prompt kbd{font-size:17px;padding:7px 10px;margin:0;background:var(--paper);border-color:var(--paper);color:var(--ink)}
 body[data-game=destruicao] #hint{top:55%}
 #c4{position:absolute;right:20px;bottom:112px;align-items:center;gap:9px;padding:6px 14px 6px 10px;background:rgb(21 23 26/.72);border-radius:4px;font-weight:700;font-size:15px}#c4 svg{width:26px;fill:#ffb02e}#c4.me{background:#ffb02e;color:var(--ink)}#c4.me svg{fill:var(--ink)}
-#map{position:absolute;left:20px;bottom:20px;width:var(--map);height:var(--map);background:rgb(21 23 26/.72);border-radius:4px;box-shadow:0 0 0 1px rgb(230 228 220/.25)}
-body[data-game=destruicao] #life{left:calc(var(--map) + 32px)}body[data-game=destruicao] #chat{bottom:calc(var(--map) + 34px)}#life.low{background:rgb(140 30 20/.85)}#life.low svg{fill:#fff}
+#map{position:absolute;left:20px;top:20px;width:var(--map);height:var(--map);background:rgb(21 23 26/.72);border-radius:4px;box-shadow:0 0 0 1px rgb(230 228 220/.25)}
+body[data-game=destruicao] #chat{bottom:164px}body[data-map=direita] #map{left:auto;right:20px;top:40px}body[data-map=direita] #feed{right:auto;left:20px;top:20px;justify-items:start}#life.low{background:rgb(140 30 20/.85)}#life.low svg{fill:#fff}
 #hurt{--red:0;position:absolute;inset:0}#hurt::before{content:'';position:absolute;inset:0;opacity:var(--red);background:radial-gradient(ellipse at center,transparent 52%,rgb(196 30 18/.6))}
 #hurt i{position:absolute;left:calc(50% - 17vh);top:calc(50% - 17vh);width:34vh;height:34vh;opacity:0;border-radius:50%;background:radial-gradient(circle closest-side,transparent 87%,#ff3b28 88% 99%,transparent);-webkit-mask:conic-gradient(from -26deg,transparent,#000 14deg 38deg,transparent 52deg);mask:conic-gradient(from -26deg,transparent,#000 14deg 38deg,transparent 52deg)}
 #hud.covered :is(#banner,#prompt,#work,#hint){visibility:hidden}#hud.ended{visibility:hidden}
@@ -238,12 +238,12 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 .wares kbd{grid-row:1/3;margin:0;text-align:center;padding:4px 0;background:var(--ink)}.wares :is(canvas,svg){grid-row:1/3;width:92px;height:37px;object-fit:contain;fill:var(--paper)}.wares strong{font:800 19px/1.05 var(--big);color:#fff;grid-column:3}.wares b{grid-column:4;grid-row:1/3;font:800 22px/1 var(--big);color:#ffb22e}
 .wares small{grid-column:3;font:500 12.5px/1.1 var(--text);color:var(--mute)}.wares small:empty{display:none}.wares button:has(small:empty){grid-template-rows:1fr 0}
 .wares .on,.on .wares button:not(.off,.have){border-color:#8a9097}.wares button.hover{border-color:var(--paper);background:#373b41}.wares .off{background:#212428;border-color:#363a3f}.wares .off :is(canvas,svg,strong){opacity:.42}.wares .off b{color:#8d7a55}.wares .off small{color:#ff9a8c}
-.wares .have{border-color:#4f8d5e}.wares .have small{color:#8fd8a0}.wares .no{animation:no .22s}@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.wares .have{border-color:#4f8d5e}.wares .have small{color:#8fd8a0}.wares .lock{opacity:.5;border-style:dashed}.wares .back{border-color:#ffb22e}.wares .back small::after{content:' · direito devolve';color:#ffb22e}body:not([data-game=destruicao]) #buy .fight{display:none}.wares .no{animation:no .22s}@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 #shopSheet{align-self:stretch}@media(min-height:801px){.shop{min-height:596px}}
 @media(max-height:800px){#buy{padding:12px 18px 8px}#buy header{margin-bottom:8px}#buy .how{margin-top:7px}.wares button{min-height:47px}.sheet{padding:10px 14px}.sheet h3{font-size:27px}.sheet .kind{margin-bottom:4px!important}.sheet dl{gap:3px;font-size:13px}.figure table td{padding:2px 0 3px;font-size:21px}}
 /* Dinheiro, colete e luneta leve no HUD */
 :is(#cash,#vestOn,#helmetOn,#wait){display:none}body[data-game=destruicao] #cash{display:flex}
-#cash{position:absolute;left:calc(var(--map) + 32px);bottom:88px;align-items:center;gap:12px;background:rgb(21 23 26/.72);border-radius:4px;padding:6px 16px 8px;font-variant-numeric:tabular-nums}#cash strong{font:800 42px/1 var(--big);color:#ffb22e}#cash small{font-size:14px;font-weight:700;color:var(--paper);line-height:1.15}
+#cash{position:absolute;left:20px;bottom:88px;align-items:center;gap:12px;background:rgb(21 23 26/.72);border-radius:4px;padding:6px 16px 8px;font-variant-numeric:tabular-nums}#cash strong{font:800 42px/1 var(--big);color:#ffb22e}#cash small{font-size:14px;font-weight:700;color:var(--paper);line-height:1.15}
 #cashUp{position:absolute;left:14px;bottom:100%;font:800 34px/1 var(--big);color:#7be08a;opacity:0;white-space:nowrap;text-shadow:0 0 4px var(--ink),0 1px 3px var(--ink)}#cashUp.down{color:#ff8375}#cashUp.go{animation:cash 1.9s both}@keyframes cash{0%{opacity:0;transform:translateY(16px)}10%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
 #cash.late small{color:#ffb22e}#cash.closed small{color:var(--mute);font-weight:500}
 #vestOn.on{display:flex;align-items:center;gap:7px;margin-left:8px}#life #vestOn svg,#life #helmetOn{width:26px;fill:#8cc0ff}#life #helmetOn.on{display:block}#life #vestOn strong{font-size:30px}
@@ -311,13 +311,15 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 <section id="buy" aria-label="Loja" hidden>
   <header><h2>Loja</h2><p id="shopState"></p><strong id="money"></strong></header>
   <div class="shop"><div id="shopCols"></div><aside id="shopSheet" class="sheet"></aside></div>
-  <p class="how">Aperte o número do tipo e depois o do item, ou clique. <kbd data-key="buy"></kbd> fecha.</p>
+  <p class="how">Aperte o número do tipo e depois o do item, ou clique. <span class="fight"><b>Botão direito</b> devolve o que você comprou agora. <b>Ctrl + clique</b> compra e joga no chão para um colega.</span> <kbd data-key="buy"></kbd> ou <kbd>Esc</kbd> fecha.</p>
 </section>
 <section id="options" aria-label="Configurações">
 <div class="col">
   <h2>Configurações</h2>
-  <label for="sens">Sensibilidade do mouse <output id="sensOut"></output></label>
+  <label for="sens">Sensibilidade horizontal <output id="sensOut"></output></label>
   <input id="sens" type="range" min="0.1" max="5" step="0.1">
+  <label for="sensY">Sensibilidade vertical <output id="sensYOut"></output></label>
+  <input id="sensY" type="range" min="0.1" max="5" step="0.1">
   <label for="fov">Campo de visão <output id="fovOut"></output></label>
   <input id="fov" type="range" min="70" max="110" step="1">
   <label for="volume">Volume geral <output id="volumeOut"></output></label>
@@ -328,6 +330,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
     <label for="mapZoom">Zoom do minimapa <output id="mapZoomOut"></output></label>
     <input id="mapZoom" type="range" min="0.5" max="2" step="0.1">
     <label class="check" for="mapTurn"><input id="mapTurn" type="checkbox"> Minimapa gira com você (desligado: fica parado)</label>
+    <label class="check" for="mapRight"><input id="mapRight" type="checkbox"> Minimapa na direita e lista de mortes na esquerda</label>
   </div><canvas id="mapDemo" aria-hidden="true"></canvas></div>
   <div id="crossDemo" aria-hidden="true"><div class="cross"><i></i><i></i><i></i><i></i><b></b></div></div>
   <label for="crossW">Largura da mira (horizontal) <output id="crossWOut"></output></label>
@@ -635,23 +638,23 @@ var CONFIG = {
   // Fases da recarga em fração do tempo total; lógica, som e animação usam estes mesmos números.
   weapons: {
     // side: só esse lado compra (sem side, os dois). price em dólares. strong: na cabeça mata mesmo com capacete.
-    ak47: gun({ category: "rifle", name: "AK-47", side: "tr", price: 2700, strong: true, torso: 35, limb: 22, auto: true, rpm: 600, mag: 30, reserve: 90, reload: 2.45, phases: { magout: 0.2, magin: 0.52, bolt: 0.76 }, equip: 0.7, spreadHip: 0.011, spreadAds: 12e-4, spreadMove: 0.045, spreadAir: 0.11, spreadPerShot: 26e-4, spreadMax: 0.04, recoil: 1.15, recoilRecover: 0.38, adsFov: 0.72, adsTime: 0.2, falloff: [25, 70, 0.8] }),
-    m4: gun({ category: "rifle", name: "M4A4", side: "ct", price: 3100, strong: true, torso: 33, limb: 21, auto: true, rpm: 690, mag: 30, reserve: 90, reload: 2.2, phases: { magout: 0.2, magin: 0.52, bolt: 0.78 }, equip: 0.65, spreadHip: 95e-4, spreadAds: 1e-3, spreadMove: 0.04, spreadAir: 0.1, spreadPerShot: 21e-4, spreadMax: 0.034, recoil: 0.9, recoilRecover: 0.34, adsFov: 0.72, adsTime: 0.19, falloff: [25, 70, 0.8] }),
+    ak47: gun({ category: "rifle", name: "AK-47", side: "tr", price: 2700, strong: true, torso: 35, limb: 22, auto: true, rpm: 600, mag: 30, reserve: 90, reload: 2.45, phases: { magout: 0.2, magin: 0.52, bolt: 0.76 }, equip: 0.7, spreadHip: 0.011, spreadAds: 12e-4, spreadMove: 0.045, spreadAir: 0.11, spreadPerShot: 26e-4, spreadMax: 0.04, recoil: 0.72, recoilRecover: 0.38, adsFov: 0.72, adsTime: 0.2, falloff: [25, 70, 0.8] }),
+    m4: gun({ category: "rifle", name: "M4A4", side: "ct", price: 3100, strong: true, torso: 33, limb: 21, auto: true, rpm: 690, mag: 30, reserve: 90, reload: 2.2, phases: { magout: 0.2, magin: 0.52, bolt: 0.78 }, equip: 0.65, spreadHip: 95e-4, spreadAds: 1e-3, spreadMove: 0.04, spreadAir: 0.1, spreadPerShot: 21e-4, spreadMax: 0.034, recoil: 0.58, recoilRecover: 0.34, adsFov: 0.72, adsTime: 0.19, falloff: [25, 70, 0.8] }),
     // Galil e Parafal: rifle barato de cada lado, quase iguais, com luneta leve (light: zoom fraco e ainda com espalhamento de rifle).
-    galil: gun({ category: "rifle", name: "Galil", side: "tr", price: 1800, strong: true, torso: 30, limb: 19, auto: true, rpm: 620, mag: 35, reserve: 90, reload: 2.6, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.72, spreadHip: 0.0125, spreadAds: 24e-4, spreadMove: 0.048, spreadAir: 0.12, spreadPerShot: 29e-4, spreadMax: 0.043, recoil: 1.15, recoilRecover: 0.4, adsFov: 0.5, scope: true, light: true, adsTime: 0.24, falloff: [25, 70, 0.78] }),
-    sg553: gun({ category: "rifle", name: "SG 553", side: "tr", price: 3e3, strong: true, torso: 34, limb: 21, auto: true, rpm: 560, mag: 30, reserve: 90, reload: 2.6, phases: { magout: 0.2, magin: 0.52, bolt: 0.77 }, equip: 0.74, spreadHip: 0.0105, spreadAds: 8e-4, spreadMove: 0.046, spreadAir: 0.11, spreadPerShot: 23e-4, spreadMax: 0.037, recoil: 1.1, recoilRecover: 0.38, adsFov: 0.68, optic: true, adsTime: 0.23, falloff: [30, 80, 0.86] }),
-    aug: gun({ category: "rifle", name: "AUG", side: "ct", price: 3300, strong: true, torso: 32, limb: 20, auto: true, rpm: 620, mag: 30, reserve: 90, reload: 2.7, phases: { magout: 0.2, magin: 0.52, bolt: 0.77 }, equip: 0.74, spreadHip: 98e-4, spreadAds: 7e-4, spreadMove: 0.043, spreadAir: 0.105, spreadPerShot: 21e-4, spreadMax: 0.034, recoil: 0.95, recoilRecover: 0.36, adsFov: 0.68, optic: true, adsTime: 0.23, falloff: [30, 80, 0.86] }),
+    galil: gun({ category: "rifle", name: "Galil", side: "tr", price: 1800, strong: true, torso: 30, limb: 19, auto: true, rpm: 620, mag: 35, reserve: 90, reload: 2.6, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.72, spreadHip: 0.0125, spreadAds: 24e-4, spreadMove: 0.048, spreadAir: 0.12, spreadPerShot: 29e-4, spreadMax: 0.043, recoil: 0.76, recoilRecover: 0.4, adsFov: 0.5, scope: true, light: true, adsTime: 0.24, falloff: [25, 70, 0.78] }),
+    sg553: gun({ category: "rifle", name: "SG 553", side: "tr", price: 3e3, strong: true, torso: 34, limb: 21, auto: true, rpm: 560, mag: 30, reserve: 90, reload: 2.6, phases: { magout: 0.2, magin: 0.52, bolt: 0.77 }, equip: 0.74, spreadHip: 0.0105, spreadAds: 8e-4, spreadMove: 0.046, spreadAir: 0.11, spreadPerShot: 23e-4, spreadMax: 0.037, recoil: 0.68, recoilRecover: 0.38, adsFov: 0.68, optic: true, adsTime: 0.23, falloff: [30, 80, 0.86] }),
+    aug: gun({ category: "rifle", name: "AUG", side: "ct", price: 3300, strong: true, torso: 32, limb: 20, auto: true, rpm: 620, mag: 30, reserve: 90, reload: 2.7, phases: { magout: 0.2, magin: 0.52, bolt: 0.77 }, equip: 0.74, spreadHip: 98e-4, spreadAds: 7e-4, spreadMove: 0.043, spreadAir: 0.105, spreadPerShot: 21e-4, spreadMax: 0.034, recoil: 0.6, recoilRecover: 0.36, adsFov: 0.68, optic: true, adsTime: 0.23, falloff: [30, 80, 0.86] }),
     // Submetralhadoras: cadência altíssima, dano de corpo um pouco abaixo da pistola, e a cabeça não mata de uma vez.
-    mac10: gun({ category: "smg", name: "MAC-10", side: "tr", price: 1050, head: 72, torso: 18, limb: 11, auto: true, rpm: 880, mag: 30, reserve: 100, reload: 2.1, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.48, spreadHip: 0.0165, spreadAds: 75e-4, spreadMove: 0.027, spreadAir: 0.08, spreadPerShot: 31e-4, spreadMax: 0.056, recoil: 0.72, recoilRecover: 0.28, adsFov: 0.84, adsTime: 0.14, falloff: [12, 38, 0.6] }),
-    mp8: gun({ category: "smg", name: "MP8", side: "ct", price: 1250, head: 76, torso: 19, limb: 12, auto: true, rpm: 830, mag: 30, reserve: 120, reload: 2, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.48, spreadHip: 0.0155, spreadAds: 66e-4, spreadMove: 0.026, spreadAir: 0.08, spreadPerShot: 29e-4, spreadMax: 0.052, recoil: 0.7, recoilRecover: 0.28, adsFov: 0.84, adsTime: 0.14, falloff: [13, 40, 0.62] }),
-    parafal: gun({ category: "rifle", name: "Parafal", side: "ct", price: 1950, strong: true, torso: 32, limb: 20, auto: true, rpm: 580, mag: 30, reserve: 90, reload: 2.65, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.78, spreadHip: 0.012, spreadAds: 22e-4, spreadMove: 0.048, spreadAir: 0.12, spreadPerShot: 29e-4, spreadMax: 0.042, recoil: 1.15, recoilRecover: 0.4, adsFov: 0.5, scope: true, light: true, adsTime: 0.24, falloff: [27, 74, 0.8] }),
+    mac10: gun({ category: "smg", name: "MAC-10", side: "tr", price: 1050, head: 72, torso: 18, limb: 11, auto: true, rpm: 880, mag: 30, reserve: 100, reload: 2.1, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.48, spreadHip: 0.0165, spreadAds: 75e-4, spreadMove: 0.027, spreadAir: 0.08, spreadPerShot: 31e-4, spreadMax: 0.056, recoil: 0.82, recoilRecover: 0.28, adsFov: 0.84, adsTime: 0.14, falloff: [12, 38, 0.6] }),
+    mp8: gun({ category: "smg", name: "MP8", side: "ct", price: 1250, head: 76, torso: 19, limb: 12, auto: true, rpm: 830, mag: 30, reserve: 120, reload: 2, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.48, spreadHip: 0.0155, spreadAds: 66e-4, spreadMove: 0.026, spreadAir: 0.08, spreadPerShot: 29e-4, spreadMax: 0.052, recoil: 0.76, recoilRecover: 0.28, adsFov: 0.84, adsTime: 0.14, falloff: [13, 40, 0.62] }),
+    parafal: gun({ category: "rifle", name: "Parafal", side: "ct", price: 1950, strong: true, torso: 32, limb: 20, auto: true, rpm: 580, mag: 30, reserve: 90, reload: 2.65, phases: { magout: 0.2, magin: 0.54, bolt: 0.78 }, equip: 0.78, spreadHip: 0.012, spreadAds: 22e-4, spreadMove: 0.048, spreadAir: 0.12, spreadPerShot: 29e-4, spreadMax: 0.042, recoil: 0.76, recoilRecover: 0.4, adsFov: 0.5, scope: true, light: true, adsTime: 0.24, falloff: [27, 74, 0.8] }),
     // Pistolas iniciais, de graça: glock dispara mais rápido, usp é mais certeira.
-    glock: gun({ category: "pistol", name: "Glock", side: "tr", price: 0, torso: 20, limb: 12, auto: false, rpm: 440, mag: 20, reserve: 100, reload: 1.45, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.42, spreadHip: 92e-4, spreadAds: 24e-4, spreadMove: 0.016, spreadAir: 0.07, spreadPerShot: 42e-4, spreadMax: 0.032, recoil: 0.6, recoilRecover: 0.24, adsFov: 0.84, adsTime: 0.13, falloff: [15, 45, 0.65] }),
-    usp: gun({ category: "pistol", name: "USP", side: "ct", price: 0, torso: 22, limb: 13, auto: false, rpm: 360, mag: 12, reserve: 48, reload: 1.5, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.45, spreadHip: 76e-4, spreadAds: 14e-4, spreadMove: 0.019, spreadAir: 0.07, spreadPerShot: 46e-4, spreadMax: 0.03, recoil: 0.72, recoilRecover: 0.25, adsFov: 0.84, adsTime: 0.13, falloff: [18, 50, 0.7] }),
-    fiveseven: gun({ category: "pistol", name: "Five-Seven", side: "ct", price: 500, torso: 24, limb: 14, auto: false, rpm: 400, mag: 20, reserve: 80, reload: 1.5, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.45, spreadHip: 85e-4, spreadAds: 16e-4, spreadMove: 0.018, spreadAir: 0.07, spreadPerShot: 44e-4, spreadMax: 0.031, recoil: 0.8, recoilRecover: 0.26, adsFov: 0.84, adsTime: 0.13, falloff: [20, 55, 0.75] }),
-    r9: gun({ category: "pistol", name: "R9", price: 300, torso: 20, limb: 12, auto: false, rpm: 420, mag: 15, reserve: 60, reload: 1.35, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.45, spreadHip: 8e-3, spreadAds: 15e-4, spreadMove: 0.018, spreadAir: 0.07, spreadPerShot: 4e-3, spreadMax: 0.03, recoil: 0.7, recoilRecover: 0.24, adsFov: 0.84, adsTime: 0.13, falloff: [18, 50, 0.7] }),
-    deagle: gun({ category: "pistol", name: "Desert Eagle", price: 700, strong: true, headAlways: true, torso: 45, limb: 25, auto: false, rpm: 240, mag: 7, reserve: 35, reload: 1.65, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.52, spreadHip: 0.0105, spreadAds: 13e-4, spreadMove: 0.032, spreadAir: 0.1, spreadPerShot: 0.014, spreadMax: 0.05, recoil: 2.2, recoilRecover: 0.36, adsFov: 0.82, adsTime: 0.15, falloff: [20, 55, 0.75] }),
-    python: gun({ category: "pistol", name: "Python", price: 600, strong: true, torso: 55, limb: 30, auto: false, rpm: 140, mag: 6, reserve: 30, reload: 1.95, phases: { magout: 0.24, magin: 0.56, bolt: 0.78 }, equip: 0.55, spreadHip: 0.0105, spreadAds: 1e-3, spreadMove: 0.034, spreadAir: 0.1, spreadPerShot: 0.017, spreadMax: 0.05, recoil: 2.7, recoilRecover: 0.42, adsFov: 0.82, adsTime: 0.16, falloff: [22, 60, 0.75] }),
+    glock: gun({ category: "pistol", name: "Glock", side: "tr", price: 0, torso: 20, limb: 12, auto: false, rpm: 440, mag: 20, reserve: 100, reload: 1.45, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.42, spreadHip: 92e-4, spreadAds: 24e-4, spreadMove: 0.016, spreadAir: 0.07, spreadPerShot: 42e-4, spreadMax: 0.032, recoil: 0.48, recoilRecover: 0.24, adsFov: 0.84, adsTime: 0.13, falloff: [15, 45, 0.65] }),
+    usp: gun({ category: "pistol", name: "USP", side: "ct", price: 0, torso: 22, limb: 13, auto: false, rpm: 360, mag: 12, reserve: 48, reload: 1.5, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.45, spreadHip: 76e-4, spreadAds: 14e-4, spreadMove: 0.019, spreadAir: 0.07, spreadPerShot: 46e-4, spreadMax: 0.03, recoil: 0.55, recoilRecover: 0.25, adsFov: 0.84, adsTime: 0.13, falloff: [18, 50, 0.7] }),
+    fiveseven: gun({ category: "pistol", name: "Five-Seven", side: "ct", price: 500, torso: 24, limb: 14, auto: false, rpm: 400, mag: 20, reserve: 80, reload: 1.5, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.45, spreadHip: 85e-4, spreadAds: 16e-4, spreadMove: 0.018, spreadAir: 0.07, spreadPerShot: 44e-4, spreadMax: 0.031, recoil: 0.6, recoilRecover: 0.26, adsFov: 0.84, adsTime: 0.13, falloff: [20, 55, 0.75] }),
+    r9: gun({ category: "pistol", name: "R9", price: 300, torso: 20, limb: 12, auto: false, rpm: 420, mag: 15, reserve: 60, reload: 1.35, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.45, spreadHip: 8e-3, spreadAds: 15e-4, spreadMove: 0.018, spreadAir: 0.07, spreadPerShot: 4e-3, spreadMax: 0.03, recoil: 0.55, recoilRecover: 0.24, adsFov: 0.84, adsTime: 0.13, falloff: [18, 50, 0.7] }),
+    deagle: gun({ category: "pistol", name: "Desert Eagle", price: 700, strong: true, headAlways: true, torso: 45, limb: 25, auto: false, rpm: 240, mag: 7, reserve: 35, reload: 1.65, phases: { magout: 0.18, magin: 0.52, bolt: 0.76 }, equip: 0.52, spreadHip: 0.0105, spreadAds: 13e-4, spreadMove: 0.032, spreadAir: 0.1, spreadPerShot: 0.014, spreadMax: 0.05, recoil: 1.8, recoilRecover: 0.36, adsFov: 0.82, adsTime: 0.15, falloff: [20, 55, 0.75] }),
+    python: gun({ category: "pistol", name: "Python", price: 600, strong: true, torso: 55, limb: 30, auto: false, rpm: 140, mag: 6, reserve: 30, reload: 1.95, phases: { magout: 0.24, magin: 0.56, bolt: 0.78 }, equip: 0.55, spreadHip: 0.0105, spreadAds: 1e-3, spreadMove: 0.034, spreadAir: 0.1, spreadPerShot: 0.017, spreadMax: 0.05, recoil: 2.2, recoilRecover: 0.42, adsFov: 0.82, adsTime: 0.16, falloff: [22, 60, 0.75] }),
     scout: gun({ category: "sniper", name: "Scout", weight: "scout", price: 1700, strong: true, torso: 82, limb: 60, auto: false, rpm: 48, boltTime: 1.05, boltPhases: { open: 0.28, close: 0.62 }, mag: 10, reserve: 60, reload: 2.9, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.8, spreadHip: 0.055, spreadAds: 2e-4, spreadMove: 0.042, spreadAir: 0.09, spreadPerShot: 0, spreadMax: 0.12, recoil: 2.1, recoilRecover: 0.45, adsFov: 0.27, scope: true, adsTime: 0.07, falloff: null }),
     awp: gun({ category: "sniper", name: "AWP", price: 4750, strong: true, headAlways: true, torso: 120, limb: 95, auto: false, rpm: 41, boltTime: 1.2, boltPhases: { open: 0.28, close: 0.62 }, mag: 5, reserve: 25, reload: 3.4, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.95, spreadHip: 0.075, spreadAds: 2e-4, spreadMove: 0.06, spreadAir: 0.14, spreadPerShot: 0, spreadMax: 0.15, recoil: 3.2, recoilRecover: 0.55, adsFov: 0.25, scope: true, adsTime: 0.07, falloff: null }),
     m9: knife({ name: "M9", equip: 0.45 }),
@@ -777,6 +780,7 @@ var BUTTON_MASKS = [1, 4, 2, 8, 16];
 var MOVES = /* @__PURE__ */ new Set(["forward", "back", "left", "right"]);
 var FREE = /* @__PURE__ */ new Set(["Tab"]);
 var LOCKED = [
+  "Escape",
   "Space",
   "ControlLeft",
   "ControlRight",
@@ -818,11 +822,12 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
   const counts = /* @__PURE__ */ Object.create(null);
   const edges = /* @__PURE__ */ new Set();
   const move = { x: 0, y: 0 }, look = { x: 0, y: 0 };
-  let lookX = 0, lookY = 0, scale = CONFIG.mouse.radPerCount * CONFIG.settings.sens;
+  let lookX = 0, lookY = 0, scaleX = CONFIG.mouse.radPerCount * CONFIG.settings.sens, scaleY = scaleX;
   let captured = false, wasFullscreen = false, token = 0, pending = null;
   let raw = false, rawWorks = true, skipMoves = 0, recent = 0;
   let ui = null;
-  const evMove = { x: 0, y: 0 }, evDigit = { n: 0 };
+  const evMove = { x: 0, y: 0 }, evDigit = { n: 0, ctrl: false }, evClick = { right: false, ctrl: false }, evEsc = { handled: false };
+  let soft2 = 0;
   let crouchToggle = false, low = false;
   let wheel = 0, wheelAt = 0, pulseAt = -1e9;
   const held = (a) => (counts[a] || 0) > 0;
@@ -953,6 +958,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
   }
   function release() {
     token++;
+    soft2 = 0;
     pending = null;
     captured = false;
     ui = null;
@@ -968,6 +974,36 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     if (!captured) return;
     release();
     bus2.emit("releaseInput");
+  }
+  function closeOver() {
+    if (!ui) return false;
+    evEsc.handled = false;
+    bus2.emit("uiEsc", evEsc);
+    return evEsc.handled;
+  }
+  function dropped() {
+    if (!captured || isLocked() || soft2) return;
+    if (!closeOver()) {
+      lose();
+      return;
+    }
+    wasFullscreen = false;
+    const until = soft2 = performance.now() + 5e3;
+    const again = () => {
+      if (soft2 !== until || !captured) return;
+      if (isLocked()) {
+        soft2 = 0;
+        skipMoves = 1;
+        return;
+      }
+      if (performance.now() > until) {
+        soft2 = 0;
+        lose();
+        return;
+      }
+      attempt(raw).then(() => setTimeout(again, RETRY_EVERY));
+    };
+    again();
   }
   function guard2(e) {
     e.preventDefault();
@@ -998,9 +1034,11 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
   listen(win, "keydown", (e) => {
     if (!captured) return;
     if (e.code === "Escape") {
-      lose();
+      eat(e);
+      if (!e.repeat && !closeOver()) lose();
       return;
     }
+    if (soft2) attempt(raw);
     if (ui === "typing") {
       const shortcut = (e.ctrlKey || e.metaKey) && !altGr(e) && !/^Key[ACVXZ]$/.test(e.code);
       if (shortcut || e.code === "Tab" || /^F\d/.test(e.code)) e.preventDefault();
@@ -1017,11 +1055,12 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     if (digit) {
       if (!e.repeat) {
         evDigit.n = Number(digit[1]);
+        evDigit.ctrl = e.ctrlKey;
         bus2.emit("uiDigit", evDigit);
       }
       return;
     }
-    if (!action) return;
+    if (!action || ui === "cursor" && action === "crouch") return;
     if (e.repeat && !MOVES.has(action)) return;
     press(e.code, action, !e.repeat);
   });
@@ -1042,9 +1081,14 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     if (!captured) return;
     eat(e);
     if (ui) {
-      if (ui === "cursor" && e.button === 0) bus2.emit("uiClick");
+      if (ui === "cursor" && (e.button === 0 || e.button === 2)) {
+        evClick.right = e.button === 2;
+        evClick.ctrl = e.ctrlKey;
+        bus2.emit("uiClick", evClick);
+      }
       return;
     }
+    if (soft2) attempt(raw);
     const action = bind[BUTTON_CODES[e.button]];
     if (!action) return;
     lift(BUTTON_CODES[e.button]);
@@ -1057,7 +1101,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     }
   });
   listen(win, "mousemove", (e) => {
-    if (!captured || !isLocked()) return;
+    if (!captured || !isLocked() && !soft2) return;
     reconcileButtons(e);
     if (skipMoves > 0) {
       skipMoves--;
@@ -1074,8 +1118,8 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
       bus2.emit("uiMove", evMove);
       return;
     }
-    lookX += x * scale;
-    lookY += y * scale;
+    lookX += x * scaleX;
+    lookY += y * scaleY;
   });
   listen(win, "wheel", (e) => {
     if (!captured) return;
@@ -1092,12 +1136,16 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
   });
   for (const n2 of ["click", "dblclick", "auxclick", "contextmenu", "dragstart", "selectstart"]) listen(win, n2, eat);
   doc.addEventListener("pointerlockchange", () => {
-    if (captured && !isLocked()) lose();
+    if (isLocked()) soft2 = 0;
+    dropped();
   });
   doc.addEventListener("fullscreenchange", () => {
     if (!captured) return;
     if (doc.fullscreenElement) wasFullscreen = true;
-    else if (wasFullscreen) lose();
+    else if (wasFullscreen) {
+      if (ui) dropped();
+      else if (!soft2) lose();
+    }
   });
   win.addEventListener("blur", lose);
   win.addEventListener("pagehide", lose);
@@ -1116,8 +1164,9 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
       lookX = lookY = 0;
       return look;
     },
-    setSensitivity(mult) {
-      if (mult > 0) scale = CONFIG.mouse.radPerCount * mult;
+    setSensitivity(x, y = x) {
+      if (x > 0) scaleX = CONFIG.mouse.radPerCount * x;
+      if (y > 0) scaleY = CONFIG.mouse.radPerCount * y;
     },
     setKeys(keys) {
       clear();
@@ -1153,8 +1202,8 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
       else press(s, action);
     },
     simulateLook(x, y) {
-      lookX += x * scale;
-      lookY += y * scale;
+      lookX += x * scaleX;
+      lookY += y * scaleY;
     }
   };
 }
@@ -4029,10 +4078,35 @@ function refusal(id, who, pistol) {
   if (!allowedFor(id, who.side)) return "side";
   if (pistol && (id === "helmet" || CONFIG.slots.primary.includes(id))) return "pistol";
   if (id === "vest" && who.vest >= 100) return "have";
-  if (id === "helmet" && who.helmet && who.vest >= 100) return "have";
+  if (id === "helmet" && who.helmet) return "have";
   if (id === "kit" && who.kit) return "have";
   if (carryMax(id) && who.given?.[id] >= carryMax(id)) return "have";
   return priceOf(id, who) > who.money ? "money" : "";
+}
+function charge(who, id, gift = false) {
+  const price = priceOf(id, who), was = { price, vest: who.vest, helmet: who.helmet };
+  who.money -= price;
+  if (id === "vest") who.vest = 100;
+  else if (id === "helmet") {
+    who.vest = 100;
+    who.helmet = true;
+  } else if (id === "kit") who.kit = true;
+  else if (who.given && id in who.given) who.given[id]++;
+  if (!gift) ((who.bought ??= {})[id] ??= []).push(was);
+}
+function refund(who, id) {
+  const list2 = who.bought?.[id];
+  if (!list2?.length) return "sell";
+  if ((id === "vest" || id === "helmet") && who.vest < 100) return "used";
+  if (id === "vest" && who.bought.helmet?.length) refund(who, "helmet");
+  const was = list2.pop();
+  who.money = clampMoney(who.money + was.price);
+  if (id === "vest" || id === "helmet") {
+    who.vest = was.vest;
+    who.helmet = was.helmet;
+  } else if (id === "kit") who.kit = false;
+  else if (who.given && id in who.given) who.given[id] = Math.max(0, who.given[id] - 1);
+  return "";
 }
 var killReward = (weapon2) => M.money.reward[CONFIG.weapons[weapon2]?.kind === "grenade" ? "grenade" : CONFIG.weapons[weapon2]?.kind === "knife" ? "knife" : CONFIG.weapons[weapon2]?.kind === "gun" ? CONFIG.weapons[weapon2].category : ""] ?? 0;
 function roundPay(winner, reason, losses) {
@@ -5328,7 +5402,7 @@ function outlineMaterial(color) {
 ${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>
       vec4 along = projectionMatrix * vec4(-transformedNormal, 0.0); // BackSide inverte a normal
       vec2 push = (along.xy * gl_Position.w - gl_Position.xy * along.w) * uViewport.zw;
-      float size = clamp(uViewport.w * 0.0025, 1.7, 4.0);
+      float size = clamp(uViewport.w * 0.0012, 0.95, 2.2); // Nando: fino e discreto
       gl_Position.xy += push / max(length(push), 1e-6) * size * 2.0 / uViewport.zw * gl_Position.w;`);
   };
   m.customProgramCacheKey = () => "contorno-time";
@@ -10704,7 +10778,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     raise: 0
     // inspeção: quantas voltas já deu nesta e o quanto a arma está erguida (0 a 1)
   };
-  const FREE2 = { locked: false, use: true, buy: true, bomb: false, nades: 0, pay: null, shield: null };
+  const FREE2 = { locked: false, use: true, buy: true, bomb: false, nades: 0, pay: null, sell: null, shield: null };
   const rules = { ...FREE2 };
   let resume = "";
   let cfg = null;
@@ -10877,9 +10951,9 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
       if (!input2.isDown(throwButton())) release();
       return;
     }
-    const before = time;
+    const before2 = time;
     time += dt;
-    const passed = (at) => before < at * duration && time >= at * duration;
+    const passed = (at) => before2 < at * duration && time >= at * duration;
     switch (state.action) {
       case "reload":
         if (passed(cfg.phases.magout)) reloadEvent("magout");
@@ -10993,8 +11067,9 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     if (state.shotAge > cfg.recoilRecover && state.shotAge > interval[state.id] * 1.25) state.shotIndex = 0;
     const sniper = cfg.scope && !cfg.light, focus = sniper ? clamp013((state.ads - 0.7) / 0.3) : state.ads;
     const low = clamp013(p.crouch) * (1 - airborne), exact = low * (sniper ? focus : 1);
-    const cone = (lerp4(cfg.spreadHip, cfg.spreadAds, focus) + heat * lerp4(1, 0.45, focus)) * (1 - exact) + cfg.spreadMove * moving * lerp4(1, 0.6, focus) * lerp4(1, 0.35, low) + cfg.spreadAir * airborne;
-    state.spread = cone < 1e-4 ? 0 : cone;
+    const stir = sniper ? 1 : clamp013(Math.max(moving * 5, airborne));
+    const cone = (lerp4(cfg.spreadHip, cfg.spreadAds, focus) + heat * lerp4(1, 0.45, focus)) * (1 - exact) * lerp4(1, stir, sniper ? focus : 1) + cfg.spreadMove * moving * lerp4(1, 0.6, focus) * lerp4(1, 0.35, low) + cfg.spreadAir * airborne;
+    state.spread = cone < (sniper && focus < 1 ? 1e-4 : 8e-4) ? 0 : cone;
   }
   function readCamera() {
     shot.origin.copy(camera2.position);
@@ -11190,7 +11265,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   const most = (id) => rules.nades?.[id] ?? (rules.nades || CONFIG.weapons[id].count);
   const emptyFor = (it) => slotOf3[it.id] && (!has(slotOf3[it.id]) || isNade2(it.id) && !!rules.nades && ammo[it.id].mag < most(it.id)) && (it.id !== "c4" || rules.bomb);
   const swapFor = (it) => it.id !== "c4" && !isNade2(it.id) && !!chosen[slotOf3[it.id]];
-  function launchItem(id, speed, lift, mag = ammo[id].mag) {
+  function launchItem(id, speed, lift, mag = ammo[id].mag, reserve = ammo[id].reserve, gift = false) {
     readCamera();
     evWhere.copy(shot.origin);
     evWhere.y -= 0.22;
@@ -11198,8 +11273,11 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     push.y += lift;
     if (player2.state.velocity) push.addScaledVector(player2.state.velocity, 0.6);
     spare.mag = mag;
-    spare.reserve = ammo[id].reserve;
-    drops3?.spawn(id, evWhere, push, spare);
+    spare.reserve = reserve;
+    spare.gift = gift;
+    const it = drops3?.spawn(id, evWhere, push, spare);
+    spare.gift = false;
+    if (it) it.gift = gift;
   }
   function clearSlot(slot) {
     if (!chosen[slot]) return;
@@ -11248,7 +11326,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
   function collect() {
     if (player2.state.alive === false || state.action === "plant") return;
     const at = player2.state.position;
-    let it = drops3.nearest(at, PICK.reach, emptyFor);
+    let it = drops3.nearest(at, PICK.reach, (q) => !q.gift && emptyFor(q));
     if (it) {
       take(it);
       return;
@@ -11278,6 +11356,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     setInventory({});
   }
   function setInventory(items = loadout) {
+    for (const k in before) before[k] = null;
     if (state.action === "reload") reloadEvent("cancel");
     state.action = "idle";
     for (const slot of SLOTS) {
@@ -11347,8 +11426,9 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     bus2.emit("noBuy", evNo);
     return false;
   }
-  function buy(id) {
+  function buy(id, gift = false) {
     const slot = slotOf3[id], extra = EXTRAS.includes(id);
+    if (gift && !extra && slot !== "knife") return present(id);
     if (!extra && (!slot || slot === "bomb")) return false;
     if (!rules.buy || player2.state.alive === false || state.action === "plant") return refuse(id, "time");
     if (extra && !rules.pay) return refuse(id, "free");
@@ -11365,6 +11445,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
       return true;
     }
     const old = chosen[slot];
+    if (!isNade2(id)) before[slot] = old !== id ? old : null;
     if (rules.pay && old && old !== id && !isNade2(old) && slot !== "knife") {
       launchItem(old, 2.2, 1.2);
       chosen[slot] = null;
@@ -11377,6 +11458,40 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     else draw(id);
     evOne.weapon = id;
     bus2.emit("buy", evOne);
+    return true;
+  }
+  function present(id) {
+    const cfg2 = CONFIG.weapons[id];
+    if (!slotOf3[id] || slotOf3[id] === "bomb") return false;
+    if (!rules.buy || player2.state.alive === false || state.action === "plant") return refuse(id, "time");
+    const why = rules.pay?.(id, true);
+    if (why) return refuse(id, why);
+    launchItem(id, 4.6, 1.5, cfg2.mag && cfg2.kind !== "grenade" ? cfg2.mag : 1, cfg2.reserve ?? 0, true);
+    evOne.weapon = id;
+    bus2.emit("buy", evOne);
+    return true;
+  }
+  const before = {};
+  function sell(id) {
+    const slot = slotOf3[id], extra = EXTRAS.includes(id), cfg2 = CONFIG.weapons[id];
+    if (!rules.sell || !extra && (!slot || slot === "bomb")) return false;
+    if (!rules.buy || player2.state.alive === false || state.action === "plant") return refuse(id, "time");
+    if (!extra && (chosen[slot] !== id || !has(slot))) return refuse(id, "sell");
+    if (cfg2?.kind === "gun" && (ammo[id].mag < cfg2.mag || ammo[id].reserve < cfg2.reserve)) return refuse(id, "used");
+    const why = rules.sell(id);
+    if (why) return refuse(id, why);
+    if (!extra) {
+      if (isNade2(id)) setCount(id, ammo[id].mag - 1);
+      else {
+        const old = before[slot];
+        before[slot] = null;
+        clearSlot(slot);
+        const it = old && drops3?.nearest(player2.state.position, 5, (q) => q.id === old);
+        if (it) take(it);
+      }
+    }
+    evOne.weapon = id;
+    bus2.emit("sell", evOne);
     return true;
   }
   function setAutoReload(on) {
@@ -11409,6 +11524,7 @@ function createWeapons({ camera: camera2, world: world2, characters: characters2
     reset,
     select,
     buy,
+    sell,
     setLoadout,
     setAutoReload,
     setScopeToggle,
@@ -12430,8 +12546,9 @@ function buildKarambit() {
     ...hatch(s([[-0.029, -62e-4], [-0.016, -95e-4], [0.024, -95e-4], [0.029, 5e-3], [-0.028, 35e-4]]), 932e-5, 1.1, 62e-4, 14e-4, 921360, "polymer"),
     ...[[-0.022, -25e-4], [2e-3, -3e-3], [0.0255, -1e-3]].flatMap(([f, y]) => [disc(o + f, y, 34e-4, 94e-4, GROUND, "steel", 10), disc(o + f, y, 17e-4, 95e-4, BLACK2, "rubber", 6)]),
     ...blade(
-      s([[0.032, 0.0128], [0.054, 0.0165], [0.076, 0.0148], [0.095, 66e-4], [0.1085, -8e-3], [0.1155, -0.0255], [0.1165, -0.0455], [0.1128, -0.064], [0.106, -0.08]]),
-      s([[0.032, -0.012], [0.05, -0.0125], [0.0655, -0.0155], [0.0775, -0.0215], [0.0868, -0.0305], [0.0935, -0.042], [0.0982, -0.0545], [0.1015, -0.0665], [0.106, -0.08]]),
+      s([[0.032, 0.0128], [0.046, 0.0139], [0.06, 0.0135], [0.0738, 0.0115], [0.0873, 76e-4], [0.1001, 21e-4], [0.1121, -52e-4], [0.1229, -0.0141], [0.1323, -0.0245]]),
+      // curva suave, uns 60 graus no total
+      s([[0.032, -0.012], [0.0467, -0.0136], [0.0574, -0.0149], [0.0679, -0.0157], [0.0787, -0.0164], [0.0902, -0.017], [0.1029, -0.0181], [0.1168, -0.0205], [0.1323, -0.0245]]),
       [[0, 29e-4], [0.52, 29e-4], [0.93, 8e-4], [1, 1e-4]],
       [4148584, 11453678, 14411771],
       [1, 1, 1, 0.95, 0.9, 0.8, 0.65, 0.42, 0.05]
@@ -16140,6 +16257,10 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     fadeTag("buy", 0.015);
     play2("buy", { group: "feedback", gain: 0.6, rate: { rifle: 0.94, smg: 1.04, sniper: 0.86, grenade: 1.1, knife: 1.14 }[weaponOf(weapon2)?.category] || 1, priority: PRIORITY.feedback, tag: "buy", wobble: 0.01 });
   });
+  on("sell", () => {
+    fadeTag("buy", 0.015);
+    play2("buy", { group: "feedback", gain: 0.5, rate: 0.78, priority: PRIORITY.feedback, tag: "buy", wobble: 0.01 });
+  });
   on("chat", ({ team }) => play2("chat", { group: "ui", gain: 0.5, rate: team ? 0.84 : 1, wobble: 0 }));
   on("botShot", ({ character, weapon: weapon2, origin, end, hit, surface }) => {
     const g = SHOT[weapon2];
@@ -16541,7 +16662,7 @@ function createInfo(root) {
       row("Varando vidro, chapa, parede", [through("glass", 0.05), through("metal", 0.05), through("concrete", 0.34)].join(" · "));
       row("Recuo", w.recoil < 0.85 ? "fraco" : w.recoil < 1.5 ? "médio" : "forte", w.recoil / TOP2.recoil);
       const strong = w.scope && !w.light, still = strong ? w.spreadAds : w.spreadHip, walk = still + w.spreadMove * walking(w) * (strong ? 0.6 : 1);
-      row(`Erro a 10 m${strong ? ", de luneta" : ""}`, `${miss(still)} parado, ${miss(walk)} andando`);
+      row(`Erro a 10 m${strong ? ", de luneta" : ""}`, `nenhum parado, ${miss(walk)} andando`);
       row("Atirando andando", w.headAlways ? "−25% de dano, menos na cabeça" : "−25% de dano");
       row("Velocidade correndo", `${n(weightOf(w).run, 1)} m/s`, weightOf(w).run / TOP2.run);
     } else if (w.kind === "knife") {
@@ -17044,7 +17165,7 @@ var LATER = { use: "KeyE", drop: "KeyG" };
 var SIDES = { tr: "TR", ct: "CT" };
 var mine = (h) => h.by === void 0 || h.by === "player";
 function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSettings }) {
-  const settings = { mapZoom: 1, mapTurn: true, side: "tr", level: "medio", ...CONFIG.settings };
+  const settings = { mapZoom: 1, mapTurn: true, mapRight: false, side: "tr", level: "medio", ...CONFIG.settings };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(KEY2)) || {});
   } catch {
@@ -17060,6 +17181,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     settings.crossGap = Math.min(k, 1);
   }
   settings.mapZoom = Math.min(Math.max(Number(settings.mapZoom) || 1, 0.5), 2);
+  settings.sensY = Number(settings.sensY) || settings.sens;
   if (settings.side !== "ct") settings.side = "tr";
   if (!["facil", "medio", "dificil", "tryhard"].includes(settings.level)) settings.level = "medio";
   settings.keys = cleanKeys(settings.keys);
@@ -17067,9 +17189,9 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   const minimap = createMinimap($("map")), mapDemo = createMapDemo($("mapDemo"));
   const shown = /* @__PURE__ */ new Map();
   let gap2 = -1;
-  const fields = { sens: $("sens"), fov: $("fov"), volume: $("volume"), music: $("music"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
-  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), scopeRifle: $("scopeRifle"), crossEdge: $("crossEdge"), mapTurn: $("mapTurn") };
-  const show = { sens: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligada", mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
+  const fields = { sens: $("sens"), sensY: $("sensY"), fov: $("fov"), volume: $("volume"), music: $("music"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
+  const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), scopeRifle: $("scopeRifle"), crossEdge: $("crossEdge"), mapTurn: $("mapTurn"), mapRight: $("mapRight") };
+  const show = { sens: (v) => v.toFixed(1).replace(".", ","), sensY: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligada", mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) {
       fields[k].value = settings[k];
@@ -17095,6 +17217,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
     document.querySelector(`input[name=level][value=${settings.level}]`).checked = true;
     for (const m of [minimap, mapDemo]) m.setView(Number(settings.mapZoom), settings.mapTurn);
+    document.body.dataset.map = settings.mapRight ? "direita" : "esquerda";
     gap2 = -1;
     paintKeys();
     for (const k in checks) checks[k].checked = settings[k];
@@ -17234,7 +17357,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   bus2.on("hit", (h) => {
     if (!mine(h)) return;
     const p = pops[nextPop++ % pops.length];
-    p.t = 1.1;
+    p.t = document.body.dataset.game === "destruicao" ? 0 : 1.1;
     p.at.copy(h.point);
     p.el.textContent = `${h.character.team === "ally" ? "Aliado: " : ""}${h.blast ? "Explosão" : PARTS2[h.part]} — ${Math.round(h.damage)}${h.walls || h.moving ? ` (${[h.walls && "varado", h.moving && "em movimento"].filter(Boolean).join(", ")})` : ""}`;
     p.el.className = h.character.team === "ally" ? "ally" : h.part === "head" ? "head" : h.killed ? "down" : "";
@@ -17286,14 +17409,14 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     bus2.emit("streak", { count: kills });
     chain = chainAge < 10 ? chain + 1 : 1;
     chainAge = 0;
-    if (!blooded) firstBlood();
+    if (!blooded || firstNow) firstBlood();
     else if (head2) say2("headshot", 2);
     else {
       const n2 = document.body.dataset.game === "destruicao" ? kills : chain;
       if (n2 > 1) say2(String(Math.min(n2, 9)), 1);
     }
   }
-  let blooded = false, chain = 0, chainAge = 99, rank = 0;
+  let blooded = false, chain = 0, chainAge = 99, rank = 0, firstNow = false;
   function say2(name, force) {
     if (force < rank) return;
     rank = force;
@@ -17301,6 +17424,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   }
   function firstBlood() {
     blooded = true;
+    firstNow = false;
     say2("first", 3);
   }
   let white = 0, whiteFor = 0, whiteMax = 0;
@@ -17317,7 +17441,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   });
   bus2.on("noBuy", (e) => {
     warnT = 1.8;
-    warn = { pistol: "Rodada só de pistola: arma principal e capacete na próxima.", money: "Dinheiro insuficiente.", side: `Isso é só do ${game2.side === "tr" ? "CT" : "TR"}.`, have: "Você já tem.", free: "Colete, capacete e kit só valem na partida.", dead: "Você está fora desta rodada." }[e?.reason] ?? "A loja só abre no começo da rodada.";
+    warn = { pistol: "Rodada só de pistola: arma principal e capacete na próxima.", money: "Dinheiro insuficiente.", side: `Isso é só do ${game2.side === "tr" ? "CT" : "TR"}.`, have: "Você já tem.", sell: "Só dá para devolver o que você comprou agora.", used: "Já foi usado: não dá para devolver.", free: "Colete, capacete e kit só valem na partida.", dead: "Você está fora desta rodada." }[e?.reason] ?? "A loja só abre no começo da rodada.";
   });
   const game2 = createMatchHud();
   function createMatchHud() {
@@ -17348,7 +17472,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     });
     when("roundStart", () => {
       clearKills();
-      blooded = false;
+      blooded = firstNow = false;
       wipe();
       orders();
       swapped = false;
@@ -17390,7 +17514,10 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       r.li.className = `${shot ? `${PLACE[e.part] ?? "chest"} ${how & HOW.air ? "air" : "ground"}` : ""} ${how & HOW.wall ? "wall" : ""} ${how & HOW.noscope ? "noscope" : ""} ${e.killer === "player" || e.victim === "player" ? "me" : ""}`;
       r.li.hidden = false;
       $("feed").append(r.li);
-      if (!blooded && !solo && team(e.killer) !== team(e.victim)) firstBlood();
+      if (!blooded && !solo && team(e.killer) !== team(e.victim)) {
+        blooded = true;
+        firstNow = e.killer === "player";
+      }
     });
     const arcs = Array.from({ length: 4 }, () => {
       const el4 = document.createElement("i");
@@ -17653,7 +17780,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
       markT = warnT = white = 0;
       clearKills();
-      blooded = false;
+      blooded = firstNow = false;
       chainAge = 99;
       lastId = "";
       $("headshot").classList.remove("go");
@@ -17887,15 +18014,17 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
           const why = !m ? extra ? "free" : owned(id) && !isNade(id) ? "have" : "" : owned(id) && !isNade(id) ? "have" : refusal(id, m, m.pistol);
           const tag = !m ? extra ? "" : "grátis" : price ? cash(price) : "grátis";
           const many = m && carryMax(id) > 1 ? `${Math.min(m.given[id], carryMax(id))} de ${carryMax(id)}` : "";
-          const note = many && (!why || why === "have") ? many : why === "have" ? "você já tem" : why === "pistol" ? `libera na ${m.round + 1}ª rodada` : why === "money" ? `faltam ${cash(price - m.money)}` : !m && extra ? "só vale na partida" : !m && side3 ? `só ${side3.toUpperCase()}` : "";
-          const is = `${at}|${why}|${tag}|${note}`;
+          const worn = id === "vest" && m?.vest > 0 && m.vest < 100 ? `o seu está em ${Math.ceil(m.vest)}%` : "", back = !!m?.bought?.[id]?.length;
+          const note = many && (!why || why === "have") ? many : why === "have" ? "você já tem" : why === "pistol" ? `libera na ${m.round + 1}ª rodada` : why === "money" ? `faltam ${cash(price - m.money)}` : !m && extra ? "só vale na partida" : !m && side3 ? `só ${side3.toUpperCase()}` : worn;
+          const is = `${at}|${why}|${tag}|${note}|${back}`;
           if (c.was === is) continue;
           c.was = is;
           c.b.hidden = at < 0;
           c.key.textContent = at + 1;
           c.price.textContent = tag;
           c.note.textContent = note;
-          c.b.className = why === "have" ? "have" : why ? "off" : "";
+          c.b.className = why === "have" ? extra ? "have lock" : "have" : why ? "off" : "";
+          c.b.classList.toggle("back", back);
           if (c.b === hovered) c.b.classList.add("hover");
         }
       });
@@ -17924,13 +18053,13 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
       },
       // passar o cursor mostra a ficha; sair deixa a última
       /** Números: primeiro o tipo, depois a arma. Tipo com um item só compra direto; 0 volta. */
-      digit(n2) {
+      digit(n2, ctrl = false) {
         if (type < 0 || n2 === 0) {
           type = n2 && groups[n2 - 1]?.now.length ? n2 - 1 : -1;
           if (type >= 0 && groups[type].now.length === 1) {
             const id2 = groups[type].now[0];
             type = -1;
-            take(id2);
+            take(id2, ctrl);
             return;
           }
           paint();
@@ -17940,19 +18069,28 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
         if (!id) return;
         type = -1;
         paint();
-        take(id);
+        take(id, ctrl);
       },
-      act(at) {
+      act(at, e) {
         const b = at?.closest?.("#shopCols [data-id]");
-        if (b) take(b.dataset.id);
+        if (!b) return;
+        if (e?.right) giveBack(b.dataset.id);
+        else take(b.dataset.id, !!e?.ctrl);
       },
       icons() {
         for (const id in cards) if (cards[id].pic.tagName === "CANVAS") drawIcon(id, cards[id].pic);
       }
     };
   }
-  function take(id) {
-    const ok = weapons2.buy(id), slot = slotFor(id), train = !fighting();
+  function take(id, gift = false) {
+    const ok = weapons2.buy(id, gift), slot = slotFor(id), train = !fighting();
+    if (gift && !EXTRAS.includes(id)) {
+      if (shown === "buy") {
+        shop.paint();
+        if (!ok) shake(id);
+      }
+      return;
+    }
     if (ok && slot && (train || slot === "knife")) {
       loadout[slot] = id;
       save();
@@ -17966,6 +18104,14 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     if (shown === "buy") {
       shop.paint();
       shop.preview(hovered?.dataset.id ? hovered : { dataset: { id } });
+      if (!ok) shake(id);
+    }
+  }
+  function giveBack(id) {
+    if (!fighting()) return;
+    const ok = weapons2.sell(id);
+    if (shown === "buy") {
+      shop.paint();
       if (!ok) shake(id);
     }
   }
@@ -18048,16 +18194,22 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     if (!silent) bus2.emit("ui", { kind: "close" });
   }
   bus2.on("uiMove", (e) => movePointer(e.x, e.y));
-  bus2.on("uiClick", () => {
+  bus2.on("uiEsc", (e) => {
+    if (shown === "buy" || shown === "chat") {
+      close();
+      e.handled = true;
+    }
+  });
+  bus2.on("uiClick", (e) => {
     const at = document.elementFromPoint(pointer.x, pointer.y);
-    if (shown === "buy") shop.act(at);
-    else if (shown === "end" && at?.closest("#end button")) {
+    if (shown === "buy") shop.act(at, e);
+    else if (shown === "end" && !e?.right && at?.closest("#end button")) {
       bus2.emit("button", { el: at.closest("button"), click: true });
       choose(at.closest("button").id);
     }
   });
-  bus2.on("uiDigit", ({ n: n2 }) => {
-    if (shown === "buy") shop.digit(n2);
+  bus2.on("uiDigit", ({ n: n2, ctrl }) => {
+    if (shown === "buy") shop.digit(n2, ctrl);
   });
   const lines = [];
   function line(name, text3, forTeam, side3) {
@@ -18322,6 +18474,7 @@ function createDrops({ scene: scene2, world: world2, bus: bus2 }) {
     it.live = true;
     it.rest = it.planted = false;
     it.age = 0;
+    it.gift = false;
     it.position.copy(position);
     it.prev.copy(position);
     it.origin.copy(position);
@@ -18661,6 +18814,8 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     if (!had) strip(state);
     for (const c of characters2.list) if (!c.alive) strip(c);
     clear();
+    state.bought = {};
+    for (const c of characters2.list) c.bought = {};
     state.round++;
     state.pistol = M3.pistolRounds.includes(state.round);
     let keep = had ?? {};
@@ -18688,7 +18843,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
       const p = c.team === "ally" ? spots[++a % 5] : foes[++b % 5];
       characters2.revive(c, spot.set(p.x, p.y, p.z), p.yaw);
     }
-    weapons2.setRules({ locked: true, use: true, buy: true, bomb: state.side === "tr", nades: M3.grenades.carry, pay: buy, shield });
+    weapons2.setRules({ locked: true, use: true, buy: true, bomb: state.side === "tr", nades: M3.grenades.carry, pay: buy, sell, shield });
     weapons2.setInventory({ primary: keep.primary, pistol: keep.pistol ?? M3.start[state.side], knife: keep.knife ?? weapons2.loadout?.knife ?? CONFIG.slots.knife[0], he: keep.he, flash: keep.flash, smoke: keep.smoke, count: keep.count });
     const first = state.side === "tr" && (state.round === 1 || state.round === M3.swapAfter + 1);
     const tr = characters2.list.filter((c) => c.side === "tr");
@@ -18733,22 +18888,19 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     state.buy.left = 0;
     state.canBuy = false;
   }
-  function charge(who, id) {
+  function pay(who, id, gift) {
     const why = refusal(id, who, state.pistol);
     if (why) return why;
-    who.money -= priceOf(id, who);
-    if (id === "vest") who.vest = 100;
-    else if (id === "helmet") {
-      who.vest = 100;
-      who.helmet = true;
-    } else if (id === "kit") who.kit = true;
-    else if (id in who.given) who.given[id]++;
+    charge(who, id, gift);
     return "";
   }
-  function buy(id) {
+  function sell(id) {
+    return !active || !state.canBuy || !player2.state.alive ? "time" : refund(state, id);
+  }
+  function buy(id, gift = false) {
     if (!active || !state.canBuy || !player2.state.alive) return "time";
     if (!EXTRAS.includes(id) && !Object.values(CONFIG.slots).some((l) => l.includes(id))) return "have";
-    const why = charge(state, id);
+    const why = pay(state, id, gift);
     if (!why && id === "kit") bus2.emit("kit", { who: "player" });
     return why;
   }
@@ -18763,7 +18915,7 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
       const all = state.overtime || state.round === M3.swapAfter || s[other(side3)] === state.need - 1;
       botShop(characters2.list.filter((c) => c.side === side3), { pistol: state.pistol, all, random: random2 }, (c, id) => {
         const slot = CONFIG.slots.primary.includes(id) ? "primary" : CONFIG.slots.pistol.includes(id) ? "pistol" : "";
-        if (c.guns[slot] === id || charge(c, id)) return false;
+        if (c.guns[slot] === id || pay(c, id)) return false;
         if (slot) c.guns[slot] = id;
         return true;
       });
@@ -21026,6 +21178,8 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       struck: /* @__PURE__ */ new Set(),
       nades: /* @__PURE__ */ new Map(),
       chatAt: -9,
+      bought: {},
+      gifts: [],
       shed: false,
       pose: null,
       poseAt: -1,
@@ -21120,6 +21274,8 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     p.fresh = false;
     p.pose = null;
     p.goneIn = 0;
+    p.bought = {};
+    p.gifts.length = 0;
     p.inv.pistol ??= M4.start[p.side];
     p.inv.knife = p.knife;
     p.inv.bomb = null;
@@ -21449,24 +21605,34 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     if (!id || !extra && (!slot || slot === "bomb" || slot === "knife")) return;
     const late = phase === "freeze" || fighting() && buyLeft > -LATE_BUY;
     const why = !p.in || !p.alive || !late ? "time" : refusal(id, p, pistol);
+    const gift = m.x === 1 && !extra;
     if (!why) {
-      p.money -= priceOf(id, p);
-      if (extra) {
-        if (id === "kit") p.kit = true;
-        else {
-          p.vest = 100;
-          if (id === "helmet") p.helmet = true;
-        }
-      } else {
+      charge(p, id, gift);
+      if (gift) {
+        p.gifts.push(id);
+        if (p.gifts.length > 20) p.gifts.shift();
+      } else if (!extra) {
         if (p.inv[slot] && p.inv[slot] !== id) p.loose.set(p.inv[slot], clock + 2);
-        if (id in p.given) {
-          p.given[id]++;
-          hand(p, id, 1);
-        } else p.inv[slot] = id;
+        if (id in p.given) hand(p, id, 1);
+        else p.inv[slot] = id;
       }
       touch();
     }
     tell(p, { k: "buy", id, why, ...why ? { bag: bag(p) } : { m: p.money, v: p.vest, h: p.helmet, kt: p.kit } });
+  }
+  function onSell(p, m) {
+    const id = str(m.id, 20), extra = id === "vest" || id === "helmet" || id === "kit", slot = id && !extra ? slotOf(id) : null;
+    if (!id || !extra && !slot) return;
+    const late = phase === "freeze" || fighting() && buyLeft > -LATE_BUY;
+    const why = !p.in || !p.alive || !late ? "time" : slot && p.inv[slot] !== id ? "sell" : refund(p, id);
+    if (!why) {
+      if (slot) {
+        if (id in p.left) hand(p, id, -1);
+        else p.inv[slot] = null;
+      }
+      touch();
+    }
+    tell(p, { k: "buy", id, why, sold: 1, ...why ? { bag: bag(p) } : { m: p.money, v: p.vest, h: p.helmet, kt: p.kit } });
   }
   const flat2 = (it) => ({ u: it.u, id: it.id, m: it.m, r: it.r, p: it.p, v: it.v });
   function lay(p, id, load, at, vel, tag) {
@@ -21492,7 +21658,14 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
   function onDrop(p, m) {
     const id = str(m.id, 20), slot = id && slotOf(id), at = vec(m.p), v = vec(m.v, 20);
     if (!slot || !at || !v || !p.in || phase === "end") return;
-    if (p.inv[slot] === id) {
+    if (m.x === 1) {
+      const i = p.gifts.indexOf(id);
+      if (i < 0) {
+        tell(p, { k: "gone", t: m.t });
+        return;
+      }
+      p.gifts.splice(i, 1);
+    } else if (p.inv[slot] === id) {
       if (id in p.left) hand(p, id, -1);
       else p.inv[slot] = null;
     } else if (p.loose.has(id)) p.loose.delete(id);
@@ -21711,6 +21884,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
   const HANDLE = {
     hit: onHit,
     buy: onBuy,
+    sell: onSell,
     drop: onDrop,
     pick: onPick,
     nade: onNade,
@@ -21947,7 +22121,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     characters2.setXray?.(true);
     clear();
     strip();
-    weapons2.setRules({ locked: true, use: true, buy: false, bomb: false, nades: M5.grenades.carry, pay: buy, shield: null });
+    weapons2.setRules({ locked: true, use: true, buy: false, bomb: false, nades: M5.grenades.carry, pay: buy, sell, shield: null });
     player2.spawnAt(world2.info.spawns[state.side][0]);
     player2.setFrozen(true);
     weapons2.setInventory({ knife: weapons2.loadout?.knife });
@@ -22225,13 +22399,14 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     return at.get(self2.id);
   }
   function spawn2(w) {
+    state.bought = {};
     playing2 = !!w && w.alive !== false;
     needBag = true;
     const s = world2.info.spawns[state.side][0];
     player2.spawnAt(playing2 ? { x: w.p[0], y: w.p[1], z: w.p[2], yaw: num(w.yaw) ?? 0 } : s);
     player2.setFrozen(state.phase === "freeze");
     buying = 0;
-    weapons2.setRules({ locked: !playing2 || !fighting(), use: true, buy: false, bomb: state.side === "tr", nades: M5.grenades.carry, pay: buy, shield: null });
+    weapons2.setRules({ locked: !playing2 || !fighting(), use: true, buy: false, bomb: state.side === "tr", nades: M5.grenades.carry, pay: buy, sell, shield: null });
     state.canBuy = false;
     if (!playing2) {
       player2.state.alive = false;
@@ -22367,11 +22542,12 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       if (!b) return;
       gear(b);
       if (slot && carryMax(id)) weapons2.setCount(id, num(b.n?.[id], 0, 9) ?? 0);
+      else if (slot && m.sold && b.inv?.[slot] === id && weapons2.state.owned[slot] !== id) weapons2.give(id);
       else if (slot && weapons2.state.owned[slot] === id && b.inv?.[slot] !== id) {
         weapons2.clearSlot(slot);
         if (CONFIG.slots[slot].includes(b.inv?.[slot])) weapons2.give(b.inv[slot]);
       }
-      bus2.emit("noBuy", { reason: ["time", "side", "pistol", "have", "money"].includes(m.why) ? m.why : "time", id });
+      bus2.emit("noBuy", { reason: ["time", "side", "pistol", "have", "money", "sell", "used"].includes(m.why) ? m.why : "time", id });
     },
     hurt: onHurt,
     no(m) {
@@ -22577,22 +22753,24 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       up2({ k: "boom", g, p: pack3(at) });
     }
   };
-  function buy(id) {
+  function buy(id, gift = false) {
     if (!active || !state.canBuy || !player2.state.alive) return "time";
     if (!EXTRAS.includes(id) && !SLOTS3.some((s) => CONFIG.slots[s].includes(id))) return "have";
     if (CONFIG.slots.knife.includes(id)) return "";
     const why = refusal(id, state, state.pistol);
     if (why) return why;
-    state.money -= priceOf(id, state);
-    if (id === "vest") state.vest = 100;
-    else if (id === "helmet") {
-      state.vest = 100;
-      state.helmet = true;
-    } else if (id === "kit") state.kit = true;
-    else if (id in state.given) state.given[id]++;
+    charge(state, id, gift);
     buying++;
-    up2({ k: "buy", id });
+    up2(gift ? { k: "buy", id, x: 1 } : { k: "buy", id });
     if (id === "kit") bus2.emit("kit", { who: "player" });
+    return "";
+  }
+  function sell(id) {
+    if (!active || !state.canBuy || !player2.state.alive) return "time";
+    const why = refund(state, id);
+    if (why) return why;
+    buying++;
+    up2({ k: "sell", id });
     return "";
   }
   function buyKit() {
@@ -22606,7 +22784,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       const p = pack3(at), v = pack3(vel ?? { x: 0, y: 0, z: 0 }), it = drops3.spawn(id, eye.set(...p), v1.set(...v), load);
       it.uid = 0;
       it.tag = ++tagN;
-      up2({ k: "drop", id, m: Number.isFinite(load?.mag) ? load.mag : 1, r: Number.isFinite(load?.reserve) ? load.reserve : 0, p, v, t: it.tag });
+      up2({ k: "drop", id, m: Number.isFinite(load?.mag) ? load.mag : 1, r: Number.isFinite(load?.reserve) ? load.reserve : 0, p, v, t: it.tag, ...load?.gift ? { x: 1 } : {} });
       return it;
     },
     nearest: (at, reach, test) => drops3.nearest(at, reach, (it) => !!it.uid && (!test || test(it))),
@@ -46051,7 +46229,7 @@ var match = {
   stop: () => current.stop(),
   update: (dt) => current.update(dt),
   hold: (who, kind) => current.hold(who, kind),
-  buy: (id) => current.buy(id),
+  buy: (id, gift) => current.buy(id, gift),
   buyKit: () => current.buyKit(),
   defuseTime: (who) => current.defuseTime(who)
 };
@@ -46322,7 +46500,7 @@ function keepAwake(on) {
 var quality = null;
 var keysFor = "";
 function applySettings(s) {
-  input.setSensitivity(s.sens);
+  input.setSensitivity(s.sens, s.sensY);
   if (keysFor !== JSON.stringify(s.keys)) {
     keysFor = JSON.stringify(s.keys);
     input.setKeys(s.keys);

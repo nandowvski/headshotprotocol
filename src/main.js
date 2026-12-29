@@ -63,7 +63,7 @@ let current = botMatch;
 /** O que HUD e telas enxergam: a partida ligada agora, seja qual for. */
 const match = {
   get state() { return current.state; }, get active() { return current.active; }, get buyLeft() { return current.buyLeft; }, get planter() { return current.planter; },
-  stop: () => current.stop(), update: (dt) => current.update(dt), hold: (who, kind) => current.hold(who, kind), buy: (id) => current.buy(id), buyKit: () => current.buyKit(), defuseTime: (who) => current.defuseTime(who),
+  stop: () => current.stop(), update: (dt) => current.update(dt), hold: (who, kind) => current.hold(who, kind), buy: (id, gift) => current.buy(id, gift), buyKit: () => current.buyKit(), defuseTime: (who) => current.defuseTime(who),
 };
 const audio = createAudio({ bus, camera, world, characters });
 const music = createMusic({ bus });
@@ -215,7 +215,7 @@ function keepAwake(on) {
 
 let quality = null, keysFor = '';
 function applySettings(s) {
-  input.setSensitivity(s.sens);
+  input.setSensitivity(s.sens, s.sensY);
   if (keysFor !== JSON.stringify(s.keys)) { keysFor = JSON.stringify(s.keys); input.setKeys(s.keys); }
   input.setCrouchToggle(s.crouchToggle);
   weapons.setAutoReload(s.autoReload);

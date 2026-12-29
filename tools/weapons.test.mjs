@@ -226,17 +226,17 @@ test('espalhamento', () => {
     const at = (o, alt) => { const g = rig(); g.take(id); Object.assign(g.player.state, o); if (alt) g.down.add('alt'); g.run(1); return g.s.spread; };
     const run = CONFIG.weight[weightOf(id)].run, walk = CONFIG.weight[weightOf(id)].walk;
     v.parado = at({}); v.mira = at({}, 1); v.agachado = at({ crouch: 1 }); v.anda = at({ speed: walk }); v.corre = at({ speed: run }); v.miraAnda = at({ speed: walk * 0.6 }, 1); v.pulo = at({ onGround: false });
-    const aims = !!(c.scope || c.optic); if (!aims) assert.equal(v.mira, v.parado); else assert.ok(Math.abs(v.mira - c.spreadAds) < 1e-9 && v.mira < (SMGS.includes(id) ? 0.008 : 0.0025)); assert.ok(Math.abs(v.parado - c.spreadHip) < 1e-9);
+    const aims = !!(c.scope || c.optic); if (!aims) assert.equal(v.mira, v.parado); else assert.ok(v.mira === 0); if (strongScope(id)) assert.ok(Math.abs(v.parado - c.spreadHip) < 1e-9); else assert.equal(v.parado, 0); // parado também é exato
     if (strongScope(id)) assert.ok(v.agachado > 0.05); else assert.equal(v.agachado, 0); assert.equal(at({ crouch: 1 }, 1), 0); // agachado: bala no centro exato da mira
-    assert.ok(v.agachado <= v.parado && v.parado < v.anda && v.anda < v.corre && v.corre < v.pulo && (!aims || v.miraAnda < v.anda) && v.miraAnda > v.mira);
+    assert.ok(v.agachado <= v.parado && v.parado < v.anda && v.anda < v.corre && v.corre < v.pulo && (!aims || v.miraAnda < v.anda) && v.miraAnda >= v.mira);
     rows.push(`\n     ${id.padEnd(8)}` + Object.entries(v).map(([k, x]) => `${k} ${(x * 57.3).toFixed(2)}°`).join('  '));
   }
   // cone real e uniforme no disco
-  const g = rig(); g.take('ak47'); let n = 0, inner = 0; const f = new THREE.Vector3(0, 0, -1);
-  while (n < 4000) { g.w.reset(); g.log.length = 0; g.tap('fire'); const a = f.angleTo(g.log.find((l) => l[0] === 'shot')[2]); assert.ok(a <= W.ak47.spreadHip + 1e-7); n++; if (a < W.ak47.spreadHip / Math.SQRT2) inner++; }
+  const g = rig(); g.take('ak47'); g.player.state.speed = 3; let n = 0, inner = 0, cone = 0; const f = new THREE.Vector3(0, 0, -1);
+  while (n < 4000) { g.w.reset(); g.log.length = 0; g.tap('fire'); const a = f.angleTo(g.log.find((l) => l[0] === 'shot')[2]); cone = cone || g.s.spread; assert.ok(cone > 0.005 && a <= cone + 1e-5, `${a} ${cone}`); n++; if (a < cone / Math.SQRT2) inner++; }
   assert.ok(Math.abs(inner / n - 0.5) < 0.04, String(inner / n));
   // spray cresce e recupera, igual em qualquer dt
-  const peak = [1 / 30, 1 / 60, 1 / 240].map((dt) => { const g = rig(); g.take('ak47'); g.down.add('fire'); g.press.add('fire'); let m = 0; g.run(1.9, dt); m = g.s.spread; g.down.clear(); g.run(1, dt); assert.ok(g.s.spread < W.ak47.spreadHip * 1.06); return m; });
+  const peak = [1 / 30, 1 / 60, 1 / 240].map((dt) => { const g = rig(); g.take('ak47'); g.player.state.speed = 3; const calm = (g.run(1, dt), g.s.spread); g.down.add('fire'); g.press.add('fire'); let m = 0; g.run(1.9, dt); m = g.s.spread; g.down.clear(); g.run(1, dt); assert.ok(m > calm && g.s.spread < calm * 1.06, `${m} ${calm} ${g.s.spread} ${dt}`); return m; });
   assert.ok(Math.max(...peak) - Math.min(...peak) < 0.0012, peak.join());
   return rows.join('') + `\n     spray AK 19 tiros ${(peak[1] * 57.3).toFixed(2)}°`;
 });
@@ -289,7 +289,7 @@ test('luneta por clique: abre, fica, fecha no tiro sem voltar sozinha; troca e r
 test('luneta leve: zoom marcado como light (sem tela de sniper), no automático e com espalhamento de rifle; só AWP e Scout têm a forte', () => {
   assert.deepEqual(GUNS.filter(strongScope).sort(), ['awp', 'scout']); assert.deepEqual(GUNS.filter((i) => W[i].light).sort(), ['galil', 'parafal']);
   for (const id of GUNS.filter((i) => W[i].light)) {
-    const g = rig(); g.take(id); g.down.add('alt'); g.run(0.6); assert.ok(g.s.light && g.s.scoped, id); assert.equal(g.player.ads[2], false); assert.ok(g.player.ads[1] < 0.6 && g.player.ads[1] > W.scout.adsFov); assert.ok(g.s.spread >= W.m4.spreadAds * 2);
+    const g = rig(); g.take(id); g.down.add('alt'); g.run(0.6); assert.ok(g.s.light && g.s.scoped, id); assert.equal(g.player.ads[2], false); assert.ok(g.player.ads[1] < 0.6 && g.player.ads[1] > W.scout.adsFov); assert.equal(g.s.spread, 0);
     g.press.add('fire'); g.down.add('fire'); g.run(1); assert.ok(g.count('shot') >= 9 && g.s.light, `${id} atirou ${g.count('shot')}`); g.down.clear(); g.run(0.5); assert.ok(!g.s.light);
     const h = rig(); h.take(id); assert.ok(h.s.spread < 0.02, 'sem luneta continua sendo rifle');
   }
@@ -297,7 +297,7 @@ test('luneta leve: zoom marcado como light (sem tela de sniper), no automático 
 });
 
 test('comprar na partida: cobra, recusa com motivo e joga a antiga no chão; no treino é de graça', () => {
-  const g = rig(), paid = [], no = [], floor = []; g.bus.on('noBuy', (e) => no.push([e.id, e.reason])); g.w.setDrops({ spawn: (id, a, b, ammo) => floor.push([id, ammo.mag]), nearest: () => null });
+  const g = rig(), paid = [], no = [], floor = []; g.bus.on('noBuy', (e) => no.push([e.id, e.reason])); g.w.setDrops({ spawn: (id, a, b, ammo) => { floor.push([id, ammo.mag]); return {}; }, nearest: () => null });
   assert.ok(g.w.buy('awp')); assert.equal(floor.length, 0); g.w.setInventory({ primary: 'ak47', pistol: 'glock', knife: 'm9' }); g.run(1); g.tap('fire'); let why = 'money';
   g.w.setRules({ nades: 1, pay: (id) => { paid.push(id); return why; } }); assert.equal(g.w.buy('awp'), false); assert.equal(g.s.id, 'ak47'); assert.deepEqual(no.at(-1), ['awp', 'money']); assert.equal(floor.length, 0);
   why = ''; assert.ok(g.w.buy('awp')); assert.equal(g.s.id, 'awp'); assert.deepEqual(floor, [['ak47', 29]]); assert.equal(g.w.buy('awp'), false); assert.deepEqual(no.at(-1), ['awp', 'have']); assert.deepEqual(paid, ['awp', 'awp']);

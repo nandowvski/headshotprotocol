@@ -597,7 +597,7 @@ function outlineMaterial(color) {
     s.vertexShader = `uniform vec4 uViewport;\n${s.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
       vec4 along = projectionMatrix * vec4(-transformedNormal, 0.0); // BackSide inverte a normal
       vec2 push = (along.xy * gl_Position.w - gl_Position.xy * along.w) * uViewport.zw;
-      float size = clamp(uViewport.w * 0.0025, 1.7, 4.0);
+      float size = clamp(uViewport.w * 0.0012, 0.95, 2.2); // Nando: fino e discreto
       gl_Position.xy += push / max(length(push), 1e-6) * size * 2.0 / uViewport.zw * gl_Position.w;`);
   };
   m.customProgramCacheKey = () => 'contorno-time';

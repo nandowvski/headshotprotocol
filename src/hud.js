@@ -14,7 +14,7 @@ const SIDES = { tr: 'TR', ct: 'CT' };
 const mine = (h) => h.by === undefined || h.by === 'player'; // null: a C4
 
 export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }) {
-  const settings = { mapZoom: 1, mapTurn: true, side: 'tr', level: 'medio', ...CONFIG.settings };
+  const settings = { mapZoom: 1, mapTurn: true, mapRight: false, side: 'tr', level: 'medio', ...CONFIG.settings };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* sem armazenamento */ }
   if (!document.querySelector(`input[name=crossColor][value="${settings.crossColor}"]`)) settings.crossColor = CONFIG.settings.crossColor;
   if (!['cruz', 'ambos', 'ponto'].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
@@ -25,6 +25,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     settings.crossW = settings.crossH = Math.round(9 * k); settings.crossThick = Math.max(1, Math.round(1 + k)); settings.crossGap = Math.min(k, 1);
   }
   settings.mapZoom = Math.min(Math.max(Number(settings.mapZoom) || 1, 0.5), 2);
+  settings.sensY = Number(settings.sensY) || settings.sens; // quem já tinha uma só fica com as duas iguais
   if (settings.side !== 'ct') settings.side = 'tr';
   if (!['facil', 'medio', 'dificil', 'tryhard'].includes(settings.level)) settings.level = 'medio';
   settings.keys = cleanKeys(settings.keys);
@@ -32,9 +33,9 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   const minimap = createMinimap($('map')), mapDemo = createMapDemo($('mapDemo'));
   const shown = new Map(); // último valor escrito em cada elemento
   let gap = -1; // abertura da mira já aplicada
-  const fields = { sens: $('sens'), fov: $('fov'), volume: $('volume'), music: $('music'), mapZoom: $('mapZoom'), crossW: $('crossW'), crossH: $('crossH'), crossThick: $('crossThick'), crossGap: $('crossGap') };
-  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle'), scopeRifle: $('scopeRifle'), crossEdge: $('crossEdge'), mapTurn: $('mapTurn') };
-  const show = { sens: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => (v > 0 ? `${Math.round(v * 100)}%` : 'desligada'), mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
+  const fields = { sens: $('sens'), sensY: $('sensY'), fov: $('fov'), volume: $('volume'), music: $('music'), mapZoom: $('mapZoom'), crossW: $('crossW'), crossH: $('crossH'), crossThick: $('crossThick'), crossGap: $('crossGap') };
+  const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle'), scopeRifle: $('scopeRifle'), crossEdge: $('crossEdge'), mapTurn: $('mapTurn'), mapRight: $('mapRight') };
+  const show = { sens: (v) => v.toFixed(1).replace('.', ','), sensY: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => (v > 0 ? `${Math.round(v * 100)}%` : 'desligada'), mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) { fields[k].value = settings[k]; $(`${k}Out`).textContent = show[k](Number(settings[k])); }
     document.querySelector(`input[name=quality][value=${settings.quality}]`).checked = true;
@@ -44,6 +45,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
     document.querySelector(`input[name=level][value=${settings.level}]`).checked = true;
     for (const m of [minimap, mapDemo]) m.setView(Number(settings.mapZoom), settings.mapTurn);
+    document.body.dataset.map = settings.mapRight ? 'direita' : 'esquerda';
     gap = -1; paintKeys();
     for (const k in checks) checks[k].checked = settings[k];
     $('fps').hidden = !settings.fps;
@@ -121,7 +123,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   bus.on('hit', (h) => {
     if (!mine(h)) return; // tiro de bot em bot não é assunto da mira do jogador
     const p = pops[nextPop++ % pops.length];
-    p.t = 1.1;
+    p.t = document.body.dataset.game === 'destruicao' ? 0 : 1.1; // o número do dano só aparece no treino
     p.at.copy(h.point);
     p.el.textContent = `${h.character.team === 'ally' ? 'Aliado: ' : ''}${h.blast ? 'Explosão' : PARTS[h.part]} — ${Math.round(h.damage)}${h.walls || h.moving ? ` (${[h.walls && 'varado', h.moving && 'em movimento'].filter(Boolean).join(', ')})` : ''}`;
     p.el.className = h.character.team === 'ally' ? 'ally' : h.part === 'head' ? 'head' : h.killed ? 'down' : '';
@@ -150,20 +152,21 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     text('killCount', kills); flag('kills', 'any', true); flag('kills', 'dim', false);
     bus.emit('streak', { count: kills });
     chain = chainAge < 10 ? chain + 1 : 1; chainAge = 0; // no treino não há rodada: a contagem da voz recomeça depois de 10 s sem abater
-    if (!blooded) firstBlood(); else if (head) say('headshot', 2); else { const n = document.body.dataset.game === 'destruicao' ? kills : chain; if (n > 1) say(String(Math.min(n, 9)), 1); }
+    if (!blooded || firstNow) firstBlood(); else if (head) say('headshot', 2); else { const n = document.body.dataset.game === 'destruicao' ? kills : chain; if (n > 1) say(String(Math.min(n, 9)), 1); }
   }
 
   // ---------- Narrador: First Blood ganha de tudo; depois Headshot; depois a contagem (nona em diante: Monster Kill) ----------
-  let blooded = false, chain = 0, chainAge = 99, rank = 0; // rank: a fala mais forte deste quadro, para uma bala que mata dois
+  let blooded = false, chain = 0, chainAge = 99, rank = 0, firstNow = false; // firstNow: o primeiro abate da rodada foi meu, neste quadro
+  // rank: a fala mais forte deste quadro, para uma bala que mata dois
   function say(name, force) { if (force < rank) return; rank = force; bus.emit('voice', { name }); }
-  function firstBlood() { blooded = true; say('first', 3); }
+  function firstBlood() { blooded = true; firstNow = false; say('first', 3); }
 
   // ---------- Clarão da flashbang ----------
   let white = 0, whiteFor = 0, whiteMax = 0;
   bus.on('flash', ({ blind, time }) => { if (blind > 0.05 && time > white) { white = whiteFor = time; whiteMax = Math.min(1, blind * 1.25); } });
   let warnT = 0, warn = '';
   bus.on('noGrenade', () => { warnT = 1.8; warn = ''; });
-  bus.on('noBuy', (e) => { warnT = 1.8; warn = { pistol: 'Rodada só de pistola: arma principal e capacete na próxima.', money: 'Dinheiro insuficiente.', side: `Isso é só do ${game.side === 'tr' ? 'CT' : 'TR'}.`, have: 'Você já tem.', free: 'Colete, capacete e kit só valem na partida.', dead: 'Você está fora desta rodada.' }[e?.reason] ?? 'A loja só abre no começo da rodada.'; });
+  bus.on('noBuy', (e) => { warnT = 1.8; warn = { pistol: 'Rodada só de pistola: arma principal e capacete na próxima.', money: 'Dinheiro insuficiente.', side: `Isso é só do ${game.side === 'tr' ? 'CT' : 'TR'}.`, have: 'Você já tem.', sell: 'Só dá para devolver o que você comprou agora.', used: 'Já foi usado: não dá para devolver.', free: 'Colete, capacete e kit só valem na partida.', dead: 'Você está fora desta rodada.' }[e?.reason] ?? 'A loja só abre no começo da rodada.'; });
 
   const game = createMatchHud();
 
@@ -185,7 +188,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       banner('round', s.overtime ? `Desempate, rodada ${s.round}` : s.pistol ? `Rodada ${s.round}, só de pistola` : `Rodada ${s.round}`, now + (s.side === 'tr' ? 'plante a C4 no bomb A ou B.' : 'defenda os bombs A e B.'), 4);
     }
     const when = (name, fn) => bus.on(name, (e) => { if (match?.active) fn(e); });
-    when('roundStart', () => { clearKills(); blooded = false; wipe(); orders(); swapped = false; });
+    when('roundStart', () => { clearKills(); blooded = firstNow = false; wipe(); orders(); swapped = false; });
     when('sideSwap', () => { if (bannerIs === 'round' && bannerT > 0) { swapped = true; orders(); swapped = false; } else swapped = true; });
     when('roundLive', (e) => banner('live', 'Valendo!', e?.penalty ? `Você matou um aliado: ${e.penalty} segundos parado.` : match.state.side === 'tr' ? 'A rodada começou. Leve a C4 até um bomb.' : 'A rodada começou. Vá para a sua posição.', 3));
     when('teamKill', (e) => banner('lose', 'Você matou um aliado', `Na próxima rodada você começa ${e.time} segundos parado.`, 4));
@@ -210,7 +213,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       const shot = !solo && !e.blast && !!CONFIG.weapons[e.weapon], how = shot ? e.how : 0;
       r.li.className = `${shot ? `${PLACE[e.part] ?? 'chest'} ${how & HOW.air ? 'air' : 'ground'}` : ''} ${how & HOW.wall ? 'wall' : ''} ${how & HOW.noscope ? 'noscope' : ''} ${e.killer === 'player' || e.victim === 'player' ? 'me' : ''}`;
       r.li.hidden = false; $('feed').append(r.li);
-      if (!blooded && !solo && team(e.killer) !== team(e.victim)) firstBlood(); // de qualquer jogador: todos ouvem
+      if (!blooded && !solo && team(e.killer) !== team(e.victim)) { blooded = true; firstNow = e.killer === 'player'; } // só quem fez ouve
     });
 
     // De onde veio o tiro: arcos em volta da mira que giram junto com a câmera.
@@ -338,7 +341,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       if (mode === 'playing') document.activeElement?.blur();
       else if (mode === 'paused') $('resume').focus({ preventScroll: true });
     },
-    reset() { for (const p of pops) { p.t = 0; p.el.style.opacity = 0; } markT = warnT = white = 0; clearKills(); blooded = false; chainAge = 99; lastId = ''; $('headshot').classList.remove('go'); $('white').style.opacity = 0; game.reset(); },
+    reset() { for (const p of pops) { p.t = 0; p.el.style.opacity = 0; } markT = warnT = white = 0; clearKills(); blooded = firstNow = false; chainAge = 99; lastId = ''; $('headshot').classList.remove('go'); $('white').style.opacity = 0; game.reset(); },
     /** Destruição: liga o HUD da partida. Só aparece enquanto match.active. */
     setMatch(match, world, characters, player) { game.set(match, world, characters, player); },
     update(dt, w, pl) {

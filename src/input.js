@@ -7,9 +7,9 @@ const BUTTON_CODES = ['Mouse0', 'Mouse1', 'Mouse2', 'Mouse3', 'Mouse4'];
 const BUTTON_MASKS = [1, 4, 2, 8, 16]; // bits de event.buttons
 const MOVES = new Set(['forward', 'back', 'left', 'right']);
 // Teclas presas ao jogo em tela cheia: Ctrl (agachar) + vizinha não pode virar atalho do navegador.
-// De fora, de propósito: Escape (sai do jogo), Tab, Alt, Meta e F4 (para Alt+Tab e Alt+F4 continuarem funcionando).
+// Com o Escape preso, um toque chega ao jogo (fecha a loja ou abre a pausa) e segurar sai da tela cheia. De fora, de propósito: Tab, Alt, Meta e F4 (para Alt+Tab e Alt+F4 continuarem funcionando).
 const FREE = new Set(['Tab']);
-const LOCKED = ['Space', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => `Key${c}`),
+const LOCKED = ['Escape', 'Space', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => `Key${c}`),
   ...'0123456789'.split('').flatMap((n) => [`Digit${n}`, `Numpad${n}`]), 'Minus', 'Equal', 'Quote', 'Slash', 'Backquote', 'Backspace',
   'F1', 'F2', 'F3', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
 
@@ -25,11 +25,12 @@ export function createInput({ canvas, bus }) {
   const counts = Object.create(null); // ação -> quantas origens a seguram
   const edges = new Set();   // apertadas neste quadro
   const move = { x: 0, y: 0 }, look = { x: 0, y: 0 };
-  let lookX = 0, lookY = 0, scale = CONFIG.mouse.radPerCount * CONFIG.settings.sens;
+  let lookX = 0, lookY = 0, scaleX = CONFIG.mouse.radPerCount * CONFIG.settings.sens, scaleY = scaleX;
   let captured = false, wasFullscreen = false, token = 0, pending = null;
   let raw = false, rawWorks = true, skipMoves = 0, recent = 0;
   let ui = null; // null = jogo | 'cursor' = compra aberta | 'typing' = chat aberto
-  const evMove = { x: 0, y: 0 }, evDigit = { n: 0 };
+  const evMove = { x: 0, y: 0 }, evDigit = { n: 0, ctrl: false }, evClick = { right: false, ctrl: false }, evEsc = { handled: false };
+  let soft = 0; // > 0: o Esc fechou uma tela por cima e o mouse está sendo preso de novo (até este instante, em ms)
   let crouchToggle = false, low = false; // agachar por clique: aperta uma vez abaixa, outra vez levanta
   let wheel = 0, wheelAt = 0, pulseAt = -1e9;
 
@@ -136,7 +137,7 @@ export function createInput({ canvas, bus }) {
     return p;
   }
   function release() {
-    token++; pending = null;
+    token++; soft = 0; pending = null;
     captured = false; ui = null;
     clear();
     win.removeEventListener('beforeunload', guard);
@@ -147,6 +148,25 @@ export function createInput({ canvas, bus }) {
     if (!captured) return;
     release();
     bus.emit('releaseInput');
+  }
+  /** Esc com a loja ou o chat aberto: só fecha a tela. Devolve false se não havia nada para fechar. */
+  function closeOver() {
+    if (!ui) return false;
+    evEsc.handled = false; bus.emit('uiEsc', evEsc);
+    return evEsc.handled;
+  }
+  /** O navegador soltou o mouse por causa do Esc. Se ele fechou uma tela, o jogo segue e prende o mouse de novo sozinho. */
+  function dropped() {
+    if (!captured || isLocked() || soft) return;
+    if (!closeOver()) { lose(); return; }
+    wasFullscreen = false; const until = soft = performance.now() + 5000;
+    const again = () => {
+      if (soft !== until || !captured) return;
+      if (isLocked()) { soft = 0; skipMoves = 1; return; }
+      if (performance.now() > until) { soft = 0; lose(); return; }
+      attempt(raw).then(() => setTimeout(again, RETRY_EVERY));
+    };
+    again();
   }
   function guard(e) { e.preventDefault(); e.returnValue = ''; lose(); }
 
@@ -164,7 +184,8 @@ export function createInput({ canvas, bus }) {
   }
   listen(win, 'keydown', (e) => {
     if (!captured) return;
-    if (e.code === 'Escape') { lose(); return; }
+    if (e.code === 'Escape') { eat(e); if (!e.repeat && !closeOver()) lose(); return; }
+    if (soft) attempt(raw);
     if (ui === 'typing') {
       // Enquanto escreve, nenhum atalho do navegador; copiar, colar e afins continuam.
       const shortcut = (e.ctrlKey || e.metaKey) && !altGr(e) && !/^Key[ACVXZ]$/.test(e.code);
@@ -177,8 +198,8 @@ export function createInput({ canvas, bus }) {
     if (e.code === 'AltRight' || altGr(e)) { lift('ControlLeft'); if (e.code === 'ControlLeft') return; }
     const action = bind[e.code];
     const digit = ui === 'cursor' && /^(?:Digit|Numpad)(\d)$/.exec(e.code);
-    if (digit) { if (!e.repeat) { evDigit.n = Number(digit[1]); bus.emit('uiDigit', evDigit); } return; }
-    if (!action) return;
+    if (digit) { if (!e.repeat) { evDigit.n = Number(digit[1]); evDigit.ctrl = e.ctrlKey; bus.emit('uiDigit', evDigit); } return; }
+    if (!action || (ui === 'cursor' && action === 'crouch')) return; // com a loja aberta, Ctrl é da compra
     // Repetição automática: só serve para retomar o andar de quem já segurava a tecla ao continuar.
     if (e.repeat && !MOVES.has(action)) return;
     press(e.code, action, !e.repeat);
@@ -195,7 +216,8 @@ export function createInput({ canvas, bus }) {
   listen(win, 'mousedown', (e) => {
     if (!captured) return;
     eat(e);
-    if (ui) { if (ui === 'cursor' && e.button === 0) bus.emit('uiClick'); return; }
+    if (ui) { if (ui === 'cursor' && (e.button === 0 || e.button === 2)) { evClick.right = e.button === 2; evClick.ctrl = e.ctrlKey; bus.emit('uiClick', evClick); } return; }
+    if (soft) attempt(raw);
     const action = bind[BUTTON_CODES[e.button]];
     if (!action) return;
     lift(BUTTON_CODES[e.button]);
@@ -203,7 +225,7 @@ export function createInput({ canvas, bus }) {
   });
   listen(win, 'mouseup', (e) => { if (captured) { eat(e); if (e.button < 5) lift(BUTTON_CODES[e.button]); } });
   listen(win, 'mousemove', (e) => {
-    if (!captured || !isLocked()) return;
+    if (!captured || (!isLocked() && !soft)) return;
     reconcileButtons(e);
     if (skipMoves > 0) { skipMoves--; return; }
     const x = e.movementX || 0, y = e.movementY || 0, size = Math.hypot(x, y);
@@ -213,7 +235,7 @@ export function createInput({ canvas, bus }) {
     // Sem leitura crua, o Windows às vezes entrega um salto isolado. Dois grandes seguidos são movimento de verdade.
     if (!raw && size > SPIKE && size > 8 * (before + 10)) return;
     if (ui === 'cursor') { evMove.x = x; evMove.y = y; bus.emit('uiMove', evMove); return; }
-    lookX += x * scale; lookY += y * scale;
+    lookX += x * scaleX; lookY += y * scaleY;
   });
   listen(win, 'wheel', (e) => {
     if (!captured) return;
@@ -228,10 +250,10 @@ export function createInput({ canvas, bus }) {
     wheel = 0; pulseAt = now;
   });
   for (const n of ['click', 'dblclick', 'auxclick', 'contextmenu', 'dragstart', 'selectstart']) listen(win, n, eat);
-  doc.addEventListener('pointerlockchange', () => { if (captured && !isLocked()) lose(); });
+  doc.addEventListener('pointerlockchange', () => { if (isLocked()) soft = 0; dropped(); });
   doc.addEventListener('fullscreenchange', () => {
     if (!captured) return;
-    if (doc.fullscreenElement) wasFullscreen = true; else if (wasFullscreen) lose();
+    if (doc.fullscreenElement) wasFullscreen = true; else if (wasFullscreen) { if (ui) dropped(); else if (!soft) lose(); }
   });
   win.addEventListener('blur', lose);
   win.addEventListener('pagehide', lose);
@@ -245,7 +267,7 @@ export function createInput({ canvas, bus }) {
     isDown: (a) => (crouchToggle && a === 'crouch' ? low : held(a)),
     pressed: (a) => edges.has(a),
     consumeLook() { look.x = lookX; look.y = lookY; lookX = lookY = 0; return look; },
-    setSensitivity(mult) { if (mult > 0) scale = CONFIG.mouse.radPerCount * mult; },
+    setSensitivity(x, y = x) { if (x > 0) scaleX = CONFIG.mouse.radPerCount * x; if (y > 0) scaleY = CONFIG.mouse.radPerCount * y; },
     setKeys(keys) { clear(); bind = table(keys); },
     setCrouchToggle(on) { if (on !== crouchToggle) { crouchToggle = on; low = false; } },
     standUp() { low = false; },
@@ -261,6 +283,6 @@ export function createInput({ canvas, bus }) {
       else if (action === 'wheelUp' || action === 'wheelDown') edges.add(action);
       else press(s, action);
     },
-    simulateLook(x, y) { lookX += x * scale; lookY += y * scale; },
+    simulateLook(x, y) { lookX += x * scaleX; lookY += y * scaleY; },
   };
 }
