@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="bea5d5169e8d">
+<meta name="versao" content="863f8988a080">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -21947,7 +21947,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     characters2.setXray?.(true);
     clear();
     strip();
-    weapons2.setRules({ locked: true, use: true, buy: false, bomb: false, nades: M5.grenades.count, pay: buy, shield: null });
+    weapons2.setRules({ locked: true, use: true, buy: false, bomb: false, nades: M5.grenades.carry, pay: buy, shield: null });
     player2.spawnAt(world2.info.spawns[state.side][0]);
     player2.setFrozen(true);
     weapons2.setInventory({ knife: weapons2.loadout?.knife });
@@ -22231,7 +22231,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     player2.spawnAt(playing2 ? { x: w.p[0], y: w.p[1], z: w.p[2], yaw: num(w.yaw) ?? 0 } : s);
     player2.setFrozen(state.phase === "freeze");
     buying = 0;
-    weapons2.setRules({ locked: !playing2 || !fighting(), use: true, buy: false, bomb: state.side === "tr", nades: M5.grenades.count, pay: buy, shield: null });
+    weapons2.setRules({ locked: !playing2 || !fighting(), use: true, buy: false, bomb: state.side === "tr", nades: M5.grenades.carry, pay: buy, shield: null });
     state.canBuy = false;
     if (!playing2) {
       player2.state.alive = false;

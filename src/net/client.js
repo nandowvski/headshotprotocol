@@ -68,7 +68,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     weapons.setInfinite(false); weapons.setDrops(netDrops); grenades?.setMode?.(M.grenades); grenades?.setNet?.(nades); player.setGear?.(null);
     characters.setRemote?.(strike); characters.load([]); characters.setXray?.(true);
     clear(); strip();
-    weapons.setRules({ locked: true, use: true, buy: false, bomb: false, nades: M.grenades.count, pay: buy, shield: null });
+    weapons.setRules({ locked: true, use: true, buy: false, bomb: false, nades: M.grenades.carry, pay: buy, shield: null });
     player.spawnAt(world.info.spawns[state.side][0]); player.setFrozen(true); weapons.setInventory({ knife: weapons.loadout?.knife });
     off = [
       transport.on('message', (from, m) => { if (inbox.length < 6000 && (server ? from !== self.id : from === owner)) inbox.push([from, m]); }),
@@ -189,7 +189,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     const s = world.info.spawns[state.side][0];
     player.spawnAt(playing ? { x: w.p[0], y: w.p[1], z: w.p[2], yaw: num(w.yaw) ?? 0 } : s);
     player.setFrozen(state.phase === 'freeze'); buying = 0;
-    weapons.setRules({ locked: !playing || !fighting(), use: true, buy: false, bomb: state.side === 'tr', nades: M.grenades.count, pay: buy, shield: null }); state.canBuy = false;
+    weapons.setRules({ locked: !playing || !fighting(), use: true, buy: false, bomb: state.side === 'tr', nades: M.grenades.carry, pay: buy, shield: null }); state.canBuy = false;
     if (!playing) { player.state.alive = false; player.state.health = 0; deadFor = 99; strip(); weapons.setInventory({}); }
     state.waiting = playing ? '' : 'spectate'; sent.x = NaN; openIf();
   }
