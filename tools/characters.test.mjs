@@ -258,7 +258,7 @@ const news = await run(() => {
   { // níveis: qualquer ordem, sem vazamento, custo
     const G = make([0, 1, 2, 3, 4, 5].map((i) => ({ position: [i * -2, 0, 0], team: i % 2 ? 'ally' : 'enemy' }))); camera.position.set(-5, 2, 16); camera.lookAt(-5, 1, 0); G.chars.update(1 / 60); G.scene.children.find((o) => o.name === 'floor').visible = false; r.q = {};
     const draw = (d) => { const t = performance.now(); G.chars.setQuality({ detail: d }); const ms = performance.now() - t; renderer.info.reset(); renderer.render(G.scene, camera); r.q[d] = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; r.ms = Math.max(r.ms || 0, ms); return [renderer.info.memory.geometries, renderer.info.memory.textures, renderer.info.programs.length].join(); };
-    for (const d of [2, 0, 1]) draw(d); const a = draw(1); for (const d of [0, 2, 1, 2, 0, 1, 0, 1, 2, 1]) draw(d); r.mem = [a, draw(1)]; r.ms = +r.ms.toFixed(1); const m = sharedModel(); r.model = { baixo: [m.lowTriangles, m.lowVertices], medio: [m.triangles, m.vertices] };
+    for (const d of [2, 0, 1, 2, 0, 1]) draw(d); /* duas voltas: os enfeites entram no quadro seguinte */ const a = draw(1); for (const d of [0, 2, 1, 2, 0, 1, 0, 1, 2, 1]) draw(d); r.mem = [a, draw(1)]; r.ms = +r.ms.toFixed(1); const m = sharedModel(); r.model = { baixo: [m.lowTriangles, m.lowVertices], medio: [m.triangles, m.vertices] };
   }
   return r;
 });
@@ -278,9 +278,9 @@ const cost = await run(() => {
   for (let i = 0; i < 600; i++) G.chars.update(1 / 144);
   const a = performance.now(); for (let i = 0; i < 3000; i++) G.chars.update(1 / 144); const b = performance.now(); for (let i = 0; i < 3000; i++) { d.set(Math.sin(i) * 0.4, -0.03, -1).normalize(); G.chars.raycast(o, d, 100, out); } const e = performance.now();
   camera.position.set(-4, 3, 24); camera.lookAt(-4, 1, 0); renderer.info.reset(); renderer.render(G.scene, camera); const calls = renderer.info.render.calls, tris = renderer.info.render.triangles;
-  return { update: (b - a) / 3000, ray: (e - b) / 3000, calls, tris, model: sharedModel().triangles, casco: sharedModel().hullTriangles };
+  return { update: (b - a) / 3000, ray: (e - b) / 3000, calls, tris, model: sharedModel().triangles, casco: sharedModel().hullTriangles, enfeites: sharedModel().trimTriangles };
 });
-ok(cost.update < 0.3 && cost.ray < 0.1 && cost.calls <= 14 && cost.model <= 2550, 'custo por quadro, 6 bots (ms)', JSON.stringify(cost));
+ok(cost.update < 0.3 && cost.ray < 0.1 && cost.calls <= 14 && cost.model <= 2550 && cost.enfeites <= 1300, 'custo por quadro, 6 bots (ms)', JSON.stringify(cost));
 ok(errors.length === 0, 'console sem erros');
 await close();
 console.log(bad ? `${bad} FALHAS` : 'TUDO OK');

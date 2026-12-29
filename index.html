@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="8b7be6c6d8bd">
+<meta name="versao" content="b4d8d175aaad">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7159,7 +7159,7 @@ var KITS = {
     glove: 4540234,
     boot: 4931897,
     pad: 4409163,
-    pack: 7298120,
+    pack: 6117968,
     lens: 11035692,
     camo: [[0.62, 0.61, 0.62], [0.72, 0.58, 0.44], [0.38, 0.38, 0.4]]
   },
@@ -7346,15 +7346,16 @@ function warp(g, fn) {
 function parts() {
   const list2 = [], B = BONES;
   let kind = null;
-  const add2 = (bone, color, geo, pos = [0, 0, 0], { rot, ink = true, camo = false, ao } = {}) => {
+  const add2 = (bone, color, geo, pos = [0, 0, 0], { rot, ink = true, camo = false, ao, deco: deco2 = false } = {}) => {
     if (rot) {
       geo.rotateX(rot[0]);
       geo.rotateY(rot[1]);
       geo.rotateZ(rot[2]);
     }
     geo.translate(...pos);
-    list2.push({ bone, color, geo, ink, camo, ao, kind });
+    list2.push({ bone, color, geo, ink: ink && !deco2, camo, ao, kind, deco: deco2 });
   };
+  const deco = (bone, color, geo, pos, rot, ao) => add2(bone, color, geo, pos, { rot, deco: true, ao });
   const flat4 = { ink: false };
   add2(B.pelvis, "pants", loft([[-0.115, 0.09, 0.075, 0.085], [-0.08, 0.16, 0.105, 0.126], [0, 0.172, 0.112, 0.132], [0.12, 0.15, 0.104, 0.106]], 10, 1), void 0, { camo: true, ao: (x, y) => 1 - 0.35 * ss(-0.03, -0.11, y) });
   add2(B.pelvis, "strap", loft([[0.05, 0.16, 0.112, 0.118], [0.058, 0.17, 0.122, 0.128], [0.098, 0.166, 0.119, 0.122]], 10));
@@ -7432,6 +7433,45 @@ function parts() {
   add2(B.thighR, "gun", box2(0.026, 0.075, 0.042), [0.096, -0.05, 0.022], { rot: [0.3, 0, 0.05] });
   add2(B.thighR, "strap", loft([[-0.185, 0.084, 0.089], [-0.16, 0.086, 0.091]], 8), void 0, flat4);
   add2(B.thighL, "pouch", pocket(0.11, 0.13, 0.07, 0.01), [-0.064, -0.2, 0], { rot: [0, Math.PI / 2, -0.05] });
+  for (const s of [-1, 1]) {
+    deco(B.chest, "gun2", box2(0.05, 0.026, 0.01), [0.0875 * s, 0.392, -0.146], [0.62, 0, 0]);
+    deco(B.chest, "metal", box2(0.03, 6e-3, 4e-3), [0.0875 * s, 0.392, -0.1525], [0.62, 0, 0]);
+    deco(B.chest, "gun2", pocket(0.03, 0.05, 0.012, 4e-3), [0.168 * s, 0.13, -0.052], [0, -s * 1.25, 0]);
+    for (const y of [0.3, 0.2]) deco(B.chest, "strap", box2(0.03, 0.016, 6e-3), [0.1 * s, y, 0.2475]);
+    deco(B.chest, "strap", box2(4e-3, 0.2, 0.014), [0.1265 * s, 0.225, 0.2]);
+    deco(B.chest, "metal", box2(5e-3, 0.014, 0.02), [0.1275 * s, 0.27, 0.2]);
+    deco(B.head, "strap", strap([[0.083 * s, 0.125, -0.028], [0.079 * s, 0.075, -0.052], [0.045 * s, 0.022, -0.092], [0, 0.012, -0.108]], 0.013, 3e-3, (p) => [p.x * 1.2, -0.2, p.z]));
+    deco(B.head, "metal", box2(4e-3, 0.012, 0.012), [0.1275 * s, 0.219, 0.045]);
+    deco(B.head, "metal", box2(4e-3, 0.012, 0.012), [0.1275 * s, 0.219, -0.045]);
+    deco(B.head, "strap", pocket(0.04, 0.05, 6e-3, 3e-3), [0.1215 * s, 0.146, 0.0127], [0, -s * Math.PI / 2, 0]);
+  }
+  deco(B.chest, "mask", pocket(0.075, 0.034, 5e-3, 2e-3), [0.028, 0.284, -0.1835], [0.08, 0, 0]);
+  for (const x of [-0.09, 0, 0.09]) deco(B.chest, "metal", box2(0.012, 0.01, 4e-3), [x * 1.03, 0.108, -0.2005 + 1.7 * x * x], [0, -x * 2.4, 0]);
+  deco(B.chest, "gun", box2(0.012, 0.02, 4e-3), [-0.103, 0.325, -0.1735], [0.1, 0.25, 0]);
+  deco(B.chest, "glass", patch(0.026, 0.016), [-0.101, 0.297, -0.1735], [0.1, 0.25, 0]);
+  deco(B.chest, "strap", box2(0.19, 5e-3, 5e-3), [0, 0.21, 0.2845]);
+  deco(B.chest, "metal", box2(0.012, 0.022, 4e-3), [0.082, 0.2, 0.286]);
+  deco(B.chest, "strap", box2(0.215, 6e-3, 5e-3), [0, 0.338, 0.2465]);
+  deco(B.chest, "gun2", box2(0.05, 0.02, 0.02), [0, 0.374, 0.2], [0.1, 0, 0]);
+  deco(B.head, "gun", box2(0.012, 0.028, 6e-3), [0, 0.232, -0.1365], [0.22, 0, 0]);
+  for (const [fore, s] of [[B.foreArmL, -1], [B.foreArmR, 1]]) {
+    deco(fore, "pad", plate([[-0.026, -0.045], [0.026, -0.045], [0.036, -5e-3], [0.028, 0.034], [-0.028, 0.034], [-0.036, -5e-3]], 0.02, 9e-3, 7, 0.9, false), [0, -0.012, 0.0505], [0, Math.PI, 0]);
+    deco(fore, "strap", loft([[-0.0555, 0.0505, 0.0545], [-0.0385, 0.0505, 0.0545]], 8));
+    deco(fore, "strap", loft([[-0.238, 0.0385, 0.0425], [-0.226, 0.0435, 0.0465]], 8));
+    for (let i = 0; i < 4; i++) deco(fore, "glove", chamfer(0.017, 0.042, 0.0165, 5e-3), [0.0215 * s, -0.353 + Math.abs(i - 1.4) * 3e-3, -0.034 + i * 0.0195], [0, 0, 0.42 * s]);
+  }
+  for (const [th, sh, ft, s] of [[B.thighL, B.shinL, B.footL, -1], [B.thighR, B.shinR, B.footR, 1]]) {
+    deco(sh, "gun2", plate([[-0.022, -0.05], [0.022, -0.05], [0.03, -0.01], [0.022, 0.036], [-0.022, 0.036], [-0.03, -0.01]], 0.012, 6e-3, 7, 0.9, false), [0, -4e-3, -0.087]);
+    for (const x of [-0.037, 0.037]) deco(sh, "metal", box2(8e-3, 8e-3, 4e-3), [x, 0.03, -0.0745]);
+    for (let i = 0; i < 6; i++) {
+      const y = -0.272 - i * 0.025, z = -0.0605 + i * 13e-4;
+      deco(sh, "strap", patch(0.05, 55e-4), [0, y, z - 2e-3], [0, 0, i % 2 ? 0.2 : -0.2]);
+      for (const x of [-0.024, 0.024]) deco(sh, "metal", patch(5e-3, 5e-3), [x, y, z - 1e-3]);
+    }
+    deco(sh, "boot", loft([[-0.27, 0.0565, 0.0585, 0.0645], [-0.25, 0.0575, 0.0595, 0.0655]], 8));
+    deco(ft, "boot", loft([[0.118, 0.0515, 0.046, 0.026, 0, -0.0235, 2.8], [0.128, 0.0515, 0.046, 0.024, 0, -0.024, 2.8]], 8).rotateX(-Math.PI / 2));
+    deco(ft, "boot", loft([[-0.03, 0.0475, 0.05, 0.079, 0, -0.012, 2.8], [-0.016, 0.0485, 0.05, 0.079, 0, -0.012, 2.8]], 8).rotateX(-Math.PI / 2));
+  }
   const R = B.rifle;
   kind = "rifle";
   add2(R, "gun", box2(0.036, 0.062, 0.2), [0, 0.052, -0.06]);
@@ -7557,11 +7597,12 @@ function byKind(from2, indexes) {
 function buildShared() {
   const list2 = parts();
   const isGun = (p) => p.bone === BONES.rifle;
-  list2.sort((a, b) => isGun(a) - isGun(b));
+  const rank = (p) => isGun(p) ? 2 : p.deco ? 1 : 0;
+  list2.sort((a, b) => rank(a) - rank(b));
   let nv = 0;
   for (const p of list2) nv += p.geo.attributes.position.count;
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), shade2 = new Float32Array(nv), surf = new Float32Array(nv * 4);
-  const skin = new Uint8Array(nv * 4), weight = new Uint8Array(nv * 4), idx = [];
+  const skin = new Uint8Array(nv * 4), weight = new Uint8Array(nv * 4), idx = [], trim2 = [];
   const each = () => Object.fromEntries(GUN_KINDS.map((k) => [k, []])), gunIdx = each(), gunLine = each(), gunLow = each();
   const hull = { pos: [], nor: [], skin: [], weight: [], idx: [], body: [], hit: 0, color: [], camo: [], shade: [] };
   const tris = Array.from({ length: BONE_COUNT }, () => []);
@@ -7616,6 +7657,10 @@ function buildShared() {
         }
         continue;
       }
+      if (p.deco) {
+        trim2.push(...t);
+        continue;
+      }
       idx.push(...t);
       if (plain) {
         const w = l.map(weld);
@@ -7640,6 +7685,7 @@ function buildShared() {
     return g;
   };
   const indexes = Object.fromEntries(GUN_KINDS.map((k) => [k, A3(new Uint16Array([...idx, ...gunIdx[k]]), 1)]));
+  const rich = Object.fromEntries(GUN_KINDS.map((k) => [k, A3(new Uint16Array([...idx, ...gunIdx[k], ...trim2]), 1)]));
   const base3 = make2(idx, A3(pos, 3), A3(nor, 3), A3(skin, 4), A3(weight, 4, true)), teams = {};
   const outlineBase = make2(hull.idx, A3(new Float32Array(hull.pos), 3), A3(new Float32Array(hull.nor), 3), A3(new Uint8Array(hull.skin), 4), A3(new Uint8Array(hull.weight), 4, true));
   base3.setAttribute("uv", A3(uv, 2));
@@ -7658,7 +7704,7 @@ function buildShared() {
     }
     g.setAttribute("color", A3(col2, 3));
     const geometries = byKind(g, indexes);
-    teams[team] = { kit: kit2, geometry: geometries.rifle, geometries, material: matte(16777215, { unique: true, vertexColors: true, map: camoTexture(kit2.camo), transparent: true, blending: THREE6.NoBlending }), outline: outlineMaterial(TEAM[team]) };
+    teams[team] = { kit: kit2, geometry: geometries.rifle, geometries, rich: byKind(g, rich), material: matte(16777215, { unique: true, vertexColors: true, map: camoTexture(kit2.camo), transparent: true, blending: THREE6.NoBlending }), outline: outlineMaterial(TEAM[team]) };
   }
   const hit = tris.map((t) => {
     const a = new Float64Array(t), bb = new THREE6.Box3(), v = V3(0, 0, 0), e = V3(0, 0, 0), pts = [];
@@ -7687,6 +7733,8 @@ function buildShared() {
     outline,
     outlines,
     indexes,
+    richIndexes: rich,
+    trimTriangles: trim2.length / 3,
     lowIndexes: Object.fromEntries(GUN_KINDS.map((k) => [k, A3(new Uint16Array([...hull.body, ...gunLow[k]]), 1)])),
     hit,
     hitCount,
@@ -7716,12 +7764,21 @@ var WOUNDS = 8;
 var REST_X = [0, 0, 0, -SHOULDER_X, -SHOULDER_X, SHOULDER_X, SHOULDER_X, -HIP_X, -HIP_X, -HIP_X, HIP_X, HIP_X, HIP_X, 0];
 var REST_Y = [0.93, 1.03, 1.49, 1.4, 1.1, 1.4, 1.1, 0.92, 0.49, 0.085, 0.92, 0.49, 0.085, 1.2];
 function bloody(s) {
-  s.vertexShader = `varying vec3 vRest; flat varying int vHurt;
+  s.vertexShader = `varying vec3 vRest; varying float vTrunk; flat varying int vHurt;
     const vec2 REST[${BONE_COUNT}] = vec2[${BONE_COUNT}](${REST_Y.map((y, i) => `vec2(${REST_X[i].toFixed(3)}, ${y.toFixed(3)})`).join(", ")});
 ${s.vertexShader}`.replace("#include <skinning_vertex>", `#include <skinning_vertex>
-      int restBone = int(skinIndex.x + 0.5); vRest = position + vec3(REST[restBone], 0.0);
+      int restBone = int(skinIndex.x + 0.5); vRest = position + vec3(REST[restBone], 0.0); vTrunk = restBone == ${BONES.rifle} ? -1.0 : restBone < 3 ? 1.0 : 0.0;
       vHurt = restBone < ${BONES.rifle} && texelFetch(boneTexture, ivec2(0, 7), 0).w > 0.0 ? 1 : 0;`);
-  s.fragmentShader = `uniform highp sampler2D boneTexture; varying vec3 vRest; flat varying int vHurt;
+  s.fragmentShader = `uniform highp sampler2D boneTexture; varying vec3 vRest; varying float vTrunk; flat varying int vHurt;
+    /** Sombra de contato entre as peças, com o corpo em pé: queixo, aba do capacete, axila, cintura, entre as pernas, joelho e boca da bota. */
+    float band(float v, float at, float below, float above) { return smoothstep(at - below, at, v) * (1.0 - smoothstep(at, at + above, v)); }
+    float nook(vec3 p) {
+      if (vTrunk < -0.5) return 1.0; float x = abs(p.x), dark;
+      if (vTrunk > 0.5) dark = 0.55 * band(p.y, 1.685, 0.05, 0.012) + 0.5 * band(p.y, 1.53, 0.05, 0.045) + 0.5 * band(p.y, 1.028, 0.018, 0.03) + 0.45 * band(p.y, 0.972, 0.05, 0.01) + 0.4 * smoothstep(0.12, 0.18, x) * band(p.y, 1.36, 0.16, 0.1) + 0.5 * (1.0 - smoothstep(0.0, 0.09, x)) * (1.0 - smoothstep(0.82, 0.9, p.y));
+      else if (p.y < 0.96) dark = 0.5 * (1.0 - smoothstep(0.02, 0.085, x)) * smoothstep(0.5, 0.85, p.y) + 0.4 * band(p.y, 0.236, 0.006, 0.035) + 0.3 * band(p.y, 0.43, 0.02, 0.02) + 0.45 * band(p.y, 0.085, 0.02, 0.03) + 0.35 * (1.0 - smoothstep(0.0, 0.05, p.y));
+      else dark = 0.35 * band(p.y, 1.1, 0.03, 0.03) + 0.35 * (1.0 - smoothstep(0.13, 0.2, x));
+      return 1.0 - min(dark, 0.7);
+    }
     float dice(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
     vec2 bleeding(vec3 p) { // x = tecido molhado, y = miolo
       float wet = 0.0, core = 0.0;
@@ -7738,7 +7795,7 @@ ${s.vertexShader}`.replace("#include <skinning_vertex>", `#include <skinning_ver
       }
       return vec2(wet, core);
     }
-${s.fragmentShader}`.replace("#include <alphatest_fragment>", `float blood = 0.0;
+${s.fragmentShader}`.replace("#include <alphatest_fragment>", `diffuseColor.rgb *= nook(vRest); float blood = 0.0;
     if (vHurt == 1) { vec2 b = bleeding(vRest); blood = b.x; vec3 red = mix(vec3(0.30, 0.010, 0.008), vec3(0.13, 0.003, 0.003), smoothstep(0.35, 1.0, b.x)); diffuseColor.rgb = mix(diffuseColor.rgb, red + diffuseColor.rgb * 0.12, blood * 0.94); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.001, 0.001), b.y); }
     #include <alphatest_fragment>`);
 }
@@ -7771,9 +7828,9 @@ ${s.vertexShader}`.replace("#include <begin_vertex>", `#include <begin_vertex>
     lowMaterial.customProgramCacheKey = () => "boneco-baixo";
   }
   const geometries = byKind(geo, g.lowIndexes);
-  return { geometry: geometries.rifle, geometries, material: lowMaterial };
+  return { geometry: geometries.rifle, geometries, rich: geometries, material: lowMaterial };
 }
-var SURFACE = { cloth: 0, pants: 0, helmet: 0, scarf: 1, mask: 1, vest: 3, pouch: 2, pack: 3, strap: 2, glove: 4, boot: 4, pad: 5, gun: 5, gun2: 5, metal: 6, lens: 7, glass: 7 };
+var SURFACE = { cloth: 0, pants: 0, helmet: 0, scarf: 1, mask: 1, vest: 3, pouch: 2, pack: 2, strap: 2, glove: 4, boot: 4, pad: 5, gun: 5, gun2: 5, metal: 6, lens: 7, glass: 7 };
 var detailMap = null;
 function detailTexture() {
   if (detailMap) return detailMap;
@@ -7841,6 +7898,10 @@ ${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n
         vec3 f = texture2D(uDetail, q.xy * 21.0).rgb;
         float h = (k < 2 ? f.r : k < 4 ? f.g : f.b) * FINE[k];
         h += texture2D(uDetail, q.xy * vec2(1.9, 3.3)).a * FOLD[k]; // dobras deitadas do tecido
+        if (k == 0) { // pregas do pano onde o corpo dobra: joelho, cotovelo, cintura e barra
+          float at = smoothstep(0.1, 0.02, abs(q.y)) + smoothstep(0.07, 0.01, abs(q.y + 0.235)), w = texture2D(uDetail, q.xy * vec2(1.3, 2.1) + 0.17).a;
+          h += at * 0.0021 * sin(q.y * 150.0 + w * 13.0 + q.x * 22.0);
+        }
         if (k < 5) h -= 0.0007 * (1.0 - smoothstep(0.0005, 0.0030, seamAt(q)));
         if (k == 3) { float b = abs(fract(q.y / 0.038) - 0.5); h += 0.0022 * (1.0 - smoothstep(0.27, 0.34, b)); } // fitas do colete
         return h;
@@ -7880,7 +7941,7 @@ ${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n
   };
   m.customProgramCacheKey = () => "boneco-alto";
   const geometries = byKind(geo, g.indexes);
-  return { geometry: geometries.rifle, geometries, material: m };
+  return { geometry: geometries.rifle, geometries, rich: byKind(geo, g.richIndexes), material: m };
 }
 var viewport = { value: new THREE6.Vector4(0, 0, 1280, 720) };
 function outlineMaterial(color) {
@@ -8064,6 +8125,15 @@ var Rig = class {
     };
     this.outline.onBeforeRender = readViewport;
     this.mesh = make2(look.geometry, look.material);
+    this.look = look;
+    this.rich = false;
+    this.mesh.onBeforeRender = (r, scene2, camera2) => {
+      const a = camera2.matrixWorld.elements, b = this.root.matrixWorld.elements, near = camera2.projectionMatrix.elements[5] > 0.07 * Math.hypot(a[12] - b[12], a[13] - b[13], a[14] - b[14]);
+      if (near !== this.rich) {
+        this.rich = near;
+        this.dress();
+      }
+    };
     this.outline.renderOrder = this.mesh.renderOrder = -1;
     this.xray = null;
     this.make = make2;
@@ -8087,11 +8157,15 @@ var Rig = class {
     this.pelvis = V();
     this.reset(null);
   }
+  dress() {
+    this.mesh.geometry = (this.rich ? this.look.rich : this.look.geometries)[this.kind];
+  }
   /** Troca só a aparência do corpo; ossos, contorno e hitbox são os mesmos nos três níveis. */
   setDetail(level) {
     const look = teamLook(this.team, level);
     this.level = level;
-    this.mesh.geometry = look.geometries[this.kind];
+    this.look = look;
+    this.dress();
     this.mesh.material = look.material;
   }
   /** Troca a silhueta da arma (ver o topo da classe). */
@@ -8100,7 +8174,7 @@ var Rig = class {
     if (kind === this.kind) return;
     this.kind = kind;
     this.muzzle = HOLD[kind].muzzle;
-    this.mesh.geometry = teamLook(this.team, this.level).geometries[kind];
+    this.dress();
     this.outline.geometry = shared.outlines[kind];
     if (this.xray) this.xray.geometry = shared.outlines[kind];
   }
