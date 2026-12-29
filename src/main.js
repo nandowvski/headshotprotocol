@@ -85,7 +85,7 @@ hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
 bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); smoke.reset(); });
 
-const royale = createRoyale({ ...parts, scene, settings: hud.settings, drawIcon: (id, c) => view.drawIcon(renderer, id, c), onAgain: async () => { await input.capture(); restart(); }, onExit: exit });
+const royale = createRoyale({ ...parts, scene, audio, settings: hud.settings, drawIcon: (id, c) => view.drawIcon(renderer, id, c), onAgain: async () => { await input.capture(); restart(); }, onExit: exit });
 let updater = null; // atualização sozinha, só fora dos testes
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;

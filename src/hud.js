@@ -119,7 +119,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   $('play').addEventListener('click', () => onPlay('treino'));
   $('playBomb').addEventListener('click', () => onPlay('destruicao', settings.side, settings.place));
   $('toRoyale').addEventListener('click', () => showScreen('royale'));
-  $('playRoyale').addEventListener('click', () => onPlay('royale', document.querySelector('input[name=brSize]:checked').value));
+  $('playRoyale').addEventListener('click', () => onPlay('royale', `${document.querySelector('input[name=brSize]:checked').value}:${document.querySelector('input[name=brTeam]:checked').value}`));
   $('resume').addEventListener('click', () => onPlay());
   $('restart').addEventListener('click', onRestart);
   $('exit').addEventListener('click', onExit);

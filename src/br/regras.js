@@ -34,7 +34,7 @@ export function load(pool, bag, devices = 0) { let w = devices * DEVICE_KG; for 
 export const weigh = (it) => (it.kind === 'ammo' ? (it.n ?? 1) * AMMO_KG[it.what] : it.kind === 'med' ? MED_KG[it.what] : it.kind === 'device' ? DEVICE_KG : 0);
 export const kilos = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
 /** Partes do protocolo 2 que já estão ligadas. */
-export const PARTS = { chests: true, down: false, devices: false, secret: false, nuke: false };
+export const PARTS = { chests: true, down: true, devices: true, secret: true, nuke: true };
 
 /** hold: parte do dano que o colete segura contra arma rara, épica e lendária. */
 export const VESTS = {
@@ -74,6 +74,7 @@ export const MODES = {
   mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, zone: { wait: 70, close: 600 }, drops: [180, 360] },
 };
 export const TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
+export const RAISE = 10; // s segurando a tecla para levantar alguém
 const START = 330, END = 5;
 /** Círculo seguro no instante t. Fecha devagar e sem parar, do tamanho da ilha até 5 m, escorregando para o ponto final. */
 export function zoneAt(t, mode, last, out = {}) {

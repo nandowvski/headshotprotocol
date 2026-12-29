@@ -21,8 +21,8 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   const a = rnd() * 6.283, last = { x: Math.cos(a) * rnd() ** 0.5 * 150, z: Math.sin(a) * rnd() ** 0.5 * 120 };
   for (let i = 0; i < 30 && ground(last.x, last.z) < 5.4; i++) { last.x *= 0.85; last.z *= 0.85; }
   const zone = { x: 0, z: 0, r: 999 }, code = R.nuclearCode(rnd);
-  const secret = Math.floor(rnd() * info.pits.length); // a única sala que existe de verdade nesta partida
-  const computer = info.nooks.length ? info.nooks[Math.floor(rnd() * info.nooks.length)] : null;
+  const secret = parts.secret ? Math.floor(rnd() * info.pits.length) : -1; // a única sala que existe de verdade nesta partida
+  const computer = parts.nuke && info.nooks.length ? info.nooks[Math.floor(rnd() * info.nooks.length)] : null;
   const angle = rnd() * 6.283, side = (rnd() - 0.5) * 120, plane = { x: Math.cos(angle) * -390 - Math.sin(angle) * side, z: Math.sin(angle) * -390 + Math.cos(angle) * side, dx: Math.cos(angle), dz: Math.sin(angle), speed: 21, y: 128, long: 780 };
 
   // ---------- Itens ----------
@@ -56,7 +56,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
   function knock(p, by, weapon, info2) {
     p.state = 'down'; p.hp = R.DOWN_LIFE; p.tick = 0; p.helper = null; p.lastBy = by && by !== p ? by : p.lastBy; p.downWeapon = weapon;
-    const team = mates(p).some(standing); p.left = team ? (free() ? 30 : 15) : free() ? 6 : p.device ? 15 : 0.01;
+    const team = mates(p).some(standing); p.left = p.full = team ? (free() ? 30 : 15) : 15;
     say('down', { id: p.id, by: by?.id ?? null, weapon, left: p.left, team, ...info2 });
   }
   function fall(p, by, weapon, extra = {}) { // acabou: volta de paraquedas nos primeiros cinco minutos, ou está fora
@@ -92,10 +92,11 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     let d = R.settle(weapon, part, amount, p.state === 'down' ? { vest: null, helmet: p.helmet } : p); d = Math.min(d, p.hp);
     p.hp -= d; if (p.hp < 0.5) p.hp = 0;
     if (by && by !== p) { by.damage += d; p.hurt.set(by, (p.hurt.get(by) ?? 0) + d); p.lastBy = by; }
-    if (p.helped) stopHelp(p);
+    const team = p.state === 'play' && parts.down && mates(p).some(standing), falls = p.hp <= 0 && (team || (p.state === 'play' && parts.down && p.device > 0)); // sozinho e sem aparelho não há por que esperar no chão
+    if (p.helper) stopHelp(p);
     if (p.helping) { const q = actors.get(p.helping); if (q) stopHelp(q); }
-    say('hurt', { id: p.id, by: by?.id ?? null, weapon, part, amount: d, hp: p.hp, vest: p.vest ? { ...p.vest } : null, state: p.state, ...extra });
-    if (p.hp <= 0) { if (p.state === 'down' || !parts.down) fall(p, by, weapon, { part, ...extra }); else knock(p, by, weapon, { part }); }
+    say('hurt', { id: p.id, by: by?.id ?? null, weapon, part, amount: d, hp: falls ? 1 : p.hp, vest: p.vest ? { ...p.vest } : null, state: p.state, ...extra });
+    if (p.hp <= 0) { if (falls) knock(p, by, weapon, { part }); else fall(p, by, weapon, { part, ...extra }); }
     return d;
   }
   function stopHelp(p) { const q = p.helper; p.helper = null; p.helped = 0; if (q) q.helping = null; say('help', { id: p.id, by: q?.id ?? null, on: false }); }
@@ -132,9 +133,9 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     },
     ping(p, m) { say('ping', { id: p.id, team: p.team, kind: m.kind, x: m.x, y: m.y, z: m.z, name: m.name }); },
     panel(p, m) {
-      const at = info.pits[secret]; if (panel.open || time < panel.lock || p.bot || flat(p.pos, at.door) > 5) return;
+      const at = info.pits[secret]; if (!at || panel.open || time < panel.lock || p.bot || p.pos.y > at.y - 2 || flat(p.pos, at.door) > 5) return;
       if (String(m.code) !== '420') { if (++panel.tries % 3 === 0) { panel.lock = time + 8; } say('panel', { ok: false, by: p.id, lock: Math.max(0, panel.lock - time) }); return; }
-      panel.open = true; souvenir = put({ kind: 'vest', what: 'souvenir' }, at.room.x, at.room.y, at.room.z); say('panel', { ok: true, by: p.id, pit: secret }); say('items', { list: [souvenir] });
+      panel.open = true; souvenir = put({ kind: 'vest', what: 'souvenir' }, at.room.x, at.room.y + 0.26, at.room.z); say('panel', { ok: true, by: p.id, pit: secret }); say('items', { list: [souvenir] });
     },
     nuke(p, m) {
       if (!computer || p.bot || free() || phase !== 'play' || p.state !== 'play' || !near(p, computer, 4)) return;
@@ -152,7 +153,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       if (p.shield > 0) p.shield -= dt; if (p.boost > 0) p.boost = Math.max(0, p.boost - dt);
       if (p.state === 'wait' && (p.left -= dt) <= 0) { p.state = 'air'; p.hp = 100; p.shield = 60; p.hurt.clear(); const q = rnd() * 6.283, r = Math.min(zone.r * 0.6, 150) * Math.sqrt(rnd()), mate = mates(p).find((o) => o.state === 'play'), at = mate ? mate.pos : { x: zone.x + Math.cos(q) * r, z: zone.z + Math.sin(q) * r }; say('back', { id: p.id, x: at.x + (mate ? rnd() * 20 - 10 : 0), z: at.z + (mate ? rnd() * 20 - 10 : 0) }); continue; }
       if (p.state === 'down') {
-        if (p.helper) { if (p.helper.state !== 'play' || !near(p.helper, p.pos)) stopHelp(p); else if ((p.helped += dt) >= 10) { p.helper.assists++; raise(p, 50, p.helper, 'friend'); continue; } } // o relógio para enquanto alguém ajuda
+        if (p.helper) { if (p.helper.state !== 'play' || !near(p.helper, p.pos)) stopHelp(p); else if ((p.helped += dt) >= R.RAISE) { p.helper.assists++; raise(p, 50, p.helper, 'friend'); continue; } } // o relógio para enquanto alguém ajuda
         else if ((p.left -= dt) <= 0) { fall(p, null, p.downWeapon); continue; }
       }
       if (p.state !== 'play' && p.state !== 'down') continue;
@@ -166,7 +167,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
 
   return {
-    actors, list, items, chests, crates, zone, last, plane, code, secret, computer, mode, seed, update, hurt,
+    actors, list, items, chests, crates, panel, zone, last, plane, code, secret, computer, mode, seed, update, hurt,
     get time() { return time; }, get phase() { return phase; }, get free() { return free(); }, set time(v) { time = v; },
     handle(id, m) { const p = actors.get(id); return p && phase === 'play' && Object.hasOwn(actions, m.type) ? actions[m.type](p, m) : undefined; },
     get alive() { let n = 0; for (const p of list) if (p.state !== 'out') n++; return n; },

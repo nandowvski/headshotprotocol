@@ -11,9 +11,9 @@ export const ACTIONS = {
 /** Teclas do Battle Royale: um conjunto à parte, com a própria guia nas configurações. */
 const same = (...l) => Object.fromEntries(l.map((a) => [a, ACTIONS[a]]));
 export const ACTIONS_BR = {
-  ...same('forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'alt', 'reload'), use: ['Pegar item, abrir drop', 'KeyE'], bag: ['Mochila', 'Tab'], map: ['Mapa grande', 'KeyM'], inspect: ['Pular do avião, abrir paraquedas', 'KeyF'], free: ['Olhar em volta', 'AltLeft'],
+  ...same('forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'alt', 'reload'), use: ['Pegar, abrir, levantar aliado', 'KeyE'], bag: ['Mochila', 'Tab'], map: ['Mapa grande', 'KeyM'], inspect: ['Pular, paraquedas, aparelho de ressurreição', 'KeyF'], free: ['Olhar em volta', 'AltLeft'],
   slot1: ['Arma 1', 'Digit1', 'Numpad1'], slot2: ['Arma 2', 'Digit2', 'Numpad2'], slot3: ['Faca ou punhos', 'Digit3', 'Numpad3'], last: ['Arma anterior', 'KeyQ'], drop: ['Soltar a arma da mão', 'KeyG'],
-  slot4: ['Energético', 'Digit4', 'Numpad4'], slot5: ['Bandagem', 'Digit5', 'Numpad5'], slot6: ['Bandagem avançada', 'Digit6', 'Numpad6'], slot7: ['Kit médico', 'Digit7', 'Numpad7'], score: ['Placar', 'KeyL'], chatAll: ['Chat', 'KeyT'],
+  slot4: ['Energético', 'Digit4', 'Numpad4'], slot5: ['Bandagem', 'Digit5', 'Numpad5'], slot6: ['Bandagem avançada', 'Digit6', 'Numpad6'], slot7: ['Kit médico', 'Digit7', 'Numpad7'], score: ['Placar', 'KeyL'], ping: ['Marcar lugar ou inimigo', 'Mouse1'], chatAll: ['Chat', 'KeyT'],
 };
 export const DEFAULTS_BR = Object.fromEntries(Object.entries(ACTIONS_BR).map(([a, v]) => [a, v[1]]));
 export const DEFAULTS = Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));

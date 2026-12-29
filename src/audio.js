@@ -420,6 +420,20 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   /** Som avulso: { name, position?, gain, near, rate, air, solid }. */
   on('som', ({ name, position, ...o }) => (position ? playAt(name, position, o) : play(name, o)));
 
+  // Som contínuo (motor, vento, zumbido): quem quer ouvir repete o pedido a cada quadro; sem pedido, some sozinho.
+  const loops = new Map();
+  on('loop', ({ id, name, gain = 1, rate = 1, cutoff = 20000, position = null, near = 4 }) => {
+    const buffer = bank.get(name)?.buffers[0]; if (!live() || !playing || !buffer) return;
+    const t = ctx.currentTime; let l = loops.get(id), pan = 0;
+    if (position) { const e = camera.matrixWorld.elements, x = position.x - e[12], y = position.y - e[13], z = position.z - e[14], d = Math.hypot(x, y, z); gain *= near / (near + Math.max(0, d - 1)); pan = d > 0.1 ? (x * e[0] + y * e[1] + z * e[2]) / d * 0.7 * Math.min(1, d / 2) : 0; }
+    if (!l) {
+      if (gain < 0.004) return; const f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner?.() ?? null; f.type = 'lowpass'; g.gain.value = 0; f.connect(g); if (p) { g.connect(p); p.connect(master.world); } else g.connect(master.world);
+      l = { f, g, p, out: p || g, src: [0, 0.5].map((half) => { const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.connect(f); s.start(t, half * buffer.duration); return s; }) }; loops.set(id, l);
+    }
+    l.seen = t; l.g.gain.setTargetAtTime(gain, t, 0.12); l.f.frequency.setTargetAtTime(Math.min(cutoff, ctx.sampleRate * 0.49), t, 0.1); l.p?.pan.setTargetAtTime(pan, t, 0.08); for (const x of l.src) x.playbackRate.setTargetAtTime(rate, t, 0.1);
+  });
+  function tidy(all) { if (!ctx) return; const t = ctx.currentTime; for (const [id, l] of loops) if (all || t - l.seen > 0.25) { loops.delete(id); l.g.gain.cancelScheduledValues(t); l.g.gain.setTargetAtTime(0, t, all ? 0.03 : 0.12); for (const x of l.src) { x.stop(t + 0.8); x.onended = () => { x.disconnect(); l.out.disconnect(); }; } } }
+
   // ---------- Modo Destruição ----------
   // Tiro de bot: a mesma arma, no lugar dela. De longe o estalo se perde antes da cauda.
   on('botShot', ({ character, weapon, origin, end, hit, surface }) => {
@@ -497,7 +511,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.9, near: 7.5, priority: d < 14 ? PRIORITY.normal : o.priority });
   };
   function step(position, surface, gait, foot) {
-    const f = foot === 'R' ? 'R' : 'L';
+    const f = foot === 'R' ? 'R' : 'L'; if (surface === 'sand' && isle() && position?.y > 6.2 && has(`step.grama.${f}`)) surface = 'grama'; // da praia para cima o chão é mato
     feet(`step.${surface}.${f}`, position, { gain: STEP_GAIN[gait], rate: gait === 'run' ? 0.96 : 1.02, cutoff: gait === 'crouch' ? 3200 : 20000, pan: f === 'L' ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 });
   }
   on('footstep', ({ position, surface, gait, foot }) => {
@@ -535,7 +549,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   let session = false, overlay = false; // session: partida em andamento; overlay: compra ou chat abertos por cima do jogo
   function open(value) {
     playing = value;
-    if (!value) { stopAll(); stopAir(); }
+    if (!value) { stopAll(); stopAir(); tidy(true); }
     clearDeaf();
     if (!ctx) return;
     takeBack();
@@ -578,7 +592,11 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
       master.volume.gain.setTargetAtTime(loudness(v), ctx.currentTime, 0.03);
       if (!playing && ctx.currentTime - tick > 0.11) { tick = ctx.currentTime; play('uiTick', { group: 'ui', wobble: 0 }); } // amostra do volume na pausa
     },
-    update(dt) { if (characters && playing && live() && arena()) walkers(dt); },
+    /** Para a trilha do Battle Royale: o contexto e a saída que passa por fora do abafamento. */
+    /** Som de arquivo próprio (a voz da vitória nuclear), baixado só quando o modo precisa. */
+    async fetch(name, url) { if (!ctx || bank.has(name)) return; bank.set(name, { buffers: [], last: -1 }); try { bank.get(name).buffers.push(await ctx.decodeAudioData(await (await fetch(base + url)).arrayBuffer())); } catch { bank.delete(name); } },
+    get deck() { return live() && !context ? { ctx, out: master.ui, playing } : null; },
+    update(dt) { if (loops.size) tidy(false); if (characters && playing && live() && arena()) walkers(dt); },
     stats: () => ({ state: ctx ? ctx.state : 'locked', ready: [...bank.values()].filter((s) => s.buffers.length).length, total: bank.size, supply, heard, playing, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 }),
   };
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { matte } from '../look.js';
 import { worldItem } from '../view/world.js';
 import { TIERS } from './regras.js';
+import { createSecrets } from './segredos.js';
 
 const NEAR = 38, MAX = 900;
 const up = new THREE.Vector3(0, 1, 0);
@@ -95,8 +96,7 @@ export function createVisual({ scene, camera, info }) {
       if (up > 0) { p.set(c.x, c.y + up - 0.3, c.z); api.chute(p, 0, 1, 3); }
     });
   }
-  // Portas das salas subterrâneas: nesta versão todas são parede.
-  { const list = info.pits.map(({ plug: b }) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, 0x9d9a91]); if (list.length) { const m = new THREE.Mesh(blocks(list), solid); m.raycast = () => {}; root.add(m); } }
+  const secrets = createSecrets({ root, info, blocks });
 
   // ---------- Avião e paraquedas ----------
   const G = 0x5f6a58, D = 0x3f463c, plane = new THREE.Mesh(blocks([[3, 3, 17, 0, 0, 0, G], [2.4, 2.4, 3, 0, -0.1, -9.6, G], [2.5, 0.9, 0.6, 0, 0.7, -10.6, 0x9fc3d8], [28, 0.4, 3.4, 0, 1.6, -1, D], [10, 0.3, 2, 0, 1.4, 8.6, D], [0.35, 4, 2.6, 0, 3, 8.6, G], [1.8, 1.2, 0.3, 0, -0.6, 8.7, 0x22252a],
@@ -116,14 +116,14 @@ export function createVisual({ scene, camera, info }) {
   wall.frustumCulled = false; wall.renderOrder = 5; root.add(wall);
 
   const api = {
-    root, chests, plane, crates,
+    root, chests, plane, crates, secrets,
     dirty() { wait = 0; },
     zone(z) { wall.position.set(z.x, 0, z.z); wall.scale.set(z.r, 1, z.r); wall.material.uniforms.r.value = z.r * 6.283; },
     /** Todos os paraquedas abertos deste quadro, um por vez, entre begin e end. */
     begin() { hung = 0; },
     chute(at, yaw, open, tone) { if (hung >= 40) return; q.setFromAxisAngle(up, yaw); s.set(open, 0.4 + 0.6 * open, open); p.copy(at).setY(at.y + 0.9); m4.compose(p, q, s); chutes.setMatrixAt(hung, m4); chutes.setColorAt(hung, color.setHex(CLOTH[tone % CLOTH.length])); ropes.setMatrixAt(hung++, m4); },
     end() { chutes.count = ropes.count = hung; chutes.visible = ropes.visible = hung > 0; if (hung) { chutes.instanceMatrix.needsUpdate = ropes.instanceMatrix.needsUpdate = chutes.instanceColor.needsUpdate = true; } },
-    update(dt, map) { wall.material.uniforms.t.value += dt; if (plane.visible) for (const m of props) m.rotation.z += dt * 30; if ((wait -= dt) <= 0) { wait = 0.3; items(map); } },
+    update(dt, map) { secrets.update(dt, wall.material.uniforms.t.value); wall.material.uniforms.t.value += dt; if (plane.visible) for (const m of props) m.rotation.z += dt * 30; if ((wait -= dt) <= 0) { wait = 0.3; items(map); } },
     dispose() { scene.remove(root); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
   };
   return api;

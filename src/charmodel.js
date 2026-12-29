@@ -984,7 +984,7 @@ export class Rig {
     if (sky) {
       const side = clamp((vel.x * cy - vel.z * sy) * 0.03, -0.45, 0.45), flat = 1 - hang, dive = clamp((-vel.y - 34) / 22, 0, 1);
       qe(Qs, lerp(-1.38 - 0.42 * dive + 0.04 * Math.sin(gust * 3.1), -0.12 + 0.07 * Math.sin(gust * 1.7), hang), 0, -side * (0.5 + 0.5 * flat) + 0.05 * Math.sin(gust * 2.3));
-      Qp.slerp(Qs, sky); P.lerp(tmp.set(0, 0.95, 0), sky);
+      Qp.slerp(Qs, sky); P.lerp(tmp.set(0, drive.down ? 0.27 + Math.abs(Math.sin(gust * 2.6)) * 0.03 * Math.min(1, Math.hypot(vel.x, vel.z)) : 0.95, 0), sky); // drive.down: caído, se arrastando no chão
     }
     this.pelvis.copy(P);
 
