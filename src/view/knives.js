@@ -157,10 +157,10 @@ const M9 = {
 const poseM9 = (m, s) => poseSwing(m, s, M9);
 
 // Karambit: garra na pegada invertida, golpes curtos em gancho; a forte rasga de cima para baixo.
-const RK = [-0.12, -1.6, 3.1]; // da foto que o Nando mandou: costas da mão para a câmera, lâmina saindo pela direita, quase deitada, com a ponta para cima
+const RK = [-0.11, -1.63, 3.35]; // da foto que o Nando mandou: costas da mão para a câmera, lâmina saindo pela direita, quase deitada, com a ponta para cima
 const KA = {
   show: [[0, -0.03, 0.05, -0.03, 0.1, 0.15, 0], [0.5, -0.035, 0.06, -0.035, 0.14, 0.22, 0.06], [1, -0.03, 0.05, -0.03, 0.1, 0.15, 0]],
-  equip: path(RK, [[0, -0.02, -0.06, 0, -0.3, -1.3, 2.9], [0.35, -0.03, 0.05, -0.04, 0.0, -1.4, 2.95], [0.68, -0.02, 0.045, -0.03, 0.0, -1.5, 3.0], [0.88, 0.003, -0.006, 0.0, -0.11, -1.6, 3.12]], 2),
+  equip: path(RK, [[0, -0.02, -0.06, 0, -0.3, -1.3, 2.9], [0.35, -0.03, 0.05, -0.04, 0.0, -1.4, 2.95], [0.68, -0.02, 0.045, -0.03, 0.0, -1.5, 3.15], [0.88, 0.003, -0.006, 0.0, -0.1, -1.63, 3.38]], 2),
   quick: [
     path(RK, [[0.12, 0.09, 0.05, 0.04, 0.0, -1.35, 2.9], [0.3, -0.14, 0.105, -0.08, 0.1, -0.9, 2.8], [0.44, -0.2, 0.05, -0.1, 0.2, -0.15, 2.7], [0.62, -0.15, 0.0, -0.02, 0.1, -0.7, 2.9]]),
     path(RK, [[0.13, -0.2, 0.05, 0.0, 0.0, -0.4, 2.9], [0.3, -0.143, 0.105, -0.1, 0.1, -1.0, 3.3], [0.44, 0.14, 0.06, -0.08, 0.0, -1.9, 3.5], [0.62, 0.08, 0.01, -0.02, -0.1, -1.8, 3.3]]),
@@ -181,10 +181,10 @@ function poseKarambit(m, s) {
 }
 
 // Butterfly: solta e fluida. Abre, dá a volta na mão e fecha os cabos.
-const RB = [0.3, 0.82, 0]; // da foto do Nando: cabo atravessado na palma, lâmina saindo pela esquerda, apontada para o meio da tela
+const RB = [0.13, 0.68, -0.76]; // da foto do Nando, inclinada para a frente (costas da mão para cima, dedos escondidos): cabo atravessado na palma, lâmina saindo pela esquerda, apontada para o meio da tela
 const BU = {
   show: [[0, -0.05, 0.06, -0.01, 0, 0, 0], [0.3, -0.06, 0.085, -0.02, 0.15, 0.1, 0.35], [0.65, -0.055, 0.05, 0, -0.08, -0.05, -0.2], [1, -0.05, 0.06, -0.01, 0, 0, 0]],
-  equip: path(RB, [[0, 0, 0, 0.02, -0.05, 0.5, 0.2], [0.25, -0.03, 0.05, 0, 0.2, 0.85, 0.4], [0.5, -0.05, 0.07, -0.01, 0.4, 0.62, -0.1], [0.72, -0.03, 0.045, 0, 0.2, 0.78, 0.25], [0.9, 0.004, -0.008, 0.004, 0.33, 0.68, -0.04]], 2),
+  equip: path(RB, [[0, 0, 0, 0.02, -0.05, 0.5, 0.2], [0.25, -0.03, 0.05, 0, 0.2, 0.85, 0.4], [0.5, -0.05, 0.07, -0.01, 0.3, 0.62, -0.4], [0.72, -0.03, 0.045, 0, 0.1, 0.72, -0.5], [0.9, 0.004, -0.008, 0.004, 0.16, 0.62, -0.8]], 2),
   quick: [
     path(RB, [[0.13, 0.04, 0.12, 0, 0.6, 0.3, 0.1], [0.3, -0.07, 0.115, -0.05, 0, 0.9, -0.25], [0.44, -0.27, -0.005, -0.06, -0.5, 1.6, -0.4], [0.62, -0.2, -0.035, -0.02, -0.15, 1.5, -0.2]]),
     path(RB, [[0.13, -0.23, -0.01, 0, -0.4, 1.75, 0.4], [0.3, -0.071, 0.114, -0.05, 0, 0.9, 0.6], [0.44, 0.05, 0.12, -0.05, 0.4, -0.05, 0.7], [0.62, 0.05, 0.05, -0.02, 0.35, 0.35, 0.4]]),
@@ -212,6 +212,6 @@ function poseButterfly(m, s) {
 const hip = { p: [0.18, -0.145, -0.36], r: [0, 0, 0] };
 export const MODELS = {
   m9: { build: buildM9, hip: { p: [0.176, -0.136, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
-  karambit: { build: buildKarambit, hip: { p: [0.108, -0.112, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
-  butterfly: { build: buildButterfly, hip: { p: [0.105, -0.118, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly },
+  karambit: { build: buildKarambit, hip: { p: [0.108, -0.106, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
+  butterfly: { build: buildButterfly, hip: { p: [0.105, -0.102, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly },
 };

@@ -144,7 +144,7 @@ export function createBots({ smoke = null, world, characters, player, match, bus
     yaw: 0, pitch: 0, vy: 0, vp: 0, sightT: 0, trackT: 0, thinkT: 0, clearOfAllies: true,
     target: null, visible: false, point: 0, seenT: 0, react: 0.4, lost: 0, expo: new Float32Array(16), memory: Array.from({ length: 16 }, () => ({ t: -99, x: 0, y: 0, z: 0 })), noise: { t: -99, x: 0, y: 0, z: 0 },
     aim: new THREE.Vector3(), err: 0, ex: 0, ey: 0, onT: 0, kick: 0, kickY: 0, heat: 0, burst: 0, cool: 0, mag: 30, reload: 0, style: 'stand', strafe: 1, strafeT: 0, head: false, scope: 0,
-    cover: 0, fleeT: 0, lastX: 0, lastZ: 0, checkT: 0, stuck: 0, stuckN: 0, side: 1, sideT: 0, dodge: index % 2 ? 1 : -1, plant: -1, glance: 0, glanceT: 0, busy: false, wants: false,
+    cover: 0, fleeT: 0, lastX: 0, lastY: 0, lastZ: 0, checkT: 0, stuck: 0, stuckN: 0, side: 1, sideT: 0, dodge: index % 2 ? 1 : -1, plant: -1, glance: 0, glanceT: 0, busy: false, wants: false,
   });
   function reset() {
     if (world.info && ready !== (world.name || 'mapa')) load();
@@ -468,7 +468,7 @@ export function createBots({ smoke = null, world, characters, player, match, bus
     m.x = tx * slow; m.z = tz * slow;
     // travou? encolhe para o lado, passa pelo aliado, refaz o caminho
     if ((b.checkT += dt) > 0.5) {
-      const q = Math.hypot(p.x - b.lastX, p.z - b.lastZ); b.lastX = p.x; b.lastZ = p.z; b.checkT = 0;
+      const q = Math.hypot(p.x - b.lastX, p.z - b.lastZ, p.y - b.lastY); b.lastX = p.x; b.lastY = p.y; b.lastZ = p.z; b.checkT = 0;
       if (q < 0.22 && slow > 0.6) {
         b.stuck += 0.5; stats.maxStuck = Math.max(stats.maxStuck, b.stuck); b.stuckN++; c.ghost = 1.2; b.side = -b.side; b.sideT = 0.35;
         if (b.stuck >= 1.5 && !low) m.jump = b.stuckN % 2 === 0;

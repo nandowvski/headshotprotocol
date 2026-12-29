@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="653b54250adf">
+<meta name="versao" content="e6a1649a7522">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2725,6 +2725,16 @@ function buildParaiso() {
   low(187.2, 188, 100.2, 112, AP, AP + 0.95);
   low(266, 266.8, 299, 325, PA, PA + 0.95);
   low(63, 67, 111, 120, MA, MA + 0.95);
+  const LADDER = { x: X2(266), z: Z2(296.7), nx: 1, nz: 0, half: 0.5, y0: HI, y1: PA };
+  {
+    const o = { move: false, ray: false, kind: KIND.paint, color: COL2.blue }, u = LADDER.x - 0.09, w = LADDER.z;
+    for (const s of [-0.3, 0.25]) {
+      box4(u - 0.035, u + 0.035, w + s, w + s + 0.05, HI, PA + 0.95, o);
+      box4(u, LADDER.x + 0.3, w + s, w + s + 0.05, PA + 0.88, PA + 0.95, o);
+      box4(LADDER.x + 0.24, LADDER.x + 0.3, w + s, w + s + 0.05, PA, PA + 0.88, o);
+    }
+    for (let y = HI + 0.28; y < PA; y += 0.3) box4(u - 0.02, u + 0.02, w - 0.25, w + 0.25, y - 0.02, y + 0.02, { ...o, color: COL2.white });
+  }
   const TONES = [COL2.wood, 11570528, COL2.woodB, 10254416];
   let crateN = 0;
   const pile = (px, py, deg, y, list2) => {
@@ -3031,6 +3041,7 @@ function buildParaiso() {
     rooms: [["Base TR", 375, 152], ["Base CT", 137, 290], ["Bomb A", 233, 325], ["Bomb B", 99, 121], ["Meio", 225, 197], ["Topo do Meio", 298, 185], ["Passarela", 245, 176], ["Curto", 201, 122], ["Ligação", 215, 235], ["Janela", 171, 195], ["Selva", 185, 260], ["Escada", 166, 338], ["Rato", 186, 158], ["Apartamentos", 128, 78], ["Corredor", 222, 94], ["Casarão", 295, 72], ["Mercado", 110, 190], ["Palácio", 326, 322], ["Sacada", 271, 308], ["Rampa do A", 312, 278], ["Descida TR", 345, 233], ["Pátio", 335, 98]].map(([name, px, py]) => ({ name, x: X2(px), z: Z2(py) })),
     edge: { tr: 1.1, ct: 1.08 },
     // acerto dos bots de cada lado (medido com MAPA=paraiso node tools/bots.test.mjs)
+    ladders: [LADDER],
     plan: { floor: order.map((a) => a.poly), tone: order.map(tone2), solids: obstacles }
   };
   return {
@@ -3239,8 +3250,44 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
   }
   const result = { onGround: false, surface: "concrete", hitWall: false, hitCeiling: false, groundNormal: new THREE2.Vector3(0, 1, 0) };
   const DEFAULTS2 = { radius: 0.36, height: 1.8, stepHeight: 0.4 };
+  const CLIMB = 3, GRAB2 = 0.8;
+  const ladderAt = (p) => {
+    const all = world2.info?.ladders;
+    if (!all) return null;
+    for (const l of all) {
+      const dx = p.x - l.x, dz = p.z - l.z, deep = dx * l.nx + dz * l.nz;
+      if (deep > 0.02 || deep < -GRAB2 || Math.abs(dz * l.nx - dx * l.nz) > l.half || p.y < l.y0 - 0.1 || p.y > l.y1 - 1e-3) continue;
+      return l;
+    }
+    return null;
+  };
+  function climb(p, v, dt, l, height, r) {
+    const push = v.x * l.nx + v.z * l.nz, air = p.y > l.y0 + 0.02;
+    if (v.y > CLIMB || push < 0.4 && !air || push < -0.4) return false;
+    const deep = (p.x - l.x) * l.nx + (p.z - l.z) * l.nz, side3 = (p.z - l.z) * l.nx - (p.x - l.x) * l.nz, near2 = Math.min(CLIMB * dt, -r - deep);
+    if (push > 0.4) {
+      const rise = Math.min(CLIMB * dt, l.y1 - p.y);
+      gather(p.x, p.z, r + 0.2);
+      if (ceilingBelow(p.x, p.z, r, p.y + height, p.y + height + rise) === Infinity) p.y += rise;
+      const fix = -Math.sign(side3) * Math.min(Math.abs(side3), dt);
+      p.x += l.nx * near2 - l.nz * fix;
+      p.z += l.nz * near2 + l.nx * fix;
+    }
+    v.x -= l.nx * push;
+    v.z -= l.nz * push;
+    v.x *= 0.2;
+    v.z *= 0.2;
+    v.y = 0;
+    result.hitWall = result.hitCeiling = false;
+    result.onGround = true;
+    result.groundNormal.set(0, 1, 0);
+    result.surface = "wood";
+    return true;
+  }
   function moveBody(p, v, dt, opts = DEFAULTS2) {
     const r = opts.radius ?? 0.36, height = opts.height ?? 1.8, step3 = opts.stepHeight ?? 0.4;
+    const l = ladderAt(p);
+    if (l && climb(p, v, dt, l, height, r)) return result;
     stepNow = step3;
     result.hitWall = result.hitCeiling = false;
     const reach = r + MAX_MOVE + 0.02;
@@ -3352,8 +3399,8 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
       const b = sup.body;
       result.surface = b ? b.surface : floorSurface(p.x, p.z);
       if (b && b.axis && p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1) {
-        const l = 1 / Math.sqrt(1 + b.slope * b.slope);
-        result.groundNormal.set(b.axis === 1 ? -b.slope * l : 0, l, b.axis === 2 ? -b.slope * l : 0);
+        const l2 = 1 / Math.sqrt(1 + b.slope * b.slope);
+        result.groundNormal.set(b.axis === 1 ? -b.slope * l2 : 0, l2, b.axis === 2 ? -b.slope * l2 : 0);
       }
     }
     return result;
@@ -13894,10 +13941,10 @@ var M9 = {
   heavy: path(RM, [[0.16, 0.02, 0.02, 0.06, 0.18, 0.2, -0.45], [0.3, 0.02, 0.035, 0.1, -0.02, 0.1, -0.8], [0.42, -0.145, 0.149, -0.19, -0.02, 0.17, -1.2], [0.5, -0.15, 0.151, -0.2, -0.02, 0.17, -1.25], [0.72, -0.02, -0.01, -0.02, 0.18, 0.35, -0.5]])
 };
 var poseM9 = (m, s) => poseSwing(m, s, M9);
-var RK = [-0.12, -1.6, 3.1];
+var RK = [-0.11, -1.63, 3.35];
 var KA = {
   show: [[0, -0.03, 0.05, -0.03, 0.1, 0.15, 0], [0.5, -0.035, 0.06, -0.035, 0.14, 0.22, 0.06], [1, -0.03, 0.05, -0.03, 0.1, 0.15, 0]],
-  equip: path(RK, [[0, -0.02, -0.06, 0, -0.3, -1.3, 2.9], [0.35, -0.03, 0.05, -0.04, 0, -1.4, 2.95], [0.68, -0.02, 0.045, -0.03, 0, -1.5, 3], [0.88, 3e-3, -6e-3, 0, -0.11, -1.6, 3.12]], 2),
+  equip: path(RK, [[0, -0.02, -0.06, 0, -0.3, -1.3, 2.9], [0.35, -0.03, 0.05, -0.04, 0, -1.4, 2.95], [0.68, -0.02, 0.045, -0.03, 0, -1.5, 3.15], [0.88, 3e-3, -6e-3, 0, -0.1, -1.63, 3.38]], 2),
   quick: [
     path(RK, [[0.12, 0.09, 0.05, 0.04, 0, -1.35, 2.9], [0.3, -0.14, 0.105, -0.08, 0.1, -0.9, 2.8], [0.44, -0.2, 0.05, -0.1, 0.2, -0.15, 2.7], [0.62, -0.15, 0, -0.02, 0.1, -0.7, 2.9]]),
     path(RK, [[0.13, -0.2, 0.05, 0, 0, -0.4, 2.9], [0.3, -0.143, 0.105, -0.1, 0.1, -1, 3.3], [0.44, 0.14, 0.06, -0.08, 0, -1.9, 3.5], [0.62, 0.08, 0.01, -0.02, -0.1, -1.8, 3.3]])
@@ -13921,10 +13968,10 @@ function poseKarambit(m, s) {
   setPose(m.handR, GRIPS.karambit.R);
   fingers(m.handR, SPUN, off);
 }
-var RB = [0.3, 0.82, 0];
+var RB = [0.13, 0.68, -0.76];
 var BU = {
   show: [[0, -0.05, 0.06, -0.01, 0, 0, 0], [0.3, -0.06, 0.085, -0.02, 0.15, 0.1, 0.35], [0.65, -0.055, 0.05, 0, -0.08, -0.05, -0.2], [1, -0.05, 0.06, -0.01, 0, 0, 0]],
-  equip: path(RB, [[0, 0, 0, 0.02, -0.05, 0.5, 0.2], [0.25, -0.03, 0.05, 0, 0.2, 0.85, 0.4], [0.5, -0.05, 0.07, -0.01, 0.4, 0.62, -0.1], [0.72, -0.03, 0.045, 0, 0.2, 0.78, 0.25], [0.9, 4e-3, -8e-3, 4e-3, 0.33, 0.68, -0.04]], 2),
+  equip: path(RB, [[0, 0, 0, 0.02, -0.05, 0.5, 0.2], [0.25, -0.03, 0.05, 0, 0.2, 0.85, 0.4], [0.5, -0.05, 0.07, -0.01, 0.3, 0.62, -0.4], [0.72, -0.03, 0.045, 0, 0.1, 0.72, -0.5], [0.9, 4e-3, -8e-3, 4e-3, 0.16, 0.62, -0.8]], 2),
   quick: [
     path(RB, [[0.13, 0.04, 0.12, 0, 0.6, 0.3, 0.1], [0.3, -0.07, 0.115, -0.05, 0, 0.9, -0.25], [0.44, -0.27, -5e-3, -0.06, -0.5, 1.6, -0.4], [0.62, -0.2, -0.035, -0.02, -0.15, 1.5, -0.2]]),
     path(RB, [[0.13, -0.23, -0.01, 0, -0.4, 1.75, 0.4], [0.3, -0.071, 0.114, -0.05, 0, 0.9, 0.6], [0.44, 0.05, 0.12, -0.05, 0.4, -0.05, 0.7], [0.62, 0.05, 0.05, -0.02, 0.35, 0.35, 0.4]])
@@ -13954,8 +14001,8 @@ function poseButterfly(m, s) {
 }
 var MODELS5 = {
   m9: { build: buildM9, hip: { p: [0.176, -0.136, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
-  karambit: { build: buildKarambit, hip: { p: [0.108, -0.112, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
-  butterfly: { build: buildButterfly, hip: { p: [0.105, -0.118, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly }
+  karambit: { build: buildKarambit, hip: { p: [0.108, -0.106, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
+  butterfly: { build: buildButterfly, hip: { p: [0.105, -0.102, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly }
 };
 
 // src/view/bomb.js
@@ -21662,6 +21709,7 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
     cover: 0,
     fleeT: 0,
     lastX: 0,
+    lastY: 0,
     lastZ: 0,
     checkT: 0,
     stuck: 0,
@@ -22371,8 +22419,9 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
     m.x = tx * slow;
     m.z = tz * slow;
     if ((b.checkT += dt) > 0.5) {
-      const q = Math.hypot(p.x - b.lastX, p.z - b.lastZ);
+      const q = Math.hypot(p.x - b.lastX, p.z - b.lastZ, p.y - b.lastY);
       b.lastX = p.x;
+      b.lastY = p.y;
       b.lastZ = p.z;
       b.checkT = 0;
       if (q < 0.22 && slow > 0.6) {

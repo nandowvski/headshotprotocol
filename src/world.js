@@ -153,9 +153,36 @@ export function createWorld({ scene, renderer }) {
   const result = { onGround: false, surface: 'concrete', hitWall: false, hitCeiling: false, groundNormal: new THREE.Vector3(0, 1, 0) };
   const DEFAULTS = { radius: 0.36, height: 1.8, stepHeight: 0.4 };
 
+  // Escada de mão: { x, z, nx, nz, half, y0, y1 }; n aponta para dentro dela. Empurrou para dentro, sobe; soltou, fica parado; puxou para trás, larga.
+  const CLIMB = 3, GRAB = 0.8;
+  const ladderAt = (p) => {
+    const all = world.info?.ladders; if (!all) return null;
+    for (const l of all) {
+      const dx = p.x - l.x, dz = p.z - l.z, deep = dx * l.nx + dz * l.nz;
+      if (deep > 0.02 || deep < -GRAB || Math.abs(dz * l.nx - dx * l.nz) > l.half || p.y < l.y0 - 0.1 || p.y > l.y1 - 1e-3) continue;
+      return l;
+    }
+    return null;
+  };
+  function climb(p, v, dt, l, height, r) {
+    const push = v.x * l.nx + v.z * l.nz, air = p.y > l.y0 + 0.02;
+    if (v.y > CLIMB || (push < 0.4 && !air) || push < -0.4) return false; // pulou, só passou na frente ou largou
+    const deep = (p.x - l.x) * l.nx + (p.z - l.z) * l.nz, side = (p.z - l.z) * l.nx - (p.x - l.x) * l.nz, near = Math.min(CLIMB * dt, -r - deep); // encosta e se alinha enquanto sobe
+    if (push > 0.4) {
+      const rise = Math.min(CLIMB * dt, l.y1 - p.y);
+      gather(p.x, p.z, r + 0.2);
+      if (ceilingBelow(p.x, p.z, r, p.y + height, p.y + height + rise) === Infinity) p.y += rise;
+      const fix = -Math.sign(side) * Math.min(Math.abs(side), dt); p.x += l.nx * near - l.nz * fix; p.z += l.nz * near + l.nx * fix;
+    }
+    v.x -= l.nx * push; v.z -= l.nz * push; v.x *= 0.2; v.z *= 0.2; v.y = 0;
+    result.hitWall = result.hitCeiling = false; result.onGround = true; result.groundNormal.set(0, 1, 0); result.surface = 'wood';
+    return true;
+  }
+
   /** Move o corpo. `wasOnGround` é opcional; sem ele, o mundo descobre pelo apoio atual. Devolve um objeto reutilizado. */
   function moveBody(p, v, dt, opts = DEFAULTS) {
     const r = opts.radius ?? 0.36, height = opts.height ?? 1.8, step = opts.stepHeight ?? 0.4;
+    const l = ladderAt(p); if (l && climb(p, v, dt, l, height, r)) return result;
     stepNow = step;
     result.hitWall = result.hitCeiling = false;
     const reach = r + MAX_MOVE + 0.02;

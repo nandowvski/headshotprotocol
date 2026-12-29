@@ -236,6 +236,14 @@ export function buildParaiso() {
   low(193, 265, 184, 185, MA, MA + 0.55); low(146.4, 147.4, 222, 241, LO, MA + 0.9); low(374.6, 375.6, 192, 250, LO, HI + 0.95);
   low(188, 240, 99.2, 100, AP, AP + 0.95); low(187.2, 188, 100.2, 112, AP, AP + 0.95); low(266, 266.8, 299, 325, PA, PA + 0.95); low(63, 67, 111, 120, MA, MA + 0.95);
 
+  // ---------- Escada de mão da sacada do Bomb A ----------
+  const LADDER = { x: X(266), z: Z(296.7), nx: 1, nz: 0, half: 0.5, y0: HI, y1: PA };
+  {
+    const o = { move: false, ray: false, kind: KIND.paint, color: COL.blue }, u = LADDER.x - 0.09, w = LADDER.z;
+    for (const s of [-0.3, 0.25]) { box(u - 0.035, u + 0.035, w + s, w + s + 0.05, HI, PA + 0.95, o); box(u, LADDER.x + 0.3, w + s, w + s + 0.05, PA + 0.88, PA + 0.95, o); box(LADDER.x + 0.24, LADDER.x + 0.3, w + s, w + s + 0.05, PA, PA + 0.88, o); }
+    for (let y = HI + 0.28; y < PA; y += 0.3) box(u - 0.02, u + 0.02, w - 0.25, w + 0.25, y - 0.02, y + 0.02, { ...o, color: COL.white });
+  }
+
   // ---------- Peças ----------
   const TONES = [COL.wood, 0xb08d60, COL.woodB, 0x9c7850];
   let crateN = 0;
@@ -382,6 +390,7 @@ export function buildParaiso() {
     sites: { A: site('A'), B: site('B') },
     rooms: [['Base TR', 375, 152], ['Base CT', 137, 290], ['Bomb A', 233, 325], ['Bomb B', 99, 121], ['Meio', 225, 197], ['Topo do Meio', 298, 185], ['Passarela', 245, 176], ['Curto', 201, 122], ['Ligação', 215, 235], ['Janela', 171, 195], ['Selva', 185, 260], ['Escada', 166, 338], ['Rato', 186, 158], ['Apartamentos', 128, 78], ['Corredor', 222, 94], ['Casarão', 295, 72], ['Mercado', 110, 190], ['Palácio', 326, 322], ['Sacada', 271, 308], ['Rampa do A', 312, 278], ['Descida TR', 345, 233], ['Pátio', 335, 98]].map(([name, px, py]) => ({ name, x: X(px), z: Z(py) })),
     edge: { tr: 1.1, ct: 1.08 }, // acerto dos bots de cada lado (medido com MAPA=paraiso node tools/bots.test.mjs)
+    ladders: [LADDER],
     plan: { floor: order.map((a) => a.poly), tone: order.map(tone), solids: obstacles },
   };
   return {
