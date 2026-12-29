@@ -292,10 +292,11 @@ add('buy', *[mix(640, ((cloth(k, 300)), -7, 0), (L(R1, 522, 860, rate=1 + .05 * 
 
 # ---------- Narrador ----------
 # Voz de homem, grave: mais lenta, com peito e um pouco de sala.
-def grave(f):
-    x = L(os.path.relpath(f'{HERE}/tools/sons/voz/{f}.wav', dsp.ROOT), rate=.81); x = norm(sat(eq(comp(x, 1.7, 25, -28), ('hp', 55), ('lo', 150, 5), ('pk', 320, -2, .7), ('pk', 2600, 5, 1), ('hi', 7000, 2)), 1.6)); T = len(x) / SR * 1000 + 420
+def grave(f, rate=.81):
+    x = L(os.path.relpath(f'{HERE}/tools/sons/voz/{f}.wav', dsp.ROOT), rate=rate); x = norm(sat(eq(comp(x, 1.7, 25, -28), ('hp', 55), ('lo', 150, 5), ('pk', 320, -2, .7), ('pk', 2600, 5, 1), ('hi', 7000, 2)), 1.6)); T = len(x) / SR * 1000 + 420
     return mix(T, (x, 0, 0), (eq(space(x, .7, 3200, None, T, seed=9).mean(0), ('hp', 200)) * .5, -13, 12))
 for f in ('headshot', 'first', *'23456789'): add(f'voz.{f}', grave(f), rms=.3, peak=.9, r=120)
+add('voz.ace', grave('ace', .74), rms=.32, peak=.92, r=120) # a mais grossa de todas
 
 # ---------- Grava ----------
 sheets = {'efeitos': (1, []), 'cauda': (2, [])}; MAP = {}; GAP = 70; CLICK = 400

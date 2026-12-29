@@ -1,5 +1,5 @@
 // Gerado por tools/sons/montar.py: onde fica cada som gravado. nome: [folha (0 mono, 1 estéreo), [[início, duração], ...]]
-export const SHEETS = ['sons/efeitos.mp3', 'sons/cauda.mp3'], STAMP = 'bec869787c', CLICK = 0.1, SCALE = 0.8;
+export const SHEETS = ['sons/efeitos.mp3', 'sons/cauda.mp3'], STAMP = 'f5ce8692a7', CLICK = 0.1, SCALE = 0.8;
 export const TAKES = {
   "shot.ak47": [0,[[0.4,0.52],[0.99,0.52],[1.58,0.52]]],
   "tail.ak47": [1,[[0.4,1.85]]],
@@ -259,4 +259,5 @@ export const TAKES = {
   "voz.7": [0,[[226.43848,1.81106]]],
   "voz.8": [0,[[228.31954,1.73652]]],
   "voz.9": [0,[[230.12606,1.96773]]],
+  "voz.ace": [0,[[232.16379,1.33175]]],
 };

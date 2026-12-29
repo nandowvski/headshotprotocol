@@ -94,16 +94,16 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     const gate = document.body.dataset.gate; if (gate && gate !== 'wait') name = gate; // sem conta ou sem nick: só essa tela
     const from = document.body.dataset.screen;
     document.body.dataset.screen = name;
-    $('toOptions').setAttribute('aria-expanded', name === 'options');
+    for (const id of ['toOptions', 'pauseOptions']) $(id).setAttribute('aria-expanded', name === 'options');
     if (from !== name) $(name === 'modes' && from === 'maps' ? 'toMaps' : FOCUS[name] ?? (name === 'home' && from === 'modes' ? 'toModes' : ''))?.focus({ preventScroll: true });
     document.dispatchEvent(new CustomEvent('screen', { detail: { name, from } }));
   }
   document.addEventListener('goto', (e) => showScreen(e.detail));
-  $('toOptions').addEventListener('click', () => showScreen(document.body.dataset.screen === 'options' ? 'home' : 'options'));
+  for (const id of ['toOptions', 'pauseOptions']) $(id).addEventListener('click', () => showScreen(document.body.dataset.screen === 'options' ? 'home' : 'options'));
   $('toModes').addEventListener('click', () => showScreen('modes'));
   $('toMaps').addEventListener('click', () => showScreen('maps'));
   for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => showScreen(b.dataset.back || 'home'));
-  addEventListener('keydown', (e) => { const { mode, screen, room } = document.body.dataset; if (e.code === 'Escape' && !waiting && mode === 'menu') showScreen(screen === 'maps' ? 'modes' : screen === 'friends' && room ? 'room' : 'home'); });
+  addEventListener('keydown', (e) => { const { mode, screen, room } = document.body.dataset; if (e.code === 'Escape' && !waiting && mode === 'paused') showScreen('home'); if (e.code === 'Escape' && !waiting && mode === 'menu') showScreen(screen === 'maps' ? 'modes' : screen === 'friends' && room ? 'room' : 'home'); });
   document.querySelectorAll('input[name=side]').forEach((r) => r.addEventListener('change', () => { settings.side = r.value; save(); }));
   document.querySelectorAll('input[name=level]').forEach((r) => r.addEventListener('change', () => { settings.level = r.value; save(); }));
   $('play').addEventListener('click', () => onPlay('treino'));
@@ -152,10 +152,11 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     text('killCount', kills); flag('kills', 'any', true); flag('kills', 'dim', false);
     bus.emit('streak', { count: kills });
     chain = chainAge < 10 ? chain + 1 : 1; chainAge = 0; // no treino não há rodada: a contagem da voz recomeça depois de 10 s sem abater
+    if (game.ace(kills)) { $('headshot').classList.remove('go'); replay($('ace')); say('ace', 4); return; }
     if (!blooded || firstNow) firstBlood(); else if (head) say('headshot', 2); else { const n = document.body.dataset.game === 'destruicao' ? kills : chain; if (n > 1) say(String(Math.min(n, 9)), 1); }
   }
 
-  // ---------- Narrador: First Blood ganha de tudo; depois Headshot; depois a contagem (nona em diante: Monster Kill) ----------
+  // ---------- Narrador: Ace ganha de tudo; depois First Blood; depois Headshot; depois a contagem (nona em diante: Monster Kill) ----------
   let blooded = false, chain = 0, chainAge = 99, rank = 0, firstNow = false; // firstNow: o primeiro abate da rodada foi meu, neste quadro
   // rank: a fala mais forte deste quadro, para uma bala que mata dois
   function say(name, force) { if (force < rank) return; rank = force; bus.emit('voice', { name }); }
@@ -257,6 +258,8 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     function prompt(key, words) { flag('prompt', 'on', !!words); if (words) { text('promptKey', label(key)); text('promptText', words); } }
 
     return {
+      /** Ace: o jogador derrubou sozinho, na mesma rodada, os cinco adversários. Só existe na Destruição. */
+      ace(n) { if (!on || n !== 5) return false; let foes = 0; for (const c of characters.list) if (c.team !== 'ally') foes++; return foes === 5; },
       get canBuy() { return !on || match.state.canBuy; },
       get side() { return on ? match.state.side : ''; },
       get online() { return !!match?.active && !!match.state.online; },

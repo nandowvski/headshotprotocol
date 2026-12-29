@@ -21,6 +21,7 @@ const EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1
 const SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 }; // passo de quem usa Shift ou Ctrl, ouvido por outros: metros e volume
 const STEP_GAIN = { run: 0.42, walk: 0, crouch: 0.06 }; // andar com Shift é silencioso
 const PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
+const SPINS = new Set(['python', 'deagle']); // giram no dedo ao sacar
 const STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48]; // embaixo da voz do narrador
 const VOICE_GAIN = 0.95;
 const AIR = 0.045; // vento do ambiente: quase imperceptível, só para o silêncio não ser digital
@@ -294,12 +295,12 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   on('dryfire', ({ weapon }) => weaponOf(weapon)?.kind !== 'grenade' && play('dry', { gain: 0.6, rate: weaponOf(weapon)?.category === 'pistol' ? 1.12 : 0.92 }));
   const equipSound = (id) => {
     const w = weaponOf(id); if (!w) return;
-    play(w.kind === 'knife' || w.kind === 'grenade' ? `equip.${id}` : id === 'python' ? 'equip.python' : `equip.${w.category}`,
+    play(w.kind === 'knife' || w.kind === 'grenade' ? `equip.${id}` : SPINS.has(id) ? 'equip.python' : `equip.${w.category}`,
       { gain: id === 'karambit' ? 1.7 : 1, tag: 'handling', rate: EQUIP_RATE[id] || 1, wobble: 0.015 });
   };
   on('inspect', ({ weapon }) => { // o mesmo som do saque, baixinho e no ritmo da volta
     const w = CONFIG.weapons[weapon], own = w.kind !== 'gun';
-    play(own ? `equip.${weapon}` : weapon === 'python' ? 'equip.python' : `equip.${w.category}`, { gain: own ? 0.4 : 0.25, rate: own ? Math.min(Math.max(w.equip / w.inspect, 0.9), 1.25) : 0.9 });
+    play(own ? `equip.${weapon}` : SPINS.has(weapon) ? 'equip.python' : `equip.${w.category}`, { gain: own ? 0.4 : 0.25, rate: own ? Math.min(Math.max(w.equip / w.inspect, 0.9), 1.25) : 0.9 });
   });
   on('equip', ({ weapon }) => {
     if (!playing) { lastEquip = weapon; return; } // reinício acontece antes de o jogo abrir o som

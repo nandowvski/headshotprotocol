@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="05f5533aa1c5">
+<meta name="versao" content="f121aa0a2fb8">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -77,6 +77,8 @@ body[data-game=destruicao] #gearbar{bottom:156px}#gearbar .nades span{display:fl
 #headshot svg{width:49px;fill:var(--red);filter:drop-shadow(0 0 3px var(--ink))}
 #headshot.kill svg{fill:#fff}
 #headshot.go{animation:headshot 1.15s both}
+#ace{position:absolute;left:50%;top:27%;display:flex;flex-direction:column;align-items:center;opacity:0;transform:translateX(-50%);text-shadow:0 0 6px var(--ink),0 4px 12px var(--ink)}#ace strong{font:800 150px/.86 var(--big);letter-spacing:.04em;color:#ffc53d}#ace span{font:700 22px/1.2 var(--text);color:#fff}
+#ace.go{animation:headshot 2.8s both}
 @keyframes headshot{0%{opacity:0;transform:translateX(-50%) scale(1.7)}9%{opacity:1;transform:translateX(-50%) scale(.95)}16%,70%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) scale(1)}}
 #kills{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;opacity:0;background:rgb(21 23 26/.72);border-radius:4px;padding:6px 14px;transition:opacity .4s}
 #kills.any{opacity:1}#kills.any.dim{opacity:.55}#kills strong{font:800 34px/1 var(--big);color:#fff}
@@ -108,7 +110,7 @@ body[data-game=destruicao] #gearbar{bottom:156px}#gearbar .nades span{display:fl
 #chatText{flex:1;font:500 16px/1.2 var(--text);color:var(--paper);background:#2a2d31;border:1px solid #5d6369;border-radius:4px;padding:9px 10px;user-select:text}
 body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
 .col{display:flex;flex-direction:column;gap:12px}.col p{margin:0}.col>p{color:var(--mute);font-size:15px}#options h2{font-size:38px;margin:0}
-#options{display:none;gap:36px}body[data-mode=paused] #options,body[data-mode=menu][data-screen=options] #options{display:grid}
+#options{display:none;gap:36px}body:is([data-mode=paused],[data-mode=menu])[data-screen=options] #options{display:grid}
 #keyList{display:grid;gap:5px}#keyList p{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #keyList button{min-height:32px;width:150px;flex:none;padding:5px 8px;font-size:14px}#keyList button.wait{background:var(--paper);color:var(--ink)}
 @media(min-width:1000px){#options{position:fixed;left:404px;right:44px;top:28px;max-width:940px;max-height:calc(100vh - 56px);overflow-y:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:rgb(21 23 26/.94);border-radius:4px;padding:20px 24px}#keyList{gap:4px}body[data-mode=paused] #options{left:450px;right:20px}}
@@ -273,6 +275,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
   <svg id="marker" viewBox="-20 -20 40 40"><path d="M-15-15-7-7M15-15 7-7M-15 15-7 7M15 15 7 7"/></svg>
   <div id="pops"></div>
   <div id="headshot"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b id="headshotText">Headshot</b></div>
+  <div id="ace"><strong>ACE</strong><span>5 de 5 na rodada</span></div>
   <div id="kills"><div id="skulls"></div><strong id="killCount">0</strong></div>
   <div id="hint"></div>
   <div id="bigName"></div>
@@ -477,6 +480,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 <section id="pause" class="panel" aria-label="Pausa">
   <h2>Pausa</h2>
   <button id="resume" class="main" type="button">Continuar</button>
+  <button id="pauseOptions" class="second" type="button" aria-expanded="false" aria-controls="options">Configurações</button>
   <p class="notice" role="alert" hidden></p>
   <div class="row"><button id="restart" type="button">Reiniciar</button><button id="exit" type="button">Sair para a tela inicial</button></div>
 </section>
@@ -5688,6 +5692,8 @@ var Rig = class {
   /** Encaixa tudo no lugar, sem transição (nascimento). */
   reset(drive) {
     this.clean();
+    this.legYaw = this.course = 0;
+    this.backing = false;
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) {
       s.x = 0;
       s.v = 0;
@@ -5718,7 +5724,7 @@ var Rig = class {
     this.lastZ = drive.position.z;
     this.lastYaw = drive.yaw;
     for (const f of this.feet) {
-      this.home(f, drive, 0, 0);
+      this.home(f, drive, 0, 0, 0);
       f.swing = false;
       f.armed = true;
       f.pitch = f.tip.x = f.tip.v = 0;
@@ -5825,6 +5831,13 @@ var Rig = class {
     const dph = this.moving ? speed * dt / cycle2 : 0;
     this.phase = (this.phase + dph) % 1;
     const ph = this.phase, inv = 1 / (hs || 1);
+    if (hs > 0.4) {
+      const a = Math.atan2(sy * vel.z - cy * vel.x, -(sy * vel.x + cy * vel.z)), m = Math.abs(a);
+      this.backing = m > (this.backing ? 1.45 : 1.95);
+      this.course = clamp2(this.backing ? wrap(a + Math.PI) : a, -1.35, 1.35);
+    }
+    this.legYaw += ((live ? this.course * mv : 0) - this.legYaw) * k(11);
+    const legs = this.legYaw, hips = legs * 0.62, cl = Math.cos(yaw + legs), sl = Math.sin(yaw + legs), ch = Math.cos(hips), sh = Math.sin(hips);
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i], o = this.feet[1 - i];
       if (!f.swing || !live) f.lift *= Math.exp(-18 * dt);
@@ -5833,7 +5846,7 @@ var Rig = class {
         continue;
       }
       if (!grounded) {
-        this.home(f, drive, 0, 0);
+        this.home(f, drive, 0, 0, legs);
         const q = k(9);
         f.x += pos.x - this.lastX;
         f.z += pos.z - this.lastZ;
@@ -5856,7 +5869,7 @@ var Rig = class {
       const fr = (ph + i * 0.5) % 1;
       if (fr < duty) f.armed = true;
       if (!f.swing) {
-        this.home(f, drive, 0, 0);
+        this.home(f, drive, 0, 0, legs);
         const err = Math.hypot(f.x - f.tx, f.z - f.tz), twist2 = Math.abs(wrap(f.yaw - f.tyaw));
         const step2 = this.moving ? fr >= duty && f.armed : !o.swing && (err > 0.075 || twist2 > 0.4) && err >= Math.hypot(o.x - (o.tx ?? o.x), o.z - (o.tz ?? o.z)) - 0.05;
         if (step2 || err > 0.62) {
@@ -5873,7 +5886,7 @@ var Rig = class {
         const rate = Math.max(this.moving ? speed / cycle2 / (1 - duty) : 0, 3.1);
         f.s = Math.min(1, f.s + rate * dt);
         const left = (1 - f.s) / rate, reach = this.moving ? duty * cycle2 * lerp2(0.5, 0.42, run) : 0;
-        this.home(f, drive, vel.x * (left + reach * inv), vel.z * (left + reach * inv), clamp2(this.turn.x * left, -0.6, 0.6));
+        this.home(f, drive, vel.x * (left + reach * inv), vel.z * (left + reach * inv), legs + clamp2(this.turn.x * left, -0.6, 0.6));
         const e2 = f.s * f.s * (3 - 2 * f.s);
         f.x = lerp2(f.sx, f.tx, e2);
         f.z = lerp2(f.sz, f.tz, e2);
@@ -5904,11 +5917,12 @@ var Rig = class {
     const twist = -c1 * lerp2(0.1, 0.2, run) * gait;
     const pitchBody = -(0.03 * mv + 0.2 * run * (drive.brain ? ahead * (1 - 0.6 * ar) : 1) + 0.08 * cr) - clamp2(this.acc.x * 0.018, -0.16, 0.16) * (1 - air) + this.fx.x * 0.35;
     qe(Qp, pitchBody, twist, this.lean.x * 0.75 + side3 * 0.03 * gait + this.fz.x * 0.35);
+    if (hips) Qp.premultiply(qe(q2, 0, hips, 0));
     let need = 0;
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i], wx = f.x - pos.x, wz = f.z - pos.z;
       const lx = cy * wx - sy * wz, lz = sy * wx + cy * wz, ly = f.y - this.visY + f.lift;
-      const fy = wrap(f.yaw - yaw), behind = lz - P3.z;
+      const fy = wrap(f.yaw - yaw), behind = sl * wx + cl * wz - P3.z;
       let want = f.swing ? lerp2(-lerp2(0.3, 1.05, run), 0.24, ss(0, 0.85, f.s)) * mv : -ss(0.03, 0.41, behind) * 1.08;
       if (cr > 0.5 && !f.swing) want -= 0.25 * ss(0.02, 0.12, behind) * cr;
       spring2(f.tip, want * (1 - air) + air * -0.5, 42, dt);
@@ -5925,7 +5939,7 @@ var Rig = class {
       const lead = f.side < 0 ? 1 : 0, rise = clamp2(this.vy / 6, -1, 1);
       T2.set(f.side * 0.1, hipY - lerp2(0.74, lead ? 0.51 : 0.64, ss(-0.9, 0.6, rise)), lead ? -0.2 : 0.13 + 0.05 * rise);
       f.ankle.copy(f.ground).lerp(T2, air);
-      const hx = P3.x + f.side * HIP_X, dxz = Math.hypot(f.ankle.x - hx, f.ankle.z - P3.z), hip3 = f.ankle.y + Math.sqrt(Math.max(0.05, LEG * LEG - dxz * dxz)) - (P3.y - 0.02);
+      const hx = P3.x + f.side * HIP_X * ch, dxz = Math.hypot(f.ankle.x - hx, f.ankle.z - P3.z + f.side * HIP_X * sh), hip3 = f.ankle.y + Math.sqrt(Math.max(0.05, LEG * LEG - dxz * dxz)) - (P3.y - 0.02);
       if (!f.swing) need = Math.min(need, hip3);
     }
     this.drop += (need - this.drop) * k(22);
@@ -5964,6 +5978,7 @@ var Rig = class {
       qe(q2, ap * 0.42 * alive, 0.2 * aim * ar * alive, 0);
       q1.premultiply(q2);
     }
+    if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
     Qc.copy(Qp).multiply(q1);
     H2.set(0, NECK, 0).applyQuaternion(Qc).add(C2);
     qe(q1, -0.03 * run - 0.05 * cr - br * 8e-3 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp2(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
@@ -6056,7 +6071,7 @@ var Rig = class {
       const fy = wrap(f.yaw - yaw), kneeOut = lerp2(0, 0.38, cr * (1 - mv)) * -sd;
       right.set(1, 0, 0);
       Qf.copy(f.tilt).multiply(qe(q1, f.pitch, fy, 0));
-      right.applyQuaternion(qe(q2, 0, fy * 0.6 + kneeOut, 0));
+      right.applyQuaternion(qe(q2, 0, hips + (fy - hips) * 0.6 + kneeOut, 0));
       if (this.dead) {
         const lz = this.fallDir;
         const lat = lz.x * lz.x, bk = Math.max(0, lz.z);
@@ -9736,7 +9751,7 @@ function grasp(hand, curl, w = 1) {
 // src/view/maos.js
 var GRIPS = {
   m9: {
-    R: [-26e-4, 35e-4, 51e-4, -1.1867, -0.0653, 0.2004, -0.02, 0.242, 1.637, 1.085, 0, 1.046, 1.5404, 1.022, -0.04, 0.95, 1.43, 0.95, -0.09, 0.818, 1.2782, 0.851, 0.55, 0.1, 0.4617, 0.5, -0.0972]
+    R: [-36e-4, 2e-3, 0.0138, -0.9404, -0.2616, 0.4325, -0.09, -0.058, 1.568, 1.04, -0.07, 0.77, 1.6094, 1.067, -0.04, 0.95, 1.43, 0.95, -0.09, 0.854, 1.3196, 0.878, 0.55, 0.1, -0.2933, 0, 1.0784]
   },
   karambit: {
     R: [-28e-4, 48e-4, 19e-4, -2.4451, -0.8983, 2.6629, 0.45, 0.76, 0.95, 0.6, 0, 0.71, 1.6922, 1.121, -0.04, 0.974, 1.4576, 0.968, -0.09, 0.854, 1.3196, 0.878, 0.55, 0.1, 0, 0.388, 0.0736]
@@ -10298,10 +10313,12 @@ function buildDeagle() {
     tube2(58e-4, -0.028, 4e-3, 0.0225, BRASS, "brass", 0, 7),
     tube2(3e-3, 4e-3, 0.012, 0.0225, 11035708, "brass", 0, 7, 56e-4)
   ]);
-  root.add(mesh(frame2), slide, mag);
+  const gun2 = new THREE11.Group();
+  gun2.add(mesh(frame2), slide, mag);
+  root.add(gun2);
   const muzzle = point(0, 0.0705, -0.2), eject = point(0.018, 0.078, -0.028);
   root.add(muzzle, eject);
-  return { root, parts: { slide, mag }, ...hands(root, "deagle"), muzzle, eject };
+  return { root, parts: { slide, mag, gun: gun2 }, ...hands(root, "deagle"), muzzle, eject };
 }
 var PY = {
   pivot: [-4e-3, 0.026],
@@ -10441,7 +10458,20 @@ var PR = (() => {
   };
 })();
 var TWIRL = [[0, 0], [0.12, 0.35], [0.7, 2 * Math.PI + 0.12], [0.82, 2 * Math.PI - 0.05], [1, 2 * Math.PI]];
-var PIVOT = { y: 1e-3, z: -0.026 };
+function twirl(m, s, out, y, z) {
+  const on = s.action === "equip", turn2 = on ? key(TWIRL, s.progress, 1) : 0, c = Math.cos(turn2), n2 = Math.sin(turn2), g = m.parts.gun;
+  g.rotation.x = turn2;
+  g.position.set(0, y - (y * c - z * n2), z - (y * n2 + z * c));
+  if (!on) return;
+  const away = 1 - smooth6(0.72, 0.98, s.progress), up2 = Math.sin(Math.PI * smooth6(0.05, 0.9, s.progress));
+  m.handL.position.x -= away * 0.12;
+  m.handL.position.y -= away * 0.2;
+  out.py += up2 * 0.035;
+  out.px -= up2 * 0.03;
+  const free = smooth6(0.02, 0.14, s.progress) * (1 - smooth6(0.7, 0.86, s.progress)), k = m.handR.userData.curl, keep = [k[0], k[1], k[2], k[3]];
+  loosen(m.handR, 0.8 * free);
+  for (let i = 0; i < 4; i++) k[i] = keep[i];
+}
 function posePython(m, s, out) {
   const p = m.parts, t = s.action === "reload" ? s.progress : -1, age = s.shotAge >= 0 ? s.shotAge : 9;
   p.drum.rotation.z = TURN * (1 - smooth6(0.05, 0.2, age));
@@ -10475,16 +10505,7 @@ function posePython(m, s, out) {
       if (!vis) lx = ly = lz = 0;
     }
   } else setPose(m.handL, GRIPS.python.L);
-  const turn2 = s.action === "equip" ? key(TWIRL, s.progress, 1) : 0, c = Math.cos(turn2), n2 = Math.sin(turn2);
-  p.gun.rotation.x = turn2;
-  p.gun.position.set(0, PIVOT.y - (PIVOT.y * c - PIVOT.z * n2), PIVOT.z - (PIVOT.y * n2 + PIVOT.z * c));
-  if (s.action === "equip") {
-    const away = 1 - smooth6(0.72, 0.98, s.progress), up2 = Math.sin(Math.PI * smooth6(0.05, 0.9, s.progress));
-    m.handL.position.x -= away * 0.12;
-    m.handL.position.y -= away * 0.2;
-    out.py += up2 * 0.035;
-    out.px -= up2 * 0.03;
-  }
+  twirl(m, s, out, 1e-3, -0.026);
   p.crane.rotation.z = open * OPEN;
   p.crane.position.x = PY.pivot[0] - open * 0.013;
   p.rounds.position.set(x, y, -55e-4 + z);
@@ -10502,7 +10523,10 @@ var MODELS = {
   usp: { build: buildUSP, hip: { p: [0.112, -0.133, -0.345], r: HIP }, ads: { p: [0, -0.0862, -0.33], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RU, US) },
   fiveseven: { build: buildFiveSeven, hip: { p: [0.112, -0.131, -0.35], r: HIP }, ads: { p: [0, -0.0832, -0.335], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RF, FS) },
   r9: { build: buildR9, hip: { p: [0.11, -0.13, -0.345], r: HIP }, ads: { p: [0, -0.0835, -0.33], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RR, R9) },
-  deagle: { build: buildDeagle, hip: { p: [0.115, -0.145, -0.36], r: HIP }, ads: { p: [0, -0.1, -0.345], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RD, DE) },
+  deagle: { build: buildDeagle, hip: { p: [0.115, -0.145, -0.36], r: HIP }, ads: { p: [0, -0.1, -0.345], r: [0, 0, 0] }, pose: (m, s, o) => {
+    poseAuto(m, s, o, RD, DE);
+    twirl(m, s, o, 8e-3, -0.05);
+  } },
   python: { build: buildPython, hip: { p: [0.115, -0.138, -0.35], r: HIP }, ads: { p: [0, -0.0905, -0.34], r: [0, 0, 0] }, pose: posePython }
 };
 
@@ -13002,7 +13026,7 @@ function buildKarambit() {
   const b = base("karambit", [knife2]);
   return { root: b.root, parts: { swing: b.swing, knife: knife2 }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }
-var PIVOT2 = 0.052;
+var PIVOT = 0.052;
 var PIN = 85e-4;
 function halfHandle(dir) {
   const pts = [[85e-4, -4e-3], [85e-4, 4e-3], [5e-3, 68e-4], [-0.104, 68e-4], [-0.1115, 35e-4 + 2e-3 * dir], [-0.1115, -35e-4 + 2e-3 * dir], [-0.104, -68e-4], [5e-3, -68e-4]];
@@ -13017,7 +13041,7 @@ function halfHandle(dir) {
 }
 function buildButterfly() {
   const A3 = mesh([...halfHandle(1), slab(-0.1185, -0.1105, -0.0125, 35e-4, 62e-4, FLAT3, "steel", 0, 1e-3), pin(-0.1075, 28e-4, 2e-3, 0.0136, DARK2, "steel", 0, 6)]);
-  A3.position.set(0, PIN, -PIVOT2);
+  A3.position.set(0, PIN, -PIVOT);
   const steel = new THREE18.Group(), B = new THREE18.Group();
   steel.position.copy(A3.position);
   const c = -PIN, at = (pts) => pts.map(([f, y]) => [f, y + c]);
@@ -13071,15 +13095,15 @@ function poseSwing(m, s, A3) {
     g.rotation.z += a[5] * k;
   }
 }
-var RM = [0.38, 0.5, -0.5];
+var RM = [0.38, 0.5, 0.14];
 var M9 = {
   show: [[0, -0.05, 0.05, -0.02, 0, 0.2, 0.3], [0.22, -0.07, 0.07, -0.03, 0.1, 0.35, 0.9], [0.5, -0.07, 0.075, -0.03, 0.05, 0.3, -1.3], [0.76, -0.06, 0.06, -0.02, -0.1, 0.4, -0.6], [1, -0.05, 0.05, -0.02, 0, 0.2, 0.3]],
-  equip: path(RM, [[0, 0.03, -0.05, 0.03, -0.22, -0.05, -0.15], [0.55, -6e-3, 6e-3, -0.012, 0.44, 0.55, -0.55]], 2),
+  equip: path(RM, [[0, 0.03, -0.05, 0.03, -0.22, -0.05, 0.3], [0.55, -6e-3, 6e-3, -0.012, 0.44, 0.55, 0.1]], 2),
   quick: [
-    path(RM, [[0.13, 0.05, 0.09, 0, 0.53, -0.6, -0.7], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, -0.9], [0.45, -0.3, -0.02, -0.05, -0.32, 1.2, -0.95], [0.6, -0.24, -0.06, -0.02, -0.07, 1.1, -0.8]]),
+    path(RM, [[0.13, 0.05, 0.09, 0, 0.53, -0.6, -0.7], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, -0.95], [0.45, -0.3, -0.02, -0.05, -0.32, 1.2, -1], [0.6, -0.24, -0.06, -0.02, -0.07, 1.1, -0.7]]),
     path(RM, [[0.13, -0.24, 0.05, 0, 0.08, 1.25, -0.25], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, 0.05], [0.45, 0.07, 0.03, -0.05, -0.12, -0.7, 0.25], [0.6, 0.07, -0.02, -0.02, 0.03, -0.35, -0.05]])
   ],
-  heavy: path(RM, [[0.16, 0.02, 0.02, 0.06, 0.18, 0.2, -0.75], [0.3, 0.02, 0.035, 0.1, -0.02, 0.1, -0.95], [0.42, -0.145, 0.149, -0.19, -0.02, 0.17, -1.15], [0.5, -0.15, 0.151, -0.2, -0.02, 0.17, -1.2], [0.72, -0.02, -0.01, -0.02, 0.18, 0.35, -0.7]])
+  heavy: path(RM, [[0.16, 0.02, 0.02, 0.06, 0.18, 0.2, -0.45], [0.3, 0.02, 0.035, 0.1, -0.02, 0.1, -0.8], [0.42, -0.145, 0.149, -0.19, -0.02, 0.17, -1.2], [0.5, -0.15, 0.151, -0.2, -0.02, 0.17, -1.25], [0.72, -0.02, -0.01, -0.02, 0.18, 0.35, -0.5]])
 };
 var poseM9 = (m, s) => poseSwing(m, s, M9);
 var RK = [-0.12, -1.6, 3.1];
@@ -13087,10 +13111,10 @@ var KA = {
   show: [[0, -0.03, 0.05, -0.03, 0.1, 0.15, 0], [0.5, -0.035, 0.06, -0.035, 0.14, 0.22, 0.06], [1, -0.03, 0.05, -0.03, 0.1, 0.15, 0]],
   equip: path(RK, [[0, -0.02, -0.06, 0, -0.3, -1.3, 2.9], [0.35, -0.03, 0.05, -0.04, 0, -1.4, 2.95], [0.68, -0.02, 0.045, -0.03, 0, -1.5, 3], [0.88, 3e-3, -6e-3, 0, -0.11, -1.6, 3.12]], 2),
   quick: [
-    path(RK, [[0.12, 0.09, 0.05, 0.04, 0, -1.35, 2.9], [0.3, -0.112, 0.105, -0.08, 0.1, -0.9, 2.8], [0.44, -0.2, 0.05, -0.1, 0.2, -0.15, 2.7], [0.62, -0.15, 0, -0.02, 0.1, -0.7, 2.9]]),
-    path(RK, [[0.13, -0.2, 0.05, 0, 0, -0.4, 2.9], [0.3, -0.115, 0.105, -0.1, 0.1, -1, 3.3], [0.44, 0.14, 0.06, -0.08, 0, -1.9, 3.5], [0.62, 0.08, 0.01, -0.02, -0.1, -1.8, 3.3]])
+    path(RK, [[0.12, 0.09, 0.05, 0.04, 0, -1.35, 2.9], [0.3, -0.14, 0.105, -0.08, 0.1, -0.9, 2.8], [0.44, -0.2, 0.05, -0.1, 0.2, -0.15, 2.7], [0.62, -0.15, 0, -0.02, 0.1, -0.7, 2.9]]),
+    path(RK, [[0.13, -0.2, 0.05, 0, 0, -0.4, 2.9], [0.3, -0.143, 0.105, -0.1, 0.1, -1, 3.3], [0.44, 0.14, 0.06, -0.08, 0, -1.9, 3.5], [0.62, 0.08, 0.01, -0.02, -0.1, -1.8, 3.3]])
   ],
-  heavy: path(RK, [[0.18, 0, 0.13, 0.04, 0.3, -1.3, 2.9], [0.31, 0.01, 0.17, 0.05, 0.4, -1.1, 2.8], [0.42, -0.099, 0.099, -0.16, 0.3, -0.5, 3.5], [0.52, -0.119, -0.021, -0.17, -0.1, -0.35, 4.2], [0.74, -0.04, -0.02, -0.04, -0.1, -1.2, 3.4]])
+  heavy: path(RK, [[0.18, 0, 0.13, 0.04, 0.3, -1.3, 2.9], [0.31, 0.01, 0.17, 0.05, 0.4, -1.1, 2.8], [0.42, -0.127, 0.099, -0.16, 0.3, -0.5, 3.5], [0.52, -0.119, -0.021, -0.17, -0.1, -0.35, 4.2], [0.74, -0.04, -0.02, -0.04, -0.1, -1.2, 3.4]])
 };
 var SPIN = [[0, 0], [0.12, 3.2], [0.4, 11.5], [0.65, 16.6], [0.9, 6 * PI3], [1, 6 * PI3]];
 var SPUN = GRIPS.karambit.R.map((v, i) => i === 7 ? 0.35 : i === 8 || i === 9 ? 0.18 : i > 9 && i < 22 && (i - 6) % 4 ? v * 1.05 : v);
@@ -13109,10 +13133,10 @@ function poseKarambit(m, s) {
   setPose(m.handR, GRIPS.karambit.R);
   fingers(m.handR, SPUN, off);
 }
-var RB = [0.3, 1.15, 0];
+var RB = [0.3, 0.82, 0];
 var BU = {
   show: [[0, -0.05, 0.06, -0.01, 0, 0, 0], [0.3, -0.06, 0.085, -0.02, 0.15, 0.1, 0.35], [0.65, -0.055, 0.05, 0, -0.08, -0.05, -0.2], [1, -0.05, 0.06, -0.01, 0, 0, 0]],
-  equip: path(RB, [[0, 0, 0, 0.02, -0.05, 0.7, 0.2], [0.25, -0.03, 0.05, 0, 0.2, 1.05, 0.4], [0.5, -0.05, 0.07, -0.01, 0.4, 0.85, -0.1], [0.72, -0.03, 0.045, 0, 0.2, 1.05, 0.25], [0.9, 4e-3, -8e-3, 4e-3, 0.33, 0.93, -0.04]], 2),
+  equip: path(RB, [[0, 0, 0, 0.02, -0.05, 0.5, 0.2], [0.25, -0.03, 0.05, 0, 0.2, 0.85, 0.4], [0.5, -0.05, 0.07, -0.01, 0.4, 0.62, -0.1], [0.72, -0.03, 0.045, 0, 0.2, 0.78, 0.25], [0.9, 4e-3, -8e-3, 4e-3, 0.33, 0.68, -0.04]], 2),
   quick: [
     path(RB, [[0.13, 0.04, 0.12, 0, 0.6, 0.3, 0.1], [0.3, -0.07, 0.115, -0.05, 0, 0.9, -0.25], [0.44, -0.27, -5e-3, -0.06, -0.5, 1.6, -0.4], [0.62, -0.2, -0.035, -0.02, -0.15, 1.5, -0.2]]),
     path(RB, [[0.13, -0.23, -0.01, 0, -0.4, 1.75, 0.4], [0.3, -0.071, 0.114, -0.05, 0, 0.9, 0.6], [0.44, 0.05, 0.12, -0.05, 0.4, -0.05, 0.7], [0.62, 0.05, 0.05, -0.02, 0.35, 0.35, 0.4]])
@@ -13141,8 +13165,8 @@ function poseButterfly(m, s) {
   m.parts.B.rotation.x = b;
 }
 var MODELS5 = {
-  m9: { build: buildM9, hip: { p: [0.188, -0.155, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
-  karambit: { build: buildKarambit, hip: { p: [0.08, -0.112, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
+  m9: { build: buildM9, hip: { p: [0.176, -0.136, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
+  karambit: { build: buildKarambit, hip: { p: [0.108, -0.112, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
   butterfly: { build: buildButterfly, hip: { p: [0.105, -0.118, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly }
 };
 
@@ -13369,6 +13393,7 @@ var _qi = new THREE21.Quaternion();
 var _v = new THREE21.Vector3();
 var _w = new THREE21.Vector3();
 var _z = new THREE21.Vector3(0, 0, 1);
+var _far = new THREE21.Vector3();
 var KEYS = ["px", "py", "pz", "rx", "ry", "rz"];
 var LOOK = {
   rifle: [[0, 0, 0, 0, 0, 0, 0], [0.2, -0.07, 0.03, -0.03, 0.28, -0.75, 0.5], [0.46, -0.08, 0.035, -0.03, 0.34, -0.85, 0.42], [0.62, -0.1, 0.045, -0.06, 0.3, 0.8, -0.55], [0.84, -0.09, 0.05, -0.06, 0.24, 0.9, -0.65], [1, 0, 0, 0, 0, 0, 0]],
@@ -13380,6 +13405,8 @@ LOOK.smg = [[0, 0, 0, 0, 0, 0, 0], [0.2, -0.05, 0.045, -0.02, 0.3, -0.85, 0.42],
 var heft = (cfg) => cfg?.weight ?? cfg?.category;
 var zero = () => ({ px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 });
 var BEND2 = 0.6;
+var ELBOW_Y = -0.4;
+var ELBOW_Z = 0.15;
 function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: camera2, player: player2, weapons: weapons2, bus: bus2 }) {
   const holder = new THREE21.Group();
   holder.rotation.order = "YXZ";
@@ -13605,12 +13632,18 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
       h.o.userData.flex();
       h.o.getWorldQuaternion(_qa);
       _v.copy(arm2.position).applyMatrix4(h.o.matrixWorld);
-      _w.copy(h.elbow).sub(_v).normalize().applyQuaternion(_qa.invert());
+      _w.copy(h.elbow).sub(_v).normalize();
+      const ry = _w.y, rz = _w.z;
+      _far.copy(_w);
+      _w.applyQuaternion(_qb.copy(_qa).invert());
       const bend = Math.acos(Math.min(1, Math.max(-1, _w.z)));
       if (bend > BEND2) {
         const a = BEND2 + (bend - BEND2) * 0.25, r = Math.sin(a) / (Math.hypot(_w.x, _w.y) || 1);
         _w.set(_w.x * r, _w.y * r, Math.cos(a));
       }
+      _w.applyQuaternion(_qa);
+      const back2 = Math.min(1, Math.max(0, _w.y > ELBOW_Y && _w.y > ry ? (_w.y - ELBOW_Y) / (_w.y - ry) : 0, _w.z < ELBOW_Z && _w.z < rz ? (ELBOW_Z - _w.z) / (rz - _w.z) : 0));
+      _w.lerp(_far, back2).normalize().applyQuaternion(_qa.invert());
       arm2.quaternion.setFromUnitVectors(_z, _w);
       arm2.updateMatrixWorld(true);
     }
@@ -15795,7 +15828,7 @@ function* synthesize(store, skip = null) {
 
 // src/gravacoes.js
 var SHEETS = ["sons/efeitos.mp3", "sons/cauda.mp3"];
-var STAMP = "bec869787c";
+var STAMP = "f5ce8692a7";
 var CLICK = 0.1;
 var SCALE = 0.8;
 var TAKES = {
@@ -16056,7 +16089,8 @@ var TAKES = {
   "voz.6": [0, [[224.49656, 1.87192]]],
   "voz.7": [0, [[226.43848, 1.81106]]],
   "voz.8": [0, [[228.31954, 1.73652]]],
-  "voz.9": [0, [[230.12606, 1.96773]]]
+  "voz.9": [0, [[230.12606, 1.96773]]],
+  "voz.ace": [0, [[232.16379, 1.33175]]]
 };
 
 // src/samples.js
@@ -16187,6 +16221,7 @@ var EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1.0
 var SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 };
 var STEP_GAIN = { run: 0.42, walk: 0, crouch: 0.06 };
 var PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
+var SPINS = /* @__PURE__ */ new Set(["python", "deagle"]);
 var STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48];
 var VOICE_GAIN = 0.95;
 var AIR = 0.045;
@@ -16580,13 +16615,13 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     const w = weaponOf(id);
     if (!w) return;
     play2(
-      w.kind === "knife" || w.kind === "grenade" ? `equip.${id}` : id === "python" ? "equip.python" : `equip.${w.category}`,
+      w.kind === "knife" || w.kind === "grenade" ? `equip.${id}` : SPINS.has(id) ? "equip.python" : `equip.${w.category}`,
       { gain: id === "karambit" ? 1.7 : 1, tag: "handling", rate: EQUIP_RATE[id] || 1, wobble: 0.015 }
     );
   };
   on("inspect", ({ weapon: weapon2 }) => {
     const w = CONFIG.weapons[weapon2], own2 = w.kind !== "gun";
-    play2(own2 ? `equip.${weapon2}` : weapon2 === "python" ? "equip.python" : `equip.${w.category}`, { gain: own2 ? 0.4 : 0.25, rate: own2 ? Math.min(Math.max(w.equip / w.inspect, 0.9), 1.25) : 0.9 });
+    play2(own2 ? `equip.${weapon2}` : SPINS.has(weapon2) ? "equip.python" : `equip.${w.category}`, { gain: own2 ? 0.4 : 0.25, rate: own2 ? Math.min(Math.max(w.equip / w.inspect, 0.9), 1.25) : 0.9 });
   });
   on("equip", ({ weapon: weapon2 }) => {
     if (!playing2) {
@@ -17768,17 +17803,18 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     if (gate && gate !== "wait") name = gate;
     const from = document.body.dataset.screen;
     document.body.dataset.screen = name;
-    $("toOptions").setAttribute("aria-expanded", name === "options");
+    for (const id of ["toOptions", "pauseOptions"]) $(id).setAttribute("aria-expanded", name === "options");
     if (from !== name) $(name === "modes" && from === "maps" ? "toMaps" : FOCUS[name] ?? (name === "home" && from === "modes" ? "toModes" : ""))?.focus({ preventScroll: true });
     document.dispatchEvent(new CustomEvent("screen", { detail: { name, from } }));
   }
   document.addEventListener("goto", (e) => showScreen(e.detail));
-  $("toOptions").addEventListener("click", () => showScreen(document.body.dataset.screen === "options" ? "home" : "options"));
+  for (const id of ["toOptions", "pauseOptions"]) $(id).addEventListener("click", () => showScreen(document.body.dataset.screen === "options" ? "home" : "options"));
   $("toModes").addEventListener("click", () => showScreen("modes"));
   $("toMaps").addEventListener("click", () => showScreen("maps"));
   for (const b of document.querySelectorAll("[data-back]")) b.addEventListener("click", () => showScreen(b.dataset.back || "home"));
   addEventListener("keydown", (e) => {
     const { mode: mode2, screen, room } = document.body.dataset;
+    if (e.code === "Escape" && !waiting && mode2 === "paused") showScreen("home");
     if (e.code === "Escape" && !waiting && mode2 === "menu") showScreen(screen === "maps" ? "modes" : screen === "friends" && room ? "room" : "home");
   });
   document.querySelectorAll("input[name=side]").forEach((r) => r.addEventListener("change", () => {
@@ -17869,6 +17905,12 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     bus2.emit("streak", { count: kills });
     chain2 = chainAge < 10 ? chain2 + 1 : 1;
     chainAge = 0;
+    if (game2.ace(kills)) {
+      $("headshot").classList.remove("go");
+      replay($("ace"));
+      say2("ace", 4);
+      return;
+    }
     if (!blooded || firstNow) firstBlood();
     else if (head2) say2("headshot", 2);
     else {
@@ -18066,6 +18108,13 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
     }
     return {
+      /** Ace: o jogador derrubou sozinho, na mesma rodada, os cinco adversários. Só existe na Destruição. */
+      ace(n2) {
+        if (!on || n2 !== 5) return false;
+        let foes = 0;
+        for (const c of characters2.list) if (c.team !== "ally") foes++;
+        return foes === 5;
+      },
       get canBuy() {
         return !on || match2.state.canBuy;
       },

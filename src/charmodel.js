@@ -777,7 +777,7 @@ export class Rig {
 
   /** Encaixa tudo no lugar, sem transição (nascimento). */
   reset(drive) {
-    this.clean();
+    this.clean(); this.legYaw = this.course = 0; this.backing = false;
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) { s.x = 0; s.v = 0; }
     this.slope = 0; this.speed = 0; this.phase = 0; this.air = 0; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
     if (this.xray) this.xray.visible = this.seeThrough;
@@ -785,7 +785,7 @@ export class Rig {
     this.wasGround = true; this.vy = 0; this.lastSpeed = 0; this.move = 0; this.fallSide = 0; this.fallDir.set(0, 0, 0);
     if (!drive) return;
     this.visY = this.lastVis = drive.position.y; this.lastX = drive.position.x; this.lastZ = drive.position.z; this.lastYaw = drive.yaw;
-    for (const f of this.feet) { this.home(f, drive, 0, 0); f.swing = false; f.armed = true; f.pitch = f.tip.x = f.tip.v = 0; f.lift = 0; f.nx = f.nz = 0; f.x = f.tx; f.z = f.tz; f.y = drive.position.y; f.yaw = f.tyaw; this.probe(f, drive); }
+    for (const f of this.feet) { this.home(f, drive, 0, 0, 0); f.swing = false; f.armed = true; f.pitch = f.tip.x = f.tip.v = 0; f.lift = 0; f.nx = f.nz = 0; f.x = f.tx; f.z = f.tz; f.y = drive.position.y; f.yaw = f.tyaw; this.probe(f, drive); }
     this.update(0, drive);
   }
   /** Ponto de descanso do pé no mundo, mais um avanço (ax,az) no mundo. */
@@ -871,12 +871,20 @@ export class Rig {
     const dph = this.moving ? speed * dt / cycle : 0;
     this.phase = (this.phase + dph) % 1;
     const ph = this.phase, inv = 1 / (hs || 1);
+    // De lado ou em diagonal, quadril e pernas viram para onde o corpo anda e o tronco segue mirando; de costas, os passos vão para trás.
+    if (hs > 0.4) {
+      const a = Math.atan2(sy * vel.z - cy * vel.x, -(sy * vel.x + cy * vel.z)), m = Math.abs(a);
+      this.backing = m > (this.backing ? 1.45 : 1.95);
+      this.course = clamp(this.backing ? wrap(a + Math.PI) : a, -1.35, 1.35);
+    }
+    this.legYaw += ((live ? this.course * mv : 0) - this.legYaw) * k(11);
+    const legs = this.legYaw, hips = legs * 0.62, cl = Math.cos(yaw + legs), sl = Math.sin(yaw + legs), ch = Math.cos(hips), sh = Math.sin(hips);
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i], o = this.feet[1 - i];
       if (!f.swing || !live) f.lift *= Math.exp(-18 * dt);
       if (!live) { f.swing = false; continue; }
       if (!grounded) { // no ar o apoio acompanha o corpo; ao pousar, trava onde estiver
-        this.home(f, drive, 0, 0);
+        this.home(f, drive, 0, 0, legs);
         const q = k(9);
         f.x += pos.x - this.lastX; f.z += pos.z - this.lastZ; f.y += this.visY - this.lastVis;
         f.x += (f.tx - f.x) * q; f.z += (f.tz - f.z) * q; f.y += (this.visY - f.y) * q; f.yaw += wrap(f.tyaw - f.yaw) * q; f.nx -= f.nx * q; f.nz -= f.nz * q;
@@ -887,7 +895,7 @@ export class Rig {
       const fr = (ph + i * 0.5) % 1;
       if (fr < duty) f.armed = true;
       if (!f.swing) {
-        this.home(f, drive, 0, 0);
+        this.home(f, drive, 0, 0, legs);
         const err = Math.hypot(f.x - f.tx, f.z - f.tz), twist = Math.abs(wrap(f.yaw - f.tyaw));
         const step = this.moving ? fr >= duty && f.armed : !o.swing && (err > 0.075 || twist > 0.4) && err >= Math.hypot(o.x - (o.tx ?? o.x), o.z - (o.tz ?? o.z)) - 0.05;
         if (step || err > 0.62) {
@@ -898,7 +906,7 @@ export class Rig {
         const rate = Math.max(this.moving ? speed / cycle / (1 - duty) : 0, 3.1);
         f.s = Math.min(1, f.s + rate * dt);
         const left = (1 - f.s) / rate, reach = this.moving ? duty * cycle * lerp(0.5, 0.42, run) : 0;
-        this.home(f, drive, vel.x * (left + reach * inv), vel.z * (left + reach * inv), clamp(this.turn.x * left, -0.6, 0.6));
+        this.home(f, drive, vel.x * (left + reach * inv), vel.z * (left + reach * inv), legs + clamp(this.turn.x * left, -0.6, 0.6));
         const e = f.s * f.s * (3 - 2 * f.s);
         f.x = lerp(f.sx, f.tx, e); f.z = lerp(f.sz, f.tz, e);
         f.yaw = f.syaw + wrap(f.tyaw - f.syaw) * e;
@@ -922,14 +930,14 @@ export class Rig {
     P.set(-side * lerp(0.028, 0.016, run) * gait, hipY, cr * 0.05 - run * 0.02);
     const twist = -c1 * lerp(0.1, 0.2, run) * gait;
     const pitchBody = -(0.03 * mv + 0.2 * run * (drive.brain ? ahead * (1 - 0.6 * ar) : 1) + 0.08 * cr) - clamp(this.acc.x * 0.018, -0.16, 0.16) * (1 - air) + this.fx.x * 0.35;
-    qe(Qp, pitchBody, twist, this.lean.x * 0.75 + side * 0.03 * gait + this.fz.x * 0.35);
+    qe(Qp, pitchBody, twist, this.lean.x * 0.75 + side * 0.03 * gait + this.fz.x * 0.35); if (hips) Qp.premultiply(qe(q2, 0, hips, 0));
 
     // ----- pés no espaço do boneco -----
     let need = 0;
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i], wx = f.x - pos.x, wz = f.z - pos.z;
       const lx = cy * wx - sy * wz, lz = sy * wx + cy * wz, ly = f.y - this.visY + f.lift;
-      const fy = wrap(f.yaw - yaw), behind = lz - P.z;
+      const fy = wrap(f.yaw - yaw), behind = sl * wx + cl * wz - P.z;
       let want = f.swing ? lerp(-lerp(0.3, 1.05, run), 0.24, ss(0, 0.85, f.s)) * mv : -ss(0.03, 0.41, behind) * 1.08;
       if (cr > 0.5 && !f.swing) want -= 0.25 * ss(0.02, 0.12, behind) * cr;
       spring(f.tip, want * (1 - air) + air * -0.5, 42, dt); f.pitch = f.tip.x;
@@ -942,7 +950,7 @@ export class Rig {
       const lead = f.side < 0 ? 1 : 0, rise = clamp(this.vy / 6, -1, 1);
       T.set(f.side * 0.1, hipY - lerp(0.74, lead ? 0.51 : 0.64, ss(-0.9, 0.6, rise)), lead ? -0.2 : 0.13 + 0.05 * rise);
       f.ankle.copy(f.ground).lerp(T, air);
-      const hx = P.x + f.side * HIP_X, dxz = Math.hypot(f.ankle.x - hx, f.ankle.z - P.z), hip = f.ankle.y + Math.sqrt(Math.max(0.05, LEG * LEG - dxz * dxz)) - (P.y - 0.02);
+      const hx = P.x + f.side * HIP_X * ch, dxz = Math.hypot(f.ankle.x - hx, f.ankle.z - P.z + f.side * HIP_X * sh), hip = f.ankle.y + Math.sqrt(Math.max(0.05, LEG * LEG - dxz * dxz)) - (P.y - 0.02);
       if (!f.swing) need = Math.min(need, hip);
     }
     this.drop += (need - this.drop) * k(22);
@@ -973,6 +981,7 @@ export class Rig {
     qe(q1, (-(0.02 + 0.07 * run + 0.4 * cr) + br * 0.014 + air * -0.12 + gait * c2 * 0.012 - bl * lerp(0.24, 0.06, cr)) * alive + this.fx.x * 0.8,
       (-0.2 * aim - twist * 1.75 + reel * 0.07) * alive + this.fy.x * 0.6 + limp * 0.12 * (this.fallSide || 1), (this.lean.x * 0.35 - side * 0.045 * gait + reel * 0.03) * alive + this.fz.x * 0.8);
     if (ar > 0 || ap) { qe(q2, ap * 0.42 * alive, 0.2 * aim * ar * alive, 0); q1.premultiply(q2); }
+    if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
     Qc.copy(Qp).multiply(q1);
     H.set(0, NECK, 0).applyQuaternion(Qc).add(C);
     qe(q1, -0.03 * run - 0.05 * cr - br * 0.008 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
@@ -1044,7 +1053,7 @@ export class Rig {
       right.set(1, 0, 0);
       // pé: normal do chão + direção + inclinação
       Qf.copy(f.tilt).multiply(qe(q1, f.pitch, fy, 0));
-      right.applyQuaternion(qe(q2, 0, fy * 0.6 + kneeOut, 0));
+      right.applyQuaternion(qe(q2, 0, hips + (fy - hips) * 0.6 + kneeOut, 0));
       if (this.dead) {
         const lz = this.fallDir;
         const lat = lz.x * lz.x, bk = Math.max(0, lz.z);

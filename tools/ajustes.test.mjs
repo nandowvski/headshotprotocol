@@ -38,7 +38,7 @@ async function jogo() {
   const H = { part: 'head' }, T = {}, say = async (list, want, name) => { const got = await play(list); ok(got === want, `${name}: ${got}`); };
   await say([H, H, T, T], 'first headshot 3 4', 'primeira na cabeça fala só First Blood; depois Headshot e a contagem');
   await say([{ by: 'pal' }, H, T], 'headshot 2', 'First Blood de outro jogador fica calado; a minha na cabeça fala Headshot');
-  await say([T, T, T, T, T, T, T, T, T, H, T], 'first 2 3 4 5 6 7 8 9 headshot 9', 'double até octa, depois Monster Kill, e Headshot ganha dele');
+  await say([T, T, T, T, T, T, T, T, T, H, T], 'first 2 3 4 ace 6 7 8 9 headshot 9', 'double até octa, com Ace no quinto do 5x5, depois Monster Kill, e Headshot ganha dele');
   const heard = await page.evaluate(async () => { const G = __game; G.bus.emit('voice', { name: 'headshot' }); return G.audio.stats().heard; }); ok(heard === 'voz.headshot', `som da voz existe (${heard})`);
   await play([{ part: 'head', w: 'awp', how: 7 }, { part: 'torso', w: 'ak47' }, { part: 'leg', w: 'deagle', how: 2 }, { part: 'arm', w: 'usp', how: 1, by: 'pal' }, { w: 'he', blast: true }]);
   const icons = await page.evaluate(() => [...document.querySelectorAll('#feed li:not([hidden])')].map((li) => [...li.querySelectorAll('svg')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.getAttribute('class').slice(2)).join('+')));

@@ -66,6 +66,8 @@ body[data-game=destruicao] #gearbar{bottom:156px}#gearbar .nades span{display:fl
 #headshot svg{width:49px;fill:var(--red);filter:drop-shadow(0 0 3px var(--ink))}
 #headshot.kill svg{fill:#fff}
 #headshot.go{animation:headshot 1.15s both}
+#ace{position:absolute;left:50%;top:27%;display:flex;flex-direction:column;align-items:center;opacity:0;transform:translateX(-50%);text-shadow:0 0 6px var(--ink),0 4px 12px var(--ink)}#ace strong{font:800 150px/.86 var(--big);letter-spacing:.04em;color:#ffc53d}#ace span{font:700 22px/1.2 var(--text);color:#fff}
+#ace.go{animation:headshot 2.8s both}
 @keyframes headshot{0%{opacity:0;transform:translateX(-50%) scale(1.7)}9%{opacity:1;transform:translateX(-50%) scale(.95)}16%,70%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) scale(1)}}
 #kills{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;opacity:0;background:rgb(21 23 26/.72);border-radius:4px;padding:6px 14px;transition:opacity .4s}
 #kills.any{opacity:1}#kills.any.dim{opacity:.55}#kills strong{font:800 34px/1 var(--big);color:#fff}
@@ -97,7 +99,7 @@ body[data-game=destruicao] #gearbar{bottom:156px}#gearbar .nades span{display:fl
 #chatText{flex:1;font:500 16px/1.2 var(--text);color:var(--paper);background:#2a2d31;border:1px solid #5d6369;border-radius:4px;padding:9px 10px;user-select:text}
 body:not([data-mode=playing]) :is(#chat,#score,#buy,#cursor){display:none}
 .col{display:flex;flex-direction:column;gap:12px}.col p{margin:0}.col>p{color:var(--mute);font-size:15px}#options h2{font-size:38px;margin:0}
-#options{display:none;gap:36px}body[data-mode=paused] #options,body[data-mode=menu][data-screen=options] #options{display:grid}
+#options{display:none;gap:36px}body:is([data-mode=paused],[data-mode=menu])[data-screen=options] #options{display:grid}
 #keyList{display:grid;gap:5px}#keyList p{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #keyList button{min-height:32px;width:150px;flex:none;padding:5px 8px;font-size:14px}#keyList button.wait{background:var(--paper);color:var(--ink)}
 @media(min-width:1000px){#options{position:fixed;left:404px;right:44px;top:28px;max-width:940px;max-height:calc(100vh - 56px);overflow-y:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:rgb(21 23 26/.94);border-radius:4px;padding:20px 24px}#keyList{gap:4px}body[data-mode=paused] #options{left:450px;right:20px}}

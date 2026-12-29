@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { buildHand } from './hands.js';
 import { GRIPS } from './maos.js';
-import { piece, cyl, prism, turn, mesh, point, key, place, placeHand, setPose, ajar, smooth, lerp } from './util.js';
+import { piece, cyl, prism, turn, mesh, point, key, place, placeHand, setPose, ajar, loosen, smooth, lerp } from './util.js';
 
 /* ---------- formas (as facas também usam) ---------- */
 /** Normais ponderadas pela área: a face grande continua plana e o chanfro vira um brilho contínuo. */
@@ -362,10 +362,10 @@ function buildDeagle() {
     ...[0, 1, 2].map((i) => disc(-0.021 - i * 0.006, -0.01 - i * 0.018, 0.0026, 0.0101, BLACK, 'rubber')),
     tube(0.0058, -0.028, 0.004, 0.0225, BRASS, 'brass', 0, 7), tube(0.003, 0.004, 0.012, 0.0225, 0xa8643c, 'brass', 0, 7, 0.0056),
   ]);
-  root.add(mesh(frame), slide, mag);
+  const gun = new THREE.Group(); gun.add(mesh(frame), slide, mag); root.add(gun); // gun: tudo menos as mãos, para girar no dedo ao sacar
   const muzzle = point(0, 0.0705, -0.2), eject = point(0.018, 0.078, -0.028);
   root.add(muzzle, eject);
-  return { root, parts: { slide, mag }, ...hands(root, 'deagle'), muzzle, eject };
+  return { root, parts: { slide, mag, gun }, ...hands(root, 'deagle'), muzzle, eject };
 }
 
 /* ---------- Python ---------- */
@@ -477,7 +477,17 @@ const PR = (() => {
     away: spin([[b + 0.012, 0, 0, 0], [b + 0.05, -0.02, -0.006, 0.02], [(b + c) / 2 + 0.02, -0.17, -0.36, 0.05]]),
   };
 })();
-const TWIRL = [[0, 0], [0.12, 0.35], [0.7, 2 * Math.PI + 0.12], [0.82, 2 * Math.PI - 0.05], [1, 2 * Math.PI]], PIVOT = { y: 0.001, z: -0.026 }; // o gatilho
+const TWIRL = [[0, 0], [0.12, 0.35], [0.7, 2 * Math.PI + 0.12], [0.82, 2 * Math.PI - 0.05], [1, 2 * Math.PI]]; // ângulo da volta
+/** Saque da Python e da Desert Eagle: uma volta rápida no indicador (y, z = o gatilho) e o cabo cai na mão; a esquerda só chega depois. */
+function twirl(m, s, out, y, z) {
+  const on = s.action === 'equip', turn = on ? key(TWIRL, s.progress, 1) : 0, c = Math.cos(turn), n = Math.sin(turn), g = m.parts.gun;
+  g.rotation.x = turn; g.position.set(0, y - (y * c - z * n), z - (y * n + z * c));
+  if (!on) return;
+  const away = 1 - smooth(0.72, 0.98, s.progress), up = Math.sin(Math.PI * smooth(0.05, 0.9, s.progress));
+  m.handL.position.x -= away * 0.12; m.handL.position.y -= away * 0.2; out.py += up * 0.035; out.px -= up * 0.03;
+  const free = smooth(0.02, 0.14, s.progress) * (1 - smooth(0.7, 0.86, s.progress)), k = m.handR.userData.curl, keep = [k[0], k[1], k[2], k[3]];
+  loosen(m.handR, 0.8 * free); for (let i = 0; i < 4; i++) k[i] = keep[i]; // só o indicador continua fechado, dentro do guarda-mato
+}
 function posePython(m, s, out) {
   const p = m.parts, t = s.action === 'reload' ? s.progress : -1, age = s.shotAge >= 0 ? s.shotAge : 9;
   // O tambor gira uma câmara por tiro (seis câmaras iguais: voltar a zero é a mesma imagem) e o cão bate e rearma.
@@ -495,10 +505,7 @@ function posePython(m, s, out) {
       if (rows === PR.in) { lx = x; ly = y; lz = z; vis = true; }
     } else { lx = key(PR.away, t, 1); ly = key(PR.away, t, 2); lz = key(PR.away, t, 3); vis = t < (PR.b + PR.c) / 2 + 0.02; if (!vis) lx = ly = lz = 0; }
   } else setPose(m.handL, GRIPS.python.L);
-  // Saque: uma volta rápida no indicador e o cabo cai na mão; a esquerda só chega depois.
-  const turn = s.action === 'equip' ? key(TWIRL, s.progress, 1) : 0, c = Math.cos(turn), n = Math.sin(turn);
-  p.gun.rotation.x = turn; p.gun.position.set(0, PIVOT.y - (PIVOT.y * c - PIVOT.z * n), PIVOT.z - (PIVOT.y * n + PIVOT.z * c));
-  if (s.action === 'equip') { const away = 1 - smooth(0.72, 0.98, s.progress), up = Math.sin(Math.PI * smooth(0.05, 0.9, s.progress)); m.handL.position.x -= away * 0.12; m.handL.position.y -= away * 0.2; out.py += up * 0.035; out.px -= up * 0.03; }
+  twirl(m, s, out, 0.001, -0.026);
   p.crane.rotation.z = open * OPEN;
   p.crane.position.x = PY.pivot[0] - open * 0.013;
   p.rounds.position.set(x, y, -0.0055 + z);
@@ -513,6 +520,6 @@ export const MODELS = {
   usp: { build: buildUSP, hip: { p: [0.112, -0.133, -0.345], r: HIP }, ads: { p: [0, -0.0862, -0.33], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RU, US) },
   fiveseven: { build: buildFiveSeven, hip: { p: [0.112, -0.131, -0.35], r: HIP }, ads: { p: [0, -0.0832, -0.335], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RF, FS) },
   r9: { build: buildR9, hip: { p: [0.11, -0.13, -0.345], r: HIP }, ads: { p: [0, -0.0835, -0.33], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RR, R9) },
-  deagle: { build: buildDeagle, hip: { p: [0.115, -0.145, -0.36], r: HIP }, ads: { p: [0, -0.1, -0.345], r: [0, 0, 0] }, pose: (m, s, o) => poseAuto(m, s, o, RD, DE) },
+  deagle: { build: buildDeagle, hip: { p: [0.115, -0.145, -0.36], r: HIP }, ads: { p: [0, -0.1, -0.345], r: [0, 0, 0] }, pose: (m, s, o) => { poseAuto(m, s, o, RD, DE); twirl(m, s, o, 0.008, -0.05); } },
   python: { build: buildPython, hip: { p: [0.115, -0.138, -0.35], r: HIP }, ads: { p: [0, -0.0905, -0.34], r: [0, 0, 0] }, pose: posePython },
 };

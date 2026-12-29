@@ -32,7 +32,7 @@ class Tracked { // um nó animado: guarda o que foi mostrado e o erro que ainda 
   constructor(o) { this.o = o; this.pp = new THREE.Vector3(); this.pq = new THREE.Quaternion(); this.ep = new THREE.Vector3(); this.eq = new THREE.Quaternion(); this.bp = o.position.clone(); this.bq = o.quaternion.clone(); }
 }
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qi = new THREE.Quaternion();
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1), _far = new THREE.Vector3();
 const KEYS = ['px', 'py', 'pz', 'rx', 'ry', 'rz'];
 // Inspeção: mostra um lado, depois o outro, e volta. [t, x,y,z, arfagem,guinada,rolagem]
 const LOOK = {
@@ -46,7 +46,7 @@ const heft = (cfg) => cfg?.weight ?? cfg?.category; // peso próprio da arma, se
 const zero = () => ({ px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 });
 
 /** Dobra confortável do punho, em radianos. */
-const BEND = 0.6;
+const BEND = 0.6, ELBOW_Y = -0.4, ELBOW_Z = 0.15;
 
 export function createView({ viewScene, viewCamera, camera, player, weapons, bus }) {
   const holder = new THREE.Group();
@@ -233,9 +233,12 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
       h.o.userData.flex();
       h.o.getWorldQuaternion(_qa);
       _v.copy(arm.position).applyMatrix4(h.o.matrixWorld);
-      _w.copy(h.elbow).sub(_v).normalize().applyQuaternion(_qa.invert());
+      _w.copy(h.elbow).sub(_v).normalize(); const ry = _w.y, rz = _w.z; _far.copy(_w); _w.applyQuaternion(_qb.copy(_qa).invert());
       const bend = Math.acos(Math.min(1, Math.max(-1, _w.z))); // punho não dobra além do natural: passou disso, o cotovelo abre
       if (bend > BEND) { const a = BEND + (bend - BEND) * 0.25, r = Math.sin(a) / (Math.hypot(_w.x, _w.y) || 1); _w.set(_w.x * r, _w.y * r, Math.cos(a)); }
+      _w.applyQuaternion(_qa); // mas o braço sempre vem de baixo e de trás: nunca passa na frente da câmera
+      const back = Math.min(1, Math.max(0, _w.y > ELBOW_Y && _w.y > ry ? (_w.y - ELBOW_Y) / (_w.y - ry) : 0, _w.z < ELBOW_Z && _w.z < rz ? (ELBOW_Z - _w.z) / (rz - _w.z) : 0));
+      _w.lerp(_far, back).normalize().applyQuaternion(_qa.invert());
       arm.quaternion.setFromUnitVectors(_z, _w);
       arm.updateMatrixWorld(true);
     }
