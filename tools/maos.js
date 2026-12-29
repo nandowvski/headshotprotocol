@@ -126,7 +126,8 @@ export function fit(sdf, s) {
     for (let h = 0.12; h > 0.004; h *= 0.7) for (let again = 0; again < 6; again++) for (let k = 0; k < 4; k++) for (const d of [-h, h]) { const c = best.c.slice(); c[k] += d; if (c[k] < [-0.35, -0.3, 0, 0][k] || c[k] > [0.35, 1.4, 1.7, 1.1][k]) continue; const e = cost(c); if (e < best.e) { best.e = e; best.c = c; } }
     for (let k = 0; k < 4; k++) curl[k] = best.c[k]; log.push('gatilho ' + best.e.toFixed(2));
   }
-  if (s.ring) { // indicador passa por dentro da argola
+  if (s.index) for (let k = 0; k < 4; k++) curl[k] = s.index[k]; // indicador já escolhido na foto
+  else if (s.ring) { // indicador passa por dentro da argola
     const to = V(s.ring), best = { e: 1e9 }, seg = new THREE.Line3(), a = new THREE.Vector3(), b = new THREE.Vector3(), cost = (c) => { const { P: J } = chain(c, 0); let e = 1; for (let k = 0; k < 2; k++) { seg.set(world(J[k], a), world(J[k + 1], b)); e = Math.min(e, seg.closestPointToPoint(to, true, v).distanceTo(to)); } return e * 400 + Math.abs(c[0]) * 0.5 + Math.abs(c[2] - 0.9) * 0.3 + Math.abs(c[3] - 0.6) * 0.3; };
     for (let x = -0.45; x <= 0.45; x += 0.05) for (let y = -0.2; y <= 1.5; y += 0.06) for (let z = 0.2; z <= 1.7; z += 0.15) { const c = curl.slice(); c[0] = x; c[1] = y; c[2] = z; c[3] = 0.6; const e = cost(c); if (e < best.e) { best.e = e; best.c = c; } }
     for (let k = 0; k < 4; k++) curl[k] = best.c[k]; log.push('argola ' + best.e.toFixed(2));
@@ -134,15 +135,16 @@ export function fit(sdf, s) {
   { // polegar
     const [w0, w1, w2] = s.thumb ?? [0.6, 0.5, 0.6], best = { e: 1e9 }, tips = [];
     for (let i = 0; i < 4; i++) { const { P: J } = chain(curl, i); for (let k = 0; k < 3; k++) for (const t of [0.3, 0.8]) tips.push([J[k][0] + (J[k + 1][0] - J[k][0]) * t, J[k][1] + (J[k + 1][1] - J[k][1]) * t, J[k][2] + (J[k + 1][2] - J[k][2]) * t, RADII[i]]); }
-    const aim = s.thumbTo && V(s.thumbTo), cost = (c) => {
+    const hug = s.hug, turnMin = hug ? -1.7 : -0.4, aim = s.thumbTo && V(s.thumbTo), cost = (c) => {
       const { P: J } = chain(c, 4); let e = 0;
       for (let k = 0; k < 3; k++) { const m = room(4, c, k); if (m < -SOFT) e += (-SOFT - m) * 1500; else e += Math.min(m, 0.012) * [30, 90, 130][k]; }
       for (let k = 0; k < 3; k++) for (const t of [0.4, 0.85]) { const x = [0, 1, 2].map((a) => J[k][a] + (J[k + 1][a] - J[k][a]) * t); for (const p of tips) { const d = Math.hypot(x[0] - p[0], x[1] - p[1], x[2] - p[2]) - p[3] - THUMB.radii[k]; if (d < -0.001) e += (-0.001 - d) * 700; } }
       if (aim) e += world(J[3]).distanceTo(aim) * (s.thumbK ?? 60);
-      return e + (Math.abs(c[16] - w0) + Math.abs(c[17] - w1) + Math.abs(c[18] - w2) * 0.6) * 0.8 + c[20] * 0.15 + c[19] * 0.1;
+      if (hug) { e += Math.hypot(J[3][0] - hug[0], J[3][1] - hug[1], J[3][2] - hug[2]) * 160; for (let k = 1; k < 4; k++) e += Math.max(0, J[k][1] - 0.026) * 500; } // mão fechada: o polegar cruza por baixo e não passa do indicador
+      return e + (Math.abs(c[16] - w0) + Math.abs(c[17] - w1) + Math.abs(c[18] - w2) * 0.6) * (hug ? 0.1 : 0.8) + c[20] * 0.15 + c[19] * 0.1;
     };
-    for (const a of [-0.2, 0.2, 0.55, 0.9]) for (const b of [-0.3, 0.1, 0.5, 0.9]) for (const g of [0, 0.5, 1]) for (const j1 of [0, 0.5, 1]) for (const j2 of [0, 0.5, 1]) { const c = curl.slice(); c[16] = a; c[17] = b; c[18] = g; c[19] = j1; c[20] = j2; const e = cost(c); if (e < best.e) { best.e = e; best.c = c; } }
-    for (let h = 0.16; h > 0.008; h *= 0.7) for (let again = 0; again < 5; again++) for (let k = 16; k < 21; k++) for (const d of [-h, h]) { const c = best.c.slice(); c[k] += d; if (c[k] < [-0.4, -0.5, -0.4, -0.15, -0.1][k - 16] || c[k] > [1.1, 1.2, 1.4, 1.1, 1.3][k - 16]) continue; const e = cost(c); if (e < best.e) { best.e = e; best.c = c; } }
+    for (const a of [-0.2, 0.2, 0.55, 0.9]) for (const b of [-0.3, 0.1, 0.5, 0.9]) for (const g of hug ? [-1.5, -1, -0.5, 0, 0.5, 1] : [0, 0.5, 1]) for (const j1 of [0, 0.5, 1]) for (const j2 of [0, 0.5, 1]) { const c = curl.slice(); c[16] = a; c[17] = b; c[18] = g; c[19] = j1; c[20] = j2; const e = cost(c); if (e < best.e) { best.e = e; best.c = c; } }
+    for (let h = 0.16; h > 0.008; h *= 0.7) for (let again = 0; again < 5; again++) for (let k = 16; k < 21; k++) for (const d of [-h, h]) { const c = best.c.slice(); c[k] += d; if (c[k] < [-0.4, -0.5, turnMin, -0.15, -0.1][k - 16] || c[k] > [1.1, 1.2, 1.4, 1.1, 1.3][k - 16]) continue; const e = cost(c); if (e < best.e) { best.e = e; best.c = c; } }
     for (let k = 16; k < 21; k++) curl[k] = best.c[k]; log.push('polegar ' + best.e.toFixed(2));
   }
   const e = new THREE.Euler().setFromQuaternion(q), worst = Math.min(...[0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2].map((k) => room(i, curl, k))));

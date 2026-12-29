@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="543ea3bc6807">
+<meta name="versao" content="ca6304a1ae9d">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7523,6 +7523,7 @@ var rp = V();
 var tmp = V();
 var right = V();
 var up = V();
+var Qs = Q();
 var Qp = Q();
 var Qc = Q();
 var Qh = Q();
@@ -7758,7 +7759,7 @@ var Rig = class {
     this.slope = 0;
     this.speed = 0;
     this.phase = 0;
-    this.air = 0;
+    this.air = this.sky = this.hang = this.skyT = 0;
     this.moving = false;
     this.dead = false;
     this.deadT = 0;
@@ -8035,6 +8036,15 @@ var Rig = class {
       Qp.slerp(IDQ, limp);
       Qp.premultiply(Qt);
     } else Qt.identity();
+    this.sky += ((live ? drive.sky || 0 : 0) - this.sky) * k(9);
+    this.hang += ((drive.hang || 0) - this.hang) * k(5);
+    const sky = this.sky < 4e-3 ? this.sky = 0 : this.sky, hang = this.hang, gust = sky ? this.skyT += dt : 0;
+    if (sky) {
+      const side4 = clamp4((vel.x * cy - vel.z * sy) * 0.03, -0.45, 0.45), flat3 = 1 - hang, dive = clamp4((-vel.y - 34) / 22, 0, 1);
+      qe(Qs, lerp2(-1.38 - 0.42 * dive + 0.04 * Math.sin(gust * 3.1), -0.12 + 0.07 * Math.sin(gust * 1.7), hang), 0, -side4 * (0.5 + 0.5 * flat3) + 0.05 * Math.sin(gust * 2.3));
+      Qp.slerp(Qs, sky);
+      P4.lerp(tmp.set(0, 0.95, 0), sky);
+    }
     this.pelvis.copy(P4);
     C3.set(0, WAIST, 0).applyQuaternion(Qp).add(P4);
     C3.y += br * 3e-3 * (1 - w);
@@ -8050,6 +8060,7 @@ var Rig = class {
       q1.premultiply(q2);
     }
     if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
+    if (sky) q1.slerp(qe(q2, 0.2 * (1 - hang), 0, 0), sky);
     Qc.copy(Qp).multiply(q1);
     H2.set(0, NECK, 0).applyQuaternion(Qc).add(C3);
     qe(q1, -0.03 * run - 0.05 * cr - br * 8e-3 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp4(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
@@ -8058,6 +8069,7 @@ var Rig = class {
       q1.premultiply(q2);
     }
     Qh.copy(q1);
+    if (sky) Qh.slerp(qe(q2, lerp2(-0.5, -0.3, hang), 0, 0), sky);
     if (limp > 0) {
       const f = this.fallDir;
       qe(q2, 0.12 * f.z + 0.2 * Math.max(0, -f.z), 0.45 * (this.fallSide || 1) * Math.abs(f.z), -0.12 * f.x);
@@ -8117,6 +8129,11 @@ var Rig = class {
           gripL.set(0.05, 0.215, -0.19 - 0.1 * Math.sin(Math.PI * bl)).applyQuaternion(Qh).add(H2);
           T4.lerp(gripL, bl);
         }
+        if (sky) {
+          const w1 = Math.sin(gust * 9 + i * 2) * 0.018 * (1 - hang);
+          gripL.set(sd * lerp2(0.56, 0.25, hang), lerp2(0.6, 0.93, hang) + w1, lerp2(0.13, -0.06, hang) + w1).applyQuaternion(Qc).add(C3);
+          T4.lerp(gripL, sky);
+        }
       } else {
         qe(q1, -0.3, 0.52, -0.12);
         T4.applyQuaternion(q1);
@@ -8137,6 +8154,7 @@ var Rig = class {
         tmp.set(-1.1, 0.25, -0.75).applyQuaternion(Qc);
         pole.lerp(tmp, bl);
       }
+      if (sky) pole.lerp(tmp.set(sd, lerp2(-0.5, 0, hang), lerp2(0.1, -0.3, hang)).applyQuaternion(Qc), sky);
       pole.y += 1.6 * w;
       solveArm(M7[3 + i * 2].matrix, M7[4 + i * 2].matrix, A2, T4, pole);
     }
@@ -8159,6 +8177,14 @@ var Rig = class {
         right.lerp(tmp, w);
         q1.copy(Qt).multiply(qe(q2, -0.35 - 0.95 * Math.max(0, -lz.z), -sd * 0.3 * Math.abs(lz.z), 0));
         Qf.slerp(q1, w);
+      }
+      if (sky) {
+        const w1 = Math.sin(gust * 7.3 + i * 2.4) * 0.02 * (1 - hang) + Math.sin(gust * 1.7 + i * 0.7) * 0.05 * hang;
+        gripL.set(sd * lerp2(0.31, 0.1, hang), lerp2(-0.63, -0.8, hang), lerp2(0.3, 0.1 + i * 0.07, hang) + w1).applyQuaternion(Qp).add(P4);
+        T4.lerp(gripL, sky);
+        right.lerp(tmp.set(1, sd * 0.28 * (1 - hang), 0).applyQuaternion(Qp), sky).normalize();
+        q1.copy(Qp).multiply(qe(q2, lerp2(-1.75, -0.6, hang), -sd * 0.25, 0));
+        Qf.slerp(q1, sky);
       }
       solveLeg(M7[7 + i * 3].matrix, M7[8 + i * 3].matrix, hipP, T4, right);
       M7[9 + i * 3].matrix.compose(T4, Qf, ONE);
@@ -11890,13 +11916,13 @@ function grasp(hand, curl, w = 1) {
 // src/view/maos.js
 var GRIPS = {
   m9: {
-    R: [-36e-4, 2e-3, 0.0138, -0.9404, -0.2616, 0.4325, -0.09, -0.058, 1.568, 1.04, -0.07, 0.77, 1.6094, 1.067, -0.04, 0.95, 1.43, 0.95, -0.09, 0.854, 1.3196, 0.878, 0.55, 0.1, -0.2933, 0, 1.0784]
+    R: [0, -23e-4, 49e-4, 1.108, -0.6578, 3.0041, 0.12, 0.05, 1.7474, 1.15, 0, 1.01, 1.499, 0.995, -0.04, 0.938, 1.4162, 0.941, -0.09, 0.866, 1.3334, 0.887, 0.39, 0.9, -1.66, 0.2722, 1.2606]
   },
   karambit: {
-    R: [-28e-4, 48e-4, 19e-4, -2.4451, -0.8983, 2.6629, 0.45, 0.76, 0.95, 0.6, 0, 0.71, 1.6922, 1.121, -0.04, 0.974, 1.4576, 0.968, -0.09, 0.854, 1.3196, 0.878, 0.55, 0.1, 0, 0.388, 0.0736]
+    R: [-28e-4, 48e-4, 19e-4, -2.4451, -0.8983, 2.6629, 0.2, 1.2, 1.6, 1, 0, 0.71, 1.6922, 1.121, -0.04, 0.974, 1.4576, 0.968, -0.09, 0.854, 1.3196, 0.878, -0.2, 0.8092, 0.0122, -0.1489, -0.0972]
   },
   butterfly: {
-    R: [21e-4, -53e-4, 44e-4, 1.1753, -0.3979, 2.9041, 0.05, 0.578, 1.5818, 1.049, 0, 1.034, 1.5404, 1.022, -0.04, 1.058, 1.5542, 1.031, -0.09, 1.022, 1.5128, 1.004, 0.55, -0.1308, 0.4431, 1, -0.0972]
+    R: [21e-4, -53e-4, 44e-4, 1.1753, -0.3979, 2.9041, 0.05, 0.578, 1.5818, 1.049, 0, 1.034, 1.5404, 1.022, -0.04, 1.058, 1.5542, 1.031, -0.09, 1.022, 1.5128, 1.004, 0.4449, 0.9, -1.66, 0.312, 1.2418]
   },
   he: {
     R: [0.01, -4e-3, 2e-3, 0, 0, 0, 0.05, 0.698, 1.1402, 0.761, 0, 0.71, 1.154, 0.77, -0.04, 0.65, 1.085, 0.725, -0.02, 0.602, 1.0298, 0.689, 0.2, -0.3, 1, 1, 1],
@@ -15159,12 +15185,14 @@ function blade(spine, edge, rows3, colors, thick) {
   out.push(soft4(facets(back2, colors[0], "steel")));
   return out;
 }
-var LEFT2 = [-0.285, -0.062, -0.01, 0.35, -0.45, -1.35, 0.1, 0.38, 0.55, 0.3, 0.02, 0.46, 0.6, 0.35, -0.05, 0.52, 0.66, 0.36, -0.13, 0.6, 0.66, 0.36, 0.62, 0.32, 0.8, 0.2, 0.28];
+var LEFT2 = [-0.2, -0.11, -0.38, 0.5, -0.6, -1.35, 0.1, 0.38, 0.55, 0.3, 0.02, 0.46, 0.6, 0.35, -0.05, 0.52, 0.66, 0.36, -0.13, 0.6, 0.66, 0.36, 0.62, 0.32, 0.8, 0.2, 0.28];
+var HIP3 = { m9: [0.15, -0.124, -0.36], karambit: [0.094, -0.1, -0.36], butterfly: [0.11, -0.102, -0.36] };
+var leftOf = (id) => LEFT2.map((v, i) => i < 3 ? v - HIP3[id][i] : v);
 function base(id, extra) {
   const root = new THREE19.Group(), swing = new THREE19.Group(), handR = buildHand(1), handL = buildHand(-1);
   swing.rotation.order = "YXZ";
   setPose(handR, GRIPS[id].R);
-  setPose(handL, LEFT2);
+  setPose(handL, leftOf(id));
   swing.add(handR, ...extra);
   root.add(swing, handL);
   return { root, swing, handR, handL };
@@ -15194,8 +15222,9 @@ function buildM9() {
     )
   ];
   for (let i = 0; i < 12; i++) p.push(block([[0.0655 + i * 82e-4, 0.0148], [0.0735 + i * 82e-4, 0.0148], [0.0665 + i * 82e-4, 0.0186]], 56e-4, FLAT3, "steel", 0));
-  const knife2 = new THREE19.Group();
-  knife2.add(mesh(p));
+  const body3 = mesh(p), knife2 = new THREE19.Group();
+  body3.rotation.z = PI3;
+  knife2.add(body3);
   const b = base("m9", [knife2]);
   const tip = point(0, 0, -0.225);
   b.swing.add(tip);
@@ -15298,7 +15327,7 @@ function poseSwing(m, s, A3) {
     g.rotation.z += a[5] * k;
   }
   const { swing: w = 0, beat = 0, run = 0, time = 0 } = m.gait ?? {}, L4 = m.handL, up3 = s.action === "inspect" ? s.raise : 0, hit = s.action === "heavy" || s.action === "quick" ? Math.sin(PI3 * Math.min(1, s.progress * 1.15)) : 0;
-  setPose(L4, LEFT2);
+  setPose(L4, A3.left);
   g.position.x -= 0.01 * w;
   g.position.y += 0.012 * beat + 6e-3 * run;
   g.position.z -= 0.034 * w;
@@ -15314,15 +15343,16 @@ function poseSwing(m, s, A3) {
   const c = L4.userData.curl, close = 0.55 * run + 0.35 * hit + 0.05 * b2;
   for (let i = 0; i < 16; i++) if (i % 4) c[i] += 0.6 * close;
 }
-var RM = [0.38, 0.5, 0.14];
+var RM = [0.4, 1.06, -0.74];
 var M9 = {
-  show: [[0, -0.05, 0.05, -0.02, 0, 0.2, 0.3], [0.22, -0.07, 0.07, -0.03, 0.1, 0.35, 0.9], [0.5, -0.07, 0.075, -0.03, 0.05, 0.3, -1.3], [0.76, -0.06, 0.06, -0.02, -0.1, 0.4, -0.6], [1, -0.05, 0.05, -0.02, 0, 0.2, 0.3]],
-  equip: path(RM, [[0, 0.02, -0.04, 0.03, -0.1, 0.1, 0.3], [0.24, -0.045, 0.01, 0, 0.05, 0.55, 0.25], [0.4, -0.055, 0.045, -0.015, 0.5, 0.62, 0.1], [0.66, -0.045, 0.03, -0.01, 0.3, 0.55, 0.05], [0.8, -0.012, -0.012, 4e-3, 0.28, 0.46, 0.2]], 2),
+  left: leftOf("m9"),
+  show: [[0, -0.05, 0.05, -0.02, 0, 0, 0], [0.22, -0.06, 0.07, -0.03, 0.1, 0.05, 0.45], [0.5, -0.06, 0.075, -0.03, 0.05, 0, -0.35], [0.76, -0.055, 0.06, -0.02, -0.06, 0, -0.15], [1, -0.05, 0.05, -0.02, 0, 0, 0]],
+  equip: path(RM, [[0, 0.02, -0.04, 0.03, 0, 0.75, -0.3], [0.24, -0.03, 0.015, 0, 0.15, 0.95, -0.45], [0.4, -0.045, 0.045, -0.015, 0.5, 1.1, -0.6], [0.66, -0.035, 0.03, -0.01, 0.35, 1.05, -0.65], [0.8, 6e-3, -0.014, 4e-3, 0.48, 1.12, -0.86]], 2),
   quick: [
-    path(RM, [[0.13, 0.05, 0.09, 0, 0.53, -0.6, -0.7], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, -0.95], [0.45, -0.3, -0.02, -0.05, -0.32, 1.2, -1], [0.6, -0.24, -0.06, -0.02, -0.07, 1.1, -0.7]]),
-    path(RM, [[0.13, -0.24, 0.05, 0, 0.08, 1.25, -0.25], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, 0.05], [0.45, 0.07, 0.03, -0.05, -0.12, -0.7, 0.25], [0.6, 0.07, -0.02, -0.02, 0.03, -0.35, -0.05]])
+    path(RM, [[0.13, 0.04, 0.11, 0, 0.6, 0.3, 0.1], [0.3, -0.105, 0.13, -0.05, 0, 0.9, -0.25], [0.44, -0.29, 0.01, -0.06, -0.5, 1.6, -0.4], [0.62, -0.22, -0.02, -0.02, -0.15, 1.5, -0.2]]),
+    path(RM, [[0.13, -0.25, 5e-3, 0, -0.4, 1.75, 0.4], [0.3, -0.106, 0.129, -0.05, 0, 0.9, 0.6], [0.44, 0.03, 0.12, -0.05, 0.4, -0.05, 0.7], [0.62, 0.03, 0.05, -0.02, 0.35, 0.35, 0.4]])
   ],
-  heavy: path(RM, [[0.16, 0.02, 0.02, 0.06, 0.18, 0.2, -0.45], [0.3, 0.02, 0.035, 0.1, -0.02, 0.1, -0.8], [0.42, -0.145, 0.149, -0.19, -0.02, 0.17, -1.2], [0.5, -0.15, 0.151, -0.2, -0.02, 0.17, -1.25], [0.72, -0.02, -0.01, -0.02, 0.18, 0.35, -0.5]])
+  heavy: path(RM, [[0.16, 0, 0.04, 0.05, 0.4, 0.8, -0.2], [0.3, 0.05, 0, 0.08, 0.3, 0.7, -0.5], [0.42, -0.035, 0.045, -0.15, 0.33, 0.52, -0.55], [0.5, -0.04, 0.048, -0.16, 0.33, 0.52, -0.6], [0.72, -0.03, 0, -0.02, 0.1, 0.8, -0.7]])
 };
 var TOSS = [[0, 0, 0], [0.26, 0, 0], [0.34, 0.5, 0.02], [0.5, 3.3, 0.052], [0.66, 5.9, 0.02], [0.74, 2 * PI3 + 0.12, 0], [0.84, 2 * PI3, 0], [1, 2 * PI3, 0]];
 var FLIP9 = [[0, 0, 0], [0.4, 0, 0], [0.45, -0.5, 0.02], [0.54, -3.3, 0.06], [0.63, -5.9, 0.02], [0.67, -2 * PI3 - 0.1, 0], [0.73, -2 * PI3, 0], [1, -2 * PI3, 0]];
@@ -15340,6 +15370,7 @@ function poseM9(m, s) {
 }
 var RK = [0.22, -1.63, 3.36];
 var KA = {
+  left: leftOf("karambit"),
   show: [[0, -0.03, 0.05, -0.03, 0.1, 0.15, 0], [0.5, -0.035, 0.06, -0.035, 0.14, 0.22, 0.06], [1, -0.03, 0.05, -0.03, 0.1, 0.15, 0]],
   equip: path(RK, [[0, -0.01, -0.03, 0, -0.1, -1.3, 2.9], [0.25, -0.05, 0.04, -0.03, 0.12, -1.3, 2.95], [0.5, -0.06, 0.055, -0.035, 0.02, -1.42, 3.05], [0.72, -0.04, 0.04, -0.02, 0.1, -1.5, 3.18], [0.88, 6e-3, -0.012, 4e-3, 0.32, -1.66, 3.46]], 2),
   quick: [
@@ -15367,6 +15398,7 @@ function poseKarambit(m, s) {
 }
 var RB = [0.4, 1.06, -0.74];
 var BU = {
+  left: leftOf("butterfly"),
   show: [[0, -0.05, 0.06, -0.01, 0, 0, 0], [0.3, -0.06, 0.085, -0.02, 0.15, 0.1, 0.35], [0.65, -0.055, 0.05, 0, -0.08, -0.05, -0.2], [1, -0.05, 0.06, -0.01, 0, 0, 0]],
   equip: path(RB, [[0, 0.01, -0.01, 0.02, 0.1, 0.7, 0.1], [0.18, -0.02, 0.03, 0, 0.05, 0.8, 0.35], [0.32, -0.05, 0.06, -0.015, 0.5, 1, 0.25], [0.48, -0.065, 0.045, -0.01, 0.2, 0.8, -0.35], [0.64, -0.06, 0.07, -0.015, 0.5, 1, -0.2], [0.78, -0.035, 0.05, -5e-3, 0.2, 0.95, -0.55], [0.88, 6e-3, -0.014, 4e-3, 0.5, 1.12, -0.86]], 2),
   quick: [
@@ -15397,9 +15429,9 @@ function poseButterfly(m, s) {
   m.parts.B.rotation.x = b;
 }
 var MODELS5 = {
-  m9: { build: buildM9, hip: { p: [0.17, -0.13, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
-  karambit: { build: buildKarambit, hip: { p: [0.094, -0.1, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
-  butterfly: { build: buildButterfly, hip: { p: [0.11, -0.102, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly }
+  m9: { build: buildM9, hip: { p: HIP3.m9, r: [0, 0, 0] }, ads: null, pose: poseM9 },
+  karambit: { build: buildKarambit, hip: { p: HIP3.karambit, r: [0, 0, 0] }, ads: null, pose: poseKarambit },
+  butterfly: { build: buildButterfly, hip: { p: HIP3.butterfly, r: [0, 0, 0] }, ads: null, pose: poseButterfly }
 };
 
 // src/view/bomb.js
@@ -51227,6 +51259,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     return world2.moveBody(p, b, dt, fit).onGround;
   }
   function land(q) {
+    const d = q.c?.drive ?? self2.drive;
+    d.sky = d.hang = 0;
     q.stage = "done";
     fliers.splice(fliers.indexOf(q), 1);
     server.handle(q.a.id, { type: "ground" });
@@ -51290,12 +51324,16 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
         c.velocity.copy(q.v);
         c.onGround = false;
         c.drive.aim = 0;
+        c.drive.sky = 1;
+        c.drive.hang = q.stage === "chute" ? 1 : 0;
         if (q.open > 0.03) visual.chute(p, c.yaw, q.open, q.tone);
       } else if (q.stage !== "plane") {
         q.yaw = player2.state.yaw;
         const d = self2.drive;
         d.velocity.copy(q.v);
         d.yaw = q.yaw;
+        d.sky = 1;
+        d.hang = q.stage === "chute" ? 1 : 0;
         pos.copy(p);
         self2.rig.update(dt, d);
         if (q.open > 0.03) visual.chute(p, q.yaw, q.open, 0);

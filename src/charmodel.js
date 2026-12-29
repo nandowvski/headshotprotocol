@@ -635,7 +635,7 @@ const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), sp = () =
 const eul = new THREE.Euler(0, 0, 0, 'YXZ');
 const qe = (q, x, y, z) => q.setFromEuler(eul.set(x, y, z, 'YXZ'));
 const P = V(), C = V(), H = V(), hipP = V(), A = V(), T = V(), K = V(), d1 = V(), n1 = V(), b1 = V(), pole = V(), rp = V(), tmp = V(), right = V(), up = V();
-const Qp = Q(), Qc = Q(), Qh = Q(), Qr = Q(), Qf = Q(), Qt = Q(), q1 = Q(), q2 = Q(), IDQ = Q();
+const Qs = Q(), Qp = Q(), Qc = Q(), Qh = Q(), Qr = Q(), Qf = Q(), Qt = Q(), q1 = Q(), q2 = Q(), IDQ = Q();
 const ONE = new THREE.Vector3(1, 1, 1);
 const gripL = V(), woundHit = { distance: 0, bone: -1, normal: V() };
 
@@ -779,7 +779,7 @@ export class Rig {
   reset(drive) {
     this.clean(); this.legYaw = this.course = this.heading = 0; this.backing = false;
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) { s.x = 0; s.v = 0; }
-    this.slope = 0; this.speed = 0; this.phase = 0; this.air = 0; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
+    this.slope = 0; this.speed = 0; this.phase = 0; this.air = this.sky = this.hang = this.skyT = 0; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
     if (this.xray) this.xray.visible = this.seeThrough;
     this.hold.set(HOLD[this.kind].blend);
     this.wasGround = true; this.vy = 0; this.lastSpeed = 0; this.move = 0; this.fallSide = 0; this.fallDir.set(0, 0, 0);
@@ -978,6 +978,14 @@ export class Rig {
       Qt.setFromAxisAngle(tmp, tilt);
       Qp.slerp(IDQ, limp); Qp.premultiply(Qt);
     } else Qt.identity();
+    // Queda livre (drive.sky) e pendurado no paraquedas (drive.hang): deitado de barriga para baixo, ou em pé com as mãos nas cordas.
+    this.sky += ((live ? drive.sky || 0 : 0) - this.sky) * k(9); this.hang += ((drive.hang || 0) - this.hang) * k(5);
+    const sky = this.sky < 0.004 ? (this.sky = 0) : this.sky, hang = this.hang, gust = sky ? (this.skyT += dt) : 0;
+    if (sky) {
+      const side = clamp((vel.x * cy - vel.z * sy) * 0.03, -0.45, 0.45), flat = 1 - hang, dive = clamp((-vel.y - 34) / 22, 0, 1);
+      qe(Qs, lerp(-1.38 - 0.42 * dive + 0.04 * Math.sin(gust * 3.1), -0.12 + 0.07 * Math.sin(gust * 1.7), hang), 0, -side * (0.5 + 0.5 * flat) + 0.05 * Math.sin(gust * 2.3));
+      Qp.slerp(Qs, sky); P.lerp(tmp.set(0, 0.95, 0), sky);
+    }
     this.pelvis.copy(P);
 
     // ----- tronco e cabeça -----
@@ -987,11 +995,13 @@ export class Rig {
       (-0.2 * aim - twist * 1.75 + reel * 0.07) * alive + this.fy.x * 0.6 + limp * 0.12 * (this.fallSide || 1), (this.lean.x * 0.35 - side * 0.045 * gait + reel * 0.03) * alive + this.fz.x * 0.8);
     if (ar > 0 || ap) { qe(q2, ap * 0.42 * alive, 0.2 * aim * ar * alive, 0); q1.premultiply(q2); }
     if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
+    if (sky) q1.slerp(qe(q2, 0.2 * (1 - hang), 0, 0), sky); // peito arqueado contra o vento
     Qc.copy(Qp).multiply(q1);
     H.set(0, NECK, 0).applyQuaternion(Qc).add(C);
     qe(q1, -0.03 * run - 0.05 * cr - br * 0.008 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
     if (ap || ar > 0) { qe(q2, ap * 0.85 - 0.06 * ar, 0, -0.12 * ar); q1.premultiply(q2); }
     Qh.copy(q1);
+    if (sky) Qh.slerp(qe(q2, lerp(-0.5, -0.3, hang), 0, 0), sky);
     if (limp > 0) { // cabeça mole acompanha o tronco
       const f = this.fallDir;
       qe(q2, 0.12 * f.z + 0.2 * Math.max(0, -f.z), 0.45 * (this.fallSide || 1) * Math.abs(f.z), -0.12 * f.x);
@@ -1034,6 +1044,7 @@ export class Rig {
           gripL.set(0.05, 0.215, -0.19 - 0.1 * Math.sin(Math.PI * bl)).applyQuaternion(Qh).add(H);
           T.lerp(gripL, bl);
         }
+        if (sky) { const w1 = Math.sin(gust * 9 + i * 2) * 0.018 * (1 - hang); gripL.set(sd * lerp(0.56, 0.25, hang), lerp(0.6, 0.93, hang) + w1, lerp(0.13, -0.06, hang) + w1).applyQuaternion(Qc).add(C); T.lerp(gripL, sky); }
       }
       else {
         // ponto que a mão segurava, no tronco -> braço solto
@@ -1048,6 +1059,7 @@ export class Rig {
       }
       pole.set(sd * lerp(0.75, 0.95, run), -0.9, 0.55).applyQuaternion(Qc);
       if (!i && bl > 0) { tmp.set(-1.1, 0.25, -0.75).applyQuaternion(Qc); pole.lerp(tmp, bl); } // cotovelo para fora: o antebraço cruza o rosto
+      if (sky) pole.lerp(tmp.set(sd, lerp(-0.5, 0, hang), lerp(0.1, -0.3, hang)).applyQuaternion(Qc), sky);
       pole.y += 1.6 * w; // caído: cotovelo para cima do chão
       solveArm(M[3 + i * 2].matrix, M[4 + i * 2].matrix, A, T, pole);
     }
@@ -1068,6 +1080,11 @@ export class Rig {
         T.lerp(gripL, ss(0.05, 1, w)); T.y = Math.max(T.y, ANKLE + 0.13 * Math.max(0, -lz.z) * Math.sin(Math.PI * w));
         tmp.set(1, 0, 0).applyQuaternion(Qt); right.lerp(tmp, w);
         q1.copy(Qt).multiply(qe(q2, -0.35 - 0.95 * Math.max(0, -lz.z), -sd * 0.3 * Math.abs(lz.z), 0)); Qf.slerp(q1, w);
+      }
+      if (sky) {
+        const w1 = Math.sin(gust * 7.3 + i * 2.4) * 0.02 * (1 - hang) + Math.sin(gust * 1.7 + i * 0.7) * 0.05 * hang;
+        gripL.set(sd * lerp(0.31, 0.1, hang), lerp(-0.63, -0.8, hang), lerp(0.3, 0.1 + i * 0.07, hang) + w1).applyQuaternion(Qp).add(P); T.lerp(gripL, sky);
+        right.lerp(tmp.set(1, sd * 0.28 * (1 - hang), 0).applyQuaternion(Qp), sky).normalize(); q1.copy(Qp).multiply(qe(q2, lerp(-1.75, -0.6, hang), -sd * 0.25, 0)); Qf.slerp(q1, sky);
       }
       solveLeg(M[7 + i * 3].matrix, M[8 + i * 3].matrix, hipP, T, right);
       M[9 + i * 3].matrix.compose(T, Qf, ONE);

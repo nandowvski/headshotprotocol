@@ -31,10 +31,11 @@ const pistol = (trigger, y = 0, top = 0.062) => ({
 const held = (rot, at, o = {}) => ({ side: 1, rot, at, c: -0.002, back: 0.05, turn: 0.2, thumb: [0.3, 0.8, 0.8], ...o });
 const NADE = { R: held([0, 0, 0], [0, -0.004, 0], { thumb: [0.7, 0.8, 0.8], turn: 0.3 }) };
 const tray = (k) => ({ side: k, F: [-0.75 * k, 0, -0.65], P: [0.1 * k, 0.98, 0.1], at: [0.052 * k, -0.027, 0.025], thumb: [0.8, 0.2, 0.3], thumbTo: [0.07 * k, 0.03, -0.01] }); // caixa apoiada nas duas palmas
+const HUG = [-0.034, 0.004, -0.012]; // ponta do polegar por cima dos dedos fechados, no espaço da mão
 export const SPEC = {
-  m9: { R: held([-0.911, -0.322, 0.241], [0, 0.002, 0.012], { thumb: [0.5, 0.4, 0.6], thumbTo: [-0.018, 0.004, -0.036] }) },
-  karambit: { R: held([-2.359, -0.778, 2.527], [-0.004, 0, 0.004], { ring: [0, 0, 0.052] }) },
-  butterfly: { R: held([1.119, -0.5917, 2.8772], [-0.0012, -0.0016, 0.004]) },
+  m9: { R: held([1.119, -0.5917, 2.8772], [0, 0, 0.004], { hug: HUG }) },
+  karambit: { R: held([-2.359, -0.778, 2.527], [-0.004, 0, 0.004], { ring: [0, 0, 0.052], index: [0.2, 1.2, 1.6, 1], hug: HUG }) },
+  butterfly: { R: held([1.119, -0.5917, 2.8772], [-0.0012, -0.0016, 0.004], { hug: HUG }) },
   he: NADE, flash: NADE, smoke: NADE,
   c4: { R: tray(1), L: tray(-1) },
   r9: pistol([0.002, 0.018, -0.043]), glock: pistol([0.002, 0.018, -0.041]), usp: pistol([0.002, 0.018, -0.045]), fiveseven: pistol([0.002, 0.018, -0.048]), deagle: pistol([0.002, 0.018, -0.05], -0.002, 0.07),
