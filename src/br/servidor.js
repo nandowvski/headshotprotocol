@@ -8,11 +8,12 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), flat = (a, b
 /**
  * info: o da ilha; mode: 'big' | 'mini'; people: [{ id, name, team, bot, pos }]; ground(x, z): altura do chão.
  * parts: o que está ligado (baús, ficar caído, aparelhos, sala secreta, computador nuclear).
+ * warm: s de sala de espera na praia antes de o avião decolar (aviso takeoff).
  * Estados de cada um: air (avião ou queda), play, down (caído), wait (vai renascer), out (fora da partida).
  */
-export function createServer({ info, mode: modeId, people, seed, ground, emit, parts = R.PARTS }) {
+export function createServer({ info, mode: modeId, people, seed, ground, emit, parts = R.PARTS, warm = 0 }) {
   const mode = R.MODES[modeId], rnd = R.lottery(seed), actors = new Map(), items = new Map();
-  let time = 0, next = 1, phase = 'play', dropN = 0, placed = people.length, won = null;
+  let time = 0, next = 1, phase = warm > 0 ? 'warm' : 'play', dropN = 0, placed = people.length, won = null;
   const say = (type, more) => emit({ type, ...more });
   for (const p of people) actors.set(p.id, { ...p, hp: 100, state: 'air', vest: null, helmet: '', device: 0, boost: 0, kills: 0, assists: 0, damage: 0, place: 0, lived: 0, left: 0, tick: 0, hurt: new Map(), helper: null, helped: 0, lastBy: null, shield: 0 });
   const list = [...actors.values()], teams = [...new Set(list.map((a) => a.team))];
@@ -32,7 +33,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     const o = { ...it, id, x: x + dx, y, z: z + dz, yaw: (id * 2.4) % 6.283, tier: R.itemTier(it) };
     items.set(id, o); return o;
   }
-  const spill = (goods, x, y, z, shift = 0) => { const made = goods.map((it, i) => put(it, x, y, z, i + 1 + shift)); if (time > 0) say('items', { list: made }); return made; };
+  const spill = (goods, x, y, z, shift = 0, from = null) => { const made = goods.map((it, i) => put(it, x, y, z, i + 1 + shift)); if (time > 0) say('items', { list: made, from }); return made; };
   const tierAt = (region) => info.regions[region]?.tier ?? 0;
   {
     const rooms = new Map(); for (const s of parts.chests ? info.loot : [...info.loot, ...info.chests]) { if (!s.room) { spill(R.openLoot(rnd), s.x, s.y, s.z); continue; } if (!rooms.has(s.room)) rooms.set(s.room, []); rooms.get(s.room).push(s); }
@@ -106,7 +107,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   const near = (p, o, r = REACH) => dist(p.pos, o) < r;
   const actions = {
     ground(p) { if (p.state === 'air') { p.state = 'play'; p.shield = 0; say('land', { id: p.id }); } },
-    hit(p, m) { const q = actors.get(m.to); if (q && p.state === 'play') return hurt(q, p, m.weapon, m.part, Math.min(m.amount, 200), { how: m.how, distance: m.distance, point: m.point, direction: m.direction, walls: m.walls }); },
+    hit(p, m) { const q = actors.get(m.to); if (q && p.state === 'play') return hurt(q, p, m.weapon, m.part, Math.min(m.amount, 200), { how: m.how, distance: m.distance, point: m.point, direction: m.direction, walls: m.walls, n: m.n }); },
     take(p, m) {
       const it = items.get(m.item); if (!it || p.state !== 'play' || !(p.bot || near(p, it))) return;
       if (it.kind === 'vest') { const old = p.vest; if (old && !m.swap && R.VESTS[old.kind].tier >= it.tier && old.left > (it.left ?? R.VESTS[it.what].wear)) return; p.vest = { kind: it.what, left: it.left ?? R.VESTS[it.what].wear }; if (old) spill([{ kind: 'vest', what: old.kind, left: old.left }], p.pos.x, it.y, p.pos.z); }
@@ -116,8 +117,8 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       if (it.what === 'souvenir') souvenir = null;
       items.delete(it.id); say('taken', { item: it.id, by: p.id, it, vest: p.vest ? { ...p.vest } : null, helmet: p.helmet, device: p.device });
     },
-    drop(p, m) { if (p.state === 'out' && !m.last) return; spill(m.goods.slice(0, 24).map((g) => ({ kind: g.kind, what: g.what, n: g.n, mag: g.mag, left: g.left })), m.x ?? p.pos.x, m.y ?? p.pos.y, m.z ?? p.pos.z); },
-    strip(p, m) { const k = m.what; if (p.state !== 'play' || (k !== 'vest' && k !== 'helmet') || !p[k]) return; spill([k === 'vest' ? { kind: k, what: p.vest.kind, left: p.vest.left } : { kind: k, what: p.helmet }], m.x, m.y, m.z); p[k] = k === 'vest' ? null : ''; },
+    drop(p, m) { if (p.state === 'out' && !m.last) return; spill(m.goods.slice(0, 24).map((g) => ({ kind: g.kind, what: g.what, n: g.n, mag: g.mag, left: g.left })), m.x ?? p.pos.x, m.y ?? p.pos.y, m.z ?? p.pos.z, 0, p.id); },
+    strip(p, m) { const k = m.what; if (p.state !== 'play' || (k !== 'vest' && k !== 'helmet') || !p[k]) return; spill([k === 'vest' ? { kind: k, what: p.vest.kind, left: p.vest.left } : { kind: k, what: p.helmet }], m.x, m.y, m.z, 0, p.id); p[k] = k === 'vest' ? null : ''; },
     chest(p, m) { const c = chests[m.i]; if (!c || c.open || p.state !== 'play' || !near(p, c)) return; c.open = true; say('chest', { i: c.i, by: p.id }); spill(R.chestLoot(c.tier, rnd), c.x + Math.sin(c.yaw) * -0.9, c.y, c.z - Math.cos(c.yaw) * 0.9); },
     crate(p, m) { const c = crates[m.i]; if (!c || c.open || c.land > time || p.state !== 'play' || !near(p, c, 4)) return; c.open = true; say('crate', { i: m.i, by: p.id }); R.dropLoot(parts).forEach((it, i, l) => { const a = i / l.length * 6.283, x = c.x + Math.cos(a) * 1.7, z = c.z + Math.sin(a) * 1.7; spill([it], x, ground(x, z) + 0.02, z); }); },
     heal(p, m) { const s = R.SUPPLIES[m.what]; if (!s || p.state !== 'play') return; if (s.heal) p.hp = Math.min(100, p.hp + s.heal); else p.boost = R.BOOST.time; say('heal', { id: p.id, hp: p.hp, what: m.what, boost: p.boost }); },
@@ -147,6 +148,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
 
   // ---------- Relógio ----------
   function update(dt) {
+    if (phase === 'warm') { if ((warm -= dt) <= 0) { warm = 0; phase = 'play'; say('takeoff'); } return; }
     if (phase !== 'play') return; time += dt; R.zoneAt(time, mode, last, zone);
     const burn = R.zoneDamage(time, mode);
     for (const p of list) {
@@ -167,7 +169,10 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
 
   return {
-    actors, list, items, chests, crates, panel, zone, last, plane, code, secret, computer, mode, seed, update, hurt,
+    actors, list, items, chests, crates, panel, zone, last, plane, code, secret, computer, mode, modeId, seed, update, hurt,
+    get warm() { return warm; }, set warm(v) { if (phase === 'warm') warm = v; },
+    /** Foi embora de vez. */
+    quit(id) { const p = actors.get(id); if (p && p.state !== 'out' && phase !== 'end') { p.hp = 0; fall(p, null, '', { final: true }); } },
     get time() { return time; }, get phase() { return phase; }, get free() { return free(); }, set time(v) { time = v; },
     handle(id, m) { const p = actors.get(id); return p && phase === 'play' && Object.hasOwn(actions, m.type) ? actions[m.type](p, m) : undefined; },
     get alive() { let n = 0; for (const p of list) if (p.state !== 'out') n++; return n; },

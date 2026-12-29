@@ -8,7 +8,7 @@ const SIGHT = 62, NEAR = 120, FAR = 140; // m: até onde enxerga; dentro de NEAR
 const FEEL = [0, 0.6, -0.6, 1.15, -1.15, 1.8, -1.8];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createBots({ world, characters, player, server, bus, info, random = Math.random }) {
+export function createBots({ world, characters, player, server, bus, info, random = Math.random, report = null }) {
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const from = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
   const evShot = { character: null, weapon: '', origin: new THREE.Vector3(), end, hit: null, surface: '', normal: ray.normal };
@@ -97,12 +97,12 @@ export function createBots({ world, characters, player, server, bus, info, rando
   }
 
   /** Aperta o gatilho: a chance decide, e quem está perto vê e ouve o tiro. */
-  function shoot(m, dt, seen) {
+  function shoot(m, dt, seen, here) { // seen: alguém da partida está perto; here: eu estou
     const { a, c } = m, q = m.foe; if (!q || a.state !== 'play' || m.seenFor < 0.35) return; m.cool -= dt; if (m.cool > 0) return;
     const d = Math.hypot(q.pos.x - a.pos.x, q.pos.y - a.pos.y, q.pos.z - a.pos.z), w = CONFIG.weapons[a.gun];
-    if (!a.gun) { if (d < 1.7) { m.cool = 1; c.rig.jab = 1; server.hurt(q, a, 'none', 'torso', 20); if (seen) bus.emit('knifeHit', { weapon: 'none', heavy: false, target: 'character', point: end.set(q.pos.x, q.pos.y + 1.2, q.pos.z), normal: ray.normal.set(0, 1, 0), surface: null, fist: true }); } return; }
+    if (!a.gun) { if (d < 1.7) { m.cool = 1; c.rig.jab = 1; server.hurt(q, a, 'none', 'torso', 20); report?.(a.id, 4, 'none', a.pos); if (here) bus.emit('knifeHit', { weapon: 'none', heavy: false, target: 'character', point: end.set(q.pos.x, q.pos.y + 1.2, q.pos.z), normal: ray.normal.set(0, 1, 0), surface: null, fist: true }); } return; }
     if (Math.abs(wrap(c.yaw - c.move.yaw)) > 0.3) return;
-    if (m.mag <= 0) { m.mag = w.mag; m.cool = w.reload + 0.6; m.burst = 0; if (seen) bus.emit('botReload', { character: c, weapon: a.gun }); return; }
+    if (m.mag <= 0) { m.mag = w.mag; m.cool = w.reload + 0.6; m.burst = 0; if (seen) report?.(a.id, 3, a.gun, a.pos); if (here) bus.emit('botReload', { character: c, weapon: a.gun }); return; }
     m.mag--; m.burst++; const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.max(0.05, 0.42 - d / 130) * run * (q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random() < chance;
     const long = w.auto ? 3 + Math.floor(random() * 4) : 1 + Math.floor(random() * 2);
     m.cool = m.burst >= long ? (m.burst = 0, between(0.7, 1.5)) : w.boltTime ? w.boltTime + between(0.4, 1.2) : Math.max(60 / w.rpm, w.auto ? 0.09 : 0.28);
@@ -112,22 +112,22 @@ export function createBots({ world, characters, player, server, bus, info, rando
     if (seen) {
       dir.copy(end).sub(evShot.origin); const l = dir.length(); dir.multiplyScalar(1 / l);
       if (!hit) { if (world.raycast(evShot.origin, dir, 160, ray)) { end.copy(ray.point); evShot.hit = 'world'; evShot.surface = ray.surface; } else end.copy(evShot.origin).addScaledVector(dir, 160); } else evShot.hit = 'character';
-      bus.emit('botShot', evShot); m.shown = 1.2;
+      report?.(a.id, evShot.hit === 'world' ? 1 : evShot.hit ? 2 : 0, a.gun, end); if (here) bus.emit('botShot', evShot); m.shown = 1.2;
     }
     if (hit) server.hurt(q, a, a.gun, part, bodyDamage(a.gun, part, d), { direction: { x: dir.x, y: dir.y, z: dir.z } });
   }
 
   return {
     minds, add,
-    /** eyes: de onde a câmera olha. */
-    update(dt, eyes) {
+    /** eyes: de onde a minha câmera olha; people: onde estão as outras pessoas. */
+    update(dt, eyes, people = []) {
       for (const m of minds) {
         const { a, c } = m; if (a.state === 'air' || a.state === 'wait' || a.state === 'out') { m.foe = null; m.goal = null; continue; }
-        const d = Math.hypot(a.pos.x - eyes.x, a.pos.z - eyes.z);
+        const d0 = Math.hypot(a.pos.x - eyes.x, a.pos.z - eyes.z); let d = d0; for (const p of people) d = Math.min(d, Math.hypot(a.pos.x - p.x, a.pos.z - p.z));
         if (c.puppet ? d < NEAR && world.canStand(a.pos, 0.36, 1.8) : false) { c.puppet = false; c.onGround = true; c.velocity.y = 0; } else if (!c.puppet && d > FAR && c.onGround) c.puppet = true;
         if (a.gun ? c.weapon !== (a.state === 'down' ? 'none' : a.gun) : c.weapon !== 'none') c.weapon = a.state === 'down' ? 'none' : a.gun || 'none';
         const pace = c.puppet ? 0.35 : 0.18; m.wait -= dt; if (m.wait <= 0) { think(m, pace); m.wait += pace; }
-        shoot(m, dt, d < 170);
+        shoot(m, dt, d < 170, d0 < 170);
         if (c.puppet) { // desliza
           const w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] ?? CONFIG.weight.rifle, s = c.move.gait === 'run' ? w.run : c.move.gait === 'idle' ? 0 : w.walk, k = Math.min(1, dt * 8), pace = BOT_PACE;
           c.velocity.set(c.move.x * s * pace, 0, c.move.z * s * pace); a.pos.x += c.velocity.x * dt; a.pos.z += c.velocity.z * dt; a.pos.y += (world.groundAt(a.pos.x, a.pos.z) - a.pos.y) * k; c.yaw = wrap(c.yaw + wrap(c.move.yaw - c.yaw) * k); c.onGround = true;

@@ -2,6 +2,9 @@
 // Nome e mensagem de outra pessoa entram sempre por textContent. Durante a partida nada disto é desenhado.
 const $ = (id) => document.getElementById(id);
 const SIDES = { tr: 'TR', ct: 'CT' };
+const ROYALE = 'ilha', SQUAD = { solo: 1, dupla: 2, esquadrao: 4 };
+export const ROYALE_ROOMS = false; // salas do Battle Royale: ligar depois da mudança no banco (rooms.opts, room_members.squad)
+const optsOf = (r) => ({ size: r.opts?.size === 'mini' ? 'mini' : 'big', team: SQUAD[r.opts?.team] ? r.opts.team : 'solo', games: r.opts?.games === 2 ? 2 : 1 });
 const go = (screen) => document.dispatchEvent(new CustomEvent('goto', { detail: screen }));
 const screenNow = () => document.body.dataset.screen;
 const playing = () => document.body.dataset.mode === 'playing';
@@ -37,7 +40,7 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   const isOwner = () => !!room && room.owner === account.user?.id;
   function deliver(clicked) {
     called = room.matchNo;
-    onMatch({ code: room.code, matchNo: room.matchNo, map: room.map, self: self(), owner: room.owner, members: room.members.map(({ id, name, side }) => ({ id, name, side })), client: account.client, clicked });
+    onMatch({ code: room.code, matchNo: room.matchNo, map: room.map, self: self(), owner: room.owner, opts: room.map === ROYALE ? optsOf(room) : undefined, members: room.members.map(({ id, name, side, squad }) => ({ id, name, side, squad })), client: account.client, clicked });
   }
   function apply(next) {
     const old = room; room = next;
@@ -67,7 +70,8 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
     stop?.(); stop = null; room = null; called = 0; account.moved(); delete document.body.dataset.room;
     onLeave();
   }
-  function lost(text) { drop(); note = text; if (screenNow() === 'room') go('maps'); paint(); }
+  const homeOf = () => (document.body.classList.contains('brRoom') ? 'royale' : 'maps');
+  function lost(text) { drop(); note = text; if (screenNow() === 'room') go(homeOf()); paint(); }
   async function enter(ask) { // ask: chama o banco e devolve o código
     const code = await ask();
     account.moved(); offer = null; note = '';
@@ -80,7 +84,7 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   }
   async function leave() {
     const had = room; offer = null; drop();
-    if (had && screenNow() === 'room') go('maps');
+    if (had && screenNow() === 'room') go(homeOf());
     paint();
     account.moved();
     try { await account.call('leave_room'); } catch (e) { if (e.code !== 'sem_login') { note = e.message; } }
@@ -141,14 +145,19 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
 
   // ---------- Sala: botões ----------
   on('makeRoom', () => { if (logged('maps')) act($('makeRoom'), 'mapsSay', () => enter(async () => { const c = await account.call('create_room', { is_private: true }), place = document.querySelector('input[name=place]:checked')?.value; if (place) await account.call('set_map', { place }); return c; })); });
-  on('codeForm', () => {
-    if (!logged('maps')) return;
-    act($('codeForm'), 'mapsSay', async () => {
-      const code = $('codeText').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (code.length !== 6) { $('codeText').focus(); throw new Error('O código tem 6 letras e números.'); }
-      await enter(() => account.call('join_room', { room: code })); $('codeText').value = '';
+  for (const [form, field, say, screen] of [['codeForm', 'codeText', 'mapsSay', 'maps'], ['codeFormBR', 'codeTextBR', 'royaleSay', 'royale']]) on(form, () => {
+    if (!logged(screen)) return;
+    act($(form), say, async () => {
+      const code = $(field).value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length !== 6) { $(field).focus(); throw new Error('O código tem 6 letras e números.'); }
+      await enter(() => account.call('join_room', { room: code })); $(field).value = '';
     });
   }, 'submit');
+  $('brOnline').hidden = !ROYALE_ROOMS;
+  const checked = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
+  on('makeRoyale', () => { if (logged('royale')) act($('makeRoyale'), 'royaleSay', () => enter(async () => { const c = await account.call('create_room', { is_private: true }); await account.call('set_map', { place: ROYALE }); await account.call('set_opts', { options: { size: checked('brSize'), team: checked('brTeam'), games: 1 } }); return c; })); });
+  for (const name of ['roomSize', 'roomTeam', 'roomGames']) for (const el of document.querySelectorAll(`input[name=${name}]`)) el.addEventListener('change', () => act(el, 'roomSay', async () => { try { await account.call('set_opts', { options: { size: checked('roomSize'), team: checked('roomTeam'), games: Number(checked('roomGames')) } }); } finally { await reload(); } }));
+  const pickSquad = (el, n) => act(el, 'roomSay', async () => { await account.call('set_squad', { to_squad: n }); await reload(); });
   on('copyCode', async () => {
     try { await navigator.clipboard.writeText(room.code); tell('roomSay', 'Código copiado. Mande para seus amigos.'); }
     catch { getSelection().selectAllChildren($('roomCode')); tell('roomSay', 'Código marcado: aperte Ctrl+C para copiar.'); }
@@ -249,7 +258,8 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   function paintRoom() {
     const mine = me(), lobby = room.phase === 'lobby', owner = isOwner(), count = { tr: 0, ct: 0 };
     for (const m of room.members) count[m.side]++;
-    set('roomCode', room.code);
+    const br = room.map === ROYALE; document.body.classList.toggle('brRoom', br);
+    set('roomCode', room.code); if (br) paintRoyale(mine, lobby, owner);
     for (const s in SIDES) {
       const b = document.querySelector(`[data-side=${s}]`), inIt = mine?.side === s, full = count[s] >= 5;
       b.setAttribute('aria-pressed', inIt); b.disabled = !lobby || (!inIt && full); b.parentElement.classList.toggle('mine', inIt);
@@ -272,10 +282,24 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
     set('privateRule', room.private ? 'Entra quem tem o código, um convite ou é amigo do dono.' : 'Amigos de qualquer um da sala também entram direto.');
     $('ready').hidden = !lobby; $('ready').setAttribute('aria-pressed', !!mine?.ready); set('ready', mine?.ready ? 'Pronto, clique para cancelar' : 'Estou pronto');
     const none = !count.tr ? 'TR' : !count.ct ? 'CT' : '';
-    $('startRoom').hidden = !owner || !lobby; $('startRoom').disabled = !!none;
+    $('startRoom').hidden = !owner || !lobby; $('startRoom').disabled = !br && !!none;
     const ok = room.members.filter((m) => m.ready).length;
     set('startWhy', !lobby ? 'A partida está acontecendo agora.' : !owner ? `${ok} de ${room.members.length} prontos. Quem começa é ${room.members.find((m) => m.id === room.owner)?.name ?? 'o dono da sala'}.`
+      : br ? `${ok} de ${room.members.length} prontos. Bots completam as vagas que faltarem.`
       : none ? `Para começar, falta pelo menos 1 jogador no ${none}.` : `${ok} de ${room.members.length} prontos. Você pode começar quando quiser.`);
+  }
+  /** Sala do Battle Royale: opções do dono e equipes. */
+  function paintRoyale(mine, lobby, owner) {
+    const o = optsOf(room), cap = SQUAD[o.team]; for (const [name, v] of [['roomSize', o.size], ['roomTeam', o.team], ['roomGames', String(o.games)]]) for (const el of document.querySelectorAll(`input[name=${name}]`)) { el.checked = el.value === v; el.disabled = !owner || !lobby; }
+    const card = (m) => { const li = make('li', undefined, m ? '' : 'free'); if (!m) { li.textContent = cap > 1 ? 'Vaga livre, ou bot' : 'Vaga livre'; return li; } li.append(make('b', m.name)); if (m.id === mine?.id) li.append(make('span', 'você')); if (m.id === room.owner) li.append(make('span', 'dono')); li.append(make('em', m.ready ? 'Pronto' : 'Esperando', m.ready ? 'yes' : '')); return li; };
+    fill($('squads'), [room.members, room.owner, cap, lobby, mine?.id], () => {
+      if (cap === 1) { const ul = make('ul'), box = make('section', undefined, 'squad all'); ul.append(...Array.from({ length: 8 }, (_, i) => card(room.members[i]))); box.append(make('h3', 'Jogadores'), ul); return [box]; }
+      const loose = room.members.filter((m) => !m.squad), out = Array.from({ length: cap === 2 ? 6 : 4 }, (_, i) => {
+        const n = i + 1, list = room.members.filter((m) => m.squad === n), box = make('section', undefined, `squad${mine?.squad === n ? ' mine' : ''}`), h = make('h3', `Equipe ${n}`), ul = make('ul'), b = button(mine?.squad === n ? 'Sair' : list.length >= cap ? 'Cheia' : 'Entrar', `sq${n}`, (el) => pickSquad(el, mine?.squad === n ? 0 : n)); b.disabled = !lobby || (mine?.squad !== n && list.length >= cap); b.setAttribute('aria-label', `${b.textContent}: equipe ${n}`);
+        const top = make('header'); top.append(h, b); ul.append(...Array.from({ length: cap }, (_, k) => card(list[k]))); box.append(top, ul); return box;
+      });
+      if (loose.length) out.push(make('p', `Sem equipe: ${loose.map((m) => m.name).join(', ')}. Quem não escolher joga com bots aliados.`, 'loose')); return out;
+    });
   }
   function paintFriends() {
     const all = account.friends, rank = (f) => (!f.accepted ? (f.mine ? 4 : 0) : f.online ? 1 : 2), list = [...all].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));

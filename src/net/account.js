@@ -8,7 +8,7 @@ const EMAIL = (name) => `${name.toLowerCase()}@jogador.headshotprotocol.example`
 
 const SAY = {
   sem_login: 'Sua sessão acabou. Entre de novo.', sem_perfil: 'Sua conta não tem perfil. Crie outra conta.',
-  sala_nao_existe: 'Não achei essa sala. Confira o código.', sala_cheia: 'A sala está cheia (10 jogadores).', lado_cheio: 'Esse lado já tem 5 jogadores.',
+  sala_nao_existe: 'Não achei essa sala. Confira o código.', sala_cheia: 'A sala está cheia.', equipe_cheia: 'Essa equipe já está cheia.', lado_cheio: 'Esse lado já tem 5 jogadores.',
   lado_invalido: 'Escolha TR ou CT.', partida_andando: 'A partida já começou, não dá para trocar de lado.', fora_da_sala: 'Você não está mais nessa sala.',
   so_o_dono: 'Só o dono da sala pode fazer isso.', jogador_nao_existe: 'Não existe jogador com esse nome.', e_voce: 'Esse é o seu próprio nome.',
   muitos_pedidos: 'Você já tem muitos pedidos esperando resposta.', nao_e_amigo: 'Vocês não são mais amigos.', devagar: 'Calma, espere alguns segundos.',
@@ -108,20 +108,20 @@ export function createAccount({ url = URL_BASE, key = PUBLIC_KEY, storage, trans
     room?.close();
     const filter = `code=eq.${code}`, differs = (a, b, keys) => !a || keys.some((k) => a[k] !== b[k]);
     room = listen(`sala:${code}`, [
-      [{ event: 'UPDATE', table: 'rooms', filter }, (p) => { const r = known(); if (!r || differs({ owner: r.owner, private: r.private, phase: r.phase, match_no: r.matchNo, map: r.map }, p.new, ['owner', 'private', 'phase', 'match_no', 'map'])) onChange(); }],
+      [{ event: 'UPDATE', table: 'rooms', filter }, (p) => { const r = known(); if (!r || differs({ owner: r.owner, private: r.private, phase: r.phase, match_no: r.matchNo, map: r.map }, p.new, ['owner', 'private', 'phase', 'match_no', 'map']) || JSON.stringify(r.opts ?? {}) !== JSON.stringify(p.new.opts ?? {})) onChange(); }],
       [{ event: 'INSERT', table: 'room_members', filter }, onChange],
-      [{ event: 'UPDATE', table: 'room_members', filter }, (p) => { if (differs(known()?.members.find((m) => m.id === p.new.player), p.new, ['side', 'ready'])) onChange(); }], // batimento também muda a linha: ignora
+      [{ event: 'UPDATE', table: 'room_members', filter }, (p) => { if (differs(known()?.members.find((m) => m.id === p.new.player), { ...p.new, squad: p.new.squad ?? 0 }, ['side', 'ready', 'squad'])) onChange(); }], // batimento também muda a linha: ignora
       [{ event: 'DELETE', table: 'room_members' }, (p) => { if (known()?.members.some((m) => m.id === p.old.player)) onChange(); }],
     ], onChange);
     const mineNow = room;
     return () => { mineNow.close(); if (room === mineNow) room = null; };
   }
   async function readRoom(code) {
-    const [r, m] = await Promise.all([client.from('rooms').select('*').eq('code', code).maybeSingle(), client.from('room_members').select('player,name,side,ready,joined_at').eq('code', code).order('joined_at').order('player')]);
+    const [r, m] = await Promise.all([client.from('rooms').select('*').eq('code', code).maybeSingle(), client.from('room_members').select('*').eq('code', code).order('joined_at').order('player')]);
     if (r.error || m.error) throw read(r.error || m.error);
     if (!r.data || !m.data.some((x) => x.player === user?.id)) return null; // a pessoa não está mais nela
     const { owner, phase, map: place, match_no } = r.data;
-    return { code, owner, private: r.data.private, map: place, phase, matchNo: match_no, members: m.data.map((x) => ({ id: x.player, name: x.name, side: x.side, ready: x.ready })) };
+    return { code, owner, private: r.data.private, map: place, opts: r.data.opts ?? {}, phase, matchNo: match_no, members: m.data.map((x) => ({ id: x.player, name: x.name, side: x.side, ready: x.ready, squad: x.squad ?? 0 })) };
   }
 
   // ---------- Entrar e sair ----------

@@ -85,7 +85,7 @@ hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
 bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); smoke.reset(); });
 
-const royale = createRoyale({ ...parts, scene, audio, settings: hud.settings, drawIcon: (id, c) => view.drawIcon(renderer, id, c), onAgain: async () => { await input.capture(); restart(); }, onExit: exit });
+const royale = createRoyale({ ...parts, scene, audio, settings: hud.settings, drawIcon: (id, c) => view.drawIcon(renderer, id, c), onAgain: async () => { await input.capture(); if (session) royale.nextGame(); else restart(); }, onExit: exit, onNeedClick: () => { if (!session || mode !== 'playing') return; mode = 'paused'; $('resume').textContent = 'Entrar na partida'; hud.setMode(mode); } });
 let updater = null; // atualização sozinha, só fora dos testes
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
@@ -152,28 +152,30 @@ function say(text, seconds = 5) { flash = text; flashFor = seconds; showWire(0);
 function showWire(dt) {
   if (flashFor > 0) flashFor -= dt;
   const s = current === online && online.active ? online.state : null;
-  const text = flashFor > 0 ? flash : !s || s.phase === 'end' ? '' : !online.linked && !s.waiting ? 'Conectando com o dono da sala...' : s.empty > 0 ? `Esperando adversário. Sem ninguém, a partida acaba em ${s.empty} s.` : ''; // o resto do que é espera o HUD já diz
+  const text = flashFor > 0 ? flash : current === royale && royale.online ? (royale.linked ? '' : 'Conectando com o dono da sala...') : !s || s.phase === 'end' ? '' : !online.linked && !s.waiting ? 'Conectando com o dono da sala...' : s.empty > 0 ? `Esperando adversário. Sem ninguém, a partida acaba em ${s.empty} s.` : ''; // o resto do que é espera o HUD já diz
   if (text === wireText) return;
   wireText = wire.textContent = text; wire.hidden = !text;
 }
 bus.on('net', (e) => { if (e.kind === 'lost') say('A conexão caiu. Tentando voltar...', 4); else if (e.kind === 'back') say('Conexão de volta.', 2); else if (e.kind === 'fail') say(e.text, 6); else if (e.kind === 'host') say(e.self ? 'O dono saiu. Agora a partida roda no seu computador.' : 'O dono saiu. A rodada vai recomeçar com o novo dono.', 5); });
 
 /** A partida da sala começou, ou a pessoa clicou em entrar. transport: só nos testes. */
-async function enterOnline({ code, matchNo, map, self, owner, members, client, clicked, transport }) {
-  if (session?.code === code && session.matchNo === matchNo) { if (clicked && online.active) play(); return; }
+async function enterOnline({ code, matchNo, map, self, owner, members, opts, client, clicked, transport }) {
+  const br = map === 'ilha';
+  if (session?.code === code && session.matchNo === matchNo) { if (clicked && (online.active || royale.online)) play(); return; }
   if (session) closeOnline();
   const mine = session = { code, matchNo, self, owner, members, entered: false };
   if (mode === 'playing') { overlays.close(true); input.release(); }
   const click = clicked || navigator.userActivation?.isActive ? input.capture() : null; // o mouse só pode ser preso logo depois de um clique
   audio.unlock(); say('Entrando na partida...', 20);
   let link = transport;
-  try { link ??= await openTransport({ client, code, self: self.id, host: owner, players: members.length }); } catch (e) {
+  // Battle Royale não usa o fio reserva do Supabase (players 99): são itens e bots demais para o plano grátis.
+  try { link ??= await openTransport({ client, code, self: self.id, host: owner, players: map === 'ilha' ? 99 : members.length }); } catch (e) {
     if (session === mine) { closeOnline(); say(e.message, 9); }
     return;
   }
   if (session !== mine) { link.close(); return; }
-  botMatch.stop(); resetGame(); current = online;
-  online.join({ transport: link, self, members: mine.members, owner: mine.owner, matchNo, map });
+  botMatch.stop(); resetGame(); current = br ? royale : online; bindKeys(hud.settings);
+  if (br) royale.join({ transport: link, self, members: mine.members, owner: mine.owner, opts: opts ?? {} }); else online.join({ transport: link, self, members: mine.members, owner: mine.owner, matchNo, map });
   if (link.host !== mine.owner) link.setHost(mine.owner);
   view.reset(); flashFor = 0; mode = 'paused'; hud.setMode(mode); label(); keepAwake(true);
   $('resume').textContent = 'Entrar na partida';
@@ -184,7 +186,7 @@ function closeOnline() {
   if (!session) return;
   session = null; clearTimeout(ending); ending = 0; keepAwake(false); flashFor = 0;
   overlays.close(true); input.release();
-  if (current === online) { online.stop(); current = botMatch; }
+  if (current === online) { online.stop(); current = botMatch; } else if (current === royale) { royale.leave(); royale.stop(); current = botMatch; bindKeys(hud.settings); }
   for (const id in words) $(id).textContent = words[id];
   home(); showWire(0);
 }
@@ -212,10 +214,11 @@ const lobby = createLobby({ account, people, onMatch: enterOnline, onLeave: clos
 lobby.on('room', (r) => {
   if (!session || r.code !== session.code) return;
   if (r.phase !== 'match' || r.matchNo !== session.matchNo) { closeOnline(); return; }
-  session.members = r.members; session.owner = r.owner; label();
+  if (current === royale && r.owner !== session.owner) { closeOnline(); say(r.owner === account.user?.id ? 'O dono saiu e a partida acabou. Agora a sala é sua.' : 'O dono saiu e a partida acabou. Vocês voltaram para a sala.', 7); if (r.owner === account.user?.id) lobby.finish().catch(() => {}); return; }
+  session.members = r.members; session.owner = r.owner; label(); if (royale.online) royale.room({ members: r.members, owner: r.owner });
   if (online.active) online.room({ members: r.members, owner: r.owner });
 });
-addEventListener('pagehide', () => { if (session) online.transport?.close(); }); // avisa na hora que saiu
+addEventListener('pagehide', () => { if (session) { online.transport?.close(); royale.transport?.close(); } }); // avisa na hora que saiu
 
 // Aba escondida: o navegador para os quadros, mas a partida dos outros depende desta aba. Um relógio num Worker continua batendo.
 let awake = null;
@@ -251,7 +254,7 @@ function applySettings(s) {
 }
 
 /** Online o jogo não para na pausa: ela só solta o mouse. */
-const running = () => mode === 'playing' || (mode === 'paused' && current === online);
+const running = () => mode === 'playing' || (mode === 'paused' && (current === online || (current === royale && royale.online)));
 function step(dt) {
   if (running()) {
     player.update(dt);
@@ -319,7 +322,7 @@ function frame(now) {
 }
 /** Até `now`. Online, atraso grande vira vários passos, para o relógio da partida não ficar para trás. */
 function advance(now) {
-  let left = Math.min(Math.max(now - last, 0) / 1000, current === online ? 1 : 0.05); last = now;
+  let left = Math.min(Math.max(now - last, 0) / 1000, current === online || royale.online ? 1 : 0.05); last = now;
   do { const dt = Math.min(left, 0.05); step(dt); left -= dt; } while (left > 1e-6);
 }
 if (!testing) updater = createUpdater({ free: (first) => mode === 'menu' && !session && !lobby.room && ![...document.querySelectorAll('#menu input')].some((i) => i.value && (i === document.activeElement || i.type === 'password')) && (first || ['home', 'login'].includes(document.body.dataset.screen)) });
