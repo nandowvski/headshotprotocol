@@ -564,7 +564,7 @@ export function createWorld({ scene, renderer }) {
   setQuality({ shadows: true, shadowSize: 1024 });
 
   const world = {
-    moveBody, canStand, raycast, exit, nearEdge, setQuality, sun, group, load, siteAt, toggle, groundAt: (x, z) => groundAt(x, z), get scenery() { return cur.scenery ?? null; },
+    moveBody, canStand, raycast, exit, nearEdge, setQuality, sun, group, load, siteAt, toggle, groundAt: (x, z) => groundAt(x, z), buried: (p) => buried(p), get scenery() { return cur.scenery ?? null; },
     name: '', colliders: null, bounds: null, spawn: null, bots: null, menuCamera: null, info: null,
   };
   function publish() {
@@ -592,6 +592,8 @@ export function createWorld({ scene, renderer }) {
   }
   /** Liga ou desliga os colisores com esta marca (a porta secreta da ilha). */
   function toggle(tag, on) { for (const b of cur.solids.tagged) if (b.tag === tag) { b.home ??= [b.y0, b.y1, b.my1]; [b.y0, b.y1, b.my1] = on ? b.home : [-90, -90, -90]; } }
+  /** Este ponto está enterrado, fora das salas subterrâneas, ou caiu para fora do mundo? */
+  const buried = (p) => p.y < -1 || (!!terrain && terrain.height(p.x, p.z) - p.y > 1 && !terrain.below(p.x, p.z, p.y));
   /** Altura do chão nu num ponto (0 nos mapas planos). */
   const groundAt = (x, z) => (terrain ? terrain.height(x, z) : 0);
   /** Em que bomb está este ponto: 'A', 'B' ou null. */

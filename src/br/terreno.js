@@ -30,8 +30,9 @@ export function createTerrain(plan) {
     for (const [px, pz, rad, at, edge] of plan.pads) { const k = 1 - soft((Math.hypot(x - px, z - pz) - rad) / edge); if (k > 0) y = mix(y, at, k); }
     y = mix(BED, y, soft((shore + 4) / 20));
     for (const line of plan.rivers) { const d = toLine(line, x, z); if (d < 13) y = Math.min(y, mix(BED, y, soft((d - 4) / 9))); }
+    let mouth = 1; for (const o of plan.holes) mouth = Math.min(mouth, soft(Math.hypot(Math.max(0, o.x0 + 2 - x, x - o.x1), Math.max(0, o.z0 - z, z - o.z1)) / T)); // a saída da escada fica livre: casa vizinha não levanta terra na frente dela
     for (const [[fx, fz, at], w, d, deg] of plan.flats ?? []) { // chão nivelado embaixo de cada construção, com folga de um quadrado da malha
-      const X = x - fx, Z = z - fz; if (Math.abs(X) > 32 || Math.abs(Z) > 32) continue; const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), k = 1 - soft((Math.hypot(Math.max(0, Math.abs(X * c - Z * s) - w / 2), Math.max(0, Math.abs(X * s + Z * c) - d / 2)) - 4.6) / 8); if (k > 0) y = mix(y, Math.max(at, SEA + 1.4), k);
+      const X = x - fx, Z = z - fz; if (Math.abs(X) > 32 || Math.abs(Z) > 32) continue; const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), k = 1 - soft((Math.hypot(Math.max(0, Math.abs(X * c - Z * s) - w / 2), Math.max(0, Math.abs(X * s + Z * c) - d / 2)) - 4.6) / 8); if (k > 0) y = mix(y, Math.max(at, SEA + 1.4), k * mouth);
     }
     return y;
   }
@@ -46,7 +47,9 @@ export function createTerrain(plan) {
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); // divide pela diagonal b–c
   }
   /** Altura em que se apoia quem está em y: bem abaixo do chão é uma sala subterrânea, e o piso dela é 0. */
-  function base(x, z, y) { const g = height(x, z); return g - y > 1.3 ? 0 : g; }
+  function base(x, z, y) { const g = height(x, z); return g - y > 1.3 && below(x, z, y) ? 0 : g; }
+  /** Só as escadas e as salas secretas têm piso embaixo da terra. No resto da ilha, quem entrar no chão volta para cima dele. */
+  function below(x, z, y) { for (const o of plan.holes) if (z > o.z0 - 2.4 && z < o.z1 + 2.4 && x > o.x0 - 8.8 && x < o.x1 + 0.3) return x > o.x0 - 0.45 ? z > o.z0 - 0.45 && z < o.z1 + 0.45 : y < 3.4; return false; }
   const out = { t: 0, nx: 0, ny: 1, nz: 0 };
   /** Primeiro ponto em que o raio entra no chão vindo de cima, ou null. */
   function ray(ox, oy, oz, dx, dy, dz, max) {
@@ -75,5 +78,5 @@ export function createTerrain(plan) {
     }
     return null;
   }
-  return { height, base, ray, h, cut, plan, road: (x, z) => { let d = Infinity; for (const l of plan.roads) d = Math.min(d, toLine(l, x, z)); return d; } };
+  return { height, base, below, ray, h, cut, plan, road: (x, z) => { let d = Infinity; for (const l of plan.roads) d = Math.min(d, toLine(l, x, z)); return d; } };
 }

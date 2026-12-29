@@ -374,6 +374,14 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     if (hit(FALL_TIME + 1.4)) { hud.nuclear(nuke.name); bus.emit('som', { name: 'voz.nuclear', gain: 1.1, group: 'feedback', priority: 4, wobble: 0 }); }
     if (hit(FALL_TIME + 2)) document.body.classList.remove('nuke');
   }
+  /** Ninguém fica preso no limbo: enterrado ou fora do mundo por 3 segundos, volta para cima do chão, no último lugar bom. Vale para mim e para os bots de quem hospeda. */
+  let sunk = 0; const good = v3();
+  function haul(dt) {
+    if (mine || (me.state !== 'play' && me.state !== 'down')) sunk = 0;
+    else if (!world.buried(me.pos)) { sunk = 0; if (player.state.onGround) good.copy(me.pos); }
+    else if ((sunk += dt) >= 3) { sunk = 0; const { x, z } = me.pos, y = world.groundAt(x, z); a.set(x, y + 0.1, z); if (y < SEA || !world.canStand(a)) a.copy(good).setY(good.y + 0.1); player.state.position.copy(a); player.state.velocity.set(0, 0, 0); hud.note('De volta à ilha', 'Você tinha caído para fora do mapa.', 3); }
+    for (const c of characters.list) if (!c.net && !c.puppet && c.alive) { if (!world.buried(c.position)) c.sunk = 0; else if ((c.sunk = (c.sunk ?? 0) + dt) >= 3) { c.sunk = 0; c.position.y = Math.max(SEA - 0.8, world.groundAt(c.position.x, c.position.z)) + 0.1; c.velocity.set(0, 0, 0); } }
+  }
   function update(dt) {
     if (net) wire(dt);
     score.setVolume(settings.music ?? 0.5); score.play(!on ? '' : warming ? 'sala' : mine ? (mine.stage === 'plane' ? 'voo' : 'queda') : server.phase === 'end' && me.place === 1 ? 'fim' : ''); score.update();
@@ -382,7 +390,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     air(dt); bots?.update(dt, camera.position, net ? crowd() : []); cull();
     for (const c of characters.list) if (!c.alive && c.gone > 0 && (c.gone -= dt) <= 0) c.rig.root.visible = false;
     const s = player.state, alive = s.alive && me.state === 'play';
-    if (mine && s.alive) eyes(); const down = me.state === 'down'; eyeLow += ((down ? 1 : 0) - eyeLow) * (1 - Math.exp(-8 * dt)); if (eyeLow > 0.01 && s.alive) camera.position.y -= 0.42 * eyeLow;
+    haul(dt); if (mine && s.alive) eyes(); const down = me.state === 'down'; eyeLow += ((down ? 1 : 0) - eyeLow) * (1 - Math.exp(-8 * dt)); if (eyeLow > 0.01 && s.alive) camera.position.y -= 0.42 * eyeLow;
     if (!mine) state.falling = down; if (me.state === 'out' && !nuke && server.phase === 'play') { follow(dt); state.falling = true; } if (nuke) witness();
     for (const c of characters.list) { const q = server.actors.get(c.id); c.drive.down = q.state === 'down'; if (c.net) continue; if (q.state === 'down') c.drive.sky = c.drive.hang = 0; else if (!c.puppet || c.onGround) if (q.state === 'play') c.drive.sky = 0; }
     ping(); for (let i = pings.length - 1; i >= 0; i--) if ((pings[i].t -= dt) <= 0) pings.splice(i, 1);

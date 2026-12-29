@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="ca0aeefe7c61">
+<meta name="versao" content="3280323db190">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -3201,11 +3201,13 @@ function createTerrain(plan) {
       const d = toLine(line2, x, z);
       if (d < 13) y = Math.min(y, mix(BED, y, soft((d - 4) / 9)));
     }
+    let mouth = 1;
+    for (const o of plan.holes) mouth = Math.min(mouth, soft(Math.hypot(Math.max(0, o.x0 + 2 - x, x - o.x1), Math.max(0, o.z0 - z, z - o.z1)) / T3));
     for (const [[fx, fz, at], w, d, deg] of plan.flats ?? []) {
       const X4 = x - fx, Z3 = z - fz;
       if (Math.abs(X4) > 32 || Math.abs(Z3) > 32) continue;
       const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), k = 1 - soft((Math.hypot(Math.max(0, Math.abs(X4 * c - Z3 * s) - w / 2), Math.max(0, Math.abs(X4 * s + Z3 * c) - d / 2)) - 4.6) / 8);
-      if (k > 0) y = mix(y, Math.max(at, SEA + 1.4), k);
+      if (k > 0) y = mix(y, Math.max(at, SEA + 1.4), k * mouth);
     }
     return y;
   }
@@ -3220,7 +3222,11 @@ function createTerrain(plan) {
   }
   function base3(x, z, y) {
     const g = height(x, z);
-    return g - y > 1.3 ? 0 : g;
+    return g - y > 1.3 && below(x, z, y) ? 0 : g;
+  }
+  function below(x, z, y) {
+    for (const o of plan.holes) if (z > o.z0 - 2.4 && z < o.z1 + 2.4 && x > o.x0 - 8.8 && x < o.x1 + 0.3) return x > o.x0 - 0.45 ? z > o.z0 - 0.45 && z < o.z1 + 0.45 : y < 3.4;
+    return false;
   }
   const out = { t: 0, nx: 0, ny: 1, nz: 0 };
   function ray(ox, oy, oz, dx, dy, dz, max) {
@@ -3261,7 +3267,7 @@ function createTerrain(plan) {
     }
     return null;
   }
-  return { height, base: base3, ray, h, cut, plan, road: (x, z) => {
+  return { height, base: base3, below, ray, h, cut, plan, road: (x, z) => {
     let d = Infinity;
     for (const l of plan.roads) d = Math.min(d, toLine(l, x, z));
     return d;
@@ -5406,6 +5412,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
     siteAt,
     toggle,
     groundAt: (x, z) => groundAt(x, z),
+    buried: (p) => buried(p),
     get scenery() {
       return cur.scenery ?? null;
     },
@@ -5450,6 +5457,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
       [b.y0, b.y1, b.my1] = on ? b.home : [-90, -90, -90];
     }
   }
+  const buried = (p) => p.y < -1 || !!terrain && terrain.height(p.x, p.z) - p.y > 1 && !terrain.below(p.x, p.z, p.y);
   const groundAt = (x, z) => terrain ? terrain.height(x, z) : 0;
   function siteAt(x, z) {
     const sites = world2.info?.sites;
@@ -54396,6 +54404,31 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
     if (hit(FALL_TIME + 2)) document.body.classList.remove("nuke");
   }
+  let sunk = 0;
+  const good = v3();
+  function haul(dt) {
+    if (mine2 || me.state !== "play" && me.state !== "down") sunk = 0;
+    else if (!world2.buried(me.pos)) {
+      sunk = 0;
+      if (player2.state.onGround) good.copy(me.pos);
+    } else if ((sunk += dt) >= 3) {
+      sunk = 0;
+      const { x, z } = me.pos, y = world2.groundAt(x, z);
+      a.set(x, y + 0.1, z);
+      if (y < SEA || !world2.canStand(a)) a.copy(good).setY(good.y + 0.1);
+      player2.state.position.copy(a);
+      player2.state.velocity.set(0, 0, 0);
+      hud2.note("De volta à ilha", "Você tinha caído para fora do mapa.", 3);
+    }
+    for (const c of characters2.list) if (!c.net && !c.puppet && c.alive) {
+      if (!world2.buried(c.position)) c.sunk = 0;
+      else if ((c.sunk = (c.sunk ?? 0) + dt) >= 3) {
+        c.sunk = 0;
+        c.position.y = Math.max(SEA - 0.8, world2.groundAt(c.position.x, c.position.z)) + 0.1;
+        c.velocity.set(0, 0, 0);
+      }
+    }
+  }
   function update(dt) {
     if (net) wire3(dt);
     score.setVolume(settings.music ?? 0.5);
@@ -54415,6 +54448,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     cull();
     for (const c of characters2.list) if (!c.alive && c.gone > 0 && (c.gone -= dt) <= 0) c.rig.root.visible = false;
     const s = player2.state, alive = s.alive && me.state === "play";
+    haul(dt);
     if (mine2 && s.alive) eyes();
     const down2 = me.state === "down";
     eyeLow += ((down2 ? 1 : 0) - eyeLow) * (1 - Math.exp(-8 * dt));
