@@ -44,6 +44,9 @@ function finishOf(color) {
   return best;
 }
 
+/** Cor e acabamento de um ponto, no formato dos atributos. */
+export function finishRow(color, finish) { const f = FINISH[finish ?? finishOf(color)]; _c.set(color).multiplyScalar(f[4]); return { color: [_c.r, _c.g, _c.b], finish: [f[0], f[1], f[2], 0] }; }
+
 const NOISE = `
       varying vec4 vFin; varying vec3 vObj;
       float vHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -261,7 +264,23 @@ export function place(o, rows, t) {
   o.position.set(key(rows, t, 1), key(rows, t, 2), key(rows, t, 3));
   o.rotation.set(key(rows, t, 4), key(rows, t, 5), key(rows, t, 6));
 }
-export function setPose(o, a) { o.position.set(a[0], a[1], a[2]); o.rotation.set(a[3], a[4], a[5]); }
+/** Pose [x,y,z, rx,ry,rz] e, se for uma pegada de mão (27 números, ver maos.js), também os dedos. */
+export function setPose(o, a) { o.position.set(a[0], a[1], a[2]); o.rotation.set(a[3], a[4], a[5]); if (a.length > 6) fingers(o, a, 1); }
+/** Dedos da mão a caminho da pegada `a`, uma parte w. */
+export function fingers(hand, a, w) { const c = hand.userData.curl; for (let i = 0; i < 21; i++) c[i] += (a[6 + i] - c[i]) * w; }
+/** Abre os dedos: 0 = como estão, 1 = quase esticados. */
+export function loosen(hand, w) { if (w <= 0) return; const c = hand.userData.curl; for (let i = 0; i < 16; i++) if (i % 4) c[i] *= 1 - 0.62 * w; c[17] *= 1 - 0.7 * w; c[19] *= 1 - 0.5 * w; c[20] *= 1 - 0.5 * w; }
+/** Mesma pegada com a mão entreaberta, para o meio do caminho. */
+export const ajar = (a, w = 0.6) => a.map((v, i) => { const k = i - 6; return k < 0 ? v : k < 16 ? (k % 4 ? v * (1 - 0.62 * w) : v) : k === 17 ? v * (1 - 0.7 * w) : k > 18 ? v * (1 - 0.5 * w) : v; });
+const _ha = new THREE.Quaternion(), _hb = new THREE.Quaternion();
+/** Mão ao longo de linhas [t, pegada de 27 números]: posição em curva, giro pelo caminho mais curto e dedos juntos. */
+export function placeHand(o, rows, t) {
+  o.position.set(key(rows, t, 1), key(rows, t, 2), key(rows, t, 3));
+  let i = 0; while (i < rows.length - 2 && t >= rows[i + 1][0]) i++;
+  const a = rows[i], b = rows[i + 1], u = smooth(a[0], b[0], t), c = o.userData.curl;
+  o.quaternion.slerpQuaternions(_ha.setFromEuler(_e.set(a[4], a[5], a[6])), _hb.setFromEuler(_e.set(b[4], b[5], b[6])), u);
+  for (let k = 0; k < 21; k++) c[k] = a[7 + k] + (b[7 + k] - a[7 + k]) * u;
+}
 
 const _hq = new THREE.Quaternion(), _hp = new THREE.Vector3();
 /** Mistura a pose atual da mão com "presa à peça" (mesmo pai para as duas). */
@@ -271,6 +290,7 @@ export function attach(hand, part, grip, w) {
   _hp.set(grip[0], grip[1], grip[2]).applyQuaternion(part.quaternion).add(part.position);
   hand.position.lerp(_hp, w);
   hand.quaternion.slerp(_hq, w);
+  if (grip.length > 6) { fingers(hand, grip, w); loosen(hand, 3 * w * (1 - w)); } // no caminho a mão vai aberta
 }
 
 export class Spring {

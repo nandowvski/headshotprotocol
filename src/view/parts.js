@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { PALETTE } from '../look.js';
 import { buildHand } from './hands.js';
+import { GRIPS } from './maos.js';
 import { box, cyl, prism, beam, turn, piece, point, place, setPose, attach, key, smooth, bump, cycle } from './util.js';
 
 const { gun: G, gunLight: L, black: K, white: DOT } = PALETTE;
@@ -47,7 +48,7 @@ export const peep = (f, y, base) => [ring(0.0066, 0.0012, [0, y, -f], G), beam([
 export function assemble(parts, muzzle, eject, sights, trigger = true, wide = true) { // wide = mão esquerda aberta (guarda-mão); false = fechada (empunhadura)
   const root = new THREE.Group();
   for (const k in parts) root.add(parts[k]);
-  const handR = buildHand(1, false, trigger), handL = buildHand(-1, wide);
+  const handR = buildHand(1), handL = buildHand(-1);
   const m = point(...muzzle), e = point(...eject);
   root.add(handR, handL, m, e);
   const out = { root, parts, handR, handL, muzzle: m, eject: e };
@@ -79,8 +80,8 @@ export function jolts(out, ph, t, k = 1) {
   out.py += (s * 0.014 - o * 0.006) * k; out.rx += (s * 0.045 - o * 0.03 + b * 0.03 - r * 0.035) * k; out.pz += (b * 0.014 - r * 0.012) * k;
 }
 /** Rifles de assalto têm a mesma coreografia, com números próprios. */
-export function autoRifle({ id, magRest, magRow, magGrip, boltGrip, travel, gunRows, handL, handR, port, handlePulls }) {
-  const ph = CONFIG.weapons[id].phases;
+export function autoRifle({ id, magRest, magRow, travel, gunRows, port, handlePulls }) {
+  const { R: handR, L: handL, mag: magGrip, bolt: boltGrip } = GRIPS[id], ph = CONFIG.weapons[id].phases;
   const rows = magRows(ph, magRest, ...magRow);
   return (m, s, out) => {
     const p = m.parts, t = s.action === 'reload' ? s.progress : 0, reloading = t > 0;
@@ -109,7 +110,6 @@ export function autoRifle({ id, magRest, magRow, magGrip, boltGrip, travel, gunR
     }
   };
 }
-export const GRIP_R = [0.002, -0.005, 0.029, -0.3, 0, 0];
 
 /** Ferrolho manual: up = alavanca levantada, back = puxado. a/b = instantes de abrir e fechar. o = números da arma (ver boltRifle). */
 function boltCycle(m, out, t, a, b, w, o) {
@@ -126,6 +126,7 @@ function boltCycle(m, out, t, a, b, w, o) {
 }
 /** Snipers de ferrolho: recarga, ciclo entre tiros e saque. */
 export function boltRifle(o) {
+  const g = GRIPS[o.id]; o = { ...o, handR: g.R, handL: g.L, magGrip: g.mag, boltGrip: g.boltR };
   const cfg = CONFIG.weapons[o.id], ph = cfg.phases, rows = magRows(ph, o.magRest, ...o.magRow), { open, close } = cfg.boltPhases;
   return (m, s, out) => {
     const p = m.parts, t = s.progress;

@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { matte } from '../look.js';
-import { buildHand } from './hands.js';
-import { piece, box, cyl, prism, turn, loft, mesh, mergePieces, place, setPose, attach, smooth } from './util.js';
+import { buildHand, grasp, RELAXED } from './hands.js';
+import { GRIPS } from './maos.js';
+import { piece, box, cyl, prism, turn, loft, mesh, mergePieces, place, setPose, attach, fingers, loosen, smooth } from './util.js';
 import { soft } from './pistols.js';
 
 const UP = [Math.PI / 2, 0, 0], PI = Math.PI; // UP: gira o torneado (eixo -Z) para +Y
@@ -109,14 +110,14 @@ throwRows(CONFIG.weapons.he.releaseAt);
 const REST_L = [-0.34, -0.3, 0.1, 0.3, -0.5, 0.2];
 const LEFT = [[0, ...REST_L], [0.3, -0.12, 0.0, 0.03, 0.25, -0.35, 0.15], [0.55, -0.17, 0.045, 0.045, 0.2, -0.3, 0.3], [0.72, -0.27, -0.03, 0.07, 0.2, -0.4, 0.4], [0.95, ...REST_L], [1, ...REST_L]];
 const GRAB = 0.36; // fração do 'pull' em que os dedos fecham na argola
-const PINCH = new THREE.Vector3(0.021, 0.037, -0.017); // entre o polegar e o indicador da mão esquerda
+const PINCH = new THREE.Vector3(-GRIPS.he.pinca[0], GRIPS.he.pinca[1], GRIPS.he.pinca[2]); // entre o polegar e o indicador da mão esquerda
 const GRIP_ROT = [0.1, -0.85, 0.35];
 
 function build(id) {
   const top = TOP[id], root = new THREE.Group(), swing = new THREE.Group(), nade = mesh([...BODY[id](false), ...fuze(top, id === 'he' ? 0.0312 : 0.0282, false)]);
-  const ring = mesh(ringPieces()), handR = buildHand(1, true), handL = buildHand(-1);
+  const ring = mesh(ringPieces()), handR = buildHand(1), handL = buildHand(-1);
   swing.rotation.order = 'YXZ';
-  handR.position.set(id === 'he' ? 0 : -0.003, -0.004, 0);
+  setPose(handR, GRIPS[id].R);
   swing.add(nade, handR);
   root.add(swing, ring, handL);
   handL.visible = false;
@@ -139,9 +140,11 @@ function pose(m, s) {
   else if (act === 'throw') { place(swing, THROW[kind], t); armed = true; held = t < CONFIG.weapons[m.id].releaseAt; }
   else place(swing, EQUIP, act === 'equip' ? t : 1);
   m.nade.visible = held;
+  setPose(m.handR, GRIPS[m.id].R); if (act === 'throw') loosen(m.handR, smooth(CONFIG.weapons[m.id].releaseAt - 0.04, CONFIG.weapons[m.id].releaseAt + 0.06, t)); // a mão abre ao largar
   m.handL.visible = left;
   if (left) {
     place(m.handL, LEFT, t);
+    grasp(m.handL, RELAXED); fingers(m.handL, GRIPS.he.pinca, smooth(0.1, GRAB, t)); // a pinça fecha na argola e não solta mais
     attach(m.handL, swing, m.grip, smooth(0.04, GRAB, t) * (1 - smooth(GRAB + 0.05, 0.7, t)));
   } else setPose(m.handL, REST_L);
   // A argola fica na granada até os dedos fecharem; depois vai embora com a mão esquerda.

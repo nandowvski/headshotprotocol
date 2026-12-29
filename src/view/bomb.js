@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { matte } from '../look.js';
-import { buildHand } from './hands.js';
-import { box, cyl, prism, loft, piece, mesh, mergePieces, place, setPose, key, smooth, bump } from './util.js';
+import { buildHand, chain } from './hands.js';
+import { GRIPS } from './maos.js';
+import { box, cyl, prism, loft, piece, mesh, mergePieces, place, placeHand, setPose, key, smooth, bump } from './util.js';
 
 const CLAY = 0xc9b48a, CLAY_DARK = 0xb09a70, TAPE = 0x2a2c2f, CASE = 0x3b4038, CASE_LIGHT = 0x565c4f, KEY = 0xd6d2c4, KEY_RED = 0xb8402f, KEY_GREEN = 0x5d8a48, LCD = 0x9fbf86, COPPER = 0xb8763a, RED = 0xb23a2c, BLUE = 0x2f6fa8, YELLOW = 0xd9a92e;
 export const LED = [0.0405, 0.0365, -0.0285]; // onde fica a luz
@@ -55,23 +56,23 @@ const { taps, arm } = CONFIG.weapons.c4.plantPhases;
 const HELD = [0, 0, 0, 0.62, -0.1, 0.04], BELOW = [0, -0.26, 0.05, 0.2, 0, 0.2];
 const EQUIP = [[0, ...BELOW], [0.6, 0, 0.01, 0, 0.68, -0.08, 0.02], [1, ...HELD]];
 const PLANT = [[0, ...HELD], [0.1, -0.015, 0.035, 0.02, 0.86, 0, 0], [arm - 0.03, -0.015, 0.035, 0.02, 0.86, 0, 0], [0.9, -0.01, -0.06, -0.05, 0.5, 0, 0], [1, -0.01, -0.2, -0.07, 0.2, 0, 0]];
-const SIDE = [0.082, -0.01, 0.03, 0.15, 0.1, 0.12]; // mão direita segurando a lateral
-const TIP = [0.0, 0.058, -0.057]; // ponta do indicador esticado, no espaço da mão
+const SIDE = GRIPS.c4.R; // mão direita segurando a lateral
+const TYPE = [0.02, 0.25, 0.35, 0.2, 0, 1.15, 1.35, 0.7, -0.03, 1.2, 1.4, 0.75, -0.08, 1.2, 1.35, 0.7, 0.5, 0.8, 0.9, 0.4, 0.5], TIP = chain(TYPE, 0).P[3]; // indicador esticado e a ponta dele, no espaço da mão
 const OVER = [-0.62, 0.35, 0.1];
 
 function build() {
   const root = new THREE.Group(), swing = new THREE.Group(), pack = mesh(body(false));
   const light = new THREE.Mesh(bulb(), glowMaterial());
   light.position.set(...LED);
-  const handR = buildHand(1, false, true), handL = buildHand(-1, true);
-  handL.position.set(-0.075, -0.012, 0.012); handL.rotation.set(0.1, -0.1, -0.15);
+  const handR = buildHand(1), handL = buildHand(-1);
+  setPose(handL, GRIPS.c4.L);
   swing.add(pack, light, handL, handR);
   root.add(swing);
   // Pose da mão com o dedo sobre cada tecla.
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...OVER)), tip = new THREE.Vector3(...TIP).applyQuaternion(q);
   const keys = CODE.map(([c, r]) => [PAD.x + (c - 1.8) * PAD.dx - tip.x, PAD.y + 0.004 - tip.y, PAD.z + (r - 1.9) * PAD.dz - tip.z]);
   // Caminho inteiro: sai da lateral, vai de tecla em tecla e volta. A descida em cada toque é somada na pose.
-  const rows = [[0, ...SIDE], ...taps.flatMap((t, i) => { const a = [...keys[i], ...OVER]; return [[t - 0.028, ...a], [t + 0.02, ...a]]; }), [arm + 0.02, ...SIDE], [1, ...SIDE]];
+  const rows = [[0, ...SIDE], ...taps.flatMap((t, i) => { const a = [...keys[i], ...OVER, ...TYPE]; return [[t - 0.028, ...a], [t + 0.02, ...a]]; }), [arm + 0.02, ...SIDE], [1, ...SIDE]];
   return { root, parts: { swing }, handR, handL, muzzle: null, eject: null, light, rows };
 }
 const OFF = new THREE.Color(0x5a1410), ON = new THREE.Color(0xff3a22);
@@ -79,7 +80,7 @@ function pose(m, s) {
   const { swing } = m.parts, t = s.progress;
   let lit = 0;
   if (s.action === 'plant') {
-    place(swing, PLANT, t); place(m.handR, m.rows, t);
+    place(swing, PLANT, t); placeHand(m.handR, m.rows, t);
     let press = 0;
     for (const at of taps) press = Math.max(press, bump(at - 0.022, at + 0.022, t));
     m.handR.position.y += 0.011 * (1 - press) * smooth(0.04, 0.12, t) * (1 - smooth(arm - 0.06, arm, t));

@@ -45,6 +45,9 @@ LOOK.smg = [[0, 0, 0, 0, 0, 0, 0], [0.2, -0.05, 0.045, -0.02, 0.3, -0.85, 0.42],
 const heft = (cfg) => cfg?.weight ?? cfg?.category; // peso próprio da arma, senão o da categoria
 const zero = () => ({ px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 });
 
+/** Dobra confortável do punho, em radianos. */
+const BEND = 0.6;
+
 export function createView({ viewScene, viewCamera, camera, player, weapons, bus }) {
   const holder = new THREE.Group();
   holder.rotation.order = 'YXZ';
@@ -71,8 +74,8 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     const track = (o) => { if (o?.isObject3D && o !== b.root && !seen.has(o)) { seen.add(o); m.nodes.push(new Tracked(o)); } };
     for (const k in b.parts) [].concat(b.parts[k]).forEach(track);
     track(b.handR); track(b.handL);
-    if (b.handR) m.hands.push({ o: b.handR, elbow: new THREE.Vector3(0.3, -0.5, 0.12) });
-    if (b.handL) m.hands.push({ o: b.handL, elbow: new THREE.Vector3(-0.3, -0.56, 0.02) });
+    const hand = (o, elbow) => { if (o) m.hands.push({ o, elbow, c: o.userData.curl, base: o.userData.curl.slice(), was: o.userData.curl.slice(), err: new Float32Array(21) }); }; // base, was e err: o mesmo que Tracked, para os dedos
+    hand(b.handR, new THREE.Vector3(0.3, -0.5, 0.12)); hand(b.handL, new THREE.Vector3(-0.3, -0.56, 0.02));
     m.root.scale.setScalar(def.scale ?? 1);
     m.root.traverse((o) => { o.frustumCulled = false; });
     holder.add(m.root);
@@ -187,9 +190,11 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     const o = m.out;
     for (let i = 0; i < 6; i++) o[KEYS[i]] = 0;
     for (const n of m.nodes) { n.o.position.copy(n.bp); n.o.quaternion.copy(n.bq); } // pose sem mistura: a função pode deixar um nó como estava
+    for (const h of m.hands) h.c.set(h.base);
     m.def.pose(m, state, o);
     if (state.action === 'inspect' && CONFIG.weapons[m.id].kind !== 'knife' && CONFIG.weapons[m.id].kind !== 'bomb') for (let i = 0; i < 6; i++) o[KEYS[i]] += key(LOOK[CONFIG.weapons[m.id].category] ?? LOOK.rifle, state.progress, i + 1);
     for (const n of m.nodes) { n.bp.copy(n.o.position); n.bq.copy(n.o.quaternion); }
+    for (const h of m.hands) h.base.set(h.c);
     // Na granada pino, armada, arremesso e novo saque já emendam um no outro: misturar aí só atrasaria o gesto.
     const flows = m.def.freeze && state.throwKind === m.throwKind && (m.action === 'hold' ? state.action === 'throw'
       : (m.action === 'pull' && (state.action === 'hold' || state.action === 'throw') && (1 - m.progress) * CONFIG.weapons[m.id].pull <= dt + 0.002)
@@ -203,6 +208,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
         n.ep.copy(n.pp).sub(n.o.position);
         n.eq.copy(n.pq).multiply(_qa.copy(n.o.quaternion).invert());
       }
+      for (const h of m.hands) for (let i = 0; i < 21; i++) h.err[i] = h.was[i] - h.c[i];
       for (let i = 0; i < 6; i++) m.err[KEYS[i]] = m.prev[KEYS[i]] - o[KEYS[i]];
     } else m.t = Math.min(1, m.t + dt / BLEND);
     const w = 1 - smooth(0, 1, m.t);
@@ -211,20 +217,25 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
         n.o.position.addScaledVector(n.ep, w);
         n.o.quaternion.premultiply(_qb.copy(_qi).slerp(n.eq, w));
       }
+      for (const h of m.hands) for (let i = 0; i < 21; i++) h.c[i] += h.err[i] * w;
       for (let i = 0; i < 6; i++) o[KEYS[i]] += m.err[KEYS[i]] * w;
     }
     for (const n of m.nodes) { n.pp.copy(n.o.position); n.pq.copy(n.o.quaternion); }
+    for (const h of m.hands) h.was.set(h.c);
     for (let i = 0; i < 6; i++) m.prev[KEYS[i]] = o[KEYS[i]];
     return o;
   }
 
-  function aimArms(m) { // o antebraço sempre aponta do pulso para o cotovelo, fora da tela
+  function aimArms(m) { // dedos na pegada do momento; o antebraço sempre aponta do pulso para o cotovelo, fora da tela
     for (const h of m.hands) {
       const arm = h.o.userData.arm;
       if (!arm || !h.o.visible) continue;
+      h.o.userData.flex();
       h.o.getWorldQuaternion(_qa);
       _v.copy(arm.position).applyMatrix4(h.o.matrixWorld);
       _w.copy(h.elbow).sub(_v).normalize().applyQuaternion(_qa.invert());
+      const bend = Math.acos(Math.min(1, Math.max(-1, _w.z))); // punho não dobra além do natural: passou disso, o cotovelo abre
+      if (bend > BEND) { const a = BEND + (bend - BEND) * 0.25, r = Math.sin(a) / (Math.hypot(_w.x, _w.y) || 1); _w.set(_w.x * r, _w.y * r, Math.cos(a)); }
       arm.quaternion.setFromUnitVectors(_z, _w);
       arm.updateMatrixWorld(true);
     }
@@ -416,7 +427,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     for (const k in models) models[k].root.visible = k === id;
     holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0); m.root.position.set(0, 0, 0); m.root.rotation.set(0, 0, 0);
     m.def.pose(m, rest, zero()); // peças no lugar (pente encaixado), mesmo que a arma nunca tenha sido sacada ou esteja recarregando
-    if (CONFIG.weapons[id].kind === 'knife') { m.parts.swing.rotation.set(0, 0, 0); m.parts.swing.position.set(0, 0, 0); if (m.parts.finger) m.parts.finger.visible = false; } // de perfil, sem a inclinação da mão
+    if (CONFIG.weapons[id].kind === 'knife') { m.parts.swing.rotation.set(0, 0, 0); m.parts.swing.position.set(0, 0, 0); } // de perfil, sem a inclinação da mão
     sun.position.set(-0.55, 0.75, -0.2);
     holder.updateMatrixWorld(true);
     box.makeEmpty();
@@ -431,7 +442,6 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     renderer.clear(); renderer.render(viewScene, side);
     canvas.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - h, w, h, 0, 0, w, h);
     if (bare) mask(canvas);
-    if (m.parts.finger) m.parts.finger.visible = true;
     renderer.setViewport(0, 0, full.x, full.y); renderer.setClearColor(clearColor, alpha);
     m.hands.forEach((x, i) => homes[i].add(x.o));
     viewScene.children.forEach((o, i) => { o.visible = seen[i]; });

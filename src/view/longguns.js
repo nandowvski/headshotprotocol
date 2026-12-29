@@ -2,11 +2,10 @@
 import * as THREE from 'three';
 import { PALETTE } from '../look.js';
 import { box, cyl, prism, beam, turn, loft, piece, mesh } from './util.js';
-import { VOID, GREY, MAG, RIB, LENS, GRIP_R, slab, tube, pin, ring, dome, bar, bowMag, redDot, guard, post, peep, assemble, autoRifle, boltRifle, shortScope } from './parts.js';
+import { VOID, GREY, MAG, RIB, LENS, slab, tube, pin, ring, dome, bar, bowMag, redDot, guard, post, peep, assemble, autoRifle, boltRifle, shortScope } from './parts.js';
 
 const { gun: G, gunLight: L, woodDark: WD, black: K, steel: ST, olive: O, brass: BR } = PALETTE;
 const PI2 = Math.PI / 2;
-const UNDER = -PI2; // mão por baixo do guarda-mão
 /** Quebra-chamas: rasgos escuros em volta do cano. */
 const slots = (n, r, y, f0, f1) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + 0.3; return box(0.003, 0.003, f1 - f0, VOID, [Math.cos(a) * r, y + Math.sin(a) * r, -(f0 + f1) / 2], [0, 0, a]); });
 /** Tubo óptico curto e vazado, com parede de dentro escura. */
@@ -52,8 +51,7 @@ function buildGalil() {
 const poseGalil = autoRifle({
   id: 'galil', magRest: [0, 0.028, -0.144], port: 0, travel: 0.075,
   magRow: [[0, -0.07, -0.05, 0.55, 0, 0], [-0.07, -0.36, 0.1, 0.5, 0, 0.3], [-0.01, -0.1, -0.06, 0.5, 0, 0.05]],
-  magGrip: [-0.006, -0.08, -0.014, 0.3, 0.5, 0], boltGrip: [0.036, 0.128, -0.135, 0.4, -0.5, -1.35],
-  handL: [-0.002, 0.074, -0.325, UNDER, -1.25, 0], handR: GRIP_R, gunRows: rows(1.1, 1),
+  gunRows: rows(1.1, 1),
 });
 
 // ---------------------------------------------------------------- SG 553
@@ -90,8 +88,7 @@ function buildSG() {
 const poseSG = autoRifle({
   id: 'sg553', magRest: [0, 0.012, -0.112], port: 0, travel: 0.066,
   magRow: [[0, -0.1, -0.01, 0.22, 0, 0], [-0.075, -0.36, 0.1, 0.4, 0, 0.32], [-0.01, -0.12, -0.01, 0.25, 0, 0.07]],
-  magGrip: [-0.006, -0.06, -0.004, 0.2, 0.5, 0], boltGrip: [0.04, 0.12, -0.108, 0.4, -0.5, -1.35],
-  handL: [-0.002, 0.08, -0.29, UNDER, -1.25, 0], handR: GRIP_R, gunRows: rows(1, 1),
+  gunRows: rows(1, 1),
 });
 
 // ---------------------------------------------------------------- AUG: a caixa toda atrás do punho
@@ -126,8 +123,6 @@ function buildAUG() {
 const poseAUG = autoRifle({
   id: 'aug', magRest: [0, -0.004, 0.168], port: 0, travel: 0.06, handlePulls: 0,
   magRow: [[0, -0.1, -0.005, 0.12, 0, 0], [-0.06, -0.32, 0.06, 0.3, 0, 0.3], [-0.01, -0.13, -0.005, 0.14, 0, 0.07]],
-  magGrip: [-0.006, -0.06, -0.002, 0.2, 0.45, 0], boltGrip: [-0.04, 0.104, -0.135, 0.2, 0.5, -0.5],
-  handL: [-0.002, 0.018, -0.204, 0.1, 0, 0], handR: GRIP_R,
   gunRows: [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.05, 0.05, -0.09, 0.2, 0.12, -0.34], [0.32, -0.09, 0.145, -0.24, 0.36, 0.2, -0.55], [0.54, -0.085, 0.145, -0.24, 0.34, 0.2, -0.46], [0.71, -0.03, 0.0, -0.05, 0.05, -0.02, -0.38], [0.86, -0.025, 0.0, -0.05, 0.04, -0.01, -0.34], [1, 0, 0, 0, 0, 0, 0]],
 });
 
@@ -161,8 +156,6 @@ function buildScout() {
 const poseScout = boltRifle({
   id: 'scout', magRest: [0, 0.024, -0.135], bolt: [0, 0.0985, 0.02], travel: 0.078,
   magRow: [[0, -0.08, 0, 0, 0, 0], [-0.08, -0.35, 0.1, 0.3, 0, 0.3], [-0.01, -0.11, 0.01, 0.1, 0, 0.08]],
-  magGrip: [-0.006, -0.03, 0, 0.1, 0.5, 0], boltGrip: [0.054, -0.016, 0.034, 0.5, 0.5, -0.9],
-  handR: [0.002, -0.006, 0.03, -0.3, 0, 0], handL: [-0.002, 0.058, -0.26, UNDER, -1.25, 0],
   gunRows: [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.035, 0.02, -0.01, 0.08, 0.08, -0.26], [0.34, -0.045, 0.025, -0.01, 0.13, 0.1, -0.36], [0.52, -0.04, 0.025, -0.01, 0.11, 0.1, -0.3], [0.68, -0.08, 0.005, -0.15, 0.03, 0.1, 0.24], [0.86, -0.08, 0.005, -0.15, 0.03, 0.1, 0.22], [1, 0, 0, 0, 0, 0, 0]],
 });
 
@@ -193,8 +186,6 @@ function buildMAC() {
 const poseMAC = autoRifle({
   id: 'mac10', magRest: [0, -0.012, 0.019], port: 0, travel: 0.05,
   magRow: [[0, -0.13, 0.006, 0, 0, 0], [-0.075, -0.36, 0.08, 0.3, 0, 0.3], [-0.008, -0.16, 0.01, 0.05, 0, 0.05]],
-  magGrip: [-0.006, -0.09, 0.002, 0.15, 0.5, 0], boltGrip: [-0.012, 0.136, -0.066, 0.3, -0.35, -1.2],
-  handL: [-0.002, 0.058, -0.112, UNDER, -1.25, 0], handR: [0.002, -0.004, 0.02, -0.12, 0, 0],
   gunRows: [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.035, 0.07, -0.02, 0.16, 0.2, -0.36], [0.32, -0.04, 0.1, -0.02, 0.24, 0.26, -0.46], [0.54, -0.04, 0.1, -0.02, 0.22, 0.26, -0.4], [0.71, -0.04, 0.02, -0.06, 0.02, 0.2, -0.12], [0.86, -0.035, 0.02, -0.06, 0.02, 0.18, -0.1], [1, 0, 0, 0, 0, 0, 0]],
 });
 
@@ -228,8 +219,6 @@ function buildMP8() {
 const poseMP8 = autoRifle({
   id: 'mp8', magRest: [0, -0.012, 0.022], port: 0, travel: 0.044, handlePulls: 0,
   magRow: [[0, -0.13, 0.02, 0.02, 0, 0], [-0.075, -0.36, 0.09, 0.3, 0, 0.3], [-0.008, -0.16, 0.026, 0.06, 0, 0.05]],
-  magGrip: [-0.006, -0.085, 0.002, 0.15, 0.5, 0], boltGrip: [-0.022, 0.126, 0.108, 0.3, -0.35, -1.15],
-  handL: [-0.002, 0.002, -0.119, 0.05, 0, 0], handR: [0.002, -0.005, 0.024, -0.2, 0, 0],
   gunRows: [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.035, 0.07, -0.02, 0.16, 0.2, -0.36], [0.32, -0.04, 0.1, -0.02, 0.24, 0.26, -0.46], [0.54, -0.04, 0.1, -0.02, 0.22, 0.26, -0.4], [0.71, -0.045, 0.0, -0.15, 0.0, 0.2, -0.14], [0.86, -0.04, 0.0, -0.13, 0.0, 0.18, -0.12], [1, 0, 0, 0, 0, 0, 0]],
 });
 

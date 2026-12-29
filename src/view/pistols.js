@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { buildHand } from './hands.js';
-import { piece, cyl, prism, turn, mesh, point, key, place, smooth, lerp } from './util.js';
+import { GRIPS } from './maos.js';
+import { piece, cyl, prism, turn, mesh, point, key, place, placeHand, setPose, ajar, smooth, lerp } from './util.js';
 
 /* ---------- formas (as facas também usam) ---------- */
 /** Normais ponderadas pela área: a face grande continua plana e o chanfro vira um brilho contínuo. */
@@ -111,10 +112,10 @@ function autoReload(id, g) {
   const { magout: a, magin: b, bolt: c } = CONFIG.weapons[id].phases;
   const [dx, dy, dz] = g.axis; // direção do poço do carregador, para baixo
   const at = (d, x = 0, y = 0, z = 0) => [dx * d + x, dy * d + y, dz * d + z];
-  const hold = g.left, M = g.magHand, SL = g.slideHand;
-  const L = (t, p, r) => [t, p[0], p[1], p[2], r[0], r[1], r[2]];
+  const { L: hold, mag: M, bolt: SL } = GRIPS[id];
+  const L = (t, p, grip) => [t, p[0], p[1], p[2], ...grip.slice(3)];
   const onMag = (d, x = 0, y = 0, z = 0) => { const q = at(d, x, y, z); return [q[0] + M[0], q[1] + M[1], q[2] + M[2]]; };
-  const mr = M.slice(3), hr = hold.slice(3), sr = SL.slice(3);
+  const mr = M, hr = hold, sr = SL, free = ajar(hold), reach = ajar(SL);
   return {
     a, b, c,
     gun: [
@@ -133,16 +134,16 @@ function autoReload(id, g) {
     carry: [[a + 0.14, 0.33, -0.13, 0.05], [b - 0.17, 0.15, -0.045, 0.02], [b - 0.09, 0.075, 0, 0], [b - 0.035, 0.05, 0, 0], [b, 0, 0, 0]], // d, x, z
     hand: [
       L(0, hold, hr),
-      L(a * 0.6, [hold[0] - 0.05, hold[1] - 0.05, hold[2] + 0.0], hr),
+      L(a * 0.6, [hold[0] - 0.06, hold[1] - 0.05, hold[2] + 0.0], free),
       L(a + 0.14, onMag(0.33, -0.13, 0, 0.05), mr),
       L(b - 0.17, onMag(0.15, -0.045, 0, 0.02), mr),
       L(b - 0.09, onMag(0.075), mr), L(b - 0.035, onMag(0.05), mr), L(b, onMag(0), mr),
       L(b + 0.04, onMag(0.004), mr),
-      L((b + c) / 2 + 0.01, [SL[0] - 0.07, SL[1] - 0.05, SL[2] + 0.01], sr),
+      L((b + c) / 2 + 0.01, [SL[0] - 0.07, SL[1] - 0.02, SL[2] + 0.01], reach),
       L(c - 0.075, SL, sr),
       L(c - 0.012, [SL[0], SL[1], SL[2] + g.travel], sr),
-      L(c + 0.045, [SL[0] - 0.02, SL[1] + 0.004, SL[2] + g.travel + 0.018], sr),
-      L(c + 0.13, [hold[0] - 0.05, hold[1] + 0.02, hold[2] + 0.005], hr),
+      L(c + 0.045, [SL[0] - 0.02, SL[1] + 0.012, SL[2] + g.travel + 0.018], reach),
+      L(c + 0.13, [hold[0] - 0.06, hold[1] + 0.02, hold[2] + 0.005], free),
       L(0.97, hold, hr), L(1, hold, hr),
     ],
     rack: [[c - 0.075, 0], [c - 0.012, 1]],
@@ -154,20 +155,19 @@ function poseAuto(m, s, out, R, g) {
   if (t >= 0) {
     out.px += key(R.gun, t, 1); out.py += key(R.gun, t, 2); out.pz += key(R.gun, t, 3);
     out.rx += key(R.gun, t, 4); out.ry += key(R.gun, t, 5); out.rz += key(R.gun, t, 6);
-    place(m.handL, R.hand, t);
+    placeHand(m.handL, R.hand, t);
     if (t < R.a + 0.135) { d = key(R.fall, t, 1); rx = d * 1.2; }
     else if (t < R.b) { d = key(R.carry, t, 1); mx = key(R.carry, t, 2); mz = key(R.carry, t, 3); }
     if (t < R.c) sl = Math.max(sl, key(R.rack, t, 1)); else sl = lerp(1, 0, smooth(R.c - 0.004, R.c + 0.028, t));
-  } else setHand(m.handL, g.left);
+  } else setPose(m.handL, m.handL.userData.rest);
   p.mag.position.set(g.axis[0] * d + mx, g.axis[1] * d, g.axis[2] * d + mz);
   p.mag.rotation.x = rx;
   p.slide.position.z = sl * g.travel;
 }
-const setHand = (h, a) => { h.position.set(a[0], a[1], a[2]); h.rotation.set(a[3], a[4], a[5]); };
-function hands(root, right, left) {
+function hands(root, id) {
   const handR = buildHand(1), handL = buildHand(-1);
-  setHand(handR, right); setHand(handL, left);
-  root.add(handR, handL);
+  setPose(handR, GRIPS[id].R); setPose(handL, GRIPS[id].L);
+  handL.userData.rest = GRIPS[id].L; root.add(handR, handL);
   return { handR, handL };
 }
 
@@ -176,9 +176,7 @@ const BLACK = 0x202225, GUN = 0x2c3035, POLY = 0x26292d, GROOVE = 0x0e0f11, EDGE
 
 /* ---------- R9 ---------- */
 const R9 = {
-  go: 0.032, back: 0.07, travel: 0.034, axis: [0, -0.985, 0.17],
-  right: [-0.004, -0.006, 0.004, 0.16, -0.4, 0], left: [-0.012, -0.02, -0.02, 0.2, -0.35, 0.12],
-  magHand: [-0.004, -0.088, 0.016, 0.1, -0.5, 0.1], slideHand: [-0.008, 0.052, 0.046, 1.3, -0.3, 0.15],
+  go: 0.032, back: 0.07, travel: 0.034, axis: [0, -0.985, 0.17], 
 };
 function buildR9() {
   const root = new THREE.Group(), grip = [[-0.033, 0.013], [0.012, 0.013], [0.002, -0.02], [-0.006, -0.057], [-0.041, -0.057]];
@@ -217,7 +215,7 @@ function buildR9() {
   root.add(mesh(frame), slide, mag);
   const muzzle = point(0, 0.0618, -0.122), eject = point(0.016, 0.07, -0.026);
   root.add(muzzle, eject);
-  return { root, parts: { slide, mag }, ...hands(root, R9.right, R9.left), muzzle, eject };
+  return { root, parts: { slide, mag }, ...hands(root, 'r9'), muzzle, eject };
 }
 /** Alça e massa: o topo das duas fica na altura y1, que é a linha de mira. dots: cor dos três pontos (null = sem). */
 function irons(fr, ff, y0, y1, w, dots, fy0 = y0) {
@@ -232,10 +230,10 @@ function irons(fr, ff, y0, y1, w, dots, fy0 = y0) {
 }
 
 /* ---------- Glock, USP e Five-Seven: mesma mecânica da R9, contornos próprios ---------- */
-const HOLD = { go: 0.032, back: 0.07, axis: [0, -0.985, 0.17], magHand: [-0.004, -0.088, 0.016, 0.1, -0.5, 0.1], slideHand: [-0.008, 0.052, 0.046, 1.3, -0.3, 0.15] };
-const GL = { ...HOLD, go: 0.028, back: 0.06, travel: 0.034, right: [-0.004, -0.006, 0.004, 0.16, -0.4, 0], left: [-0.012, -0.02, -0.02, 0.2, -0.35, 0.12] };
-const US = { ...HOLD, travel: 0.036, right: [-0.004, -0.007, 0.004, 0.16, -0.4, 0], left: [-0.012, -0.021, -0.021, 0.2, -0.35, 0.12], slideHand: [-0.008, 0.053, 0.05, 1.3, -0.3, 0.15] };
-const FS = { ...HOLD, go: 0.03, back: 0.066, travel: 0.036, right: [-0.004, -0.006, 0.006, 0.16, -0.4, 0], left: [-0.012, -0.02, -0.02, 0.2, -0.35, 0.12], slideHand: [-0.008, 0.052, 0.052, 1.3, -0.3, 0.15] };
+const HOLD = { go: 0.032, back: 0.07, axis: [0, -0.985, 0.17] };
+const GL = { ...HOLD, go: 0.028, back: 0.06, travel: 0.034 };
+const US = { ...HOLD, travel: 0.036 };
+const FS = { ...HOLD, go: 0.03, back: 0.066, travel: 0.036 };
 /** Pente reto ou bifilar: corpo de aço, fundo de polímero e o cartucho de cima. */
 const magBody = (w, f, depth, base, round) => mesh([
   block([[f - depth, 0.02], [f, 0.02], [f - 0.012, -0.066], [f - depth - 0.01, -0.066]], w, STEELD, 'steel', 0.001),
@@ -243,12 +241,12 @@ const magBody = (w, f, depth, base, round) => mesh([
   tube(round, f - depth * 0.85, f - 0.003, 0.0222, BRASS, 'brass', 0, 7),
 ]);
 /** Monta frame + ferrolho + pente. slideParts já no lugar; axis = altura do cano. */
-function autoModel(frame, slideParts, mag, H, muzzleF, axis, ejectAt) {
+function autoModel(frame, slideParts, mag, id, muzzleF, axis, ejectAt) {
   const root = new THREE.Group(), slide = mesh(slideParts);
   root.add(mesh(frame), slide, mag);
   const muzzle = point(0, axis, -muzzleF), eject = point(...ejectAt);
   root.add(muzzle, eject);
-  return { root, parts: { slide, mag }, ...hands(root, H.right, H.left), muzzle, eject };
+  return { root, parts: { slide, mag }, ...hands(root, id), muzzle, eject };
 }
 function buildGlock() {
   const tex = [[-0.034, 0.008], [0.004, 0.008], [-0.004, -0.024], [-0.012, -0.054], [-0.042, -0.054], [-0.0385, -0.022]], T = 0x3a3e43;
@@ -270,7 +268,7 @@ function buildGlock() {
     ...serrations(-0.0415, 7, 0.0046, 0.049, 0.0712, 0.01365, 0, GROOVE, EDGE, 'metal'),
     ...irons(-0.037, 0.103, 0.0757, 0.0832, 0.021, DOT),
   ];
-  return autoModel(frame, s, magBody(0.0195, 0.006, 0.036, -0.077, 0.0044), GL, 0.119, 0.0615, [0.016, 0.07, -0.026]);
+  return autoModel(frame, s, magBody(0.0195, 0.006, 0.036, -0.077, 0.0044), 'glock', 0.119, 0.0615, [0.016, 0.07, -0.026]);
 }
 function buildUSP() {
   const tex = [[-0.034, 0.008], [0.008, 0.008], [0.0, -0.024], [-0.007, -0.056], [-0.043, -0.056], [-0.039, -0.022]], S = 0x34393f, CAN = 0x1b1d20;
@@ -293,7 +291,7 @@ function buildUSP() {
     ...serrations(-0.0415, 7, 0.0045, 0.0505, 0.0618, 0.01365, 0.002, GROOVE, EDGE, 'metal'),
     ...irons(-0.036, 0.114, 0.0768, 0.0862, 0.0195, DOT),
   ];
-  return autoModel(frame, s, magBody(0.018, 0.0095, 0.038, -0.0785, 0.0048), US, 0.214, 0.0622, [0.016, 0.07, -0.028]);
+  return autoModel(frame, s, magBody(0.018, 0.0095, 0.038, -0.0785, 0.0048), 'usp', 0.214, 0.0622, [0.016, 0.07, -0.028]);
 }
 function buildFiveSeven() {
   const T = 0x57503d, D = 0x2b2f33, tex = [[-0.036, 0.008], [0.013, 0.008], [0.004, -0.024], [-0.003, -0.054], [-0.046, -0.054], [-0.042, -0.022]], cut = 0x3e392b;
@@ -315,14 +313,12 @@ function buildFiveSeven() {
     ...serrations(-0.047, 6, 0.0056, 0.0505, 0.0612, 0.0135, 0.0045, GROOVE, EDGE, 'polymer'),
     ...irons(-0.042, 0.126, 0.0752, 0.0832, 0.0195, DOT),
   ];
-  return autoModel(frame, s, magBody(0.0185, 0.0125, 0.044, -0.077, 0.0038), FS, 0.146, 0.0608, [0.016, 0.069, -0.034]);
+  return autoModel(frame, s, magBody(0.0185, 0.0125, 0.044, -0.077, 0.0038), 'fiveseven', 0.146, 0.0608, [0.016, 0.069, -0.034]);
 }
 
 /* ---------- Desert Eagle ---------- */
 const DE = {
-  go: 0.045, back: 0.12, travel: 0.046, axis: [0, -0.985, 0.17],
-  right: [-0.003, -0.008, 0.005, 0.16, -0.4, 0], left: [-0.014, -0.022, -0.022, 0.2, -0.35, 0.12],
-  magHand: [-0.004, -0.092, 0.016, 0.1, -0.5, 0.1], slideHand: [-0.01, 0.062, 0.062, 1.3, -0.3, 0.15],
+  go: 0.045, back: 0.12, travel: 0.046, axis: [0, -0.985, 0.17], 
 };
 function buildDeagle() {
   const root = new THREE.Group(), grip = [[-0.036, 0.012], [0.014, 0.012], [0.005, -0.022], [-0.003, -0.059], [-0.044, -0.059], [-0.039, -0.022]], dark = 0x434a54, mid = 0x798aa1;
@@ -369,12 +365,11 @@ function buildDeagle() {
   root.add(mesh(frame), slide, mag);
   const muzzle = point(0, 0.0705, -0.2), eject = point(0.018, 0.078, -0.028);
   root.add(muzzle, eject);
-  return { root, parts: { slide, mag }, ...hands(root, DE.right, DE.left), muzzle, eject };
+  return { root, parts: { slide, mag }, ...hands(root, 'deagle'), muzzle, eject };
 }
 
 /* ---------- Python ---------- */
 const PY = {
-  right: [-0.004, -0.012, 0.006, 0.2, -0.4, 0], left: [-0.013, -0.024, -0.02, 0.2, -0.35, 0.12],
   pivot: [-0.004, 0.026], cyl: 0.0505, // dobradiça e centro do tambor
 };
 const CHAMBER = 0.0128, TURN = Math.PI / 3;
@@ -442,14 +437,16 @@ function buildPython() {
   hammer.position.set(0, 0.056, 0.017);
   const muzzle = point(0, by, -(f1 + 0.004)), gun = new THREE.Group(); // gun: tudo menos as mãos, para girar no dedo ao sacar
   gun.add(mesh(frame), crane, hammer, muzzle); root.add(gun);
-  return { root, parts: { crane, drum, rounds, loader, hammer, gun }, ...hands(root, PY.right, PY.left), muzzle, eject: null };
+  return { root, parts: { crane, drum, rounds, loader, hammer, gun }, ...hands(root, 'python'), muzzle, eject: null };
 }
 const OPEN = 1.42; // giro do suporte aberto
 const spin = (rows) => rows.map(([t, x, y, z]) => [t, x * Math.cos(OPEN) + y * Math.sin(OPEN), -x * Math.sin(OPEN) + y * Math.cos(OPEN), z]);
+// Mão esquerda na recarga do revólver: polegar no extrator, ponta dos dedos no carregador rápido e palma no tambor.
+const POKE = [0.05, 0.9, 1.2, 0.6, 0, 1, 1.3, 0.65, -0.03, 1, 1.3, 0.65, -0.08, 1, 1.25, 0.6, 0.35, 0.35, 0.7, 0.1, 0.1], HOLDER = [0.06, 0.75, 0.75, 0.4, 0, 0.8, 0.8, 0.45, -0.05, 0.85, 0.85, 0.45, -0.12, 0.9, 0.9, 0.45, 0.6, 0.7, 0.9, 0.3, 0.3], FLAT = [0.05, 0.25, 0.3, 0.2, 0, 0.28, 0.32, 0.2, -0.04, 0.3, 0.35, 0.2, -0.1, 0.35, 0.4, 0.25, 0.7, 0.3, 0.7, 0.15, 0.2];
 const PR = (() => {
-  const { magout: a, magin: b, bolt: c } = CONFIG.weapons.python.phases, h = PY.left, hr = h.slice(3);
-  const L = (t, x, y, z, r) => [t, x, y, z, r[0], r[1], r[2]];
-  const KX = -0.068, KY = 0.008, KZ = 0.026, push = [0.1, -0.5, 0.2], load = [0.25, -0.35, 0.5], shut = [0.15, -0.5, 0.1];
+  const { magout: a, magin: b, bolt: c } = CONFIG.weapons.python.phases, h = GRIPS.python.L, hr = h.slice(3), free = ajar(h).slice(3);
+  const L = (t, x, y, z, r) => [t, x, y, z, ...r];
+  const KX = -0.068, KY = 0.008, KZ = 0.026, push = [0.1, -0.5, 0.2, ...POKE], load = [0.25, -0.35, 0.5, ...HOLDER], shut = [0.15, -0.5, 0.1, ...FLAT];
   return {
     a, b, c,
     gun: [
@@ -468,7 +465,7 @@ const PR = (() => {
     ],
     open: [[a * 0.36, 0], [a * 0.72, 1.05], [a * 0.86, 1], [c - 0.07, 1], [c, 0]],
     hand: [
-      L(0, h[0], h[1], h[2], hr), L(a * 0.34, -0.03, 0.02, -0.03, push), L(a * 0.72, -0.075, 0.012, -0.035, push),
+      L(0, h[0], h[1], h[2], hr), L(a * 0.17, h[0] - 0.04, h[1] - 0.01, h[2], free), L(a * 0.34, -0.03, 0.02, -0.03, push), L(a * 0.72, -0.075, 0.012, -0.035, push),
       L(a, -0.1, -0.02, -0.03, push), L(a + 0.121, KX - 0.16, KY - 0.38, KZ + 0.05, load),
       L(b - 0.13, KX - 0.05, KY - 0.03, KZ + 0.075, load), L(b - 0.05, KX, KY, KZ + 0.034, load), L(b, KX, KY, KZ, load), L(b + 0.012, KX, KY, KZ, load),
       L(b + 0.05, KX - 0.02, KY - 0.006, KZ + 0.02, load), L((b + c) / 2 + 0.02, -0.15, -0.09, 0.05, shut), L(c - 0.07, -0.082, 0.03, -0.022, shut), L(c, -0.038, 0.034, -0.022, shut), L(c + 0.03, -0.036, 0.034, -0.022, shut),
@@ -490,14 +487,14 @@ function posePython(m, s, out) {
   if (t >= 0) {
     out.px += key(PR.gun, t, 1); out.py += key(PR.gun, t, 2); out.pz += key(PR.gun, t, 3);
     out.rx += key(PR.gun, t, 4); out.ry += key(PR.gun, t, 5); out.rz += key(PR.gun, t, 6);
-    place(m.handL, PR.hand, t);
+    placeHand(m.handL, PR.hand, t);
     open = key(PR.open, t, 1);
     if (t < PR.b) { // as cápsulas saem; as novas vêm presas no carregador rápido
       const rows = t < PR.a + 0.1205 ? PR.out : PR.in;
       x = key(rows, t, 1); y = key(rows, t, 2); z = key(rows, t, 3);
       if (rows === PR.in) { lx = x; ly = y; lz = z; vis = true; }
     } else { lx = key(PR.away, t, 1); ly = key(PR.away, t, 2); lz = key(PR.away, t, 3); vis = t < (PR.b + PR.c) / 2 + 0.02; if (!vis) lx = ly = lz = 0; }
-  } else setHand(m.handL, PY.left);
+  } else setPose(m.handL, GRIPS.python.L);
   // Saque: uma volta rápida no indicador e o cabo cai na mão; a esquerda só chega depois.
   const turn = s.action === 'equip' ? key(TWIRL, s.progress, 1) : 0, c = Math.cos(turn), n = Math.sin(turn);
   p.gun.rotation.x = turn; p.gun.position.set(0, PIVOT.y - (PIVOT.y * c - PIVOT.z * n), PIVOT.z - (PIVOT.y * n + PIVOT.z * c));

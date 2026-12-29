@@ -1,9 +1,9 @@
 // Facas em primeira pessoa: M9 (baioneta), Karambit e Butterfly. Nos perfis, f = para a ponta (-Z), y = dorso; origem no cabo.
 // Tudo que se mexe fica no grupo `swing` (faca + mão), com ângulos [arfagem, guinada, rolagem] em ordem YXZ.
 import * as THREE from 'three';
-import { PALETTE } from '../look.js';
-import { buildHand } from './hands.js';
-import { piece, loft, mesh, point, key, place, smooth } from './util.js';
+import { buildHand, chain } from './hands.js';
+import { GRIPS } from './maos.js';
+import { piece, loft, mesh, point, key, place, setPose, fingers, loosen, smooth } from './util.js';
 import { soft, facets, panel, disc, block, slab, pin, hatch } from './pistols.js';
 
 const FLAT = 0x7f8c9b, GROUND = 0xa9bacd, EDGE = 0xe3ebf4, DARK = 0x3a3e43, BLACK = 0x1c1d1f, PI = Math.PI;
@@ -26,11 +26,10 @@ function blade(spine, edge, rows, colors, thick) {
   return out;
 }
 
-function base(handPose, extra) {
+function base(id, extra) {
   const root = new THREE.Group(), swing = new THREE.Group(), handR = buildHand(1), handL = buildHand(-1);
   swing.rotation.order = 'YXZ';
-  handR.position.set(handPose[0], handPose[1], handPose[2]);
-  handR.rotation.set(handPose[3], handPose[4], handPose[5]);
+  setPose(handR, GRIPS[id].R);
   handL.visible = false; // a esquerda descansa fora da tela
   handL.position.set(-0.3, -0.35, 0.1);
   swing.add(handR, ...extra);
@@ -55,13 +54,12 @@ function buildM9() {
       [[0, 0.0031], [0.17, 0.0031], [0.24, 0.0019], [0.31, 0.0031], [0.6, 0.0031], [0.95, 0.0007], [1, 0.0001]], [FLAT, 0x4a5460, 0x657180, FLAT, GROUND, EDGE], [1, 1, 0.95, 0.85, 0.68, 0.42, 0.05]),
   ];
   for (let i = 0; i < 12; i++) p.push(block([[0.0655 + i * 0.0082, 0.0148], [0.0735 + i * 0.0082, 0.0148], [0.0665 + i * 0.0082, 0.0186]], 0.0056, FLAT, 'steel', 0)); // serra
-  const b = base([0, 0.002, 0.004, -1.2, 0, 0], [mesh(p)]);
+  const b = base('m9', [mesh(p)]);
   const tip = point(0, 0, -0.225); b.swing.add(tip);
   return { root: b.root, parts: { swing: b.swing }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }
 
 /* ---------- Karambit ---------- */
-const TURN = 0.95; // o punho roda em volta do cabo: aparecem as costas da mão
 const RING = 0.052; // o anel fica atrás do cabo; a faca é modelada com o anel na origem
 function buildKarambit() {
   const o = RING, s = (pts) => pts.map(([f, y]) => [f + o, y]);
@@ -82,12 +80,8 @@ function buildKarambit() {
     disc(o + 0.052, 0.0045, 0.003, 0.003, GROUND, 'steel'),
   ]));
   knife.position.set(0, 0, RING);
-  // indicador esticado: eixo do giro
-  const finger = mesh([piece(new THREE.CapsuleGeometry(0.0088, 0.05, 3, 9), PALETTE.glove, [0.022, 0, 0], [0, 0, PI / 2], undefined, 'cloth')]);
-  finger.position.set(-0.004, -0.004, RING);
-  finger.rotation.z = TURN;
-  const b = base([-0.0163, 0.0116, 0.012, -2.359, -0.778, 2.527], [knife, finger]);
-  return { root: b.root, parts: { swing: b.swing, knife, finger }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
+  const b = base('karambit', [knife]);
+  return { root: b.root, parts: { swing: b.swing, knife }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }
 
 /* ---------- Butterfly ---------- */
@@ -119,7 +113,7 @@ function buildButterfly() {
   ]), B);
   B.position.set(0, -2 * PIN, 0);
   B.add(mesh(halfHandle(-1)));
-  const b = base([-0.0012, -0.0016, 0.004, 1.119, -0.5917, 2.8772], [A, steel]); // costas da mão para cima
+  const b = base('butterfly', [A, steel]); // costas da mão para cima
   return { root: b.root, parts: { swing: b.swing, blade: steel, B }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }
 
@@ -174,13 +168,16 @@ const KA = {
   heavy: path(RK, [[0.18, 0.0, 0.13, 0.04, 0.3, -1.3, 2.9], [0.31, 0.01, 0.17, 0.05, 0.4, -1.1, 2.8], [0.42, -0.099, 0.099, -0.16, 0.3, -0.5, 3.5], [0.52, -0.119, -0.021, -0.17, -0.1, -0.35, 4.2], [0.74, -0.04, -0.02, -0.04, -0.1, -1.2, 3.4]]),
 };
 const SPIN = [[0, 0], [0.12, 3.2], [0.4, 11.5], [0.65, 16.6], [0.9, 6 * PI], [1, 6 * PI]]; // três voltas, freando
-const AXIS = new THREE.Vector3(Math.cos(TURN), Math.sin(TURN), 0); // o indicador, eixo do giro
+// Para girar, o indicador estica por dentro da argola e vira o eixo: SPUN = pegada nessa hora, AXIS e HUB = direção e ponto do dedo no espaço da faca.
+const SPUN = GRIPS.karambit.R.map((v, i) => (i === 7 ? 0.35 : i === 8 || i === 9 ? 0.18 : i > 9 && i < 22 && (i - 6) % 4 ? v * 1.05 : v)), HOME = new THREE.Vector3(0, 0, RING);
+const { AXIS, HUB } = (() => { const { P } = chain(SPUN.slice(6), 0), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...SPUN.slice(3, 6))), at = (p) => new THREE.Vector3(...p).applyQuaternion(q).add(new THREE.Vector3(...SPUN.slice(0, 3))), a = at(P[0]), b = at(P[2]); return { AXIS: b.clone().sub(a).normalize(), HUB: a.lerp(b, 0.66) }; })();
+const LEVEL = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), AXIS), _tilt = new THREE.Quaternion(); // argola atravessada no dedo
 function poseKarambit(m, s) {
   poseSwing(m, s, KA);
   const t = s.action === 'equip' ? s.progress : 1, p = m.parts, spin = s.action === 'inspect', off = spin ? smooth(0, 1, s.raise) : 1 - smooth(0.7, 0.95, t);
-  p.knife.quaternion.setFromAxisAngle(AXIS, spin ? 6 * PI * s.progress : key(SPIN, t, 1) - 6 * PI); // inspeção: três voltas por ciclo, no mesmo ritmo
-  p.knife.position.set(AXIS.x * off * 0.034, AXIS.y * off * 0.034, RING); // gira ao lado do punho e volta para dentro da mão
-  const deep = -0.004 - (1 - off) * 0.026; p.finger.position.set(AXIS.x * deep, AXIS.y * deep, RING);
+  p.knife.quaternion.setFromAxisAngle(AXIS, spin ? 6 * PI * s.progress : key(SPIN, t, 1) - 6 * PI).multiply(_tilt.identity().slerp(LEVEL, off)); // inspeção: três voltas por ciclo, no mesmo ritmo
+  p.knife.position.copy(HOME).lerp(HUB, off); // gira no dedo e volta para dentro da mão
+  setPose(m.handR, GRIPS.karambit.R); fingers(m.handR, SPUN, off);
 }
 
 // Butterfly: solta e fluida. Abre, dá a volta na mão e fecha os cabos.
@@ -202,7 +199,8 @@ const TRICKS = [
   [[0, 0, 0], [0.16, 0.5, -1.4], [0.42, PI, -PI], [0.52, PI, -PI], [0.74, 0.7, -2.0], [0.88, -0.14, -0.4], [1, 0, 0]],
 ];
 function poseButterfly(m, s) {
-  poseSwing(m, s, BU);
+  poseSwing(m, s, BU); setPose(m.handR, GRIPS.butterfly.R);
+  loosen(m.handR, s.action === 'inspect' ? 0.55 * s.raise : s.action === 'equip' ? 0.6 * (1 - smooth(0.78, 0.92, s.progress)) : 0); // solta os dedos enquanto o cabo dá a volta
   if (s.action === 'inspect') { const T = TRICKS[s.turn % 2]; m.parts.blade.rotation.x = key(T, s.progress, 1); m.parts.B.rotation.x = key(T, s.progress, 2); return; }
   const t = s.action === 'equip' ? s.progress : 1;
   m.parts.blade.rotation.x = key(FLIP, t, 1) + 2 * PI;
