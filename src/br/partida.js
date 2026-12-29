@@ -50,7 +50,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     const f = server.plane; fliers.length = 0; player.state.yaw = Math.atan2(-f.dx, -f.dz); player.state.pitch = -0.35;
     mine = { a: me, c: null, stage: 'plane', open: 0, v: v3(), yaw: player.state.yaw, tone: 0 }; fliers.push(mine);
     for (const c of characters.list) { const s = target(); fliers.push({ a: server.actors.get(c.id), c, stage: 'plane', open: 0, v: v3(), yaw: 0, tone: 1 + c.index, to: s, at: jumpAt(s) }); }
-    mapOn = false; want = null; work = aimed = result = null; endIn = 0; warned = ''; on = true; state.phase = 'live'; state.falling = true; player.setDriver(drive);
+    left.clear(); mapOn = false; want = null; work = aimed = result = null; endIn = 0; warned = ''; on = true; state.phase = 'live'; state.falling = true; player.setDriver(drive);
     document.body.dataset.game = 'royale'; hud.show(true); hud.note(`Aperte ${keyOf('inspect')} para pular do avião`, `Veja a ilha inteira com ${keyOf('map')}. Segure ${keyOf('free')} para olhar em volta sem virar o corpo.`, 9);
     server.plane.t = 0; place();
   }
@@ -115,8 +115,8 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   // ---------- O que o servidor conta ----------
   function hear(e) { const f = heard[e.type]; if (f) f(e); }
   const heard = {
-    items() { visual?.dirty(); },
-    taken(e) { visual.dirty(); if (e.by === ME) { const { it } = e; bus.emit('pick', { id: it.what, position: me.pos }); stow(it); } },
+    items(e) { visual?.dirty(); if (leaving) for (const it of e.list) left.add(it.id); },
+    taken(e) { visual.dirty(); if (e.by === ME) { const { it } = e; bus.emit('pick', { id: it.what, position: me.pos }); if (auto) hud.got(R.itemName(it), it.tier); stow(it); } },
     airdrop() { hud.note('Um drop está caindo', 'Quadrado vermelho no mapa. É lá que a AWP e a munição .50 aparecem de verdade.', 6); },
     crate() { visual.dirty(); },
     chest() { visual.chests(server.chests); visual.dirty(); },
@@ -146,7 +146,28 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
 
   // ---------- Mochila ----------
   const own = (slot) => weapons.state.owned[slot], front = (k = 0.9) => { const s = player.state, x = s.position.x - Math.sin(s.yaw) * k, z = s.position.z - Math.cos(s.yaw) * k; a.set(x, s.position.y + 1, z); return { x, y: world.raycast(a, DOWN, 12, ray) ? ray.point.y + 0.01 : s.position.y, z }; };
-  function toss(id, mag) { if (!server || !me || me.state !== 'play') return; server.handle(ME, { type: 'drop', goods: [{ kind: CONFIG.weapons[id].kind === 'knife' ? 'knife' : 'gun', what: id, mag }], ...front() }); }
+  /** Soltar de propósito: o que eu larguei não volta sozinho para a mochila, só com a tecla de pegar. */
+  const left = new Set(); let leaving = false, auto = false, autoT = 0;
+  function leave(m) { leaving = true; server.handle(ME, m); leaving = false; }
+  /** Vale pegar sozinho? Só o que faz falta: lugar vazio, munição das armas que levo, cura que ainda cabe, colete ou capacete melhor. */
+  function needs(it) {
+    if (left.has(it.id) || refusal(it)) return false;
+    if (it.kind === 'gun') return !own('primary') || !own('pistol'); if (it.kind === 'knife') return !own('knife'); if (it.kind === 'med') return true;
+    if (it.kind === 'ammo') return pool[it.what] > 0 || ['primary', 'pistol'].some((s) => own(s) && R.caliber(own(s)) === it.what);
+    if (it.kind === 'helmet') return !me.helmet || R.HELMETS[it.what].tier > R.HELMETS[me.helmet].tier;
+    if (it.kind === 'vest') { const v = me.vest, n = it.left ?? R.VESTS[it.what].wear; return !v || (R.VESTS[it.what].tier >= R.VESTS[v.kind].tier && n > v.left); }
+    return false;
+  }
+  /** Passou por cima de algo que faz falta: pega sozinho, um item por vez. */
+  function sweep(dt) {
+    if ((autoT -= dt) > 0) return; const p = me.pos;
+    for (const it of server.items.values()) {
+      if (Math.abs(it.x - p.x) > 1.1 || Math.abs(it.z - p.z) > 1.1 || Math.hypot(it.x - p.x, it.z - p.z) > 1.1 || Math.abs(it.y - p.y) > 0.9 || !needs(it)) continue;
+      a.set(p.x, p.y + 1, p.z); b.set(it.x, it.y + 0.3, it.z).sub(a); const l = b.length(); if (world.raycast(a, b.multiplyScalar(1 / l), l - 0.1, ray)) continue; // do outro lado da parede não vale
+      auto = true; server.handle(ME, { type: 'take', item: it.id, swap: true }); auto = false; autoT = 0.05; return;
+    }
+  }
+  function toss(id, mag) { if (!server || !me || me.state !== 'play') return; leave({ type: 'drop', goods: [{ kind: CONFIG.weapons[id].kind === 'knife' ? 'knife' : 'gun', what: id, mag }], ...front() }); }
   function spill() { // tudo o que eu levava fica onde caí
     const goods = []; for (const s of ['primary', 'pistol']) if (own(s)) goods.push({ kind: 'gun', what: own(s), mag: weapons.ammo[own(s)].mag }); if (own('knife')) goods.push({ kind: 'knife', what: own('knife') });
     for (const k in pool) { if (pool[k] > 0) goods.push({ kind: 'ammo', what: k, n: pool[k] }); pool[k] = 0; } for (const k in bag) { for (let i = 0; i < bag[k]; i++) goods.push({ kind: 'med', what: k }); bag[k] = 0; }
@@ -168,9 +189,9 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     wield(slot) { if (own(slot)) weapons.select(own(slot)); },
     swap() { const x = own('primary'), y = own('pistol'), h = weapons.state.id, mx = x && weapons.ammo[x].mag, my = y && weapons.ammo[y].mag; for (const s of ['primary', 'pistol']) if (own(s)) weapons.clearSlot(s); if (x) weapons.carry(x, 'pistol', mx); if (y) weapons.carry(y, 'primary', my); if (h === x || h === y) weapons.select(h); },
     drop(it) {
-      const at = front(); if (it.kind === 'vest' || it.kind === 'helmet') { server.handle(ME, { type: 'strip', what: it.kind, ...at }); return; }
-      if (it.kind === 'ammo') { server.handle(ME, { type: 'drop', goods: [{ kind: 'ammo', what: it.what, n: pool[it.what] }], ...at }); pool[it.what] = 0; return; }
-      if (it.kind === 'med') { if (bag[it.what] > 0) { bag[it.what]--; server.handle(ME, { type: 'drop', goods: [{ kind: 'med', what: it.what }], ...at }); } return; }
+      const at = front(); if (it.kind === 'vest' || it.kind === 'helmet') { leave({ type: 'strip', what: it.kind, ...at }); return; }
+      if (it.kind === 'ammo') { leave({ type: 'drop', goods: [{ kind: 'ammo', what: it.what, n: pool[it.what] }], ...at }); pool[it.what] = 0; return; }
+      if (it.kind === 'med') { if (bag[it.what] > 0) { bag[it.what]--; leave({ type: 'drop', goods: [{ kind: 'med', what: it.what }], ...at }); } return; }
       const id = own(it.kind); if (!id) return; const mag = weapons.ammo[id]?.mag ?? 1; weapons.clearSlot(it.kind); toss(id, mag);
     },
     use: (id) => startUse(id),
@@ -214,7 +235,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     if (alive && input.pressed('bag')) pack.toggle(!pack.open); if (pack.open && (!alive || work)) pack.toggle(false); pack.update(dt); if (input.pressed('map')) mapOn = !mapOn;
     prompt = null; aimed = null;
     if (alive) {
-      use(dt); aimed = work || pack.open ? null : aim();
+      use(dt); if (!work) sweep(dt); aimed = work || pack.open ? null : aim();
       if (aimed) {
         const no = aimed.it ? refusal(aimed.it) : ''; prompt = { key: 'use', text: aimed.crate ? 'Abrir o drop' : aimed.chest ? `Abrir a caixa (${R.TIERS[aimed.chest.tier].name})` : no ? `${R.itemName(aimed.it)}: ${no.toLowerCase()}` : `Pegar ${R.itemName(aimed.it)} (${R.TIERS[aimed.it.tier].name})`, tier: (aimed.it ?? aimed.chest ?? aimed.crate).tier };
         if (input.pressed('use') && !no) server.handle(ME, aimed.crate ? { type: 'crate', i: aimed.crate.i } : aimed.chest ? { type: 'chest', i: aimed.chest.i } : { type: 'take', item: aimed.it.id, swap: true });

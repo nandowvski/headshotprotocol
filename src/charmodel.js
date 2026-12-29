@@ -777,7 +777,7 @@ export class Rig {
 
   /** Encaixa tudo no lugar, sem transição (nascimento). */
   reset(drive) {
-    this.clean(); this.legYaw = this.course = 0; this.backing = false;
+    this.clean(); this.legYaw = this.course = this.heading = 0; this.backing = false;
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) { s.x = 0; s.v = 0; }
     this.slope = 0; this.speed = 0; this.phase = 0; this.air = 0; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
     if (this.xray) this.xray.visible = this.seeThrough;
@@ -874,7 +874,9 @@ export class Rig {
     // De lado ou em diagonal, quadril e pernas viram para onde o corpo anda e o tronco segue mirando; de costas, os passos vão para trás.
     if (hs > 0.4) {
       const a = Math.atan2(sy * vel.z - cy * vel.x, -(sy * vel.x + cy * vel.z)), m = Math.abs(a);
-      this.backing = m > (this.backing ? 1.45 : 1.95);
+      // Inverteu de lado (A, D, A): as pernas ficam viradas para onde já estavam e só o passo troca de sentido, sem o quadril chicotear.
+      if (a * this.heading < 0 && m > 1.45 && m < 1.7 && Math.abs(this.heading) > 1.3) this.backing = !this.backing; else this.backing = m > (this.backing ? 1.45 : 1.95);
+      this.heading = a;
       this.course = clamp(this.backing ? wrap(a + Math.PI) : a, -1.35, 1.35);
     }
     this.legYaw += ((live ? this.course * mv : 0) - this.legYaw) * k(11);
@@ -892,6 +894,7 @@ export class Rig {
         continue;
       }
       if (f.landed === false) { f.landed = true; this.probe(f, drive); }
+      if (Math.abs(f.x - pos.x) + Math.abs(f.z - pos.z) > 4) { this.home(f, drive, 0, 0, legs); f.x = f.tx; f.z = f.tz; f.yaw = f.tyaw; f.swing = false; f.lift = 0; this.probe(f, drive); } // o corpo foi posto em outro lugar
       const fr = (ph + i * 0.5) % 1;
       if (fr < duty) f.armed = true;
       if (!f.swing) {
@@ -904,12 +907,14 @@ export class Rig {
       }
       if (f.swing) {
         const rate = Math.max(this.moving ? speed / cycle / (1 - duty) : 0, 3.1);
-        f.s = Math.min(1, f.s + rate * dt);
+        const was = f.s, e0 = was * was * (3 - 2 * was); f.s = Math.min(1, f.s + rate * dt);
         const left = (1 - f.s) / rate, reach = this.moving ? duty * cycle * lerp(0.5, 0.42, run) : 0;
         this.home(f, drive, vel.x * (left + reach * inv), vel.z * (left + reach * inv), legs + clamp(this.turn.x * left, -0.6, 0.6));
         const e = f.s * f.s * (3 - 2 * f.s);
-        f.x = lerp(f.sx, f.tx, e); f.z = lerp(f.sz, f.tz, e);
-        f.yaw = f.syaw + wrap(f.tyaw - f.syaw) * e;
+        // Anda a parte que falta do caminho: se o corpo inverte ou para no meio do passo, o pé muda de destino sem pular de lugar.
+        const part = e0 < 1 ? (e - e0) / (1 - e0) : 1, dx = (f.tx - f.x) * part, dz = (f.tz - f.z) * part, far = Math.hypot(dx, dz), top = (4 + 2.6 * speed) * dt, cut = far > top ? top / far : 1;
+        f.x += dx * cut; f.z += dz * cut; f.yaw += wrap(f.tyaw - f.yaw) * part;
+        if (cut < 1 && f.s > 0.8 && dt > 0) f.s = Math.max(was, 0.8); // ainda longe: segue no ar até chegar
         const gx = f.x, gz = f.z;
         this.probe(f, drive); // altura do chão embaixo do pé (rampas e degraus)
         f.y = lerp(f.sy, f.y, ss(0.1, 0.9, f.s)); f.x = gx; f.z = gz;

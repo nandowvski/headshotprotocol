@@ -28,7 +28,7 @@ export function createInput({ canvas, bus }) {
   let lookX = 0, lookY = 0, scaleX = CONFIG.mouse.radPerCount * CONFIG.settings.sens, scaleY = scaleX;
   let captured = false, wasFullscreen = false, token = 0, pending = null;
   let raw = false, rawWorks = true, skipMoves = 0, recent = 0;
-  let ui = null; // null = jogo | 'cursor' = compra aberta | 'typing' = chat aberto
+  let ui = null; // null = jogo | 'cursor' = compra aberta | 'bag' = mochila: o mouse é do cursor e o teclado continua do jogo | 'typing' = chat aberto
   const evMove = { x: 0, y: 0 }, evDigit = { n: 0, ctrl: false }, evClick = { right: false, ctrl: false }, evEsc = { handled: false };
   let soft = 0; // > 0: o Esc fechou uma tela por cima e o mouse está sendo preso de novo (até este instante, em ms)
   let crouchToggle = false, low = false; // agachar por clique: aperta uma vez abaixa, outra vez levanta
@@ -216,7 +216,7 @@ export function createInput({ canvas, bus }) {
   listen(win, 'mousedown', (e) => {
     if (!captured) return;
     eat(e);
-    if (ui) { if (ui === 'cursor' && (e.button === 0 || e.button === 2)) { evClick.right = e.button === 2; evClick.ctrl = e.ctrlKey; bus.emit('uiClick', evClick); } return; }
+    if (ui) { if ((ui === 'cursor' || ui === 'bag') && (e.button === 0 || e.button === 2)) { evClick.right = e.button === 2; evClick.ctrl = e.ctrlKey; bus.emit('uiClick', evClick); } return; }
     if (soft) attempt(raw);
     if (e.button === 2 && held('score')) { bus.emit('scoreCursor'); return; } // placar aberto: o botão direito solta o cursor
     const action = bind[BUTTON_CODES[e.button]];
@@ -224,7 +224,7 @@ export function createInput({ canvas, bus }) {
     lift(BUTTON_CODES[e.button]);
     press(BUTTON_CODES[e.button], action);
   });
-  listen(win, 'mouseup', (e) => { if (captured) { eat(e); if (ui === 'cursor' && e.button === 0) bus.emit('uiRelease', evClick); if (e.button < 5) lift(BUTTON_CODES[e.button]); } });
+  listen(win, 'mouseup', (e) => { if (captured) { eat(e); if (ui === 'bag' && e.button === 0) bus.emit('uiRelease', evClick); if (e.button < 5) lift(BUTTON_CODES[e.button]); } });
   listen(win, 'mousemove', (e) => {
     if (!captured || (!isLocked() && !soft)) return;
     reconcileButtons(e);
@@ -235,7 +235,7 @@ export function createInput({ canvas, bus }) {
     if (size > ABSURD) return;
     // Sem leitura crua, o Windows às vezes entrega um salto isolado. Dois grandes seguidos são movimento de verdade.
     if (!raw && size > SPIKE && size > 8 * (before + 10)) return;
-    if (ui === 'cursor') { evMove.x = x; evMove.y = y; bus.emit('uiMove', evMove); return; }
+    if (ui === 'cursor' || ui === 'bag') { evMove.x = x; evMove.y = y; bus.emit('uiMove', evMove); return; }
     lookX += x * scaleX; lookY += y * scaleY;
   });
   listen(win, 'wheel', (e) => {
@@ -275,7 +275,7 @@ export function createInput({ canvas, bus }) {
     capture,
     release,
     /** Tela por cima do jogo: solta tudo que estava apertado e desvia mouse e teclado. */
-    setUi(mode) { clear(); ui = mode; },
+    setUi(mode) { if (mode === 'bag' || (ui === 'bag' && !mode)) { for (const c of BUTTON_CODES) lift(c); lookX = lookY = 0; } else clear(); ui = mode; }, // na mochila ninguém para de andar
     exitFullscreen() { if (doc.fullscreenElement && doc.exitFullscreen) Promise.resolve(doc.exitFullscreen()).catch(() => {}); },
     endFrame() { edges.clear(); },
     simulate(action, isDown) {

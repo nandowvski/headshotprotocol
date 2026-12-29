@@ -34,7 +34,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, b
   const tierAt = (region) => info.regions[region]?.tier ?? 0, seen = {};
   if (basic) { // sem baús: o ponto deles vira item no chão
     const rooms = new Map(); for (const s of [...info.loot, ...info.chests]) { if (!s.room) { spill(R.openLoot(rnd), s.x, s.y, s.z); continue; } if (!rooms.has(s.room)) rooms.set(s.room, []); rooms.get(s.room).push(s); }
-    const piles = R.houseLoot([...rooms.values()].map((l) => ({ region: l[0].region, tier: tierAt(l[0].region) })), rnd); let h = 0;
+    const piles = R.houseLoot([...rooms.values()].map((l) => ({ region: l[0].region, tier: tierAt(l[0].region), x: l[0].x, z: l[0].z })), rnd); let h = 0;
     for (const spots of rooms.values()) { const at = Math.floor(rnd() * spots.length); piles[h++].forEach((goods, i) => { const s = spots[(at + i) % spots.length], turn = Math.floor(i / spots.length); spill(goods, s.x, s.y, s.z, turn * 2.5); }); }
   } else for (const s of info.loot) { const t = tierAt(s.region), n = seen[s.region] = (seen[s.region] ?? 0) + 1; spill(R.groundLoot(t, rnd, t === 0 && n % 3 === 1), s.x, s.y, s.z); } // região rara: a cada três pontos, um com arma, munição e bandagem
   const chests = basic ? [] : info.chests.map((c, i) => ({ ...c, i, tier: R.chestTier(tierAt(c.region), rnd), open: false }));

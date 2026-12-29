@@ -49,7 +49,7 @@ export function createCharacters({ scene, world, player, bus }) {
       index, team, position, velocity, body, rig, yaw: 0, health: CC.health, alive: true, state: 'alive', time: 0, spawnAge: 9,
       home: new THREE.Vector3().copy(spot.position), homeYaw: spot.yaw || 0, route: spot.route?.length ? spot.route : null, waypoint: 0, gait: 'idle',
       drive: { position, velocity, yaw: 0, onGround: true, crouch: false, blind: 0, pitch: 0, aim: 0, brain: !!spot.brain, ground },
-      name: spot.name || `${team === 'ally' ? 'Aliado' : 'Inimigo'} ${++named[team]}`, deaths: 0, kills: 0, side: spot.side || null, weapon: spot.weapon || (spot.side === 'ct' ? 'm4' : 'ak47'), brain: !!spot.brain, held: !!spot.held, puppet: false, skip: false, far: false, seen: false, ghost: 0, // held: o dano quem decide é o servidor; puppet: outro módulo move o corpo; skip: não anima neste quadro; far: sem sombra
+      name: spot.name || `${team === 'ally' ? 'Aliado' : 'Inimigo'} ${++named[team]}`, deaths: 0, kills: 0, side: spot.side || null, weapon: spot.weapon || (spot.side === 'ct' ? 'm4' : 'ak47'), brain: !!spot.brain, held: !!spot.held, puppet: false, skip: false, late: 0, far: false, seen: false, ghost: 0, // held: o dano quem decide é o servidor; puppet: outro módulo move o corpo; skip: não anima neste quadro; far: sem sombra
      
       move: { x: 0, z: 0, yaw: spot.yaw || 0, pitch: 0, gait: 'idle', jump: false, aim: undefined }, blindTime: 0, thrown: false,
       opts: { radius: CC.radius, height: CC.height, stepHeight: CONFIG.player.stepHeight, wasOnGround: true },
@@ -497,7 +497,11 @@ export function createCharacters({ scene, world, player, bus }) {
       } else if (c.time >= CC.respawn) respawnAt(c);
     }
     separate(dt);
-    for (let i = 0; i < list.length; i++) if (list[i].rig.root.visible && !list[i].skip && (list[i].alive || !list[i].brain || list[i].time <= SETTLED + 0.1)) animate(list[i], dt);
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i]; if (!c.rig.root.visible || !(c.alive || !c.brain || c.time <= SETTLED + 0.1)) { c.late = 0; continue; }
+      if (c.skip) { c.late += dt; continue; } // longe: o tempo pulado entra no próximo quadro, senão as pernas ficam para trás do corpo
+      animate(c, Math.min(dt + c.late, 0.2)); c.late = 0;
+    }
     shadows();
   }
 

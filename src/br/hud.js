@@ -14,7 +14,7 @@ export function createRoyaleHud({ settings, onAgain, onExit }) {
   const top = add('brTop', '<p><b data-t="alive"></b><span>vivos</span></p><p><b data-t="kills"></b><span>abates</span></p><p class="wide"><b data-t="time"></b><span data-t="phase"></span></p>');
   const mini = el('canvas'); mini.id = 'brMap'; root.append(mini);
   const big = el('canvas'); big.id = 'brBig'; root.append(big);
-  const bag = add('brBag'), gear = add('brGear'), prompt = add('brPrompt', '<kbd></kbd><span></span>'), work = add('brWork', '<p><span></span><strong></strong></p><div><i></i></div>'), note = add('brNote', '<strong></strong><span></span>'), out = add('brOut'), feed = el('ul'); feed.id = 'brFeed'; root.append(feed);
+  const bag = add('brBag'), gear = add('brGear'), prompt = add('brPrompt', '<kbd></kbd><span></span>'), work = add('brWork', '<p><span></span><strong></strong></p><div><i></i></div>'), note = add('brNote', '<strong></strong><span></span>'), out = add('brOut'), feed = el('ul'); feed.id = 'brFeed'; root.append(feed); const gotList = el('ul'); gotList.id = 'brGot'; root.append(gotList); const gots = [];
   const table = add('brTable', '<h2>Placar</h2><table><thead><tr><th>Jogador</th><th>Abates</th><th>Dano</th><th>Situação</th></tr></thead><tbody></tbody></table>');
   const end = el('section'); end.id = 'brEnd'; end.hidden = true; end.setAttribute('aria-label', 'Fim da partida');
   end.innerHTML = '<h2></h2><p class="sub"></p><dl></dl><table><thead><tr><th>Pos.</th><th>Jogador</th><th>Abates</th><th>Dano</th><th>Sobreviveu</th><th>Pontos</th></tr></thead><tbody></tbody></table><div class="row"><button type="button" class="go">Jogar de novo</button><button type="button">Sair para a tela inicial</button></div>';
@@ -48,9 +48,11 @@ export function createRoyaleHud({ settings, onAgain, onExit }) {
   }
 
   return {
-    show(v) { root.hidden = !v; end.hidden = true; if (v) { feed.replaceChildren(); lines.length = 0; blips = []; noteT = 0; on(note, false); on(out, false); } },
+    show(v) { root.hidden = !v; end.hidden = true; if (v) { feed.replaceChildren(); lines.length = 0; gotList.replaceChildren(); gots.length = 0; blips = []; noteT = 0; on(note, false); on(out, false); } },
     setMap(c) { image = c; },
     note(title, sub = '', time = 4) { note.children[0].textContent = title; note.children[1].textContent = sub; on(note, true); noteT = time; },
+    /** Item que entrou sozinho na mochila. */
+    got(name, tier) { const li = el('li', '', `Pegou ${name}`); li.style.borderColor = TIERS[tier].color; gotList.append(li); gots.push({ li, t: 2.6 }); if (gots.length > 5) gots.shift().li.remove(); },
     blip(x, z) { blips.push({ x, z, t: 1 }); if (blips.length > 12) blips.shift(); },
     kill(killer, weapon, victim, mine) { const li = el('li', mine ? 'me' : ''); if (killer) li.append(el('b', '', killer)); li.append(el('span', '', weapon), el('b', '', victim)); feed.append(li); lines.push({ li, t: 6 }); if (lines.length > 5) lines.shift().li.remove(); },
     /** s: retrato da partida neste quadro (ver partida.js). */
@@ -64,6 +66,7 @@ export function createRoyaleHud({ settings, onAgain, onExit }) {
       on(out, s.outside); if (s.outside) set(out, `Fora da zona: volte ${Math.ceil(s.away)} m`);
       if (noteT > 0 && (noteT -= dt) <= 0) on(note, false);
       for (let i = lines.length - 1; i >= 0; i--) if ((lines[i].t -= dt) <= 0) { lines[i].li.remove(); lines.splice(i, 1); }
+      while (gots.length && gots[0].t <= dt) gots.shift().li.remove(); for (const q of gots) q.t -= dt;
       for (const b of blips) b.t -= dt; blips = blips.filter((b) => b.t > 0);
       on(big, s.map); on(table, s.table);
       if ((mapT -= dt) <= 0 && image) { mapT = 1 / 30; if (s.map) draw(big, s, big.width / (HALF * 2), 0, 0, 0, true); else draw(mini, s, mini.width / SPAN * settings.mapZoom, s.me.x, s.me.z, settings.mapTurn ? s.yaw : 0, false); }

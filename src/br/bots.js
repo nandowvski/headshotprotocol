@@ -80,8 +80,8 @@ export function createBots({ world, characters, player, server, bus, info, rando
       m.seenFor += dt; m.heal = 0; const x = foe.pos.x - p.x, z = foe.pos.z - p.z, d = Math.hypot(x, z), yaw = Math.atan2(-x, -z);
       mv.yaw = yaw; mv.pitch = Math.atan2(foe.pos.y - p.y - (foe.state === 'down' ? 0.6 : 0.1), Math.max(d, 0.5)); mv.aim = 1;
       if (!a.gun) { mv.gait = 'run'; const y = d < 1.3 ? null : steer(m, yaw); mv.x = y === null ? 0 : -Math.sin(y); mv.z = y === null ? 0 : -Math.cos(y); return; }
-      if (random() < 0.08) m.strafe = -m.strafe; const go = random() < 0.35 ? 0 : m.strafe; // anda de lado, para e atira
-      mv.gait = d < 25 && random() < 0.02 ? 'crouch' : 'walk'; const y = yaw + go * 1.57; mv.x = go ? -Math.sin(y) : 0; mv.z = go ? -Math.cos(y) : 0;
+      if ((m.goFor = (m.goFor ?? 0) - dt) <= 0) { m.go = m.go ? 0 : (m.strafe = random() < 0.4 ? -m.strafe : m.strafe); m.goFor = m.go ? between(0.9, 2) : between(0.5, 1.1); } const go = m.go; // anda de lado um trecho inteiro, para e atira
+      mv.gait = go ? 'walk' : m.goFor > 0.7 && d < 25 ? 'crouch' : 'walk'; const y = yaw + go * 1.57; mv.x = go ? -Math.sin(y) : 0; mv.z = go ? -Math.cos(y) : 0;
       if (d > 45) { const f = steer(m, yaw); mv.gait = 'run'; mv.x = -Math.sin(f); mv.z = -Math.cos(f); }
       return;
     }

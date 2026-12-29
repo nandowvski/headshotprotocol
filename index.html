@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="553b5ba88e67">
+<meta name="versao" content="81352c0a2741">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -297,6 +297,7 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
 #brPack .how{grid-column:1/-1;margin:0;text-align:center;color:#fff;font-weight:500}#brCursor{position:fixed;left:0;top:0;width:24px;height:24px;margin:-1px 0 0 -2px;fill:#fff;stroke:var(--ink);stroke-width:1.5;pointer-events:none;z-index:9}#brGhost{position:fixed;left:0;top:0;z-index:8;width:130px;height:56px;padding:4px;background:rgb(42 45 49/.9);border-radius:4px;pointer-events:none}#brGhost :is(canvas,svg){width:100%;height:100%;object-fit:contain}#brGhost[hidden]{display:none}
 .packed :is(#brPrompt,#brBag,#brGear,#brMap,#brFeed,#brNote,#gearbar,#crosshair,#life){visibility:hidden}body:not([data-mode=playing]) :is(#brPack,#brCursor,#brGhost){display:none!important}
 #royaleMenu{overflow-y:auto}[data-screen=royale] #royaleMenu .brKeys{gap:7px}
+#brGot{left:20px;bottom:232px;list-style:none;margin:0;padding:0;display:grid;gap:3px;justify-items:start}#brGot li{padding:4px 10px 5px;background:rgb(21 23 26/.72);border-left:4px solid;border-radius:4px;font-weight:700;font-size:15px}.packed #brGot{visibility:hidden}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
@@ -468,7 +469,7 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
     <p>Versão de teste, contra bots. Todos pulam do avião sem nada: armas, faca, colete e capacete você acha pela ilha. Nos primeiros 5 minutos quem morre volta; depois disso, é para valer.</p>
     <fieldset class="sizes"><legend>Tamanho da partida</legend><label><input type="radio" name="brSize" value="big" checked><span><b>32 bots</b>Partida cheia, uns 14 minutos</span></label><label><input type="radio" name="brSize" value="mini"><span><b>9 bots</b>Partida curta, uns 10 minutos</span></label></fieldset>
     <button id="playRoyale" type="button" class="go">Jogar contra bots</button>
-    <ul class="brKeys"><li><kbd data-key="inspect"></kbd> Pular do avião e abrir o paraquedas</li><li><kbd data-key="use"></kbd> Pegar item</li><li><kbd data-key="slot4"></kbd> Energético <kbd data-key="slot5"></kbd> Bandagem <kbd data-key="slot6"></kbd> Bandagem avançada <kbd data-key="slot7"></kbd> Kit médico</li><li><kbd data-key="bag"></kbd> Mochila: arraste para pegar, equipar e soltar <kbd data-key="map"></kbd> Mapa grande <kbd data-key="score"></kbd> Placar</li><li><kbd data-key="free"></kbd> Olhar em volta sem virar o corpo</li><li><kbd data-key="slot3"></kbd> Faca, ou os punhos se você não tiver uma</li></ul>
+    <ul class="brKeys"><li><kbd data-key="inspect"></kbd> Pular do avião e abrir o paraquedas</li><li><kbd data-key="use"></kbd> Pegar item. O que você precisa entra sozinho ao passar por cima</li><li><kbd data-key="slot4"></kbd> Energético <kbd data-key="slot5"></kbd> Bandagem <kbd data-key="slot6"></kbd> Bandagem avançada <kbd data-key="slot7"></kbd> Kit médico</li><li><kbd data-key="bag"></kbd> Mochila: arraste para pegar, equipar e soltar <kbd data-key="map"></kbd> Mapa grande <kbd data-key="score"></kbd> Placar</li><li><kbd data-key="free"></kbd> Olhar em volta sem virar o corpo</li><li><kbd data-key="slot3"></kbd> Faca, ou os punhos se você não tiver uma</li></ul>
       </section>
   <section id="login" class="board" aria-label="Sua conta">
     <div class="top"><h2 id="loginTitle">Entrar</h2><button type="button" data-back>Voltar</button></div>
@@ -1167,7 +1168,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     if (!captured) return;
     eat(e);
     if (ui) {
-      if (ui === "cursor" && (e.button === 0 || e.button === 2)) {
+      if ((ui === "cursor" || ui === "bag") && (e.button === 0 || e.button === 2)) {
         evClick.right = e.button === 2;
         evClick.ctrl = e.ctrlKey;
         bus2.emit("uiClick", evClick);
@@ -1187,7 +1188,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
   listen(win, "mouseup", (e) => {
     if (captured) {
       eat(e);
-      if (ui === "cursor" && e.button === 0) bus2.emit("uiRelease", evClick);
+      if (ui === "bag" && e.button === 0) bus2.emit("uiRelease", evClick);
       if (e.button < 5) lift(BUTTON_CODES[e.button]);
     }
   });
@@ -1203,7 +1204,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     recent = size;
     if (size > ABSURD) return;
     if (!raw && size > SPIKE && size > 8 * (before + 10)) return;
-    if (ui === "cursor") {
+    if (ui === "cursor" || ui === "bag") {
       evMove.x = x;
       evMove.y = y;
       bus2.emit("uiMove", evMove);
@@ -1276,9 +1277,13 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     release,
     /** Tela por cima do jogo: solta tudo que estava apertado e desvia mouse e teclado. */
     setUi(mode2) {
-      clear();
+      if (mode2 === "bag" || ui === "bag" && !mode2) {
+        for (const c of BUTTON_CODES) lift(c);
+        lookX = lookY = 0;
+      } else clear();
       ui = mode2;
     },
+    // na mochila ninguém para de andar
     exitFullscreen() {
       if (doc.fullscreenElement && doc.exitFullscreen) Promise.resolve(doc.exitFullscreen()).catch(() => {
       });
@@ -7710,7 +7715,7 @@ var Rig = class {
   /** Encaixa tudo no lugar, sem transição (nascimento). */
   reset(drive) {
     this.clean();
-    this.legYaw = this.course = 0;
+    this.legYaw = this.course = this.heading = 0;
     this.backing = false;
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) {
       s.x = 0;
@@ -7851,7 +7856,9 @@ var Rig = class {
     const ph = this.phase, inv = 1 / (hs || 1);
     if (hs > 0.4) {
       const a = Math.atan2(sy * vel.z - cy * vel.x, -(sy * vel.x + cy * vel.z)), m = Math.abs(a);
-      this.backing = m > (this.backing ? 1.45 : 1.95);
+      if (a * this.heading < 0 && m > 1.45 && m < 1.7 && Math.abs(this.heading) > 1.3) this.backing = !this.backing;
+      else this.backing = m > (this.backing ? 1.45 : 1.95);
+      this.heading = a;
       this.course = clamp4(this.backing ? wrap(a + Math.PI) : a, -1.35, 1.35);
     }
     this.legYaw += ((live ? this.course * mv : 0) - this.legYaw) * k(11);
@@ -7884,6 +7891,15 @@ var Rig = class {
         f.landed = true;
         this.probe(f, drive);
       }
+      if (Math.abs(f.x - pos.x) + Math.abs(f.z - pos.z) > 4) {
+        this.home(f, drive, 0, 0, legs);
+        f.x = f.tx;
+        f.z = f.tz;
+        f.yaw = f.tyaw;
+        f.swing = false;
+        f.lift = 0;
+        this.probe(f, drive);
+      }
       const fr = (ph + i * 0.5) % 1;
       if (fr < duty) f.armed = true;
       if (!f.swing) {
@@ -7902,13 +7918,16 @@ var Rig = class {
       }
       if (f.swing) {
         const rate = Math.max(this.moving ? speed / cycle2 / (1 - duty) : 0, 3.1);
+        const was = f.s, e0 = was * was * (3 - 2 * was);
         f.s = Math.min(1, f.s + rate * dt);
         const left = (1 - f.s) / rate, reach = this.moving ? duty * cycle2 * lerp2(0.5, 0.42, run) : 0;
         this.home(f, drive, vel.x * (left + reach * inv), vel.z * (left + reach * inv), legs + clamp4(this.turn.x * left, -0.6, 0.6));
         const e2 = f.s * f.s * (3 - 2 * f.s);
-        f.x = lerp2(f.sx, f.tx, e2);
-        f.z = lerp2(f.sz, f.tz, e2);
-        f.yaw = f.syaw + wrap(f.tyaw - f.syaw) * e2;
+        const part = e0 < 1 ? (e2 - e0) / (1 - e0) : 1, dx = (f.tx - f.x) * part, dz = (f.tz - f.z) * part, far2 = Math.hypot(dx, dz), top2 = (4 + 2.6 * speed) * dt, cut = far2 > top2 ? top2 / far2 : 1;
+        f.x += dx * cut;
+        f.z += dz * cut;
+        f.yaw += wrap(f.tyaw - f.yaw) * part;
+        if (cut < 1 && f.s > 0.8 && dt > 0) f.s = Math.max(was, 0.8);
         const gx = f.x, gz = f.z;
         this.probe(f, drive);
         f.y = lerp2(f.sy, f.y, ss(0.1, 0.9, f.s));
@@ -8265,6 +8284,7 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
       held: !!spot.held,
       puppet: false,
       skip: false,
+      late: 0,
       far: false,
       seen: false,
       ghost: 0,
@@ -9044,7 +9064,19 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
       } else if (c.time >= CC.respawn) respawnAt(c);
     }
     separate(dt);
-    for (let i = 0; i < list2.length; i++) if (list2[i].rig.root.visible && !list2[i].skip && (list2[i].alive || !list2[i].brain || list2[i].time <= SETTLED + 0.1)) animate(list2[i], dt);
+    for (let i = 0; i < list2.length; i++) {
+      const c = list2[i];
+      if (!c.rig.root.visible || !(c.alive || !c.brain || c.time <= SETTLED + 0.1)) {
+        c.late = 0;
+        continue;
+      }
+      if (c.skip) {
+        c.late += dt;
+        continue;
+      }
+      animate(c, Math.min(dt + c.late, 0.2));
+      c.late = 0;
+    }
     shadows();
   }
   function reset() {
@@ -10396,11 +10428,11 @@ function noiseTexture() {
     return l(l(l(g(0, 0, 0), g(1, 0, 0), a), l(g(0, 1, 0), g(1, 1, 0), a), b), l(l(g(0, 0, 1), g(1, 0, 1), a), l(g(0, 1, 1), g(1, 1, 1), a), b), c);
   };
   let o = 0;
-  const spread = (v) => Math.round(clamp01((v - 0.5) * 1.75 + 0.5) * 255);
+  const spread2 = (v) => Math.round(clamp01((v - 0.5) * 1.75 + 0.5) * 255);
   for (let z = 0; z < N2; z++) for (let y = 0; y < N2; y++) for (let x = 0; x < N2; x++) {
     const a = at(layers[0], x, y, z), b = at(layers[1], x, y, z), c = at(layers[2], x, y, z);
-    data[o++] = spread(a * 0.62 + b * 0.38);
-    data[o++] = spread(b * 0.5 + c * 0.5);
+    data[o++] = spread2(a * 0.62 + b * 0.38);
+    data[o++] = spread2(b * 0.5 + c * 0.5);
   }
   const t = new THREE8.Data3DTexture(data, N2, N2, N2);
   t.format = THREE8.RGFormat;
@@ -16381,10 +16413,10 @@ function* impulse(t, { walls, field }) {
       t.noise({ at, a: 2e-4, d: 11e-4 + at * 0.03, g: 0.5 * (0.012 / (at + 0.012)) ** 0.6 * (0.5 + t.rnd()), f0: 7500 - at * 6e4, ch: c });
     }
     yield;
-    for (const [at, g2, spread, f, side3] of walls) {
+    for (const [at, g2, spread2, f, side3] of walls) {
       const near = c ? side3 : -side3, delay = at + (near > 0 ? 0 : -near * 0.011) + t.rnd() * 4e-3;
-      t.noise({ at: delay, a: spread * 0.35, d: spread, g: g2 * 0.5 * (1 + near * 0.45), f0: f, f1: f * 0.45, ch: c });
-      t.noise({ at: delay + spread * (1.6 + t.rnd()), a: spread * 0.5, d: spread * 1.3, g: g2 * 0.22, f0: f * 0.7, f1: f * 0.35, ch: c });
+      t.noise({ at: delay, a: spread2 * 0.35, d: spread2, g: g2 * 0.5 * (1 + near * 0.45), f0: f, f1: f * 0.45, ch: c });
+      t.noise({ at: delay + spread2 * (1.6 + t.rnd()), a: spread2 * 0.5, d: spread2 * 1.3, g: g2 * 0.22, f0: f * 0.7, f1: f * 0.35, ch: c });
     }
     yield;
     const [g, d, f0, f1] = field;
@@ -19260,7 +19292,7 @@ var shots = (d) => {
   return k === 1 ? "1 tiro" : `${k} tiros`;
 };
 var tone = (d) => `color-mix(in srgb, #ff3b28 ${Math.round(Math.min(d / HEALTH, 1) ** 0.7 * 100)}%, #6b6156)`;
-var miss = (spread) => `${n(Math.tan(spread) * 1e3)} cm`;
+var miss = (spread2) => `${n(Math.tan(spread2) * 1e3)} cm`;
 var walking = (w) => Math.pow(Math.max((weightOf(w).walk / weightOf(w).run - 0.1) / 0.9, 0), 1.2);
 function createInfo(root) {
   const name = el2("h3"), kind = el2("p", "kind"), figure = el2("div", "figure"), rows3 = el2("dl");
@@ -23581,8 +23613,8 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
     const c = b.c, u0 = b.unit, sp2 = Math.hypot(c.velocity.x, c.velocity.z), moving = !c.onGround || sp2 > CONFIG.moving.speed, sniper = cfg.category === "sniper";
     b.mag--;
     b.heat = Math.min(b.heat + 1, 14);
-    const spread = sniper ? cfg.spreadAds + (moving ? cfg.spreadMove : 0) : (cfg.spreadHip * 0.45 + cfg.spreadAds + cfg.spreadPerShot * b.heat * 0.55 + cfg.spreadMove * Math.min(1, sp2 / 5.4)) * (c.crouching ? 0.7 : 1);
-    const a = Math.random() * TAU4, r = spread * Math.sqrt(Math.random()), yaw = b.yaw + b.kickY + Math.cos(a) * r, pitch = b.pitch + b.kick + Math.sin(a) * r, cp = Math.cos(pitch);
+    const spread2 = sniper ? cfg.spreadAds + (moving ? cfg.spreadMove : 0) : (cfg.spreadHip * 0.45 + cfg.spreadAds + cfg.spreadPerShot * b.heat * 0.55 + cfg.spreadMove * Math.min(1, sp2 / 5.4)) * (c.crouching ? 0.7 : 1);
+    const a = Math.random() * TAU4, r = spread2 * Math.sqrt(Math.random()), yaw = b.yaw + b.kickY + Math.cos(a) * r, pitch = b.pitch + b.kick + Math.sin(a) * r, cp = Math.cos(pitch);
     b.kick += cfg.recoil * CONFIG2.recoil * (1 - CONFIG2.control);
     b.kickY += rnd(-1, 1) * cfg.recoil * CONFIG2.recoil * 0.5;
     eyeOf(u0, eye);
@@ -49317,7 +49349,24 @@ function chestLoot(tier, rnd2) {
   return out;
 }
 var dropLoot = (basic) => [...basic ? [] : [{ kind: "device", what: "device" }], ...withAmmo("awp", 5), ...withAmmo("ak47", 2), { kind: "vest", what: "lendario" }, { kind: "helmet", what: "lendario" }, { kind: "med", what: "kit" }];
-var HOUSE = { pistol: 10, smg: 6, rifle: 3, awp: 0.4, vest: 6, mm9: 10, c556: 6, c762: 3, c50: 1, helmet: 5, knife: 3, bandagem: 6, energetico: 4, avancada: 3, kit: 1 };
+var HOUSE = { pistol: 10, smg: 6, rifle: 3, scout: 1, awp: 0.2, vest: 6, mm9: 10, c556: 6, c762: 3, c50: 1, helmet: 5, knife: 3, bandagem: 6, energetico: 4, avancada: 3, kit: 1 };
+function spread(homes, size, rnd2) {
+  const near = homes.map((h) => new Set(homes.map((o, i) => [Math.hypot(o.x - h.x, o.z - h.z), i]).sort((a, b) => a[0] - b[0]).slice(0, size).map((q) => q[1]))), out = [];
+  while (near.length) {
+    let best = -1, top2 = -1;
+    for (let i = 0; i < homes.length; i++) {
+      let n2 = 0;
+      for (const g of near) if (g.has(i)) n2++;
+      if (n2 && (n2 *= 0.6 + 0.4 * rnd2()) > top2) {
+        top2 = n2;
+        best = i;
+      }
+    }
+    out.push(best);
+    for (let i = near.length - 1; i >= 0; i--) if (near[i].has(best)) near.splice(i, 1);
+  }
+  return out;
+}
 function houseLoot(homes, rnd2) {
   const count = homes.length, gold = [];
   const out = Array.from({ length: count }, () => []), all = out.map((_, i) => i), mix3 = (l) => {
@@ -49333,14 +49382,15 @@ function houseLoot(homes, rnd2) {
     const l = mix3(all.filter((i) => homes[i].region === g));
     gold.push(...l.slice(0, Math.ceil(l.length / 10)));
   }
-  const best = mix3(all.filter((i) => homes[i].tier === LEGEND && !gold.includes(i))), smg = some("smg"), rifle = some("rifle", gold), awp = best.slice(0, quota("awp"));
+  const best = mix3(all.filter((i) => homes[i].tier === LEGEND && !gold.includes(i))), smg = some("smg"), rifle = some("rifle", gold), awp = best.slice(0, quota("awp")), scout = spread(homes, Math.round(10 / HOUSE.scout), rnd2);
   give(smg, () => withAmmo("mp8", 1));
   give(rifle, (n2) => withAmmo(n2 < gold.length ? "ak47" : "m4", 1));
   give(awp, () => withAmmo("awp", 1));
+  give(scout, () => withAmmo("scout", 1));
   const loose = (c, had) => give(some(c, had).filter((h) => !had.includes(h)), () => [{ kind: "ammo", what: c, n: AMMO_PACK[c] }]);
   loose("c556", smg);
   loose("c762", rifle);
-  loose("c50", awp);
+  loose("c50", [.../* @__PURE__ */ new Set([...awp, ...scout])]);
   for (const kind of ["vest", "helmet"]) for (const h of some(kind)) out[h].push([{ kind, what: homes[h].tier === LEGEND && rnd2() < 0.4 ? "lendario" : "epico" }]);
   give(some("knife"), () => [{ kind: "knife", what: pick2(KNIVES, rnd2) }]);
   for (const k of ["bandagem", "energetico", "avancada", "kit"]) give(some(k), () => [{ kind: "med", what: k }]);
@@ -49383,9 +49433,9 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
   const secret = Math.floor(rnd2() * info.pits.length);
   const computer = info.nooks.length ? info.nooks[Math.floor(rnd2() * info.nooks.length)] : null;
   const angle = rnd2() * 6.283, side3 = (rnd2() - 0.5) * 120, plane = { x: Math.cos(angle) * -390 - Math.sin(angle) * side3, z: Math.sin(angle) * -390 + Math.cos(angle) * side3, dx: Math.cos(angle), dz: Math.sin(angle), speed: 21, y: 128, long: 780 };
-  function put3(it, x, y, z, spread = 0) {
-    const id = next2++, w = spread * 2.1;
-    const o = { ...it, id, x: x + (spread ? Math.cos(w) * 0.55 : 0), y, z: z + (spread ? Math.sin(w) * 0.55 : 0), yaw: id * 2.4 % 6.283, tier: itemTier(it) };
+  function put3(it, x, y, z, spread2 = 0) {
+    const id = next2++, w = spread2 * 2.1;
+    const o = { ...it, id, x: x + (spread2 ? Math.cos(w) * 0.55 : 0), y, z: z + (spread2 ? Math.sin(w) * 0.55 : 0), yaw: id * 2.4 % 6.283, tier: itemTier(it) };
     items.set(id, o);
     return o;
   }
@@ -49405,7 +49455,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
       if (!rooms.has(s.room)) rooms.set(s.room, []);
       rooms.get(s.room).push(s);
     }
-    const piles = houseLoot([...rooms.values()].map((l) => ({ region: l[0].region, tier: tierAt(l[0].region) })), rnd2);
+    const piles = houseLoot([...rooms.values()].map((l) => ({ region: l[0].region, tier: tierAt(l[0].region), x: l[0].x, z: l[0].z })), rnd2);
     let h = 0;
     for (const spots of rooms.values()) {
       const at = Math.floor(rnd2() * spots.length);
@@ -49940,9 +49990,12 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
         mv.z = y2 === null ? 0 : -Math.cos(y2);
         return;
       }
-      if (random2() < 0.08) m.strafe = -m.strafe;
-      const go2 = random2() < 0.35 ? 0 : m.strafe;
-      mv.gait = d2 < 25 && random2() < 0.02 ? "crouch" : "walk";
+      if ((m.goFor = (m.goFor ?? 0) - dt) <= 0) {
+        m.go = m.go ? 0 : m.strafe = random2() < 0.4 ? -m.strafe : m.strafe;
+        m.goFor = m.go ? between(0.9, 2) : between(0.5, 1.1);
+      }
+      const go2 = m.go;
+      mv.gait = go2 ? "walk" : m.goFor > 0.7 && d2 < 25 ? "crouch" : "walk";
       const y = yaw2 + go2 * 1.57;
       mv.x = go2 ? -Math.sin(y) : 0;
       mv.z = go2 ? -Math.cos(y) : 0;
@@ -50420,6 +50473,10 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
   const bag = add2("brBag"), gear = add2("brGear"), prompt = add2("brPrompt", "<kbd></kbd><span></span>"), work = add2("brWork", "<p><span></span><strong></strong></p><div><i></i></div>"), note = add2("brNote", "<strong></strong><span></span>"), out = add2("brOut"), feed = el5("ul");
   feed.id = "brFeed";
   root.append(feed);
+  const gotList = el5("ul");
+  gotList.id = "brGot";
+  root.append(gotList);
+  const gots = [];
   const table2 = add2("brTable", "<h2>Placar</h2><table><thead><tr><th>Jogador</th><th>Abates</th><th>Dano</th><th>Situação</th></tr></thead><tbody></tbody></table>");
   const end = el5("section");
   end.id = "brEnd";
@@ -50578,6 +50635,8 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
       if (v) {
         feed.replaceChildren();
         lines.length = 0;
+        gotList.replaceChildren();
+        gots.length = 0;
         blips = [];
         noteT = 0;
         on(note, false);
@@ -50592,6 +50651,14 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
       note.children[1].textContent = sub;
       on(note, true);
       noteT = time;
+    },
+    /** Item que entrou sozinho na mochila. */
+    got(name, tier) {
+      const li = el5("li", "", `Pegou ${name}`);
+      li.style.borderColor = TIERS[tier].color;
+      gotList.append(li);
+      gots.push({ li, t: 2.6 });
+      if (gots.length > 5) gots.shift().li.remove();
     },
     blip(x, z) {
       blips.push({ x, z, t: 1 });
@@ -50642,6 +50709,8 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
         lines[i].li.remove();
         lines.splice(i, 1);
       }
+      while (gots.length && gots[0].t <= dt) gots.shift().li.remove();
+      for (const q of gots) q.t -= dt;
       for (const b of blips) b.t -= dt;
       blips = blips.filter((b) => b.t > 0);
       on(big, s.map);
@@ -50871,7 +50940,7 @@ function createBackpack({ bus: bus2, input: input2, act, drawIcon, keys }) {
     mouse.style.display = v ? "" : "none";
     document.getElementById("hud").classList.toggle("packed", v);
     letGo();
-    input2.setUi(v ? "cursor" : null);
+    input2.setUi(v ? "bag" : null);
     if (v) {
       x = innerWidth / 2;
       y = innerHeight / 2;
@@ -50978,6 +51047,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       const s = target();
       fliers.push({ a: server.actors.get(c.id), c, stage: "plane", open: 0, v: v3(), yaw: 0, tone: 1 + c.index, to: s, at: jumpAt(s) });
     }
+    left.clear();
     mapOn = false;
     want = null;
     work = aimed = result = null;
@@ -51169,14 +51239,16 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     if (f) f(e);
   }
   const heard = {
-    items() {
+    items(e) {
       visual?.dirty();
+      if (leaving) for (const it of e.list) left.add(it.id);
     },
     taken(e) {
       visual.dirty();
       if (e.by === ME) {
         const { it } = e;
         bus2.emit("pick", { id: it.what, position: me.pos });
+        if (auto) hud2.got(itemName2(it), it.tier);
         stow(it);
       }
     },
@@ -51273,9 +51345,45 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     a.set(x, s.position.y + 1, z);
     return { x, y: world2.raycast(a, DOWN, 12, ray) ? ray.point.y + 0.01 : s.position.y, z };
   };
+  const left = /* @__PURE__ */ new Set();
+  let leaving = false, auto = false, autoT = 0;
+  function leave(m) {
+    leaving = true;
+    server.handle(ME, m);
+    leaving = false;
+  }
+  function needs(it) {
+    if (left.has(it.id) || refusal2(it)) return false;
+    if (it.kind === "gun") return !own2("primary") || !own2("pistol");
+    if (it.kind === "knife") return !own2("knife");
+    if (it.kind === "med") return true;
+    if (it.kind === "ammo") return pool[it.what] > 0 || ["primary", "pistol"].some((s) => own2(s) && caliber(own2(s)) === it.what);
+    if (it.kind === "helmet") return !me.helmet || HELMETS[it.what].tier > HELMETS[me.helmet].tier;
+    if (it.kind === "vest") {
+      const v = me.vest, n2 = it.left ?? VESTS[it.what].wear;
+      return !v || VESTS[it.what].tier >= VESTS[v.kind].tier && n2 > v.left;
+    }
+    return false;
+  }
+  function sweep(dt) {
+    if ((autoT -= dt) > 0) return;
+    const p = me.pos;
+    for (const it of server.items.values()) {
+      if (Math.abs(it.x - p.x) > 1.1 || Math.abs(it.z - p.z) > 1.1 || Math.hypot(it.x - p.x, it.z - p.z) > 1.1 || Math.abs(it.y - p.y) > 0.9 || !needs(it)) continue;
+      a.set(p.x, p.y + 1, p.z);
+      b.set(it.x, it.y + 0.3, it.z).sub(a);
+      const l = b.length();
+      if (world2.raycast(a, b.multiplyScalar(1 / l), l - 0.1, ray)) continue;
+      auto = true;
+      server.handle(ME, { type: "take", item: it.id, swap: true });
+      auto = false;
+      autoT = 0.05;
+      return;
+    }
+  }
   function toss(id, mag) {
     if (!server || !me || me.state !== "play") return;
-    server.handle(ME, { type: "drop", goods: [{ kind: CONFIG.weapons[id].kind === "knife" ? "knife" : "gun", what: id, mag }], ...front() });
+    leave({ type: "drop", goods: [{ kind: CONFIG.weapons[id].kind === "knife" ? "knife" : "gun", what: id, mag }], ...front() });
   }
   function spill() {
     const goods = [];
@@ -51359,18 +51467,18 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     drop(it) {
       const at = front();
       if (it.kind === "vest" || it.kind === "helmet") {
-        server.handle(ME, { type: "strip", what: it.kind, ...at });
+        leave({ type: "strip", what: it.kind, ...at });
         return;
       }
       if (it.kind === "ammo") {
-        server.handle(ME, { type: "drop", goods: [{ kind: "ammo", what: it.what, n: pool[it.what] }], ...at });
+        leave({ type: "drop", goods: [{ kind: "ammo", what: it.what, n: pool[it.what] }], ...at });
         pool[it.what] = 0;
         return;
       }
       if (it.kind === "med") {
         if (bag[it.what] > 0) {
           bag[it.what]--;
-          server.handle(ME, { type: "drop", goods: [{ kind: "med", what: it.what }], ...at });
+          leave({ type: "drop", goods: [{ kind: "med", what: it.what }], ...at });
         }
         return;
       }
@@ -51490,6 +51598,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     aimed = null;
     if (alive) {
       use(dt);
+      if (!work) sweep(dt);
       aimed = work || pack.open ? null : aim2();
       if (aimed) {
         const no = aimed.it ? refusal2(aimed.it) : "";

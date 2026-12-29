@@ -59,7 +59,7 @@ export function createBackpack({ bus, input, act, drawIcon, keys }) {
   bus.on('uiRelease', () => { if (!open || !held) return; if (moved <= 6) tap(held, false); else release(at()?.closest?.('#brPack [data-zone]')?.dataset.zone); letGo(); if (open) paint(); });
   bus.on('uiEsc', (e) => { if (open) { toggle(false); e.handled = true; } });
   function toggle(v) {
-    if (v === open) return; open = v; root.hidden = !v; mouse.style.display = v ? '' : 'none'; document.getElementById('hud').classList.toggle('packed', v); letGo(); input.setUi(v ? 'cursor' : null);
+    if (v === open) return; open = v; root.hidden = !v; mouse.style.display = v ? '' : 'none'; document.getElementById('hud').classList.toggle('packed', v); letGo(); input.setUi(v ? 'bag' : null);
     if (v) { x = innerWidth / 2; y = innerHeight / 2; mouse.style.transform = `translate(${x}px,${y}px)`; root.querySelector('.how').textContent = `Arraste para pegar, equipar ou soltar. Clique num item perto para pegar, numa arma para pôr na mão, num remédio para usar. Botão direito solta no chão. ${keys('bag')} fecha.`; paint(true); }
   }
   return { toggle, get open() { return open; }, update(dt) { if (open && !held && (again -= dt) <= 0) { again = 0.12; paint(); } } };

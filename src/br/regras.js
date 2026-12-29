@@ -96,9 +96,18 @@ export function chestLoot(tier, rnd) {
 }
 export const dropLoot = (basic) => [...(basic ? [] : [{ kind: 'device', what: 'device' }]), ...withAmmo('awp', 5), ...withAmmo('ak47', 2), { kind: 'vest', what: 'lendario' }, { kind: 'helmet', what: 'lendario' }, { kind: 'med', what: 'kit' }];
 /** Chances do Nando, por casa: em quantas de cada 10 aparece. A munição que não veio com a arma completa a conta dela. */
-export const HOUSE = { pistol: 10, smg: 6, rifle: 3, awp: 0.4, vest: 6, mm9: 10, c556: 6, c762: 3, c50: 1, helmet: 5, knife: 3, bandagem: 6, energetico: 4, avancada: 3, kit: 1 };
+export const HOUSE = { pistol: 10, smg: 6, rifle: 3, scout: 1, awp: 0.2, vest: 6, mm9: 10, c556: 6, c762: 3, c50: 1, helmet: 5, knife: 3, bandagem: 6, energetico: 4, avancada: 3, kit: 1 };
+/** Escolhe casas até que, de qualquer casa, as `size` mais próximas (contando ela) tenham ao menos uma: é o "a cada 10 casas que eu entro" do Nando. */
+function spread(homes, size, rnd) {
+  const near = homes.map((h) => new Set(homes.map((o, i) => [Math.hypot(o.x - h.x, o.z - h.z), i]).sort((a, b) => a[0] - b[0]).slice(0, size).map((q) => q[1]))), out = [];
+  while (near.length) { // a que atende mais vizinhanças, com um pouco de sorte
+    let best = -1, top = -1; for (let i = 0; i < homes.length; i++) { let n = 0; for (const g of near) if (g.has(i)) n++; if (n && (n *= 0.6 + 0.4 * rnd()) > top) { top = n; best = i; } }
+    out.push(best); for (let i = near.length - 1; i >= 0; i--) if (near[i].has(best)) near.splice(i, 1);
+  }
+  return out;
+}
 /**
- * Versão básica: sorteia casa por casa, em cota (de 10 casas, 6 têm colete, e não "60% de chance"). Uma arma de cada raridade: Glock, MP8, M4, AK e AWP.
+ * Versão básica: sorteia casa por casa, em cota (de 10 casas, 6 têm colete, e não "60% de chance"). Glock, MP8, M4, Scout, AK e AWP (a mais difícil).
  * tiers: raridade da região de cada casa. O dourado sai nas regiões lendárias: 1 AK a cada 10 casas de lá (no mínimo 1 por partida em cada); nas raras (praia, vila, floresta) só arma comum e M4.
  * Devolve, para cada casa, a lista de montes; cada monte fica junto num ponto, e a arma sempre com a munição dela.
  */
@@ -106,9 +115,9 @@ export function houseLoot(homes, rnd) {
   const count = homes.length, gold = []; const out = Array.from({ length: count }, () => []), all = out.map((_, i) => i), mix = (l) => { for (let i = l.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [l[i], l[k]] = [l[k], l[i]]; } return l; };
   const quota = (k) => Math.min(count, Math.ceil(HOUSE[k] / 10 * count - 1e-9)), some = (k, first = []) => [...first, ...mix(all.filter((i) => !first.includes(i)))].slice(0, quota(k)), give = (list, make) => list.forEach((h, n) => out[h].push(make(n)));
   give(all, () => withAmmo('glock', 1)); for (const g of new Set(homes.filter((h) => h.tier === LEGEND).map((h) => h.region))) { const l = mix(all.filter((i) => homes[i].region === g)); gold.push(...l.slice(0, Math.ceil(l.length / 10))); }
-  const best = mix(all.filter((i) => homes[i].tier === LEGEND && !gold.includes(i))), smg = some('smg'), rifle = some('rifle', gold), awp = best.slice(0, quota('awp'));
-  give(smg, () => withAmmo('mp8', 1)); give(rifle, (n) => withAmmo(n < gold.length ? 'ak47' : 'm4', 1)); give(awp, () => withAmmo('awp', 1));
-  const loose = (c, had) => give(some(c, had).filter((h) => !had.includes(h)), () => [{ kind: 'ammo', what: c, n: AMMO_PACK[c] }]); loose('c556', smg); loose('c762', rifle); loose('c50', awp);
+  const best = mix(all.filter((i) => homes[i].tier === LEGEND && !gold.includes(i))), smg = some('smg'), rifle = some('rifle', gold), awp = best.slice(0, quota('awp')), scout = spread(homes, Math.round(10 / HOUSE.scout), rnd);
+  give(smg, () => withAmmo('mp8', 1)); give(rifle, (n) => withAmmo(n < gold.length ? 'ak47' : 'm4', 1)); give(awp, () => withAmmo('awp', 1)); give(scout, () => withAmmo('scout', 1));
+  const loose = (c, had) => give(some(c, had).filter((h) => !had.includes(h)), () => [{ kind: 'ammo', what: c, n: AMMO_PACK[c] }]); loose('c556', smg); loose('c762', rifle); loose('c50', [...new Set([...awp, ...scout])]);
   for (const kind of ['vest', 'helmet']) for (const h of some(kind)) out[h].push([{ kind, what: homes[h].tier === LEGEND && rnd() < 0.4 ? 'lendario' : 'epico' }]);
   give(some('knife'), () => [{ kind: 'knife', what: pick(KNIVES, rnd) }]); for (const k of ['bandagem', 'energetico', 'avancada', 'kit']) give(some(k), () => [{ kind: 'med', what: k }]);
   return out;
