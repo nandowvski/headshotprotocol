@@ -2,7 +2,7 @@
 // Longe da câmera deslizam pelo relevo, sem colisão, para 31 deles não pesarem.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { gunTier, bodyDamage } from './regras.js';
+import { gunTier, bodyDamage, BOT_PACE } from './regras.js';
 
 const SIGHT = 62, NEAR = 120, FAR = 140; // m: até onde enxerga; dentro de NEAR anda com colisão, fora de FAR desliza
 const FEEL = [0, 0.6, -0.6, 1.15, -1.15, 1.8, -1.8];
@@ -12,11 +12,11 @@ export function createBots({ world, characters, player, server, bus, info, rando
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const from = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
   const evShot = { character: null, weapon: '', origin: new THREE.Vector3(), end, hit: null, surface: '', normal: ray.normal };
-  const open = info.loot.filter((s) => !s.inside), minds = [];
+  const open = info.posts, minds = [];
   const between = (a, b) => a + random() * (b - a);
 
   /** c: o personagem; a: o ator no servidor. */
-  function add(c, a) { minds.push({ c, a, wait: random() * 0.2, goal: null, until: 0, bend: 0, bendFor: 0, best: Infinity, stuck: 0, gunAt: 0, foe: null, seenFor: 0, cool: 0, burst: 0, mag: 20, rest: 0, heal: 0, loots: 0, idle: 0, air: null }); }
+  function add(c, a) { c.pace = BOT_PACE; minds.push({ c, a, wait: random() * 0.2, goal: null, until: 0, bend: 0, bendFor: 0, best: Infinity, stuck: 0, gunAt: 0, foe: null, seenFor: 0, cool: 0, burst: 0, mag: 20, rest: 0, heal: 0, loots: 0, idle: 0, air: null }); }
   const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === 'down' ? 0.7 : 1.5), a.pos.z);
 
   function sees(a, b) {
@@ -129,8 +129,8 @@ export function createBots({ world, characters, player, server, bus, info, rando
         const pace = c.puppet ? 0.35 : 0.18; m.wait -= dt; if (m.wait <= 0) { think(m, pace); m.wait += pace; }
         shoot(m, dt, d < 170);
         if (c.puppet) { // desliza
-          const w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] ?? CONFIG.weight.rifle, s = c.move.gait === 'run' ? w.run : c.move.gait === 'idle' ? 0 : w.walk, k = Math.min(1, dt * 8);
-          c.velocity.set(c.move.x * s, 0, c.move.z * s); a.pos.x += c.velocity.x * dt; a.pos.z += c.velocity.z * dt; a.pos.y += (world.groundAt(a.pos.x, a.pos.z) - a.pos.y) * k; c.yaw = wrap(c.yaw + wrap(c.move.yaw - c.yaw) * k); c.onGround = true;
+          const w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] ?? CONFIG.weight.rifle, s = c.move.gait === 'run' ? w.run : c.move.gait === 'idle' ? 0 : w.walk, k = Math.min(1, dt * 8), pace = BOT_PACE;
+          c.velocity.set(c.move.x * s * pace, 0, c.move.z * s * pace); a.pos.x += c.velocity.x * dt; a.pos.z += c.velocity.z * dt; a.pos.y += (world.groundAt(a.pos.x, a.pos.z) - a.pos.y) * k; c.yaw = wrap(c.yaw + wrap(c.move.yaw - c.yaw) * k); c.onGround = true;
           c.crouching = c.drive.crouch = c.move.gait === 'crouch'; c.drive.aim = m.foe ? 1 : 0;
         }
         a.speed = Math.hypot(c.velocity.x, c.velocity.z); a.low = c.crouching;

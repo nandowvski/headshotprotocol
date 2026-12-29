@@ -517,11 +517,11 @@ add('equip.karambit', CONFIG.weapons.karambit.equip + 0.1, 2, function* (t) { //
 });
 add('equip.butterfly', CONFIG.weapons.butterfly.equip + 0.12, 2, function* (t) { // trava solta, cabos batem a cada giro e fecham na mão
   const e = CONFIG.weapons.butterfly.equip; t.clank(0.02, 0.45, 2500, 0.7);
-  for (const [i, u] of [0.16, 0.27, 0.4, 0.53, 0.66].entries()) {
+  for (const [i, u] of [0.24, 0.35, 0.47, 0.6, 0.72].entries()) {
     t.rub({ at: u * e - 0.05, dur: 0.11, g: 0.11, f0: 1500, f1: 2600, rough: 0.35, grain: 0.01 }); t.clank(u * e, 0.36 + (i % 2) * 0.16, (i % 2 ? 2000 : 2600) * t.vary(0.06), 0.85);
     t.strike({ at: u * e, g: 0.09, lo: 3000, hi: 11500, n: 14, d: 0.03, dur: 0.0003 }); yield;
   }
-  t.clank(0.84 * e, 0.8, 1550, 1.15); t.thud(0.84 * e, 0.6, 140, 380, 0.014); t.clank(0.84 * e + 0.026, 0.38, 2300, 0.7); return t.finish(0.42, 0.05);
+  t.clank(0.88 * e, 0.8, 1550, 1.15); t.thud(0.88 * e, 0.6, 140, 380, 0.014); t.clank(0.88 * e + 0.026, 0.38, 2300, 0.7); return t.finish(0.42, 0.05);
 });
 const { quick, heavy } = CONFIG.weapons.m9;
 add('swing.quick', quick.time, 3, whoosh(quick.time, quick.hitAt, 700, 1900, 0.5));

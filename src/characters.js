@@ -174,7 +174,7 @@ export function createCharacters({ scene, world, player, bus }) {
     d.crouch = c.crouching; c.opts.height = c.body.height = c.crouching ? CROUCH_HEIGHT : CC.height;
     const top = m.gait === 'idle' ? 0 : c.crouching ? w.walk * CONFIG.player.crouchFactor : m.gait === 'run' ? w.run : w.walk;
     c.gait = m.gait;
-    const l = Math.hypot(m.x, m.z), s = l > 1 ? top / l : top, tx = m.x * s || 0, tz = m.z * s || 0;
+    const l = Math.hypot(m.x, m.z), s = (l > 1 ? top / l : top) * (c.pace ?? 1), tx = m.x * s || 0, tz = m.z * s || 0;
     if (c.onGround) { const k = 1 - Math.exp(-(tx || tz ? 11 : 16) * dt); c.velocity.x += (tx - c.velocity.x) * k; c.velocity.z += (tz - c.velocity.z) * k; }
     if (m.jump) { m.jump = false; if (c.onGround && !c.crouching) { c.velocity.y = CONFIG.player.jumpSpeed; c.onGround = false; } }
     c.yaw = wrap(c.yaw + clamp(wrap((Number.isFinite(m.yaw) ? m.yaw : c.yaw) - c.yaw), -BRAIN_TURN * dt, BRAIN_TURN * dt)); c.yawVel = 0;

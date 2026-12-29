@@ -77,7 +77,7 @@ export function createPlayer({ camera, world, input, bus }) {
 
   // Só o Battle Royale mexe nestes: quem dirige o corpo no lugar do jogador (avião, paraquedas), o freio e a câmera livre.
   let driver = null;
-  const limit = { speed: 1, low: false }, free = { on: false, yaw: 0, pitch: 0 };
+  const limit = { speed: 1, low: false, leap: 0 }, free = { on: false, yaw: 0, pitch: 0 };
   function lookAround() {
     const l = input.consumeLook(), k = Math.exp(zoom.x);
     let up = -l.y * k, left = -l.x * k;
@@ -124,10 +124,10 @@ export function createPlayer({ camera, world, input, bus }) {
     const most = P.airSteerMax * dt, a = clamp(turn * P.airSteer, -most, most);
     if (a !== 0) { const c = Math.cos(a), s = Math.sin(a); v.x = x0 * c + z0 * s; v.z = z0 * c - x0 * s; }
     // Quem pula correndo perde um pouco de embalo, sem tranco, até a velocidade de voo.
-    const fast = Math.hypot(v.x, v.z);
-    if (fast > weight.air) { const k = (weight.air + (fast - weight.air) * Math.exp(-14 * dt)) / fast; v.x *= k; v.z *= k; }
+    const fast = Math.hypot(v.x, v.z), sail = limit.leap ? weight.run * limit.speed * limit.leap : weight.air;
+    if (fast > sail) { const k = (sail + (fast - sail) * Math.exp(-14 * dt)) / fast; v.x *= k; v.z *= k; }
     if (target > 0.01) {
-      const cap = Math.max(Math.hypot(v.x, v.z), Math.min(target, weight.air));
+      const cap = Math.max(Math.hypot(v.x, v.z), Math.min(target, sail));
       v.x += (tx / target) * P.airAccel * dt; v.z += (tz / target) * P.airAccel * dt;
       const s = Math.hypot(v.x, v.z);
       if (s > cap) { v.x *= cap / s; v.z *= cap / s; }
@@ -184,6 +184,7 @@ export function createPlayer({ camera, world, input, bus }) {
       buffer = 0; jumped = leaping = true;
       state.onGround = false;
       v.y = P.jumpSpeed;
+      if (limit.leap && state.running) { const go = Math.min(1, state.speed / weight.run) * limit.leap; v.x += (tx * go - v.x) * 0.8; v.z += (tz * go - v.z) * 0.8; } // impulso para a frente
       evJump.surface = surface;
       bus.emit('jump', evJump);
     }
@@ -283,7 +284,7 @@ export function createPlayer({ camera, world, input, bus }) {
     input.consumeLook();
   }
 
-  function reset() { home = driver = null; frozen = false; limit.speed = 1; limit.low = false; free.on = false; free.yaw = free.pitch = 0; revive(); }
+  function reset() { home = driver = null; frozen = false; limit.speed = 1; limit.low = false; limit.leap = 0; free.on = false; free.yaw = free.pitch = 0; revive(); }
   function revive() {
     respawn();
     state.health = P.health; state.alive = true; fallen = 0;
@@ -341,7 +342,7 @@ export function createPlayer({ camera, world, input, bus }) {
     spawnAt(spot) { home = { x: spot.x, y: spot.y ?? 0, z: spot.z, yaw: spot.yaw ?? 0 }; revive(); },
     /** Olha e troca de arma, mas não anda nem pula. */
     setFrozen(on) { frozen = !!on; },
-    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low }. */
+    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low, leap }; leap: velocidade no pulo em relação à corrida (0 = a do jogo base). */
     setDriver(fn) { driver = fn; }, limit, free,
     setBodies(list) { bodies = list || []; },
     setCategory(cat) { if (CONFIG.weight[cat]) state.category = cat; },

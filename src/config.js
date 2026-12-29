@@ -88,7 +88,7 @@ export const CONFIG = {
     python: gun({ category: 'pistol', name: 'Python', price: 600, strong: true, torso: 55, limb: 30, auto: false, rpm: 140, mag: 6, reserve: 30, reload: 1.95, phases: { magout: 0.24, magin: 0.56, bolt: 0.78 }, equip: 0.55, spreadHip: 0.0105, spreadAds: 0.001, spreadMove: 0.034, spreadAir: 0.1, spreadPerShot: 0.017, spreadMax: 0.05, recoil: 2.2, recoilRecover: 0.42, adsFov: 0.82, adsTime: 0.16, falloff: [22, 60, 0.75] }),
     scout: gun({ category: 'sniper', name: 'Scout', weight: 'scout', price: 1700, strong: true, torso: 82, limb: 60, auto: false, rpm: 48, boltTime: 1.05, boltPhases: { open: 0.28, close: 0.62 }, mag: 10, reserve: 60, reload: 2.9, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.8, spreadHip: 0.055, spreadAds: 0.0002, spreadMove: 0.042, spreadAir: 0.09, spreadPerShot: 0, spreadMax: 0.12, recoil: 2.1, recoilRecover: 0.45, adsFov: 0.27, scope: true, adsTime: 0.07, falloff: null }),
     awp: gun({ category: 'sniper', name: 'AWP', price: 4750, strong: true, headAlways: true, torso: 120, limb: 95, auto: false, rpm: 41, boltTime: 1.2, boltPhases: { open: 0.28, close: 0.62 }, mag: 5, reserve: 25, reload: 3.4, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.95, spreadHip: 0.075, spreadAds: 0.0002, spreadMove: 0.06, spreadAir: 0.14, spreadPerShot: 0, spreadMax: 0.15, recoil: 3.2, recoilRecover: 0.55, adsFov: 0.25, scope: true, adsTime: 0.07, falloff: null }),
-    m9: knife({ name: 'M9', equip: 0.45 }),
+    m9: knife({ name: 'M9', equip: 0.75 }),
     karambit: knife({ name: 'Karambit', inspect: 1.05, equip: 0.8 }),
     butterfly: knife({ name: 'Butterfly', inspect: 0.8, equip: 1.0 }),
     he: grenade({ name: 'Granada explosiva', count: 3, fuse: 1.7, damage: 120, radius: 8.5 }),

@@ -27,7 +27,9 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, b
 
   // ---------- Itens ----------
   function put(it, x, y, z, spread = 0) {
-    const id = next++, w = spread * 2.1; const o = { ...it, id, x: x + (spread ? Math.cos(w) * 0.55 : 0), y, z: z + (spread ? Math.sin(w) * 0.55 : 0), yaw: (id * 2.4) % 6.283, tier: R.itemTier(it) };
+    const id = next++; let dx = 0, dz = 0;
+    if (spread) for (let k = 0; k < 6; k++) { const w = spread * 2.1 + k * 1.05, r = 0.55; dx = Math.cos(w) * r; dz = Math.sin(w) * r; if (!ground.free || ground.free(x + dx, y, z + dz)) break; dx = dz = 0; } // não nasce dentro de parede ou móvel
+    const o = { ...it, id, x: x + dx, y, z: z + dz, yaw: (id * 2.4) % 6.283, tier: R.itemTier(it) };
     items.set(id, o); return o;
   }
   const spill = (goods, x, y, z, shift = 0) => { const made = goods.map((it, i) => put(it, x, y, z, i + 1 + shift)); if (time > 0) say('items', { list: made }); return made; };

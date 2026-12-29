@@ -25,6 +25,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   const ray = { distance: 0, point: v3(), normal: v3(), surface: '' }, a = v3(), b = v3(), DOWN = v3(0, -1, 0), pos = v3();
   const fit = { radius: 0.36, height: 1.8, stepHeight: 0.4, wasOnGround: false };
   const ground = (x, z) => world.groundAt(x, z);
+  ground.free = (x, y, z) => world.canStand(b.set(x, y + 0.04, z), 0.12, 0.3);
   ground.under = (p) => { a.set(p.x, p.y + 0.6, p.z); return world.raycast(a, DOWN, 60, ray) ? ray.point.y + 0.02 : p.y; };
   ground.clear = (x, z) => { const y = ground(x, z); for (const [u, v] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) { a.set(x + u, y + 40, z + v); if (!world.raycast(a, DOWN, 60, ray) || Math.abs(ray.point.y - y) > 1) return false; } return true; }; // céu aberto e quase plano: onde um drop pode cair
   const keyOf = (a) => keyName(settings.keysBR[a]), nameOf = (id) => (id === ME ? 'Você' : by.get(id)?.name ?? '');
@@ -54,11 +55,12 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     document.body.dataset.game = 'royale'; hud.show(true); hud.note(`Aperte ${keyOf('inspect')} para pular do avião`, `Veja a ilha inteira com ${keyOf('map')}. Segure ${keyOf('free')} para olhar em volta sem virar o corpo.`, 9);
     server.plane.t = 0; place();
   }
-  function target() { const r = world.info.regions, s = world.info.loot.filter((l) => !l.inside), q = Math.random() < 0.7 ? r[Math.floor(Math.random() * r.length)] : s[Math.floor(Math.random() * s.length)]; return { x: q.x + (Math.random() - 0.5) * 46, z: q.z + (Math.random() - 0.5) * 46 }; }
+  function target() { const r = world.info.regions, s = world.info.posts, q = Math.random() < 0.7 ? r[Math.floor(Math.random() * r.length)] : s[Math.floor(Math.random() * s.length)]; return { x: q.x + (Math.random() - 0.5) * 46, z: q.z + (Math.random() - 0.5) * 46 }; }
   /** Metro da rota em que o bot salta: um pouco antes de passar ao lado do destino. */
   function jumpAt(s) { const f = server.plane; return Math.min(Math.max((s.x - f.x) * f.dx + (s.z - f.z) * f.dz - 45 - Math.random() * 50, 130), f.long - 150); }
   function stop() {
-    if (!on) return; pack.toggle(false); on = false; state.phase = 'end'; state.falling = false; hud.show(false); server = bots = me = null; fliers.length = 0; player.setDriver(null);
+    if (!on) return; pack.toggle(false); on = false; state.phase = 'end'; state.falling = false; hud.show(false); server = bots = me = null; fliers.length = 0; player.setDriver(null); player.limit.speed = 1; player.limit.leap = 0; player.limit.low = false; // o jogo base volta à velocidade dele
+    
     if (visual) visual.root.visible = false; if (self) self.rig.root.visible = false;
     weapons.reset(); weapons.setRules(); weapons.setInfinite(CONFIG.training.infinite); characters.setRemote(null); characters.setOutline(true);
     if (lens) { [camera.near, camera.far] = lens; camera.updateProjectionMatrix(); lens = null; }
@@ -230,7 +232,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     const s = player.state, alive = s.alive && me.state === 'play';
     if (mine && s.alive) eyes();
     player.free.on = s.alive && input.isDown('free'); weapons.setRules({ locked: !alive || !!work || pack.open || player.free.on || Math.abs(player.free.yaw) > 0.05 });
-    player.limit.speed = (me.boost > 0 ? R.BOOST.speed : 1) * (alive && me.pos.y < SEA - 0.45 ? 0.62 : 1) * (work && R.SUPPLIES[work.what].walk ? 0.7 : 1);
+    player.limit.leap = R.LEAP; player.limit.speed = R.PACE * (me.boost > 0 ? R.BOOST.speed : 1) * (alive && me.pos.y < SEA - 0.45 ? 0.62 : 1) * (work && R.SUPPLIES[work.what].walk ? 0.7 : 1);
     me.speed = s.speed; me.low = s.crouch > 0.5;
     if (alive && input.pressed('bag')) pack.toggle(!pack.open); if (pack.open && (!alive || work)) pack.toggle(false); pack.update(dt); if (input.pressed('map')) mapOn = !mapOn;
     prompt = null; aimed = null;

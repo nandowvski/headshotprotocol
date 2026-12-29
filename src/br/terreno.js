@@ -25,7 +25,7 @@ export function createTerrain(plan) {
   const S = N + 1, h = new Float32Array(S * S), cut = new Uint8Array(N * N);
   function shape(x, z) {
     const shore = plan.shore(x, z);
-    let y = 6.4 + noise(x * 0.028 + 9, z * 0.028 + 4) * 2.2 + noise(x * 0.09, z * 0.09) * 0.5;
+    let y = 6.4 + noise(x * 0.028 + 9, z * 0.028 + 4) * 3 + noise(x * 0.09, z * 0.09) * 0.5;
     for (const [hx, hz, up, wide] of plan.hills) { const d = Math.hypot(x - hx, z - hz) / wide; if (d < 1) y += up * soft(1 - d); }
     for (const [px, pz, rad, at, edge] of plan.pads) { const k = 1 - soft((Math.hypot(x - px, z - pz) - rad) / edge); if (k > 0) y = mix(y, at, k); }
     y = mix(BED, y, soft((shore + 4) / 20));

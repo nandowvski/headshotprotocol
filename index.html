@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="81352c0a2741">
+<meta name="versao" content="543ea3bc6807">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -721,7 +721,7 @@ var CONFIG = {
     python: gun({ category: "pistol", name: "Python", price: 600, strong: true, torso: 55, limb: 30, auto: false, rpm: 140, mag: 6, reserve: 30, reload: 1.95, phases: { magout: 0.24, magin: 0.56, bolt: 0.78 }, equip: 0.55, spreadHip: 0.0105, spreadAds: 1e-3, spreadMove: 0.034, spreadAir: 0.1, spreadPerShot: 0.017, spreadMax: 0.05, recoil: 2.2, recoilRecover: 0.42, adsFov: 0.82, adsTime: 0.16, falloff: [22, 60, 0.75] }),
     scout: gun({ category: "sniper", name: "Scout", weight: "scout", price: 1700, strong: true, torso: 82, limb: 60, auto: false, rpm: 48, boltTime: 1.05, boltPhases: { open: 0.28, close: 0.62 }, mag: 10, reserve: 60, reload: 2.9, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.8, spreadHip: 0.055, spreadAds: 2e-4, spreadMove: 0.042, spreadAir: 0.09, spreadPerShot: 0, spreadMax: 0.12, recoil: 2.1, recoilRecover: 0.45, adsFov: 0.27, scope: true, adsTime: 0.07, falloff: null }),
     awp: gun({ category: "sniper", name: "AWP", price: 4750, strong: true, headAlways: true, torso: 120, limb: 95, auto: false, rpm: 41, boltTime: 1.2, boltPhases: { open: 0.28, close: 0.62 }, mag: 5, reserve: 25, reload: 3.4, phases: { magout: 0.18, magin: 0.5, bolt: 0.72 }, equip: 0.95, spreadHip: 0.075, spreadAds: 2e-4, spreadMove: 0.06, spreadAir: 0.14, spreadPerShot: 0, spreadMax: 0.15, recoil: 3.2, recoilRecover: 0.55, adsFov: 0.25, scope: true, adsTime: 0.07, falloff: null }),
-    m9: knife({ name: "M9", equip: 0.45 }),
+    m9: knife({ name: "M9", equip: 0.75 }),
     karambit: knife({ name: "Karambit", inspect: 1.05, equip: 0.8 }),
     butterfly: knife({ name: "Butterfly", inspect: 0.8, equip: 1 }),
     he: grenade({ name: "Granada explosiva", count: 3, fuse: 1.7, damage: 120, radius: 8.5 }),
@@ -3159,7 +3159,7 @@ function createTerrain(plan) {
   const S2 = N + 1, h = new Float32Array(S2 * S2), cut = new Uint8Array(N * N);
   function shape(x, z) {
     const shore2 = plan.shore(x, z);
-    let y = 6.4 + noise(x * 0.028 + 9, z * 0.028 + 4) * 2.2 + noise(x * 0.09, z * 0.09) * 0.5;
+    let y = 6.4 + noise(x * 0.028 + 9, z * 0.028 + 4) * 3 + noise(x * 0.09, z * 0.09) * 0.5;
     for (const [hx, hz, up3, wide] of plan.hills) {
       const d = Math.hypot(x - hx, z - hz) / wide;
       if (d < 1) y += up3 * soft(1 - d);
@@ -3289,6 +3289,30 @@ var ROADS = [
   line([354, 222], [369, 226])
 ];
 var COAST = line([264, 118], [235, 124], [205, 130], [170, 155], [135, 185], [105, 215], [92, 250], [98, 290], [75, 320], [55, 350], [50, 385], [62, 415], [80, 440], [105, 460], [150, 485], [165, 510], [172, 545], [190, 580], [215, 605], [250, 600], [285, 582], [320, 604], [345, 635], [385, 648], [425, 635], [455, 610], [480, 585], [520, 568], [560, 538], [585, 502], [594, 462], [625, 445], [655, 422], [682, 386], [706, 358], [700, 345], [672, 325], [655, 300], [640, 280], [606, 245], [582, 225], [560, 195], [540, 168], [500, 158], [450, 160], [410, 152], [392, 128], [375, 112], [325, 106], [280, 110]);
+var HILLS = [
+  [190, 208, 7, 100],
+  [120, 262, 6, 40],
+  [332, 322, 12, 46],
+  [344, 456, 10, 38],
+  [432, 462, 11, 40],
+  [430, 372, 6, 28],
+  [420, 322, 7, 30],
+  [407, 212, 9, 36],
+  [440, 190, 6, 34],
+  [469, 318, 12, 42],
+  [516, 306, 8, 32],
+  [571, 266, 13, 50],
+  [630, 300, 6, 40],
+  [633, 412, 11, 42],
+  [205, 420, 13, 48],
+  [84, 398, 10, 40],
+  [235, 566, 11, 46],
+  [290, 540, 8, 34],
+  [446, 532, 10, 38],
+  [352, 606, 8, 34],
+  [560, 440, 7, 30],
+  [250, 262, 6, 34]
+];
 function shore(x, z) {
   let d = Infinity, inside = false;
   for (let i = 0, j = COAST.length - 1; i < COAST.length; j = i++) {
@@ -3300,7 +3324,7 @@ function shore(x, z) {
 }
 var buildIlha = () => build(build([]).info.foot);
 function build(flats) {
-  const regions = REGIONS.map((r) => ({ ...r })), chunks = [], loot = [], chests = [], nooks = [], devices = [], trees = [], ladders = [], pits = [];
+  const regions = REGIONS.map((r) => ({ ...r })), chunks = [], loot = [], posts = [], chests = [], nooks = [], devices = [], trees = [], ladders = [], pits = [];
   const pads = regions.map((r) => [r.x, r.z, r.r, r.y, r.id === "radio" ? 62 : 18]), holes = [];
   for (const r of regions) {
     const x = r.pit[0] + r.dx, z = r.pit[1] + r.dz, y = r.id === "radio" || r.id === "farol" ? 7 : r.y;
@@ -3311,7 +3335,7 @@ function build(flats) {
   for (const [x, z, way, l] of BRIDGES) for (const s of [-l - 2, l + 2]) pads.push([way === "x" ? x + s : x, way === "x" ? z : z + s, 5, 6.6, 7]);
   const hill = (px, py, up3, wide) => [...M(px, py), up3, wide];
   const lonely = [[300, 312, 0], [412, 312, 90], [322, 428, 180], [432, 432, 90], [408, 352, 0], [312, 372, 90], [430, 205, 0], [400, 178, 90], [440, 262, 180], [566, 268, 0], [610, 300, 90], [590, 330, 0], [140, 434, 180], [205, 448, 90], [112, 296, 0], [430, 598, 180], [452, 500, 0], [560, 478, 90], [278, 556, 90], [616, 402, 180], [132, 218, 0], [222, 350, 90], [262, 408, 0], [340, 520, 180], [250, 170, 0], [470, 300, 90]];
-  const shape = { shore, hills: [hill(190, 208, 7, 100), hill(120, 262, 5, 40), hill(630, 300, 5, 40), hill(430, 380, 3, 26), hill(330, 330, 4, 28), hill(415, 330, 3, 24), hill(440, 195, 4, 34), hill(210, 420, 4, 34), hill(450, 540, 3, 26), hill(570, 280, 4, 34)], pads, rivers: RIVERS, roads: ROADS, holes, flats };
+  const shape = { shore, hills: HILLS.map((q) => hill(...q)), pads, rivers: RIVERS, roads: ROADS, holes, flats };
   const raw = createTerrain({ ...shape, flats: [] });
   for (const q of lonely) {
     const [x, z] = M(q[0], q[1]);
@@ -3349,7 +3373,7 @@ function build(flats) {
     }
   }
   let room = 0, rooms = 0;
-  const spot = (x, y, z, inside = true) => loot.push({ x: x + shift[0], y, z: z + shift[1], region, inside, room });
+  const spot = (x, y, z, inside = true) => (inside ? loot : posts).push({ x: x + shift[0], y, z: z + shift[1], region, inside, room });
   const inRoom = (fn) => (...a) => {
     room = ++rooms;
     const r = fn(...a);
@@ -3526,7 +3550,7 @@ function build(flats) {
     part(0.5, 1.6, 1.5, 1.6, h, h + 0.9, o);
     part(-0.45, 0.45, 1.6, 1.66, 0, h, { color: C2.metal, kind: K4.metal, surface: "metal" });
     ladders.push({ x: x + shift[0], z: z + 1.66 + shift[1], nx: 0, nz: -1, half: 0.5, y0: part.y, y1: part.y + h });
-    spot(x, part.y + h, z - 0.7);
+    spot(x, part.y + h, z - 0.7, false);
   }
   let palms = 0;
   const tree = (x, z, kind, s = 1) => {
@@ -3696,9 +3720,9 @@ function build(flats) {
     g.drum(0, 1, 1.6, H4 + 2.4, H4 + 3.2, { color: C2.red, kind: K4.paint }, 10);
     ladders.push({ x: x + shift[0], z: z - 2.2 + shift[1], nx: 0, nz: -1, half: 0.5, y0: y, y1: y + H4 + 0.2 });
     g(-0.4, 0.4, -2.2, -2.16, 0, H4 + 0.2, { color: C2.metal, kind: K4.metal, surface: "metal", move: false });
-    spot(x + 2.2, y + H4 + 0.2, z + 1);
+    spot(x + 2.2, y + H4 + 0.2, z + 1, false);
     spot(x - 1.4, y + 0.05, z + 1);
-    chest(x - 2.4, y + H4 + 0.2, z + 0.6, 1.57);
+    chest(x - 1.7, y + 0.05, z - 0.4, 1.57);
     house(127, -32, 180, { w: 9, d: 7, floors: 2, color: C2.white });
     house(126, -14, 0, { w: 7, d: 6, color: C2.white, top: C2.slate });
     for (let i = 0; i < 9; i++) {
@@ -3787,6 +3811,10 @@ function build(flats) {
       if (i % 4 === 0) spot(x + 2.2, ground(x + 2.2, z), z, false);
     }
   }
+  for (const [px, py, up3, wide] of HILLS.slice(1)) for (let i = 0; i < 4; i++) {
+    const [cx, cz] = M(px, py), a = i * 1.7 + px, r = wide * (0.08 + i * 0.1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    if (up3 > 6 && ground(x, z) > SEA + 2 && clear(x, z, 3.5)) rock(x, z, 1.5 + rnd2() * 1.1);
+  }
   function clear(x, z, gap2) {
     if (terrain.road(x, z) < gap2 + 1) return false;
     for (const c of chunks) for (const s of c.solids) if (x > s.x0 - gap2 && x < s.x1 + gap2 && z > s.z0 - gap2 && z < s.z1 + gap2) return false;
@@ -3829,7 +3857,7 @@ function build(flats) {
     spawn: { x: 0, y: ground(0, 60), z: 60, yaw: 0 },
     bots: [],
     menuCamera: { position: [70, 38, 118], target: [0, 8, 20] },
-    info: { ladders, foot, regions, loot, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } }
+    info: { ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } }
   };
 }
 var BEDROCK = 2.6;
@@ -6261,7 +6289,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
   let turn2 = 0;
   let recoilHold = 0, recoilW = 12;
   let driver = null;
-  const limit = { speed: 1, low: false }, free = { on: false, yaw: 0, pitch: 0 };
+  const limit = { speed: 1, low: false, leap: 0 }, free = { on: false, yaw: 0, pitch: 0 };
   function lookAround() {
     const l = input2.consumeLook(), k = Math.exp(zoom.x);
     let up3 = -l.y * k, left = -l.x * k;
@@ -6321,14 +6349,14 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
       v.x = x0 * c + z0 * s;
       v.z = z0 * c - x0 * s;
     }
-    const fast = Math.hypot(v.x, v.z);
-    if (fast > weight.air) {
-      const k = (weight.air + (fast - weight.air) * Math.exp(-14 * dt)) / fast;
+    const fast = Math.hypot(v.x, v.z), sail = limit.leap ? weight.run * limit.speed * limit.leap : weight.air;
+    if (fast > sail) {
+      const k = (sail + (fast - sail) * Math.exp(-14 * dt)) / fast;
       v.x *= k;
       v.z *= k;
     }
     if (target > 0.01) {
-      const cap2 = Math.max(Math.hypot(v.x, v.z), Math.min(target, weight.air));
+      const cap2 = Math.max(Math.hypot(v.x, v.z), Math.min(target, sail));
       v.x += tx / target * P3.airAccel * dt;
       v.z += tz / target * P3.airAccel * dt;
       const s = Math.hypot(v.x, v.z);
@@ -6397,6 +6425,11 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
       jumped = leaping = true;
       state.onGround = false;
       v.y = P3.jumpSpeed;
+      if (limit.leap && state.running) {
+        const go2 = Math.min(1, state.speed / weight.run) * limit.leap;
+        v.x += (tx * go2 - v.x) * 0.8;
+        v.z += (tz * go2 - v.z) * 0.8;
+      }
       evJump.surface = surface2;
       bus2.emit("jump", evJump);
     }
@@ -6504,6 +6537,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     frozen = false;
     limit.speed = 1;
     limit.low = false;
+    limit.leap = 0;
     free.on = false;
     free.yaw = free.pitch = 0;
     revive();
@@ -6604,7 +6638,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     setFrozen(on) {
       frozen = !!on;
     },
-    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low }. */
+    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low, leap }; leap: velocidade no pulo em relação à corrida (0 = a do jogo base). */
     setDriver(fn) {
       driver = fn;
     },
@@ -8548,7 +8582,7 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
     c.opts.height = c.body.height = c.crouching ? CROUCH_HEIGHT : CC.height;
     const top2 = m.gait === "idle" ? 0 : c.crouching ? w.walk * CONFIG.player.crouchFactor : m.gait === "run" ? w.run : w.walk;
     c.gait = m.gait;
-    const l = Math.hypot(m.x, m.z), s = l > 1 ? top2 / l : top2, tx = m.x * s || 0, tz = m.z * s || 0;
+    const l = Math.hypot(m.x, m.z), s = (l > 1 ? top2 / l : top2) * (c.pace ?? 1), tx = m.x * s || 0, tz = m.z * s || 0;
     if (c.onGround) {
       const k = 1 - Math.exp(-(tx || tz ? 11 : 16) * dt);
       c.velocity.x += (tx - c.velocity.x) * k;
@@ -15125,12 +15159,12 @@ function blade(spine, edge, rows3, colors, thick) {
   out.push(soft4(facets(back2, colors[0], "steel")));
   return out;
 }
+var LEFT2 = [-0.285, -0.062, -0.01, 0.35, -0.45, -1.35, 0.1, 0.38, 0.55, 0.3, 0.02, 0.46, 0.6, 0.35, -0.05, 0.52, 0.66, 0.36, -0.13, 0.6, 0.66, 0.36, 0.62, 0.32, 0.8, 0.2, 0.28];
 function base(id, extra) {
   const root = new THREE19.Group(), swing = new THREE19.Group(), handR = buildHand(1), handL = buildHand(-1);
   swing.rotation.order = "YXZ";
   setPose(handR, GRIPS[id].R);
-  handL.visible = false;
-  handL.position.set(-0.3, -0.35, 0.1);
+  setPose(handL, LEFT2);
   swing.add(handR, ...extra);
   root.add(swing, handL);
   return { root, swing, handR, handL };
@@ -15160,10 +15194,12 @@ function buildM9() {
     )
   ];
   for (let i = 0; i < 12; i++) p.push(block([[0.0655 + i * 82e-4, 0.0148], [0.0735 + i * 82e-4, 0.0148], [0.0665 + i * 82e-4, 0.0186]], 56e-4, FLAT3, "steel", 0));
-  const b = base("m9", [mesh(p)]);
+  const knife2 = new THREE19.Group();
+  knife2.add(mesh(p));
+  const b = base("m9", [knife2]);
   const tip = point(0, 0, -0.225);
   b.swing.add(tip);
-  return { root: b.root, parts: { swing: b.swing }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
+  return { root: b.root, parts: { swing: b.swing, knife: knife2 }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }
 var RING2 = 0.052;
 function buildKarambit() {
@@ -15253,7 +15289,7 @@ function poseSwing(m, s, A3) {
   else if (s.action === "equip") place(g, A3.equip, s.progress);
   else place(g, A3.equip, 1);
   if (s.action === "inspect" && A3.show) {
-    const k = s.raise * s.raise * (3 - 2 * s.raise), t = s.progress, a = [1, 2, 3, 4, 5, 6].map((c) => key(A3.show, t, c));
+    const k = s.raise * s.raise * (3 - 2 * s.raise), t = s.progress, a = [1, 2, 3, 4, 5, 6].map((c2) => key(A3.show, t, c2));
     g.position.x += a[0] * k;
     g.position.y += a[1] * k;
     g.position.z += a[2] * k;
@@ -15261,22 +15297,51 @@ function poseSwing(m, s, A3) {
     g.rotation.y += a[4] * k;
     g.rotation.z += a[5] * k;
   }
+  const { swing: w = 0, beat = 0, run = 0, time = 0 } = m.gait ?? {}, L4 = m.handL, up3 = s.action === "inspect" ? s.raise : 0, hit = s.action === "heavy" || s.action === "quick" ? Math.sin(PI3 * Math.min(1, s.progress * 1.15)) : 0;
+  setPose(L4, LEFT2);
+  g.position.x -= 0.01 * w;
+  g.position.y += 0.012 * beat + 6e-3 * run;
+  g.position.z -= 0.034 * w;
+  g.rotation.x += 0.13 * w - 0.05 * run;
+  g.rotation.y += 0.05 * w;
+  g.rotation.z += 0.07 * w;
+  const calm = 1 - run, b12 = Math.sin(time * 1.5 + 0.6) * calm, b2 = Math.sin(time * 0.8) * calm;
+  L4.position.x += 0.016 * w + 0.03 * run - 0.03 * hit;
+  L4.position.y += 0.014 * beat + 35e-4 * b12 - 0.13 * up3 * up3 - 0.03 * hit;
+  L4.position.z += 0.06 * w + 2e-3 * b2 + 0.05 * hit;
+  L4.rotation.x += -0.2 * w + 0.02 * b12;
+  L4.rotation.z += 0.12 * w + 0.02 * b2;
+  const c = L4.userData.curl, close = 0.55 * run + 0.35 * hit + 0.05 * b2;
+  for (let i = 0; i < 16; i++) if (i % 4) c[i] += 0.6 * close;
 }
 var RM = [0.38, 0.5, 0.14];
 var M9 = {
   show: [[0, -0.05, 0.05, -0.02, 0, 0.2, 0.3], [0.22, -0.07, 0.07, -0.03, 0.1, 0.35, 0.9], [0.5, -0.07, 0.075, -0.03, 0.05, 0.3, -1.3], [0.76, -0.06, 0.06, -0.02, -0.1, 0.4, -0.6], [1, -0.05, 0.05, -0.02, 0, 0.2, 0.3]],
-  equip: path(RM, [[0, 0.03, -0.05, 0.03, -0.22, -0.05, 0.3], [0.55, -6e-3, 6e-3, -0.012, 0.44, 0.55, 0.1]], 2),
+  equip: path(RM, [[0, 0.02, -0.04, 0.03, -0.1, 0.1, 0.3], [0.24, -0.045, 0.01, 0, 0.05, 0.55, 0.25], [0.4, -0.055, 0.045, -0.015, 0.5, 0.62, 0.1], [0.66, -0.045, 0.03, -0.01, 0.3, 0.55, 0.05], [0.8, -0.012, -0.012, 4e-3, 0.28, 0.46, 0.2]], 2),
   quick: [
     path(RM, [[0.13, 0.05, 0.09, 0, 0.53, -0.6, -0.7], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, -0.95], [0.45, -0.3, -0.02, -0.05, -0.32, 1.2, -1], [0.6, -0.24, -0.06, -0.02, -0.07, 1.1, -0.7]]),
     path(RM, [[0.13, -0.24, 0.05, 0, 0.08, 1.25, -0.25], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, 0.05], [0.45, 0.07, 0.03, -0.05, -0.12, -0.7, 0.25], [0.6, 0.07, -0.02, -0.02, 0.03, -0.35, -0.05]])
   ],
   heavy: path(RM, [[0.16, 0.02, 0.02, 0.06, 0.18, 0.2, -0.45], [0.3, 0.02, 0.035, 0.1, -0.02, 0.1, -0.8], [0.42, -0.145, 0.149, -0.19, -0.02, 0.17, -1.2], [0.5, -0.15, 0.151, -0.2, -0.02, 0.17, -1.25], [0.72, -0.02, -0.01, -0.02, 0.18, 0.35, -0.5]])
 };
-var poseM9 = (m, s) => poseSwing(m, s, M9);
-var RK = [-0.11, -1.63, 3.35];
+var TOSS = [[0, 0, 0], [0.26, 0, 0], [0.34, 0.5, 0.02], [0.5, 3.3, 0.052], [0.66, 5.9, 0.02], [0.74, 2 * PI3 + 0.12, 0], [0.84, 2 * PI3, 0], [1, 2 * PI3, 0]];
+var FLIP9 = [[0, 0, 0], [0.4, 0, 0], [0.45, -0.5, 0.02], [0.54, -3.3, 0.06], [0.63, -5.9, 0.02], [0.67, -2 * PI3 - 0.1, 0], [0.73, -2 * PI3, 0], [1, -2 * PI3, 0]];
+function poseM9(m, s) {
+  poseSwing(m, s, M9);
+  setPose(m.handR, GRIPS.m9.R);
+  const k = m.parts.knife, T5 = s.action === "equip" ? TOSS : s.action === "inspect" ? FLIP9 : null;
+  k.rotation.x = 0;
+  k.position.set(0, 0, 0);
+  if (!T5) return;
+  k.rotation.x = key(T5, s.progress, 1);
+  const h = key(T5, s.progress, 2);
+  k.position.set(-0.35 * h, h, -0.3 * h);
+  loosen(m.handR, Math.min(1, h * 26) * 0.9);
+}
+var RK = [0.22, -1.63, 3.36];
 var KA = {
   show: [[0, -0.03, 0.05, -0.03, 0.1, 0.15, 0], [0.5, -0.035, 0.06, -0.035, 0.14, 0.22, 0.06], [1, -0.03, 0.05, -0.03, 0.1, 0.15, 0]],
-  equip: path(RK, [[0, -0.02, -0.06, 0, -0.3, -1.3, 2.9], [0.35, -0.03, 0.05, -0.04, 0, -1.4, 2.95], [0.68, -0.02, 0.045, -0.03, 0, -1.5, 3.15], [0.88, 3e-3, -6e-3, 0, -0.1, -1.63, 3.38]], 2),
+  equip: path(RK, [[0, -0.01, -0.03, 0, -0.1, -1.3, 2.9], [0.25, -0.05, 0.04, -0.03, 0.12, -1.3, 2.95], [0.5, -0.06, 0.055, -0.035, 0.02, -1.42, 3.05], [0.72, -0.04, 0.04, -0.02, 0.1, -1.5, 3.18], [0.88, 6e-3, -0.012, 4e-3, 0.32, -1.66, 3.46]], 2),
   quick: [
     path(RK, [[0.12, 0.09, 0.05, 0.04, 0, -1.35, 2.9], [0.3, -0.14, 0.105, -0.08, 0.1, -0.9, 2.8], [0.44, -0.2, 0.05, -0.1, 0.2, -0.15, 2.7], [0.62, -0.15, 0, -0.02, 0.1, -0.7, 2.9]]),
     path(RK, [[0.13, -0.2, 0.05, 0, 0, -0.4, 2.9], [0.3, -0.143, 0.105, -0.1, 0.1, -1, 3.3], [0.44, 0.14, 0.06, -0.08, 0, -1.9, 3.5], [0.62, 0.08, 0.01, -0.02, -0.1, -1.8, 3.3]])
@@ -15300,17 +15365,17 @@ function poseKarambit(m, s) {
   setPose(m.handR, GRIPS.karambit.R);
   fingers(m.handR, SPUN, off);
 }
-var RB = [0.13, 0.68, -0.76];
+var RB = [0.4, 1.06, -0.74];
 var BU = {
   show: [[0, -0.05, 0.06, -0.01, 0, 0, 0], [0.3, -0.06, 0.085, -0.02, 0.15, 0.1, 0.35], [0.65, -0.055, 0.05, 0, -0.08, -0.05, -0.2], [1, -0.05, 0.06, -0.01, 0, 0, 0]],
-  equip: path(RB, [[0, 0, 0, 0.02, -0.05, 0.5, 0.2], [0.25, -0.03, 0.05, 0, 0.2, 0.85, 0.4], [0.5, -0.05, 0.07, -0.01, 0.3, 0.62, -0.4], [0.72, -0.03, 0.045, 0, 0.1, 0.72, -0.5], [0.9, 4e-3, -8e-3, 4e-3, 0.16, 0.62, -0.8]], 2),
+  equip: path(RB, [[0, 0.01, -0.01, 0.02, 0.1, 0.7, 0.1], [0.18, -0.02, 0.03, 0, 0.05, 0.8, 0.35], [0.32, -0.05, 0.06, -0.015, 0.5, 1, 0.25], [0.48, -0.065, 0.045, -0.01, 0.2, 0.8, -0.35], [0.64, -0.06, 0.07, -0.015, 0.5, 1, -0.2], [0.78, -0.035, 0.05, -5e-3, 0.2, 0.95, -0.55], [0.88, 6e-3, -0.014, 4e-3, 0.5, 1.12, -0.86]], 2),
   quick: [
     path(RB, [[0.13, 0.04, 0.12, 0, 0.6, 0.3, 0.1], [0.3, -0.07, 0.115, -0.05, 0, 0.9, -0.25], [0.44, -0.27, -5e-3, -0.06, -0.5, 1.6, -0.4], [0.62, -0.2, -0.035, -0.02, -0.15, 1.5, -0.2]]),
     path(RB, [[0.13, -0.23, -0.01, 0, -0.4, 1.75, 0.4], [0.3, -0.071, 0.114, -0.05, 0, 0.9, 0.6], [0.44, 0.05, 0.12, -0.05, 0.4, -0.05, 0.7], [0.62, 0.05, 0.05, -0.02, 0.35, 0.35, 0.4]])
   ],
   heavy: path(RB, [[0.16, 0, 0.04, 0.05, 0.4, 0.9, 0.2], [0.3, 0.02, 0.04, 0.09, -0.05, 0.7, -0.2], [0.42, -0.076, 0.118, -0.18, -0.13, 0.72, -0.3], [0.5, -0.081, 0.123, -0.185, -0.15, 0.7, -1.3], [0.72, -0.03, 0, -0.02, 0.05, 0.85, -0.3]])
 };
-var FLIP = [[0, PI3, -PI3], [0.2, 0.25, -2], [0.32, -0.5, -0.5], [0.52, -PI3 - 0.3, 0.35], [0.7, -2 * PI3 + 0.5, -1.5], [0.8, -2 * PI3 - 0.12, -0.5], [0.9, -2 * PI3, 0], [1, -2 * PI3, 0]];
+var FLIP = [[0, PI3, -PI3], [0.17, PI3, -PI3], [0.3, 0.2, -2.1], [0.4, -0.55, -0.45], [0.56, -PI3 - 0.35, 0.4], [0.7, -2 * PI3 + 0.6, -1.7], [0.8, -2 * PI3 - 0.2, -0.55], [0.87, -2 * PI3 + 0.05, 0.08], [0.93, -2 * PI3, 0], [1, -2 * PI3, 0]];
 var TRICKS = [
   [[0, 0, 0], [0.2, -1.3, 0.9], [0.45, -PI3 - 0.3, 0.4], [0.66, -2 * PI3 + 0.9, -1.7], [0.84, -2 * PI3 - 0.12, -0.45], [1, -2 * PI3, 0]],
   [[0, 0, 0], [0.16, 0.5, -1.4], [0.42, PI3, -PI3], [0.52, PI3, -PI3], [0.74, 0.7, -2], [0.88, -0.14, -0.4], [1, 0, 0]]
@@ -15332,9 +15397,9 @@ function poseButterfly(m, s) {
   m.parts.B.rotation.x = b;
 }
 var MODELS5 = {
-  m9: { build: buildM9, hip: { p: [0.176, -0.136, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
-  karambit: { build: buildKarambit, hip: { p: [0.108, -0.106, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
-  butterfly: { build: buildButterfly, hip: { p: [0.105, -0.102, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly }
+  m9: { build: buildM9, hip: { p: [0.17, -0.13, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
+  karambit: { build: buildKarambit, hip: { p: [0.094, -0.1, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
+  butterfly: { build: buildButterfly, hip: { p: [0.11, -0.102, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly }
 };
 
 // src/view/bomb.js
@@ -15859,7 +15924,7 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
       lower = Math.min(1, lower + dt / DROP);
       if (lower >= 1) {
         show(s.id);
-        raising = Math.max(0.2, (cfg?.equip ?? 0.6) * 0.55);
+        raising = cfg?.kind === "knife" ? 0.13 : Math.max(0.2, (cfg?.equip ?? 0.6) * 0.55);
       }
     } else lower = Math.max(0, lower - dt / raising);
     const m = models[shown], current2 = shown === s.id;
@@ -15877,6 +15942,13 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
     } else {
       rest2.action = m.action;
       rest2.progress = m.progress;
+    }
+    if (cfg?.kind === "knife") {
+      const q = m.gait ??= {}, go2 = clamp012(S2.move.x) * (0.35 + 0.65 * clamp012(S2.run.x)) * (1 - 0.8 * clamp012(S2.act.x));
+      q.run = clamp012(S2.run.x) * (1 - 0.6 * clamp012(S2.act.x));
+      q.swing = Math.sin(bobPhase * Math.PI) * go2;
+      q.beat = -Math.cos(bobPhase * Math.PI * 2) * go2;
+      q.time = time;
     }
     const pose3 = runPose(m, current2 ? s : rest2, dt);
     const low = lower * lower * (3 - 2 * lower);
@@ -17289,15 +17361,15 @@ add("equip.karambit", CONFIG.weapons.karambit.equip + 0.1, 2, function* (t) {
 add("equip.butterfly", CONFIG.weapons.butterfly.equip + 0.12, 2, function* (t) {
   const e = CONFIG.weapons.butterfly.equip;
   t.clank(0.02, 0.45, 2500, 0.7);
-  for (const [i, u] of [0.16, 0.27, 0.4, 0.53, 0.66].entries()) {
+  for (const [i, u] of [0.24, 0.35, 0.47, 0.6, 0.72].entries()) {
     t.rub({ at: u * e - 0.05, dur: 0.11, g: 0.11, f0: 1500, f1: 2600, rough: 0.35, grain: 0.01 });
     t.clank(u * e, 0.36 + i % 2 * 0.16, (i % 2 ? 2e3 : 2600) * t.vary(0.06), 0.85);
     t.strike({ at: u * e, g: 0.09, lo: 3e3, hi: 11500, n: 14, d: 0.03, dur: 3e-4 });
     yield;
   }
-  t.clank(0.84 * e, 0.8, 1550, 1.15);
-  t.thud(0.84 * e, 0.6, 140, 380, 0.014);
-  t.clank(0.84 * e + 0.026, 0.38, 2300, 0.7);
+  t.clank(0.88 * e, 0.8, 1550, 1.15);
+  t.thud(0.88 * e, 0.6, 140, 380, 0.014);
+  t.clank(0.88 * e + 0.026, 0.38, 2300, 0.7);
   return t.finish(0.42, 0.05);
 });
 var { quick: quick2, heavy } = CONFIG.weapons.m9;
@@ -49256,6 +49328,9 @@ var SUPPLIES = {
   avancada: { name: "Bandagem avançada", key: "slot6", time: 5, heal: 50, max: 5 },
   kit: { name: "Kit médico", key: "slot7", time: 7, heal: 100, max: 3 }
 };
+var PACE = 1.35;
+var BOT_PACE = 1.22;
+var LEAP = 1.15;
 var BOOST = { time: 40, speed: 1.15, zone: 0.85 };
 var VESTS = {
   epico: { name: "Colete épico", tier: EPIC, hold: [0.3, 0.3, 0.12], wear: 130 },
@@ -49434,8 +49509,16 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
   const computer = info.nooks.length ? info.nooks[Math.floor(rnd2() * info.nooks.length)] : null;
   const angle = rnd2() * 6.283, side3 = (rnd2() - 0.5) * 120, plane = { x: Math.cos(angle) * -390 - Math.sin(angle) * side3, z: Math.sin(angle) * -390 + Math.cos(angle) * side3, dx: Math.cos(angle), dz: Math.sin(angle), speed: 21, y: 128, long: 780 };
   function put3(it, x, y, z, spread2 = 0) {
-    const id = next2++, w = spread2 * 2.1;
-    const o = { ...it, id, x: x + (spread2 ? Math.cos(w) * 0.55 : 0), y, z: z + (spread2 ? Math.sin(w) * 0.55 : 0), yaw: id * 2.4 % 6.283, tier: itemTier(it) };
+    const id = next2++;
+    let dx = 0, dz = 0;
+    if (spread2) for (let k = 0; k < 6; k++) {
+      const w = spread2 * 2.1 + k * 1.05, r = 0.55;
+      dx = Math.cos(w) * r;
+      dz = Math.sin(w) * r;
+      if (!ground.free || ground.free(x + dx, y, z + dz)) break;
+      dx = dz = 0;
+    }
+    const o = { ...it, id, x: x + dx, y, z: z + dz, yaw: id * 2.4 % 6.283, tier: itemTier(it) };
     items.set(id, o);
     return o;
   }
@@ -49830,9 +49913,10 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
   const ray = { distance: 0, point: new THREE33.Vector3(), normal: new THREE33.Vector3(), surface: "" };
   const from2 = new THREE33.Vector3(), dir = new THREE33.Vector3(), end = new THREE33.Vector3();
   const evShot = { character: null, weapon: "", origin: new THREE33.Vector3(), end, hit: null, surface: "", normal: ray.normal };
-  const open = info.loot.filter((s) => !s.inside), minds = [];
+  const open = info.posts, minds = [];
   const between = (a, b) => a + random2() * (b - a);
   function add2(c, a) {
+    c.pace = BOT_PACE;
     minds.push({ c, a, wait: random2() * 0.2, goal: null, until: 0, bend: 0, bendFor: 0, best: Infinity, stuck: 0, gunAt: 0, foe: null, seenFor: 0, cool: 0, burst: 0, mag: 20, rest: 0, heal: 0, loots: 0, idle: 0, air: null });
   }
   const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === "down" ? 0.7 : 1.5), a.pos.z);
@@ -50141,8 +50225,8 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
         }
         shoot(m, dt, d < 170);
         if (c.puppet) {
-          const w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] ?? CONFIG.weight.rifle, s = c.move.gait === "run" ? w.run : c.move.gait === "idle" ? 0 : w.walk, k = Math.min(1, dt * 8);
-          c.velocity.set(c.move.x * s, 0, c.move.z * s);
+          const w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] ?? CONFIG.weight.rifle, s = c.move.gait === "run" ? w.run : c.move.gait === "idle" ? 0 : w.walk, k = Math.min(1, dt * 8), pace2 = BOT_PACE;
+          c.velocity.set(c.move.x * s * pace2, 0, c.move.z * s * pace2);
           a.pos.x += c.velocity.x * dt;
           a.pos.z += c.velocity.z * dt;
           a.pos.y += (world2.groundAt(a.pos.x, a.pos.z) - a.pos.y) * k;
@@ -50976,6 +51060,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   const ray = { distance: 0, point: v3(), normal: v3(), surface: "" }, a = v3(), b = v3(), DOWN = v3(0, -1, 0), pos = v3();
   const fit = { radius: 0.36, height: 1.8, stepHeight: 0.4, wasOnGround: false };
   const ground = (x, z) => world2.groundAt(x, z);
+  ground.free = (x, y, z) => world2.canStand(b.set(x, y + 0.04, z), 0.12, 0.3);
   ground.under = (p) => {
     a.set(p.x, p.y + 0.6, p.z);
     return world2.raycast(a, DOWN, 60, ray) ? ray.point.y + 0.02 : p.y;
@@ -51064,7 +51149,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     place3();
   }
   function target() {
-    const r = world2.info.regions, s = world2.info.loot.filter((l) => !l.inside), q = Math.random() < 0.7 ? r[Math.floor(Math.random() * r.length)] : s[Math.floor(Math.random() * s.length)];
+    const r = world2.info.regions, s = world2.info.posts, q = Math.random() < 0.7 ? r[Math.floor(Math.random() * r.length)] : s[Math.floor(Math.random() * s.length)];
     return { x: q.x + (Math.random() - 0.5) * 46, z: q.z + (Math.random() - 0.5) * 46 };
   }
   function jumpAt(s) {
@@ -51081,6 +51166,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     server = bots3 = me = null;
     fliers.length = 0;
     player2.setDriver(null);
+    player2.limit.speed = 1;
+    player2.limit.leap = 0;
+    player2.limit.low = false;
     if (visual) visual.root.visible = false;
     if (self2) self2.rig.root.visible = false;
     weapons2.reset();
@@ -51587,7 +51675,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     if (mine2 && s.alive) eyes();
     player2.free.on = s.alive && input2.isDown("free");
     weapons2.setRules({ locked: !alive || !!work || pack.open || player2.free.on || Math.abs(player2.free.yaw) > 0.05 });
-    player2.limit.speed = (me.boost > 0 ? BOOST.speed : 1) * (alive && me.pos.y < SEA - 0.45 ? 0.62 : 1) * (work && SUPPLIES[work.what].walk ? 0.7 : 1);
+    player2.limit.leap = LEAP;
+    player2.limit.speed = PACE * (me.boost > 0 ? BOOST.speed : 1) * (alive && me.pos.y < SEA - 0.45 ? 0.62 : 1) * (work && SUPPLIES[work.what].walk ? 0.7 : 1);
     me.speed = s.speed;
     me.low = s.crouch > 0.5;
     if (alive && input2.pressed("bag")) pack.toggle(!pack.open);

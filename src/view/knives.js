@@ -26,12 +26,13 @@ function blade(spine, edge, rows, colors, thick) {
   return out;
 }
 
+/** Mão esquerda livre: palma para baixo, dedos soltos, no canto de baixo da tela. */
+const LEFT = [-0.285, -0.062, -0.01, 0.35, -0.45, -1.35, 0.1, 0.38, 0.55, 0.3, 0.02, 0.46, 0.6, 0.35, -0.05, 0.52, 0.66, 0.36, -0.13, 0.6, 0.66, 0.36, 0.62, 0.32, 0.8, 0.2, 0.28];
 function base(id, extra) {
   const root = new THREE.Group(), swing = new THREE.Group(), handR = buildHand(1), handL = buildHand(-1);
   swing.rotation.order = 'YXZ';
   setPose(handR, GRIPS[id].R);
-  handL.visible = false; // a esquerda descansa fora da tela
-  handL.position.set(-0.3, -0.35, 0.1);
+  setPose(handL, LEFT);
   swing.add(handR, ...extra);
   root.add(swing, handL);
   return { root, swing, handR, handL };
@@ -54,9 +55,9 @@ function buildM9() {
       [[0, 0.0031], [0.17, 0.0031], [0.24, 0.0019], [0.31, 0.0031], [0.6, 0.0031], [0.95, 0.0007], [1, 0.0001]], [FLAT, 0x4a5460, 0x657180, FLAT, GROUND, EDGE], [1, 1, 0.95, 0.85, 0.68, 0.42, 0.05]),
   ];
   for (let i = 0; i < 12; i++) p.push(block([[0.0655 + i * 0.0082, 0.0148], [0.0735 + i * 0.0082, 0.0148], [0.0665 + i * 0.0082, 0.0186]], 0.0056, FLAT, 'steel', 0)); // serra
-  const b = base('m9', [mesh(p)]);
+  const knife = new THREE.Group(); knife.add(mesh(p)); const b = base('m9', [knife]);
   const tip = point(0, 0, -0.225); b.swing.add(tip);
-  return { root: b.root, parts: { swing: b.swing }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
+  return { root: b.root, parts: { swing: b.swing, knife }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }
 
 /* ---------- Karambit ---------- */
@@ -141,26 +142,40 @@ function poseSwing(m, s, A) {
     const k = s.raise * s.raise * (3 - 2 * s.raise), t = s.progress, a = [1, 2, 3, 4, 5, 6].map((c) => key(A.show, t, c));
     g.position.x += a[0] * k; g.position.y += a[1] * k; g.position.z += a[2] * k; g.rotation.x += a[3] * k; g.rotation.y += a[4] * k; g.rotation.z += a[5] * k;
   }
+  // Braços: correndo, os dois balançam alternados no ritmo do passo; parado, só respiram. `gait` vem do rig.
+  const { swing: w = 0, beat = 0, run = 0, time = 0 } = m.gait ?? {}, L = m.handL, up = s.action === 'inspect' ? s.raise : 0, hit = s.action === 'heavy' || s.action === 'quick' ? Math.sin(PI * Math.min(1, s.progress * 1.15)) : 0;
+  setPose(L, LEFT); g.position.x -= 0.01 * w; g.position.y += 0.012 * beat + 0.006 * run; g.position.z -= 0.034 * w; g.rotation.x += 0.13 * w - 0.05 * run; g.rotation.y += 0.05 * w; g.rotation.z += 0.07 * w;
+  const calm = 1 - run, b1 = Math.sin(time * 1.5 + 0.6) * calm, b2 = Math.sin(time * 0.8) * calm;
+  L.position.x += 0.016 * w + 0.03 * run - 0.03 * hit; L.position.y += 0.014 * beat + 0.0035 * b1 - 0.13 * up * up - 0.03 * hit; L.position.z += 0.06 * w + 0.002 * b2 + 0.05 * hit;
+  L.rotation.x += -0.2 * w + 0.02 * b1; L.rotation.z += 0.12 * w + 0.02 * b2;
+  const c = L.userData.curl, close = 0.55 * run + 0.35 * hit + 0.05 * b2; for (let i = 0; i < 16; i++) if (i % 4) c[i] += 0.6 * close; // o punho fecha um pouco na corrida
 }
 
 // M9: direta e firme. Golpe largo; a forte é uma estocada reta.
 const RM = [0.38, 0.5, 0.14]; // a lâmina aponta para a mira
 const M9 = {
   show: [[0, -0.05, 0.05, -0.02, 0, 0.2, 0.3], [0.22, -0.07, 0.07, -0.03, 0.1, 0.35, 0.9], [0.5, -0.07, 0.075, -0.03, 0.05, 0.3, -1.3], [0.76, -0.06, 0.06, -0.02, -0.1, 0.4, -0.6], [1, -0.05, 0.05, -0.02, 0, 0.2, 0.3]],
-  equip: path(RM, [[0, 0.03, -0.05, 0.03, -0.22, -0.05, 0.3], [0.55, -0.006, 0.006, -0.012, 0.44, 0.55, 0.1]], 2),
+  equip: path(RM, [[0, 0.02, -0.04, 0.03, -0.1, 0.1, 0.3], [0.24, -0.045, 0.01, 0.0, 0.05, 0.55, 0.25], [0.4, -0.055, 0.045, -0.015, 0.5, 0.62, 0.1], [0.66, -0.045, 0.03, -0.01, 0.3, 0.55, 0.05], [0.8, -0.012, -0.012, 0.004, 0.28, 0.46, 0.2]], 2),
   quick: [
     path(RM, [[0.13, 0.05, 0.09, 0, 0.53, -0.6, -0.7], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, -0.95], [0.45, -0.3, -0.02, -0.05, -0.32, 1.2, -1.0], [0.6, -0.24, -0.06, -0.02, -0.07, 1.1, -0.7]]),
     path(RM, [[0.13, -0.24, 0.05, 0, 0.08, 1.25, -0.25], [0.3, -0.121, 0.131, -0.04, 0.08, 0.3, 0.05], [0.45, 0.07, 0.03, -0.05, -0.12, -0.7, 0.25], [0.6, 0.07, -0.02, -0.02, 0.03, -0.35, -0.05]]),
   ],
   heavy: path(RM, [[0.16, 0.02, 0.02, 0.06, 0.18, 0.2, -0.45], [0.3, 0.02, 0.035, 0.1, -0.02, 0.1, -0.8], [0.42, -0.145, 0.149, -0.19, -0.02, 0.17, -1.2], [0.5, -0.15, 0.151, -0.2, -0.02, 0.17, -1.25], [0.72, -0.02, -0.01, -0.02, 0.18, 0.35, -0.5]]),
 };
-const poseM9 = (m, s) => poseSwing(m, s, M9);
+// A faca sai da mão, dá uma volta no ar e volta para a palma: [t, giro, altura]. No saque e no meio da inspeção.
+const TOSS = [[0, 0, 0], [0.26, 0, 0], [0.34, 0.5, 0.02], [0.5, 3.3, 0.052], [0.66, 5.9, 0.02], [0.74, 2 * PI + 0.12, 0], [0.84, 2 * PI, 0], [1, 2 * PI, 0]];
+const FLIP9 = [[0, 0, 0], [0.4, 0, 0], [0.45, -0.5, 0.02], [0.54, -3.3, 0.06], [0.63, -5.9, 0.02], [0.67, -2 * PI - 0.1, 0], [0.73, -2 * PI, 0], [1, -2 * PI, 0]];
+function poseM9(m, s) {
+  poseSwing(m, s, M9); setPose(m.handR, GRIPS.m9.R);
+  const k = m.parts.knife, T = s.action === 'equip' ? TOSS : s.action === 'inspect' ? FLIP9 : null; k.rotation.x = 0; k.position.set(0, 0, 0); if (!T) return;
+  k.rotation.x = key(T, s.progress, 1); const h = key(T, s.progress, 2); k.position.set(-0.35 * h, h, -0.3 * h); loosen(m.handR, Math.min(1, h * 26) * 0.9);
+}
 
 // Karambit: garra na pegada invertida, golpes curtos em gancho; a forte rasga de cima para baixo.
-const RK = [-0.11, -1.63, 3.35]; // da foto que o Nando mandou: costas da mão para a câmera, lâmina saindo pela direita, quase deitada, com a ponta para cima
+const RK = [0.22, -1.63, 3.36]; // da foto que o Nando mandou: costas da mão para a câmera, lâmina saindo pela direita, quase deitada, com a ponta para cima
 const KA = {
   show: [[0, -0.03, 0.05, -0.03, 0.1, 0.15, 0], [0.5, -0.035, 0.06, -0.035, 0.14, 0.22, 0.06], [1, -0.03, 0.05, -0.03, 0.1, 0.15, 0]],
-  equip: path(RK, [[0, -0.02, -0.06, 0, -0.3, -1.3, 2.9], [0.35, -0.03, 0.05, -0.04, 0.0, -1.4, 2.95], [0.68, -0.02, 0.045, -0.03, 0.0, -1.5, 3.15], [0.88, 0.003, -0.006, 0.0, -0.1, -1.63, 3.38]], 2),
+  equip: path(RK, [[0, -0.01, -0.03, 0, -0.1, -1.3, 2.9], [0.25, -0.05, 0.04, -0.03, 0.12, -1.3, 2.95], [0.5, -0.06, 0.055, -0.035, 0.02, -1.42, 3.05], [0.72, -0.04, 0.04, -0.02, 0.1, -1.5, 3.18], [0.88, 0.006, -0.012, 0.004, 0.32, -1.66, 3.46]], 2),
   quick: [
     path(RK, [[0.12, 0.09, 0.05, 0.04, 0.0, -1.35, 2.9], [0.3, -0.14, 0.105, -0.08, 0.1, -0.9, 2.8], [0.44, -0.2, 0.05, -0.1, 0.2, -0.15, 2.7], [0.62, -0.15, 0.0, -0.02, 0.1, -0.7, 2.9]]),
     path(RK, [[0.13, -0.2, 0.05, 0.0, 0.0, -0.4, 2.9], [0.3, -0.143, 0.105, -0.1, 0.1, -1.0, 3.3], [0.44, 0.14, 0.06, -0.08, 0.0, -1.9, 3.5], [0.62, 0.08, 0.01, -0.02, -0.1, -1.8, 3.3]]),
@@ -181,10 +196,10 @@ function poseKarambit(m, s) {
 }
 
 // Butterfly: solta e fluida. Abre, dá a volta na mão e fecha os cabos.
-const RB = [0.13, 0.68, -0.76]; // da foto do Nando, inclinada para a frente (costas da mão para cima, dedos escondidos): cabo atravessado na palma, lâmina saindo pela esquerda, apontada para o meio da tela
+const RB = [0.4, 1.06, -0.74]; // da foto do Nando, inclinada para a frente (costas da mão para cima, dedos escondidos): cabo atravessado na palma, lâmina saindo pela esquerda, apontada para o meio da tela
 const BU = {
   show: [[0, -0.05, 0.06, -0.01, 0, 0, 0], [0.3, -0.06, 0.085, -0.02, 0.15, 0.1, 0.35], [0.65, -0.055, 0.05, 0, -0.08, -0.05, -0.2], [1, -0.05, 0.06, -0.01, 0, 0, 0]],
-  equip: path(RB, [[0, 0, 0, 0.02, -0.05, 0.5, 0.2], [0.25, -0.03, 0.05, 0, 0.2, 0.85, 0.4], [0.5, -0.05, 0.07, -0.01, 0.3, 0.62, -0.4], [0.72, -0.03, 0.045, 0, 0.1, 0.72, -0.5], [0.9, 0.004, -0.008, 0.004, 0.16, 0.62, -0.8]], 2),
+  equip: path(RB, [[0, 0.01, -0.01, 0.02, 0.1, 0.7, 0.1], [0.18, -0.02, 0.03, 0.0, 0.05, 0.8, 0.35], [0.32, -0.05, 0.06, -0.015, 0.5, 1.0, 0.25], [0.48, -0.065, 0.045, -0.01, 0.2, 0.8, -0.35], [0.64, -0.06, 0.07, -0.015, 0.5, 1.0, -0.2], [0.78, -0.035, 0.05, -0.005, 0.2, 0.95, -0.55], [0.88, 0.006, -0.014, 0.004, 0.5, 1.12, -0.86]], 2),
   quick: [
     path(RB, [[0.13, 0.04, 0.12, 0, 0.6, 0.3, 0.1], [0.3, -0.07, 0.115, -0.05, 0, 0.9, -0.25], [0.44, -0.27, -0.005, -0.06, -0.5, 1.6, -0.4], [0.62, -0.2, -0.035, -0.02, -0.15, 1.5, -0.2]]),
     path(RB, [[0.13, -0.23, -0.01, 0, -0.4, 1.75, 0.4], [0.3, -0.071, 0.114, -0.05, 0, 0.9, 0.6], [0.44, 0.05, 0.12, -0.05, 0.4, -0.05, 0.7], [0.62, 0.05, 0.05, -0.02, 0.35, 0.35, 0.4]]),
@@ -192,7 +207,8 @@ const BU = {
   heavy: path(RB, [[0.16, 0, 0.04, 0.05, 0.4, 0.9, 0.2], [0.3, 0.02, 0.04, 0.09, -0.05, 0.7, -0.2], [0.42, -0.076, 0.118, -0.18, -0.13, 0.72, -0.3], [0.5, -0.081, 0.123, -0.185, -0.15, 0.7, -1.3], [0.72, -0.03, 0, -0.02, 0.05, 0.85, -0.3]]),
 };
 // Ângulos da lâmina (em volta do cabo seguro) e do cabo solto (em volta da lâmina).
-const FLIP = [[0, PI, -PI], [0.2, 0.25, -2.0], [0.32, -0.5, -0.5], [0.52, -PI - 0.3, 0.35], [0.7, -2 * PI + 0.5, -1.5], [0.8, -2 * PI - 0.12, -0.5], [0.9, -2 * PI, 0], [1, -2 * PI, 0]];
+// Fechada até a mão aparecer; estala aberta, dá a volta por cima dos dedos, volta e fecha com um tranco.
+const FLIP = [[0, PI, -PI], [0.17, PI, -PI], [0.3, 0.2, -2.1], [0.4, -0.55, -0.45], [0.56, -PI - 0.35, 0.4], [0.7, -2 * PI + 0.6, -1.7], [0.8, -2 * PI - 0.2, -0.55], [0.87, -2 * PI + 0.05, 0.08], [0.93, -2 * PI, 0], [1, -2 * PI, 0]];
 // Inspeção, uma volta por ciclo, alternando: a lâmina roda em volta da mão; os cabos fecham e abrem de novo.
 const TRICKS = [
   [[0, 0, 0], [0.2, -1.3, 0.9], [0.45, -PI - 0.3, 0.4], [0.66, -2 * PI + 0.9, -1.7], [0.84, -2 * PI - 0.12, -0.45], [1, -2 * PI, 0]],
@@ -211,7 +227,7 @@ function poseButterfly(m, s) {
 
 const hip = { p: [0.18, -0.145, -0.36], r: [0, 0, 0] };
 export const MODELS = {
-  m9: { build: buildM9, hip: { p: [0.176, -0.136, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
-  karambit: { build: buildKarambit, hip: { p: [0.108, -0.106, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
-  butterfly: { build: buildButterfly, hip: { p: [0.105, -0.102, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly },
+  m9: { build: buildM9, hip: { p: [0.17, -0.13, -0.36], r: [0, 0, 0] }, ads: null, pose: poseM9 },
+  karambit: { build: buildKarambit, hip: { p: [0.094, -0.1, -0.36], r: [0, 0, 0] }, ads: null, pose: poseKarambit },
+  butterfly: { build: buildButterfly, hip: { p: [0.11, -0.102, -0.36], r: [0, 0, 0] }, ads: null, pose: poseButterfly },
 };

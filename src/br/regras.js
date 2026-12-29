@@ -22,6 +22,8 @@ export const SUPPLIES = {
   avancada: { name: 'Bandagem avançada', key: 'slot6', time: 5, heal: 50, max: 5 },
   kit: { name: 'Kit médico', key: 'slot7', time: 7, heal: 100, max: 3 },
 };
+/** Só no Battle Royale: quanto tudo anda mais rápido que no jogo base (jogador e bots) e a velocidade no pulo em relação à corrida. */
+export const PACE = 1.35, BOT_PACE = 1.22, LEAP = 1.15;
 export const BOOST = { time: 40, speed: 1.15, zone: 0.85 };
 
 /** hold: parte do dano que o colete segura contra arma rara, épica e lendária. */

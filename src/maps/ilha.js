@@ -38,6 +38,9 @@ export const ROADS = [
 ];
 /** Contorno da ilha, em pixels da planta. */
 const COAST = line([264, 118], [235, 124], [205, 130], [170, 155], [135, 185], [105, 215], [92, 250], [98, 290], [75, 320], [55, 350], [50, 385], [62, 415], [80, 440], [105, 460], [150, 485], [165, 510], [172, 545], [190, 580], [215, 605], [250, 600], [285, 582], [320, 604], [345, 635], [385, 648], [425, 635], [455, 610], [480, 585], [520, 568], [560, 538], [585, 502], [594, 462], [625, 445], [655, 422], [682, 386], [706, 358], [700, 345], [672, 325], [655, 300], [640, 280], [606, 245], [582, 225], [560, 195], [540, 168], [500, 158], [450, 160], [410, 152], [392, 128], [375, 112], [325, 106], [280, 110]);
+/** Morros, em pixels da planta: [x, y, altura, largura em metros]. No meio cercam a Fábrica; nas laterais quebram a visão da costa. */
+const HILLS = [[190, 208, 7, 100], [120, 262, 6, 40], [332, 322, 12, 46], [344, 456, 10, 38], [432, 462, 11, 40], [430, 372, 6, 28], [420, 322, 7, 30], [407, 212, 9, 36], [440, 190, 6, 34], [469, 318, 12, 42], [516, 306, 8, 32],
+  [571, 266, 13, 50], [630, 300, 6, 40], [633, 412, 11, 42], [205, 420, 13, 48], [84, 398, 10, 40], [235, 566, 11, 46], [290, 540, 8, 34], [446, 532, 10, 38], [352, 606, 8, 34], [560, 440, 7, 30], [250, 262, 6, 34]];
 /** Metros para dentro da praia (negativo no mar). */
 function shore(x, z) {
   let d = Infinity, inside = false;
@@ -51,13 +54,13 @@ function shore(x, z) {
 /** Monta duas vezes: a primeira só diz onde ficam as construções, para o relevo ser nivelado embaixo de cada uma (senão o morro entra pela parede). */
 export const buildIlha = () => build(build([]).info.foot);
 function build(flats) {
-  const regions = REGIONS.map((r) => ({ ...r })), chunks = [], loot = [], chests = [], nooks = [], devices = [], trees = [], ladders = [], pits = [];
+  const regions = REGIONS.map((r) => ({ ...r })), chunks = [], loot = [], posts = [], chests = [], nooks = [], devices = [], trees = [], ladders = [], pits = [];
   const pads = regions.map((r) => [r.x, r.z, r.r, r.y, r.id === 'radio' ? 62 : 18]), holes = [];
   for (const r of regions) { const x = r.pit[0] + r.dx, z = r.pit[1] + r.dz, y = r.id === 'radio' || r.id === 'farol' ? 7 : r.y; if (r.id === 'radio') pads.push([r.x + 22, r.z + 20, 6, 19, 10]); pads.push([x + 2, z + 2, 13, y, 12]); holes.push({ x0: x, x1: x + 12, z0: z, z1: z + 4 }); }
   for (const [x, z, way, l] of BRIDGES) for (const s of [-l - 2, l + 2]) pads.push([way === 'x' ? x + s : x, way === 'x' ? z : z + s, 5, 6.6, 7]);
   const hill = (px, py, up, wide) => [...M(px, py), up, wide];
   const lonely = [[300, 312, 0], [412, 312, 90], [322, 428, 180], [432, 432, 90], [408, 352, 0], [312, 372, 90], [430, 205, 0], [400, 178, 90], [440, 262, 180], [566, 268, 0], [610, 300, 90], [590, 330, 0], [140, 434, 180], [205, 448, 90], [112, 296, 0], [430, 598, 180], [452, 500, 0], [560, 478, 90], [278, 556, 90], [616, 402, 180], [132, 218, 0], [222, 350, 90], [262, 408, 0], [340, 520, 180], [250, 170, 0], [470, 300, 90]];
-  const shape = { shore, hills: [hill(190, 208, 7, 100), hill(120, 262, 5, 40), hill(630, 300, 5, 40), hill(430, 380, 3, 26), hill(330, 330, 4, 28), hill(415, 330, 3, 24), hill(440, 195, 4, 34), hill(210, 420, 4, 34), hill(450, 540, 3, 26), hill(570, 280, 4, 34)], pads, rivers: RIVERS, roads: ROADS, holes, flats };
+  const shape = { shore, hills: HILLS.map((q) => hill(...q)), pads, rivers: RIVERS, roads: ROADS, holes, flats };
   const raw = createTerrain({ ...shape, flats: [] }); for (const q of lonely) { const [x, z] = M(q[0], q[1]); q.on = raw.height(x, z) > SEA + 1.2 && raw.road(x, z) > 5; }
   const terrain = createTerrain(shape);
   let shift = [0, 0]; const ground = (x, z) => terrain.height(x + shift[0], z + shift[1]); // as medidas de cada região são em volta de home; shift leva para o lugar na planta
@@ -75,7 +78,8 @@ function build(flats) {
     for (const m of P.meshes) for (let i = 0; i < m.pos.length; i += 3) { m.pos[i] += dx; m.pos[i + 2] += dz; }
   }
   let room = 0, rooms = 0; // construção em que se está montando: o loot é sorteado por casa
-  const spot = (x, y, z, inside = true) => loot.push({ x: x + shift[0], y, z: z + shift[1], region, inside, room });
+  /** Lugar de loot. inside false (telhado, torre, chão aberto): nunca tem item; é só um ponto por onde os bots passam. */
+  const spot = (x, y, z, inside = true) => (inside ? loot : posts).push({ x: x + shift[0], y, z: z + shift[1], region, inside, room });
   /** Monta uma construção e marca os pontos dela. */
   const inRoom = (fn) => (...a) => { room = ++rooms; const r = fn(...a); room = 0; return r; };
   const chest = (x, y, z, yaw = 0) => chests.push({ x: x + shift[0], y, z: z + shift[1], yaw, region, room });
@@ -173,7 +177,7 @@ function build(flats) {
     part(-1.6, 1.6, -1.6, 1.6, h - 0.2, h, o); part(-1.9, 1.9, -1.9, 1.9, h + 2.5, h + 2.7, { ...o, color: C.roof });
     part(-1.6, 1.6, -1.6, -1.5, h, h + 0.9, o); part(-1.6, -1.5, -1.6, 1.6, h, h + 0.9, o); part(1.5, 1.6, -1.6, 1.6, h, h + 0.9, o); part(-1.6, -0.5, 1.5, 1.6, h, h + 0.9, o); part(0.5, 1.6, 1.5, 1.6, h, h + 0.9, o);
     part(-0.45, 0.45, 1.6, 1.66, 0, h, { color: C.metal, kind: K.metal, surface: 'metal' });
-    ladders.push({ x: x + shift[0], z: z + 1.66 + shift[1], nx: 0, nz: -1, half: 0.5, y0: part.y, y1: part.y + h }); spot(x, part.y + h, z - 0.7);
+    ladders.push({ x: x + shift[0], z: z + 1.66 + shift[1], nx: 0, nz: -1, half: 0.5, y0: part.y, y1: part.y + h }); spot(x, part.y + h, z - 0.7, false);
   }
   let palms = 0; const tree = (x, z, kind, s = 1) => { const y = ground(x, z); if (y < SEA + 0.5) return; if (kind === 'palm') palms++; trees.push({ x, y, z, kind, s, turn: rnd() * 6.283 }); };
   /** Boca subterrânea: escada, parede no fundo e a sala atrás dela. Só uma sala por partida tem porta. */
@@ -259,7 +263,7 @@ function build(flats) {
     for (const [a, b, c, d] of [[-3.4, 3.4, 3.3, 3.4], [-3.4, 3.4, -3.4, -3.3], [-3.4, -3.3, -3.4, 3.4], [3.3, 3.4, -3.4, 3.4]]) g(a, b, c, d, H + 0.2, H + 1.1, { color: C.metal, kind: K.metal, surface: 'metal' });
     g.drum(0, 1, 1, H + 0.2, H + 2.4, { color: C.yellow, kind: K.paint }, 10); g.drum(0, 1, 1.6, H + 2.4, H + 3.2, { color: C.red, kind: K.paint }, 10);
     ladders.push({ x: x + shift[0], z: z - 2.2 + shift[1], nx: 0, nz: -1, half: 0.5, y0: y, y1: y + H + 0.2 }); g(-0.4, 0.4, -2.2, -2.16, 0, H + 0.2, { color: C.metal, kind: K.metal, surface: 'metal', move: false });
-    spot(x + 2.2, y + H + 0.2, z + 1); spot(x - 1.4, y + 0.05, z + 1); chest(x - 2.4, y + H + 0.2, z + 0.6, 1.57);
+    spot(x + 2.2, y + H + 0.2, z + 1, false); spot(x - 1.4, y + 0.05, z + 1); chest(x - 1.7, y + 0.05, z - 0.4, 1.57);
     house(127, -32, 180, { w: 9, d: 7, floors: 2, color: C.white }); house(126, -14, 0, { w: 7, d: 6, color: C.white, top: C.slate });
     for (let i = 0; i < 9; i++) { const a = -1.2 + i * 0.3, r = 17 + (i % 3) * 3; rock(134 + Math.cos(a) * r, -24 + Math.sin(a) * r, 1 + rnd()); }
     cottages(4, { colors: [C.white, C.plaster] });
@@ -299,6 +303,8 @@ function build(flats) {
   for (const q of lonely) { const [px, py, d] = q, [x, z] = M(px, py); if (q.on) house(x, z, d, { w: 7.5, d: 6.5, color: [C.plaster, C.white, C.brick][Math.floor(rnd() * 3)], roof: rnd() < 0.4 ? 'flat' : 'gable', chestAt: 0.45 }); }
   for (let i = 0; i < 110; i++) { const a = rnd() * 6.283, r = 40 + rnd() * 220, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ground(x, z) > SEA + 0.4 && clear(x, z, 3)) { rock(x, z, 0.6 + rnd() * 1.5); if (i % 4 === 0) spot(x + 2.2, ground(x + 2.2, z), z, false); } }
 
+  for (const [px, py, up, wide] of HILLS.slice(1)) for (let i = 0; i < 4; i++) { const [cx, cz] = M(px, py), a = i * 1.7 + px, r = wide * (0.08 + i * 0.1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (up > 6 && ground(x, z) > SEA + 2 && clear(x, z, 3.5)) rock(x, z, 1.5 + rnd() * 1.1); } // pedras grandes no alto, para ter onde se esconder
+
   // ---------- Árvores ----------
   /** Longe de construção, estrada e ponte? */
   function clear(x, z, gap) {
@@ -325,7 +331,7 @@ function build(flats) {
     half: HALF, BOUNDS: { minX: -E, maxX: E, minZ: -E, maxZ: E }, capTop: 60, texel: 4, bare: true, terrain, chunks, trees, solids,
     floors: [{ x0: -HALF, x1: HALF, z0: -HALF, z1: HALF, surface: 'sand' }], decals: [], shadow: [285, 260, 340, -240], shadowScale: 3, shadowBias: -0.0007,
     spawn: { x: 0, y: ground(0, 60), z: 60, yaw: 0 }, bots: [], menuCamera: { position: [70, 38, 118], target: [0, 8, 20] },
-    info: { ladders, foot, regions, loot, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } },
+    info: { ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } },
   };
 }
 const BEDROCK = 2.6;

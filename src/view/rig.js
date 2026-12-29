@@ -253,11 +253,14 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     if (!shown) { show(s.id); lower = 1; }
     if (shown !== s.id) {
       lower = Math.min(1, lower + dt / DROP);
-      if (lower >= 1) { show(s.id); raising = Math.max(0.2, (cfg?.equip ?? 0.6) * 0.55); }
+      if (lower >= 1) { show(s.id); raising = cfg?.kind === 'knife' ? 0.13 : Math.max(0.2, (cfg?.equip ?? 0.6) * 0.55); } // a faca sobe logo: o giro da puxada tem que aparecer
     } else lower = Math.max(0, lower - dt / raising);
     const m = models[shown], current = shown === s.id;
     if (!current) { rest.shotAge += dt; rest.id = shown; } else { rest.shotAge = s.shotAge; rest.mag = s.mag; rest.throwKind = s.throwKind; }
     if (current || !m.def.freeze) { rest.action = 'idle'; rest.progress = 0; } else { rest.action = m.action; rest.progress = m.progress; } // granada: desce no gesto em que estava
+    if (cfg?.kind === 'knife') { // braços da faca: passo a passo, com a intensidade da corrida
+      const q = m.gait ??= {}, go = clamp01(S.move.x) * (0.35 + 0.65 * clamp01(S.run.x)) * (1 - 0.8 * clamp01(S.act.x)); q.run = clamp01(S.run.x) * (1 - 0.6 * clamp01(S.act.x)); q.swing = Math.sin(bobPhase * Math.PI) * go; q.beat = -Math.cos(bobPhase * Math.PI * 2) * go; q.time = time;
+    }
     const pose = runPose(m, current ? s : rest, dt);
     const low = lower * lower * (3 - 2 * lower);
 
