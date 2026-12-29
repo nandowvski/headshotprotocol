@@ -60,7 +60,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     const team = mates(p).some(standing); p.left = p.full = team ? (free() ? 30 : 15) : 15;
     say('down', { id: p.id, by: by?.id ?? null, weapon, left: p.left, team, ...info2 });
   }
-  function fall(p, by, weapon, extra = {}) { // acabou: volta de paraquedas nos primeiros cinco minutos, ou está fora
+  function fall(p, by, weapon, extra = {}) { // acabou: volta de paraquedas nos primeiros minutos, ou está fora
     credit(p, by, weapon ?? p.downWeapon ?? '', extra);
     const back = free() && !extra.final, loot = []; p.vest?.left > 0 && loot.push({ kind: 'vest', what: p.vest.kind, left: p.vest.left }); p.helmet && loot.push({ kind: 'helmet', what: p.helmet }); for (let i = 0; i < p.device; i++) loot.push({ kind: 'device', what: 'device' });
     if (p.bot && p.gun) { const c = R.caliber(p.gun); loot.push({ kind: 'gun', what: p.gun, mag: 20 }, { kind: 'ammo', what: c, n: R.AMMO_PACK[c] }, { kind: 'med', what: 'bandagem' }); }
@@ -139,7 +139,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       panel.open = true; souvenir = put({ kind: 'vest', what: 'souvenir' }, at.room.x, at.room.y + 0.26, at.room.z); say('panel', { ok: true, by: p.id, pit: secret }); say('items', { list: [souvenir] });
     },
     nuke(p, m) {
-      if (!computer || p.bot || free() || phase !== 'play' || p.state !== 'play' || !near(p, computer, 4)) return;
+      if (!computer || p.bot || time < R.PC_TIME || phase !== 'play' || p.state !== 'play' || !near(p, computer, 4)) return;
       if (String(m.code).toUpperCase() !== code) { say('nuke', { ok: false, by: p.id }); return; }
       say('nuke', { ok: true, by: p.id }); for (const q of list) if (q.team !== p.team && q.state !== 'out') { q.state = 'out'; q.hp = 0; q.lived = time; say('dead', { id: q.id, back: false, by: null, weapon: 'nuke' }); }
       finish(p.team, 'nuke', p.id);

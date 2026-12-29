@@ -16,10 +16,11 @@ const P = PICTURES;
 /** act: { near() → itens ao alcance, take(it, slot), wield(slot), swap(), drop(what), use(id), slots() → { primary, pistol, knife }, ammo, pool, bag, me() } */
 export function createBackpack({ bus, input, act, drawIcon, keys }) {
   const root = el('section'); root.id = 'brPack'; root.hidden = true; root.setAttribute('aria-label', 'Mochila');
-  root.innerHTML = '<div class="near" data-zone="near"><h2>Perto de você</h2><div class="list"></div></div><div class="mine" data-zone="bag"><h2>Mochila</h2><p class="kg"><span>Peso</span><b></b></p><div class="bar"><i></i></div><div class="list"></div></div><div class="worn"><h2>Em uso</h2><div class="gun" data-zone="primary"></div><div class="gun" data-zone="pistol"></div><div class="row"><div data-zone="knife"></div><div data-zone="vest"></div><div data-zone="helmet"></div></div></div><p class="how"></p>';
+  root.innerHTML = '<div class="near" data-zone="near"><h2>Perto de você</h2><div class="list"></div></div><div class="mine" data-zone="bag"><h2>Mochila</h2><p class="kg"><span>Peso</span><b></b></p><div class="bar"><i></i></div><div class="list"></div></div><div class="worn"><h2>Em uso</h2><div class="gun" data-zone="primary"></div><div class="gun" data-zone="pistol"></div><div class="row"><div data-zone="knife"></div><div data-zone="vest"></div><div data-zone="helmet"></div></div></div><p class="how"></p><div class="menu" role="menu" hidden></div>';
   const mouse = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); mouse.setAttribute('viewBox', '0 0 24 24'); mouse.id = 'brCursor'; mouse.innerHTML = '<path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/>'; mouse.style.display = 'none';
   const ghost = el('div'); ghost.id = 'brGhost'; ghost.hidden = true; document.body.append(root, ghost, mouse);
   const kg = root.querySelector('.kg b'), bar = root.querySelector('.bar i'); const [near, mine] = root.querySelectorAll('.list'), zones = Object.fromEntries([...root.querySelectorAll('.worn [data-zone]')].map((e) => [e.dataset.zone, e]));
+  const how = root.querySelector('.how'), menu = root.querySelector('.menu'); let busy = false, sayT = 0, picked = null;
   let open = false, x = 0, y = 0, held = null, moved = 0, was = '', again = 0;
   const icons = new Map(); // as armas são desenhadas uma vez só e copiadas
   function picture(it) {
@@ -44,25 +45,40 @@ export function createBackpack({ bus, input, act, drawIcon, keys }) {
   }
   const at = () => { ghost.style.visibility = 'hidden'; const e = document.elementFromPoint(x, y); ghost.style.visibility = ''; return e; };
   let lit = null, over = null;
-  function hover() { const e = at(), i = e?.closest?.('#brPack .it') ?? null, z = held ? e?.closest?.('#brPack [data-zone]') ?? null : null; if (i !== lit) { lit?.classList.remove('hover'); i?.classList.add('hover'); lit = i; } if (z !== over) { over?.classList.remove('over'); z?.classList.add('over'); over = z; } }
+  function hover() { const e = at(), i = e?.closest?.('#brPack .opt') ?? e?.closest?.('#brPack .it') ?? null, z = held ? e?.closest?.('#brPack [data-zone]') ?? null : null; if (i !== lit) { lit?.classList.remove('hover'); i?.classList.add('hover'); lit = i; } if (z !== over) { over?.classList.remove('over'); z?.classList.add('over'); over = z; } }
   function letGo() { held = null; ghost.hidden = true; ghost.replaceChildren(); hover(); }
+  /** Botão direito: o que dá para fazer com o item, igual ao PUBG. A primeira opção é usar. */
+  function choices({ _it: it, _from: from }) {
+    const what = from === 'bag' ? it : { kind: from };
+    if (from === 'bag' && it.kind === 'med') return [[`Usar (${SUPPLIES[it.what].time} s)`, () => act.use(it.what)], ['Soltar no chão', () => act.drop(it)]];
+    if (from === 'bag') return [['Soltar um pacote', () => act.drop(it, true)], ['Soltar tudo', () => act.drop(it)]];
+    if (from === 'primary' || from === 'pistol' || from === 'knife') return [['Usar', () => act.wield(from)], ['Soltar no chão', () => act.drop(what)]];
+    return [['Soltar no chão', () => act.drop(what)]];
+  }
+  function shut() { picked = null; menu.hidden = true; menu.replaceChildren(); }
+  function offer(card) {
+    shut(); if (card._from === 'near') { act.take(card._it); return; } picked = card;
+    menu.append(...choices(card).map(([text, fn]) => { const b = el('div', 'opt', text); b.setAttribute('role', 'menuitem'); b._do = fn; return b; })); menu.hidden = false;
+    menu.style.transform = `translate(${Math.min(x + 6, innerWidth - menu.offsetWidth - 8)}px,${Math.min(y + 4, innerHeight - menu.offsetHeight - 8)}px)`;
+  }
   /** Clique sem arrastar: a ação mais óbvia de cada lugar. */
-  function tap({ _it: it, _from: from }, right) {
-    if (from === 'near') act.take(it); else if (right) act.drop(from === 'bag' ? it : { kind: from }, true); else if (from === 'bag') { if (it.kind === 'med') { toggle(false); act.use(it.what); } } else if (from === 'primary' || from === 'pistol' || from === 'knife') act.wield(from);
+  function tap({ _it: it, _from: from }) {
+    if (from === 'near') act.take(it); else if (from === 'bag') { if (it.kind === 'med') act.use(it.what); } else if (from === 'primary' || from === 'pistol' || from === 'knife') act.wield(from);
   }
   function release(zone) {
     const { _it: it, _from: from } = held;
     if (from === 'near') { if (!zone || zone === 'near') return; act.take(it, it.kind === 'gun' && (zone === 'primary' || zone === 'pistol') ? zone : null, zone !== 'bag'); return; }
     if (!zone || zone === 'near') { act.drop(from === 'bag' ? it : { kind: from }); return; }
-    if ((from === 'primary' && zone === 'pistol') || (from === 'pistol' && zone === 'primary')) act.swap(); else if (it.kind === 'med' && from === 'bag' && zone !== 'bag') { toggle(false); act.use(it.what); }
+    if ((from === 'primary' && zone === 'pistol') || (from === 'pistol' && zone === 'primary')) act.swap(); else if (it.kind === 'med' && from === 'bag' && zone !== 'bag') act.use(it.what);
   }
   bus.on('uiMove', (e) => { if (!open) return; x = Math.min(Math.max(x + e.x, 0), innerWidth - 1); y = Math.min(Math.max(y + e.y, 0), innerHeight - 1); mouse.style.transform = `translate(${x}px,${y}px)`; if (held) { moved += Math.abs(e.x) + Math.abs(e.y); if (moved > 6 && ghost.hidden) { ghost.hidden = false; ghost.replaceChildren(picture(held._it)); } ghost.style.transform = `translate(${x + 8}px,${y + 8}px)`; } hover(); });
-  bus.on('uiClick', (e) => { if (!open) return; const i = at()?.closest?.('#brPack .it'); if (!i) return; if (e.right) { tap(i, true); paint(); return; } held = i; moved = 0; });
-  bus.on('uiRelease', () => { if (!open || !held) return; if (moved <= 6) tap(held, false); else release(at()?.closest?.('#brPack [data-zone]')?.dataset.zone); letGo(); if (open) paint(); });
-  bus.on('uiEsc', (e) => { if (open) { toggle(false); e.handled = true; } });
+  bus.on('uiClick', (e) => { if (!open) return; const t = at(), o = t?.closest?.('#brPack .opt'); if (o) { shut(); o._do(); paint(); return; } const i = t?.closest?.('#brPack .it'), was = picked; shut(); if (!i) return; if (e.right) { offer(i); paint(); return; } if (was) return; held = i; moved = 0; });
+  bus.on('uiRelease', () => { if (!open || !held) return; if (moved <= 6) tap(held); else release(at()?.closest?.('#brPack [data-zone]')?.dataset.zone); letGo(); if (open) paint(); });
+  bus.on('uiEsc', (e) => { if (open) { if (picked) shut(); else toggle(false); e.handled = true; } });
+  const help = () => { sayT = 0; how.classList.remove('say', 'work'); how.textContent = `Arraste para pegar, equipar ou soltar. Botão direito num item mostra Usar e Soltar. ${keys('bag')} fecha.`; };
   function toggle(v) {
-    if (v === open) return; open = v; root.hidden = !v; mouse.style.display = v ? '' : 'none'; document.getElementById('hud').classList.toggle('packed', v); letGo(); input.setUi(v ? 'bag' : null);
-    if (v) { x = innerWidth / 2; y = innerHeight / 2; mouse.style.transform = `translate(${x}px,${y}px)`; root.querySelector('.how').textContent = `Arraste para pegar, equipar ou soltar. Clique num item perto para pegar, numa arma para pôr na mão, num remédio para usar. Botão direito solta no chão, um pacote de balas por vez. ${keys('bag')} fecha.`; paint(true); }
+    if (v === open) return; open = v; root.hidden = !v; mouse.style.display = v ? '' : 'none'; document.getElementById('hud').classList.toggle('packed', v); shut(); letGo(); input.setUi(v ? 'bag' : null);
+    if (v) { x = innerWidth / 2; y = innerHeight / 2; mouse.style.transform = `translate(${x}px,${y}px)`; help(); paint(true); }
   }
-  return { toggle, get open() { return open; }, update(dt) { if (open && !held && (again -= dt) <= 0) { again = 0.12; paint(); } } };
+  return { toggle, say(text) { how.textContent = text; how.classList.remove('work'); how.classList.add('say'); sayT = 2.2; }, get open() { return open; }, update(dt, work = null) { if (open && work) { busy = true; sayT = 0; how.textContent = `Usando ${work.name}: ${work.left.toFixed(1).replace('.', ',')} s`; how.classList.add('say', 'work'); how.style.setProperty('--k', `${work.k * 100}%`); } else if (busy) { busy = false; help(); } if (sayT > 0 && (sayT -= dt) <= 0) help(); if (open && !held && (again -= dt) <= 0) { again = 0.12; paint(); } } };
 }

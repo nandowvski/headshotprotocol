@@ -2,6 +2,7 @@
 // Longe da câmera deslizam pelo relevo, sem colisão, para 31 deles não pesarem.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { createPathfinder } from './caminho.js';
 import { gunTier, bodyDamage, BOT_PACE } from './regras.js';
 
 const SIGHT = 62, NEAR = 120, FAR = 140; // m: até onde enxerga; dentro de NEAR anda com colisão, fora de FAR desliza
@@ -12,6 +13,7 @@ export function createBots({ world, characters, player, server, bus, info, rando
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const from = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
   const evShot = { character: null, weapon: '', origin: new THREE.Vector3(), end, hit: null, surface: '', normal: ray.normal };
+  const route = createPathfinder(world);
   const open = info.posts, minds = [];
   const between = (a, b) => a + random() * (b - a);
 
@@ -60,15 +62,37 @@ export function createBots({ world, characters, player, server, bus, info, rando
     m.bend = Math.PI; m.bendFor = 0.8; return yaw + Math.PI;
   }
 
+  /** Quem este bot vai levantar. Pessoa caída vem antes de tudo, até de uma briga; bot caído, só sem inimigo à vista. Vai um só: o mais perto. */
+  function patient(m) {
+    let best = null, bd = 160;
+    for (const q of server.list) {
+      if (q.team !== m.a.team || q === m.a || q.state !== 'down' || (q.helper && q.helper !== m.a) || (q.bot && m.foe)) continue;
+      const d = Math.hypot(q.pos.x - m.a.pos.x, q.pos.z - m.a.pos.z) - (q.bot ? 0 : 1000); if (d >= bd) continue;
+      const mine = Math.hypot(q.pos.x - m.a.pos.x, q.pos.y - m.a.pos.y, q.pos.z - m.a.pos.z) - (m.save === q ? 4 : 0); // quem já está indo não troca à toa
+      if (minds.some((o) => o !== m && o.a.team === m.a.team && o.a.state === 'play' && !(q.bot && o.foe) && Math.hypot(q.pos.x - o.a.pos.x, q.pos.y - o.a.pos.y, q.pos.z - o.a.pos.z) - (o.save === q ? 4 : 0) < mine)) continue;
+      bd = d; best = q;
+    }
+    return best;
+  }
+  /** Corre até o caído e levanta. Todo quadro, para fazer curva em porta sem passar do ponto. */
+  function rescue(m, dt) {
+    const { a, c } = m, p = a.pos, q = m.save, mv = c.move, x = q.pos.x - p.x, z = q.pos.z - p.z, d = Math.hypot(x, z), level = Math.abs(q.pos.y - p.y) < 1.4;
+    m.foe = null; m.idle = 0; m.goal = null; mv.pitch = 0; mv.aim = 0;
+    if (d < (a.helping === q.id ? 2 : 1.5) && level) { mv.x = mv.z = 0; mv.gait = 'crouch'; mv.yaw = Math.atan2(-x, -z); m.way = null; if (!q.helper) server.handle(a.id, { type: 'help', to: q.id, on: true }); return; }
+    mv.gait = 'run'; let yaw = Math.atan2(-x, -z); m.look = (m.look ?? 0) - dt;
+    if (c.puppet) m.way = null;
+    else if (d < 45) {
+      if (m.look <= 0 && (!m.way?.length || Math.hypot(m.aim.x - q.pos.x, m.aim.z - q.pos.z) > 1.5 || m.lag > 1.2)) { m.way = route(p, q.pos); m.aim = { x: q.pos.x, z: q.pos.z }; m.look = m.way ? 0.6 : 2; m.lag = 0; }
+      while (m.way?.length && Math.hypot(m.way[0].x - p.x, m.way[0].z - p.z) < 0.55) { m.way.shift(); m.lag = 0; }
+      if (m.way?.length) { const w = m.way[0]; yaw = Math.atan2(p.x - w.x, p.z - w.z); m.lag = (m.lag ?? 0) + dt; if (m.lag > 0.7 && w.y > p.y + 0.3) mv.jump = true; mv.yaw = yaw; mv.x = -Math.sin(yaw); mv.z = -Math.cos(yaw); return; }
+    }
+    if ((m.feel = (m.feel ?? 0) - dt) <= 0) { m.feel = 0.18; m.course = c.puppet ? yaw : steer(m, yaw); } mv.yaw = m.course; mv.x = -Math.sin(m.course); mv.z = -Math.cos(m.course);
+  }
+
   function think(m, dt) {
     const { a, c } = m, p = a.pos, mv = c.move;
-    if (a.state === 'down') { mv.gait = 'crouch'; mv.aim = 0; if (random() < 0.1 || !m.goal) m.goal = { x: p.x + between(-8, 8), z: p.z + between(-8, 8) }; const y = Math.atan2(p.x - m.goal.x, p.z - m.goal.z); mv.yaw = y; mv.x = -Math.sin(y) * 0.45; mv.z = -Math.cos(y) * 0.45; m.foe = null; return; }
-    // Amigo caído por perto: levanta.
-    if (!m.foe) for (const q of server.list) if (q.team === a.team && q !== a && q.state === 'down') {
-      const d = Math.hypot(q.pos.x - p.x, q.pos.z - p.z);
-      if (d < 2) { mv.x = mv.z = 0; mv.gait = 'crouch'; mv.yaw = Math.atan2(p.x - q.pos.x, p.z - q.pos.z); if (!q.helper) server.handle(a.id, { type: 'help', to: q.id, on: true }); return; }
-      if (d < 70) { if (!m.goal || m.until > 3) setGoal(m, q.pos.x, q.pos.z, 3); }
-    }
+    if (a.state === 'down') { mv.gait = 'crouch'; mv.aim = 0; if (random() < 0.1 || !m.goal) m.goal = { x: p.x + between(-8, 8), z: p.z + between(-8, 8) }; const y = Math.atan2(p.x - m.goal.x, p.z - m.goal.z); mv.yaw = y; mv.x = -Math.sin(y) * 0.45; mv.z = -Math.cos(y) * 0.45; m.foe = m.save = null; if (a.helper) mv.x = mv.z = 0; return; }
+    if ((m.save = patient(m))) return; // amigo caído: rescue() leva até ele
     // Inimigo: o mais perto que ele enxerga.
     let foe = null, fd = a.gun ? SIGHT : 9;
     for (const q of server.list) {
@@ -122,11 +146,12 @@ export function createBots({ world, characters, player, server, bus, info, rando
     /** eyes: de onde a minha câmera olha; people: onde estão as outras pessoas. */
     update(dt, eyes, people = []) {
       for (const m of minds) {
-        const { a, c } = m; if (a.state === 'air' || a.state === 'wait' || a.state === 'out') { m.foe = null; m.goal = null; continue; }
+        const { a, c } = m; if (a.state === 'air' || a.state === 'wait' || a.state === 'out') { m.foe = m.goal = m.save = m.way = null; continue; }
         const d0 = Math.hypot(a.pos.x - eyes.x, a.pos.z - eyes.z); let d = d0; for (const p of people) d = Math.min(d, Math.hypot(a.pos.x - p.x, a.pos.z - p.z));
         if (c.puppet ? d < NEAR && world.canStand(a.pos, 0.36, 1.8) : false) { c.puppet = false; c.onGround = true; c.velocity.y = 0; } else if (!c.puppet && d > FAR && c.onGround) c.puppet = true;
         if (a.gun ? c.weapon !== (a.state === 'down' ? 'none' : a.gun) : c.weapon !== 'none') c.weapon = a.state === 'down' ? 'none' : a.gun || 'none';
         const pace = c.puppet ? 0.35 : 0.18; m.wait -= dt; if (m.wait <= 0) { think(m, pace); m.wait += pace; }
+        if (m.save && a.state === 'play') { if (m.save.state === 'down') rescue(m, dt); else { m.save = m.way = null; m.wait = 0; } }
         shoot(m, dt, d < 170, d0 < 170);
         if (c.puppet) { // desliza
           const w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] ?? CONFIG.weight.rifle, s = c.move.gait === 'run' ? w.run : c.move.gait === 'idle' ? 0 : w.walk, k = Math.min(1, dt * 8), pace = BOT_PACE;
@@ -136,6 +161,8 @@ export function createBots({ world, characters, player, server, bus, info, rando
         a.speed = Math.hypot(c.velocity.x, c.velocity.z); a.low = c.crouching;
       }
     },
+    /** Alguém caiu: os amigos dele decidem já, sem esperar a vez. */
+    alarm(q) { for (const m of minds) if (m.a.team === q.team) m.wait = 0; },
     /** Chegou ao chão: começa sem nada. */
     landed(a) { const m = minds.find((q) => q.a === a); if (!m) return; m.landed = server.time; m.loots = 0; m.goal = null; m.foe = null; m.heal = 0; a.gun = ''; const s = near(a.pos); if (s) setGoal(m, s.x, s.z, 25); },
   };

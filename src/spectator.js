@@ -45,13 +45,13 @@ export function createSpectator({ bus, world, player, characters, input, camera,
     if (!state.watching?.alive || next || back) pick(back && !next ? -1 : 1);
     const c = state.watching;
     if (c) {
-      const first = !third && !!view, look = c.drive?.pitch ?? 0, tall = c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
+      const first = !third && !!view && !c.drive?.down && !c.drive?.sky, look = c.drive?.pitch ?? 0, tall = c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
       if (fresh) { fresh = false; yaw = c.yaw; pitch = look; height = tall; gun = ''; reload = 9; steady = 0; act.shotAge = 9; me.stride = 0; }
       const k = 1 - Math.exp(-dt * (first ? 30 : 12)); yaw += wrap(c.yaw - yaw) * k; pitch += ((first ? look : look * 0.7 - 0.08) - pitch) * k; height += (tall - height) * (1 - Math.exp(-14 * dt));
       rot.set(pitch, yaw, 0);
       if (first) pos.set(c.position.x, c.position.y + height - CONFIG.player.eyeOffset, c.position.z);
       else {
-        aim.set(c.position.x, c.position.y + (c.crouching ? 1.25 : 1.75), c.position.z); dir.set(0.42, 0.18, 1.9).applyEuler(rot);
+        aim.set(c.position.x, c.position.y + (c.drive?.down ? 0.9 : c.crouching ? 1.25 : 1.75), c.position.z); dir.set(0.42, 0.18, 1.9).applyEuler(rot);
         const l = dir.length(); dir.multiplyScalar(1 / l);
         pos.copy(aim).addScaledVector(dir, world.raycast(aim, dir, l + 0.2, ray) ? Math.max(ray.distance - 0.2, 0.05) : l);
       }
@@ -64,7 +64,7 @@ export function createSpectator({ bus, world, player, characters, input, camera,
   function show(dt, busy) {
     const c = player.state.alive || busy ? null : state.watching;
     if (c?.alive && eyes.swap && input.pressed('jump')) { third = !third; fresh = true; }
-    if (!c?.alive || third || !view || fresh) { leave(); return; }
+    if (!c?.alive || third || !view || fresh || c.drive?.down || c.drive?.sky) { leave(); return; }
     const id = c.weapon || 'none', cfg = CONFIG.weapons[id], work = state.action?.who === c && state.action.kind === 'plant' ? state.action : null;
     const fast = Math.hypot(c.velocity.x, c.velocity.z), first = view.acting !== act;
     if (gun !== id) { since = gun ? 0 : 9; gun = id; reload = 9; act.shotAge = 9; } else since += dt;

@@ -66,7 +66,8 @@ export function settle(id, part, amount, who) {
   return Math.max(1, Math.round(amount));
 }
 
-export const FREE_TIME = 300; // s em que quem morre volta
+export const FREE_TIME = 180; // s em que quem morre volta (Nando, 29/12: eram 5 minutos)
+export const PC_TIME = 300; // s até o computador nuclear ligar: sobra partida de verdade antes dele
 export const POINTS = [10, 7, 5, 3, 2]; export const pointsFor = (place) => POINTS[place - 1] ?? 1;
 /** big: até 32; mini: 5 a 10. Tempos em segundos desde que o avião decola. */
 export const MODES = {

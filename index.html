@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="1585eda4bc34">
+<meta name="versao" content="ca0aeefe7c61">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -314,6 +314,9 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
 .brOpts,#squads{display:none}.brRoom .brOpts{display:flex;gap:26px;flex-wrap:wrap}.brRoom #squads{display:grid}.brRoom :is(.teamsUp .team,.roomMap){display:none}.brRoom .teamsUp{grid-template-columns:1fr minmax(210px,280px)}.brOpts .sizes b{font-size:23px}.brOpts .sizes span{padding:8px 14px;font-size:14px}.brOpts input:disabled:not(:checked)+span{opacity:.45}
 #squads{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;align-content:start}.squad{background:#1e2125;border-top:4px solid #50555b;border-radius:4px}.squad.mine{border-color:#ffb22e}.squad header{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 14px}.squad h3{margin:0;font:800 23px/1 var(--big);color:#fff}.squad.all{grid-column:1/-1}.squad.all h3{padding:12px 14px}.squad.all ul{display:grid;grid-template-columns:1fr 1fr}.squad button{min-height:32px;padding:4px 14px;font-size:14px}.squad ul{list-style:none;margin:0;padding:0}.squad li{display:flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-top:1px solid var(--line)}.squad li b{overflow:hidden;text-overflow:ellipsis}.squad li span{font-size:13px;color:var(--mute)}.squad li em{margin-left:auto;font-style:normal;font-size:14px;color:var(--mute)}.squad li em.yes{color:#7ddc97}.squad li.free{color:var(--mute);font-size:14px}#squads .loose{grid-column:1/-1;margin:0;color:var(--mute)}
 .brRoom[data-mode=menu][data-screen=room] #menu .slots{display:none}.brRoom #room{bottom:28px}.brRoom .brOpts .sizes{display:flex;flex:none}.brRoom .brOpts .sizes label{flex:none}.brOpts .sizes b{white-space:nowrap}.brRoom #squads{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+#brPack .menu{position:fixed;left:0;top:0;z-index:7;min-width:190px;height:auto;padding:5px;background:#f0ede6;border-radius:4px;box-shadow:0 8px 24px rgb(0 0 0/.5)}#brPack .menu[hidden]{display:none}#brPack .opt{padding:9px 12px;border-radius:3px;font-weight:700;color:var(--ink)}#brPack .opt.hover{background:var(--red,#d63a2b);color:#fff}#brPack .how.say{color:#ffb22e;font-weight:700}
+#brPack .how.work{justify-self:center;min-width:300px;padding:9px 16px;border-radius:4px;color:#fff;background:linear-gradient(90deg,#2e8b4d var(--k),#1d2023 var(--k))}
+#brWatch.on{top:auto;bottom:22px;max-width:none;white-space:nowrap;font-size:20px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
@@ -482,7 +485,7 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
   </section>
   <section id="royaleMenu" class="board" aria-label="Battle Royale: tamanho da partida">
     <div class="top"><h2>Battle Royale</h2><button type="button" data-back="modes">Voltar</button></div>
-    <p>Versão de teste. Todos pulam do avião sem nada: armas, faca, colete e capacete você acha pela ilha. Nos primeiros 5 minutos quem morre volta; depois disso, é para valer.</p>
+    <p>Versão de teste. Todos pulam do avião sem nada: armas, faca, colete e capacete você acha pela ilha. Nos primeiros 3 minutos quem morre volta; depois disso, é para valer.</p>
     <fieldset class="sizes"><legend>Tamanho da partida</legend><label><input type="radio" name="brSize" value="big" checked><span><b>32 bots</b>Partida cheia, uns 14 minutos</span></label><label><input type="radio" name="brSize" value="mini"><span><b>9 bots</b>Partida curta, uns 10 minutos</span></label></fieldset>
     <fieldset class="sizes"><legend>Equipe</legend><label><input type="radio" name="brTeam" value="solo" checked><span><b>Solo</b>Cada um por si</span></label><label><input type="radio" name="brTeam" value="dupla"><span><b>Dupla</b>Você e 1 bot aliado</span></label><label><input type="radio" name="brTeam" value="esquadrao"><span><b>Esquadrão</b>Você e 3 bots aliados</span></label></fieldset>
     <div class="brWays"><button id="playRoyale" type="button" class="go">Jogar contra bots</button>
@@ -573,7 +576,7 @@ var __export = (target, all) => {
 };
 
 // src/main.js
-import * as THREE38 from "three";
+import * as THREE39 from "three";
 
 // src/config.js
 var gun = (o) => ({ kind: "gun", inspect: 3, ballistics: "hitscan", pellets: 1, head: 100, ...o });
@@ -7997,6 +8000,23 @@ function solveArm(m1, m2, shoulder, hand, poleDir) {
   n1.crossVectors(b1, tmp);
   twoBone(m1, m2, shoulder, hand, UPARM, FOREARM);
 }
+var Qg = Q();
+var Qb = Q();
+function gripOf(m) {
+  if (!m || m.bone > 12) return { bone: 1, x: -0.19, y: 0.06, z: -0.08, side: -1, leg: 0 };
+  const b = m.bone;
+  if (b >= 7) {
+    const sd2 = b < 10 ? -1 : 1, thigh = b === 7 || b === 10;
+    return { bone: sd2 < 0 ? 7 : 10, x: sd2 * 0.09, y: thigh ? clamp5(m.y, -0.3, -0.08) : -0.34, z: -0.07, side: sd2, leg: sd2 };
+  }
+  if (b >= 3) {
+    const sd2 = b < 5 ? -1 : 1, up3 = b === 3 || b === 5;
+    return { bone: up3 ? b : b - 1, x: -sd2 * 0.03, y: up3 ? clamp5(m.y, -0.24, -0.04) : -0.26, z: -0.08, side: -sd2, leg: 0 };
+  }
+  const sd = m.x < 0 ? -1 : 1;
+  if (b === 2) return { bone: 2, x: sd * 0.14, y: clamp5(m.y, 0.06, 0.2), z: -0.06, side: sd, leg: 0 };
+  return { bone: b, x: sd * 0.19, y: b ? clamp5(m.y, 0.02, 0.32) : clamp5(m.y, -0.05, 0.1), z: clamp5(m.z, -0.12, 0.02), side: sd, leg: 0 };
+}
 var newFoot = (side3) => ({ side: side3, x: 0, y: 0, z: 0, yaw: 0, sx: 0, sy: 0, sz: 0, syaw: 0, swing: false, armed: true, s: 0, rate: 4, lift: 0, high: 0.07, tip: { x: 0, v: 0 }, pitch: 0, nx: 0, nz: 0, ankle: V(), ground: V(), tilt: Q() });
 var Rig = class {
   constructor(team = "enemy") {
@@ -8123,6 +8143,7 @@ var Rig = class {
       }
     }
     const e = this.bones[bone].matrixWorld.elements, i2 = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), x = tmp.x - e[12], y = tmp.y - e[13], z = tmp.z - e[14];
+    this.mark = { bone, x: (e[0] * x + e[1] * y + e[2] * z) * i2, y: (e[4] * x + e[5] * y + e[6] * z) * i2, z: (e[8] * x + e[9] * y + e[10] * z) * i2 };
     const wx = (e[0] * x + e[1] * y + e[2] * z) * i2 + REST_X[bone], wy = (e[4] * x + e[5] * y + e[6] * z) * i2 + REST_Y[bone], wz = (e[8] * x + e[9] * y + e[10] * z) * i2, now3 = performance.now();
     for (let i = 0; i < this.hurt; i++) {
       const w2 = this.wounds[i];
@@ -8177,7 +8198,10 @@ var Rig = class {
     this.slope = 0;
     this.speed = 0;
     this.phase = 0;
-    this.air = this.sky = this.hang = this.skyT = 0;
+    this.air = this.sky = this.hang = this.skyT = this.low = this.crawl = 0;
+    this.lie = 0.25;
+    this.gx = this.gz = 0;
+    this.mark = this.grip = null;
     this.moving = false;
     this.dead = false;
     this.deadT = 0;
@@ -8463,6 +8487,35 @@ var Rig = class {
       Qp.slerp(Qs, sky);
       P4.lerp(tmp.set(0, drive.down ? 0.27 + Math.abs(Math.sin(gust * 2.6)) * 0.03 * Math.min(1, Math.hypot(vel.x, vel.z)) : 0.95, 0), sky);
     }
+    this.low += ((live && drive.down ? 1 : 0) - this.low) * k(7);
+    const low = this.low < 4e-3 ? this.low = 0 : this.low;
+    let grip = this.grip, ps = 0, cs = 0, pull3 = 0, up3 = 0;
+    if (!drive.down && !low) this.grip = null;
+    else if (!grip) grip = this.grip = gripOf(this.mark);
+    if (low) {
+      ps = grip.side;
+      cs = -ps;
+      this.gx += ((cy * (this.feet[0].nx + this.feet[1].nx) - sy * (this.feet[0].nz + this.feet[1].nz)) / 2 - this.gx) * k(8);
+      this.gz += ((sy * (this.feet[0].nx + this.feet[1].nx) + cy * (this.feet[0].nz + this.feet[1].nz)) / 2 - this.gz) * k(8);
+      const go2 = Math.min(speed, 3) * (vel.x * sy + vel.z * cy > 0.2 ? -1 : 1);
+      this.crawl = (this.crawl + dt * go2 / 0.66 + 1) % 1;
+      const c = this.crawl;
+      if (c < 0.6) pull3 = c / 0.6;
+      else {
+        const u = (c - 0.6) / 0.4;
+        pull3 = 1 - u * u * (3 - 2 * u);
+        up3 = Math.sin(Math.PI * u);
+      }
+      const gn = Math.hypot(this.gx, this.gz);
+      if (gn > 1e-4) Qg.setFromAxisAngle(tmp.set(this.gz / gn, 0, -this.gx / gn), Math.asin(Math.min(0.8, gn)));
+      else Qg.identity();
+      const heave = Math.sin(this.breath * 1.6), wag = Math.sin(TAU2 * c) * Math.min(1, speed);
+      Qb.copy(Qg).multiply(qe(q1, -1.5, 0, 0));
+      Qs.copy(Qb).multiply(qe(q1, 0, cs * (0.72 + 0.03 * heave + 0.07 * wag), 0.09 * wag));
+      Qp.slerp(Qs, low);
+      P4.lerp(tmp.set(0, this.lie, 0.2), low);
+    }
+    const floor = (x, z) => -(this.gx * x + this.gz * z) / Math.sqrt(Math.max(0.36, 1 - this.gx * this.gx - this.gz * this.gz));
     this.pelvis.copy(P4);
     C3.set(0, WAIST, 0).applyQuaternion(Qp).add(P4);
     C3.y += br * 3e-3 * (1 - w);
@@ -8479,6 +8532,7 @@ var Rig = class {
     }
     if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
     if (sky) q1.slerp(qe(q2, 0.2 * (1 - hang), 0, 0), sky);
+    if (low) q1.slerp(qe(q2, 0.2 + 0.03 * Math.sin(this.breath * 1.6), 0, cs * 0.06 * Math.sin(TAU2 * this.crawl)), low);
     Qc.copy(Qp).multiply(q1);
     H2.set(0, NECK, 0).applyQuaternion(Qc).add(C3);
     qe(q1, -0.03 * run - 0.05 * cr - br * 8e-3 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp5(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
@@ -8488,6 +8542,7 @@ var Rig = class {
     }
     Qh.copy(q1);
     if (sky) Qh.slerp(qe(q2, lerp2(-0.5, -0.3, hang), 0, 0), sky);
+    if (low) Qh.slerp(qe(q2, -0.4 + 0.1 * Math.sin(this.breath * 0.9), cs * 0.12, cs * -0.22).premultiply(Qg), low);
     if (limp > 0) {
       const f = this.fallDir;
       qe(q2, 0.12 * f.z + 0.2 * Math.max(0, -f.z), 0.45 * (this.fallSide || 1) * Math.abs(f.z), -0.12 * f.x);
@@ -8552,6 +8607,11 @@ var Rig = class {
           gripL.set(sd * lerp2(0.56, 0.25, hang), lerp2(0.6, 0.93, hang) + w1, lerp2(0.13, -0.06, hang) + w1).applyQuaternion(Qc).add(C3);
           T4.lerp(gripL, sky);
         }
+        if (low && sd === cs) {
+          const z = A2.z - 0.44 + 0.38 * pull3, x = A2.x + cs * 0.12;
+          gripL.set(x, floor(x, z) + 0.055 + 0.1 * up3, z);
+          T4.lerp(gripL, low);
+        }
       } else {
         qe(q1, -0.3, 0.52, -0.12);
         T4.applyQuaternion(q1);
@@ -8573,6 +8633,7 @@ var Rig = class {
         pole.lerp(tmp, bl);
       }
       if (sky) pole.lerp(tmp.set(sd, lerp2(-0.5, 0, hang), lerp2(0.1, -0.3, hang)).applyQuaternion(Qc), sky);
+      if (low) pole.lerp(tmp.set(sd, 0.35, 0.5), low);
       pole.y += 1.6 * w;
       solveArm(M7[3 + i * 2].matrix, M7[4 + i * 2].matrix, A2, T4, pole);
     }
@@ -8604,16 +8665,44 @@ var Rig = class {
         q1.copy(Qp).multiply(qe(q2, lerp2(-1.75, -0.6, hang), -sd * 0.25, 0));
         Qf.slerp(q1, sky);
       }
+      if (low) {
+        const bad = grip.leg === sd, push = grip.leg ? !bad : sd === ps, z = P4.z + (bad ? 0.5 : push ? 0.46 + 0.36 * pull3 : 0.8), x = sd * (bad ? 0.26 : push ? 0.3 - 0.1 * pull3 : 0.13);
+        gripL.set(x, floor(x, z) + 0.085 + (push ? 0.05 * up3 : 0), z);
+        T4.lerp(gripL, low);
+        const o = bad ? 1.25 : push ? 1.2 : 0.35;
+        right.lerp(tmp.set(Math.cos(o), 0, sd * Math.sin(o)).applyQuaternion(Qb), low).normalize();
+        q1.copy(Qb).multiply(qe(q2, -1.25, -sd * (push || bad ? 0.7 : 0.3), 0));
+        Qf.slerp(q1, low);
+      }
       solveLeg(M7[7 + i * 3].matrix, M7[8 + i * 3].matrix, hipP, T4, right);
       M7[9 + i * 3].matrix.compose(T4, Qf, ONE);
     }
+    if (low) {
+      const i = ps > 0 ? 1 : 0;
+      A2.set(ps * SHOULDER_X, SHOULDER_Y, 0).applyQuaternion(Qc).add(C3);
+      T4.set(grip.x, grip.y, grip.z).applyMatrix4(M7[grip.bone].matrix);
+      T4.y = Math.max(T4.y, floor(T4.x, T4.z) + 0.06);
+      gripL.setFromMatrixPosition(M7[4 + i * 2].matrix).addScaledVector(tmp.setFromMatrixColumn(M7[4 + i * 2].matrix, 1), -FOREARM);
+      T4.lerp(gripL, 1 - low);
+      pole.set(ps, 0.9, 0.35);
+      solveArm(M7[3 + i * 2].matrix, M7[4 + i * 2].matrix, A2, T4, pole);
+      let under = 1;
+      for (let b = 0; b < 2; b++) {
+        const m = M7[b].matrix.elements, p = shared.hit[b].support;
+        for (let j = 0; j < p.length; j += 3) {
+          const x = m[0] * p[j] + m[4] * p[j + 1] + m[8] * p[j + 2] + m[12], y = m[1] * p[j] + m[5] * p[j + 1] + m[9] * p[j + 2] + m[13], z = m[2] * p[j] + m[6] * p[j + 1] + m[10] * p[j + 2] + m[14];
+          under = Math.min(under, y - floor(x, z));
+        }
+      }
+      if (low > 0.6) this.lie = clamp5(this.lie - under * k(14), 0.12, 0.45);
+    }
     if (this.dead) {
-      let low = 0;
+      let low2 = 0;
       for (let b = 0; b < 13; b++) {
         const m = M7[b].matrix.elements, p = shared.hit[b].support;
-        for (let i = 0; i < p.length; i += 3) low = Math.min(low, m[1] * p[i] + m[5] * p[i + 1] + m[9] * p[i + 2] + m[13]);
+        for (let i = 0; i < p.length; i += 3) low2 = Math.min(low2, m[1] * p[i] + m[5] * p[i + 1] + m[9] * p[i + 2] + m[13]);
       }
-      for (let b = 0; b < 13; b++) M7[b].matrix.elements[13] -= low;
+      for (let b = 0; b < 13; b++) M7[b].matrix.elements[13] -= low2;
     }
     const s = this.scale, e = this.root.matrix.elements, off = this.dead ? 1 - s : 0;
     const px = off * (cy * P4.x + sy * P4.z), pz = off * (-sy * P4.x + cy * P4.z);
@@ -11122,7 +11211,7 @@ function createSmoke({ scene: scene2, camera: camera2, world: world2, bus: bus2,
     }
     return s;
   }
-  const SIDES3 = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
+  const SIDES4 = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
   function fill2(s, n2) {
     if (s.done) return;
     while (n2-- > 0) {
@@ -11143,7 +11232,7 @@ function createSmoke({ scene: scene2, camera: camera2, world: world2, bus: bus2,
       centre(s, x, y, z, at);
       s.low.set(Math.min(s.low.x, at.x - CELL3), Math.min(s.low.y, at.y - CELL3), Math.min(s.low.z, at.z - CELL3));
       s.high.set(Math.max(s.high.x, at.x + CELL3), Math.max(s.high.y, at.y + CELL3), Math.max(s.high.z, at.z + CELL3));
-      for (const [dx, dy, dz] of SIDES3) {
+      for (const [dx, dy, dz] of SIDES4) {
         const X4 = x + dx, Y = y + dy, Z3 = z + dz;
         if (X4 < 1 || Y < 1 || Z3 < 1 || X4 > NX - 2 || Y > NY - 2 || Z3 > NZ - 2) continue;
         const j = (Z3 * NY + Y) * NX + X4;
@@ -22468,7 +22557,7 @@ function createSpectator({ bus: bus2, world: world2, player: player2, characters
     if (!state.watching?.alive || next2 || back2) pick3(back2 && !next2 ? -1 : 1);
     const c = state.watching;
     if (c) {
-      const first = !third && !!view3, look = c.drive?.pitch ?? 0, tall = c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
+      const first = !third && !!view3 && !c.drive?.down && !c.drive?.sky, look = c.drive?.pitch ?? 0, tall = c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
       if (fresh) {
         fresh = false;
         yaw = c.yaw;
@@ -22487,7 +22576,7 @@ function createSpectator({ bus: bus2, world: world2, player: player2, characters
       rot.set(pitch, yaw, 0);
       if (first) pos.set(c.position.x, c.position.y + height - CONFIG.player.eyeOffset, c.position.z);
       else {
-        aim2.set(c.position.x, c.position.y + (c.crouching ? 1.25 : 1.75), c.position.z);
+        aim2.set(c.position.x, c.position.y + (c.drive?.down ? 0.9 : c.crouching ? 1.25 : 1.75), c.position.z);
         dir.set(0.42, 0.18, 1.9).applyEuler(rot);
         const l = dir.length();
         dir.multiplyScalar(1 / l);
@@ -22511,7 +22600,7 @@ function createSpectator({ bus: bus2, world: world2, player: player2, characters
       third = !third;
       fresh = true;
     }
-    if (!c?.alive || third || !view3 || fresh) {
+    if (!c?.alive || third || !view3 || fresh || c.drive?.down || c.drive?.sky) {
       leave();
       return;
     }
@@ -50107,7 +50196,7 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
 }
 
 // src/br/partida.js
-import * as THREE37 from "three";
+import * as THREE38 from "three";
 
 // src/br/regras.js
 var RARE = 0;
@@ -50193,7 +50282,8 @@ function settle(id, part, amount, who) {
   }
   return Math.max(1, Math.round(amount));
 }
-var FREE_TIME = 300;
+var FREE_TIME = 180;
+var PC_TIME = 300;
 var POINTS = [10, 7, 5, 3, 2];
 var pointsFor = (place3) => POINTS[place3 - 1] ?? 1;
 var MODES = {
@@ -50611,7 +50701,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
       say2("items", { list: [souvenir] });
     },
     nuke(p, m) {
-      if (!computer || p.bot || free() || phase !== "play" || p.state !== "play" || !near(p, computer, 4)) return;
+      if (!computer || p.bot || time < PC_TIME || phase !== "play" || p.state !== "play" || !near(p, computer, 4)) return;
       if (String(m.code).toUpperCase() !== code) {
         say2("nuke", { ok: false, by: p.id });
         return;
@@ -50750,16 +50840,87 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
 }
 
 // src/br/bots.js
+import * as THREE35 from "three";
+
+// src/br/caminho.js
 import * as THREE34 from "three";
+var CELL5 = 0.5;
+var DOWN = new THREE34.Vector3(0, -1, 0);
+var MAX3 = 5200;
+var SIDES3 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+function createPathfinder(world2) {
+  const p = new THREE34.Vector3(), ray = { distance: 0, point: new THREE34.Vector3(), normal: new THREE34.Vector3(), surface: "" };
+  return function find(a, b) {
+    const ox = a.x, oz = a.z, gx = (b.x - ox) / CELL5, gz = (b.z - oz) / CELL5, seen = /* @__PURE__ */ new Map(), heap = [];
+    const guess = (x, z) => Math.hypot(x - gx, z - gz), push = (n2) => {
+      let i = heap.push(n2) - 1;
+      while (i) {
+        const u = i - 1 >> 1;
+        if (heap[u].f <= n2.f) break;
+        heap[i] = heap[u];
+        i = u;
+      }
+      heap[i] = n2;
+    };
+    const pop = () => {
+      const top2 = heap[0], n2 = heap.pop();
+      if (heap.length) {
+        let i = 0;
+        for (; ; ) {
+          let c = 2 * i + 1;
+          if (c >= heap.length) break;
+          if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++;
+          if (heap[c].f >= n2.f) break;
+          heap[i] = heap[c];
+          i = c;
+        }
+        heap[i] = n2;
+      }
+      return top2;
+    };
+    const key3 = (x, z, y) => ((x + 512) * 1024 + z + 512) * 64 + (Math.round(y / 1.4) % 64 + 64) % 64;
+    const first = { x: 0, z: 0, y: a.y, g: 0, f: guess(0, 0), from: null };
+    push(first);
+    seen.set(key3(0, 0, a.y), 0);
+    for (let looks = 0; heap.length && looks < MAX3; looks++) {
+      const n2 = pop();
+      if (n2.done) continue;
+      n2.done = true;
+      if (guess(n2.x, n2.z) * CELL5 < 1.1 && Math.abs(n2.y - b.y) < 1.1) {
+        const out = [];
+        for (let q = n2; q.from; q = q.from) out.push({ x: ox + q.x * CELL5, y: q.y, z: oz + q.z * CELL5 });
+        return out.reverse();
+      }
+      for (const [dx, dz, cost] of SIDES3) {
+        const x = n2.x + dx, z = n2.z + dz;
+        if (Math.abs(x) > 500 || Math.abs(z) > 500) continue;
+        p.set(ox + x * CELL5, n2.y + 1.1, oz + z * CELL5);
+        if (!world2.raycast(p, DOWN, 4.2, ray)) continue;
+        const y = ray.point.y, up3 = y - n2.y;
+        if (up3 > 0.55 || ray.normal.y < 0.6) continue;
+        const g = n2.g + cost + (up3 > 0.35 || up3 < -0.8 ? 1.5 : 0), k = key3(x, z, y), old = seen.get(k);
+        if (old !== void 0 && old <= g + 1e-6) continue;
+        p.y = y + 0.05;
+        if (!world2.canStand(p, 0.34, 1.7)) continue;
+        seen.set(k, g);
+        push({ x, z, y, g, f: g + guess(x, z) * 1.15, from: n2 });
+      }
+    }
+    return null;
+  };
+}
+
+// src/br/bots.js
 var SIGHT = 62;
 var NEAR2 = 120;
 var FAR3 = 140;
 var FEEL = [0, 0.6, -0.6, 1.15, -1.15, 1.8, -1.8];
 var wrap3 = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function createBots2({ world: world2, characters: characters2, player: player2, server, bus: bus2, info, random: random2 = Math.random, report = null }) {
-  const ray = { distance: 0, point: new THREE34.Vector3(), normal: new THREE34.Vector3(), surface: "" };
-  const from2 = new THREE34.Vector3(), dir = new THREE34.Vector3(), end = new THREE34.Vector3();
-  const evShot = { character: null, weapon: "", origin: new THREE34.Vector3(), end, hit: null, surface: "", normal: ray.normal };
+  const ray = { distance: 0, point: new THREE35.Vector3(), normal: new THREE35.Vector3(), surface: "" };
+  const from2 = new THREE35.Vector3(), dir = new THREE35.Vector3(), end = new THREE35.Vector3();
+  const evShot = { character: null, weapon: "", origin: new THREE35.Vector3(), end, hit: null, surface: "", normal: ray.normal };
+  const route = createPathfinder(world2);
   const open = info.posts, minds = [];
   const between = (a, b) => a + random2() * (b - a);
   function add2(c, a) {
@@ -50863,6 +51024,68 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
     m.bendFor = 0.8;
     return yaw + Math.PI;
   }
+  function patient(m) {
+    let best = null, bd = 160;
+    for (const q of server.list) {
+      if (q.team !== m.a.team || q === m.a || q.state !== "down" || q.helper && q.helper !== m.a || q.bot && m.foe) continue;
+      const d = Math.hypot(q.pos.x - m.a.pos.x, q.pos.z - m.a.pos.z) - (q.bot ? 0 : 1e3);
+      if (d >= bd) continue;
+      const mine2 = Math.hypot(q.pos.x - m.a.pos.x, q.pos.y - m.a.pos.y, q.pos.z - m.a.pos.z) - (m.save === q ? 4 : 0);
+      if (minds.some((o) => o !== m && o.a.team === m.a.team && o.a.state === "play" && !(q.bot && o.foe) && Math.hypot(q.pos.x - o.a.pos.x, q.pos.y - o.a.pos.y, q.pos.z - o.a.pos.z) - (o.save === q ? 4 : 0) < mine2)) continue;
+      bd = d;
+      best = q;
+    }
+    return best;
+  }
+  function rescue(m, dt) {
+    const { a, c } = m, p = a.pos, q = m.save, mv = c.move, x = q.pos.x - p.x, z = q.pos.z - p.z, d = Math.hypot(x, z), level = Math.abs(q.pos.y - p.y) < 1.4;
+    m.foe = null;
+    m.idle = 0;
+    m.goal = null;
+    mv.pitch = 0;
+    mv.aim = 0;
+    if (d < (a.helping === q.id ? 2 : 1.5) && level) {
+      mv.x = mv.z = 0;
+      mv.gait = "crouch";
+      mv.yaw = Math.atan2(-x, -z);
+      m.way = null;
+      if (!q.helper) server.handle(a.id, { type: "help", to: q.id, on: true });
+      return;
+    }
+    mv.gait = "run";
+    let yaw = Math.atan2(-x, -z);
+    m.look = (m.look ?? 0) - dt;
+    if (c.puppet) m.way = null;
+    else if (d < 45) {
+      if (m.look <= 0 && (!m.way?.length || Math.hypot(m.aim.x - q.pos.x, m.aim.z - q.pos.z) > 1.5 || m.lag > 1.2)) {
+        m.way = route(p, q.pos);
+        m.aim = { x: q.pos.x, z: q.pos.z };
+        m.look = m.way ? 0.6 : 2;
+        m.lag = 0;
+      }
+      while (m.way?.length && Math.hypot(m.way[0].x - p.x, m.way[0].z - p.z) < 0.55) {
+        m.way.shift();
+        m.lag = 0;
+      }
+      if (m.way?.length) {
+        const w = m.way[0];
+        yaw = Math.atan2(p.x - w.x, p.z - w.z);
+        m.lag = (m.lag ?? 0) + dt;
+        if (m.lag > 0.7 && w.y > p.y + 0.3) mv.jump = true;
+        mv.yaw = yaw;
+        mv.x = -Math.sin(yaw);
+        mv.z = -Math.cos(yaw);
+        return;
+      }
+    }
+    if ((m.feel = (m.feel ?? 0) - dt) <= 0) {
+      m.feel = 0.18;
+      m.course = c.puppet ? yaw : steer(m, yaw);
+    }
+    mv.yaw = m.course;
+    mv.x = -Math.sin(m.course);
+    mv.z = -Math.cos(m.course);
+  }
   function think(m, dt) {
     const { a, c } = m, p = a.pos, mv = c.move;
     if (a.state === "down") {
@@ -50873,24 +51096,11 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
       mv.yaw = y;
       mv.x = -Math.sin(y) * 0.45;
       mv.z = -Math.cos(y) * 0.45;
-      m.foe = null;
+      m.foe = m.save = null;
+      if (a.helper) mv.x = mv.z = 0;
       return;
     }
-    if (!m.foe) {
-      for (const q of server.list) if (q.team === a.team && q !== a && q.state === "down") {
-        const d2 = Math.hypot(q.pos.x - p.x, q.pos.z - p.z);
-        if (d2 < 2) {
-          mv.x = mv.z = 0;
-          mv.gait = "crouch";
-          mv.yaw = Math.atan2(p.x - q.pos.x, p.z - q.pos.z);
-          if (!q.helper) server.handle(a.id, { type: "help", to: q.id, on: true });
-          return;
-        }
-        if (d2 < 70) {
-          if (!m.goal || m.until > 3) setGoal(m, q.pos.x, q.pos.z, 3);
-        }
-      }
-    }
+    if (m.save = patient(m)) return;
     let foe = null, fd = a.gun ? SIGHT : 9;
     for (const q of server.list) {
       if (q.team === a.team || q.state !== "play" && !(q.state === "down" && m.foe === q && m.grim) || q.shield > 0) continue;
@@ -51056,8 +51266,7 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
       for (const m of minds) {
         const { a, c } = m;
         if (a.state === "air" || a.state === "wait" || a.state === "out") {
-          m.foe = null;
-          m.goal = null;
+          m.foe = m.goal = m.save = m.way = null;
           continue;
         }
         const d0 = Math.hypot(a.pos.x - eyes.x, a.pos.z - eyes.z);
@@ -51075,6 +51284,13 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
           think(m, pace);
           m.wait += pace;
         }
+        if (m.save && a.state === "play") {
+          if (m.save.state === "down") rescue(m, dt);
+          else {
+            m.save = m.way = null;
+            m.wait = 0;
+          }
+        }
         shoot(m, dt, d < 170, d0 < 170);
         if (c.puppet) {
           const w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] ?? CONFIG.weight.rifle, s = c.move.gait === "run" ? w.run : c.move.gait === "idle" ? 0 : w.walk, k = Math.min(1, dt * 8), pace2 = BOT_PACE;
@@ -51090,6 +51306,10 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
         a.speed = Math.hypot(c.velocity.x, c.velocity.z);
         a.low = c.crouching;
       }
+    },
+    /** Alguém caiu: os amigos dele decidem já, sem esperar a vez. */
+    alarm(q) {
+      for (const m of minds) if (m.a.team === q.team) m.wait = 0;
     },
     /** Chegou ao chão: começa sem nada. */
     landed(a) {
@@ -51119,28 +51339,28 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
 }
 
 // src/br/visual.js
-import * as THREE36 from "three";
+import * as THREE37 from "three";
 
 // src/br/segredos.js
-import * as THREE35 from "three";
-var UP2 = new THREE35.Vector3(0, 1, 0);
+import * as THREE36 from "three";
+var UP2 = new THREE36.Vector3(0, 1, 0);
 var FALL_TIME = 3.6;
 function createSecrets({ root, info, blocks: blocks2 }) {
-  const solid = matte(16777215, { vertexColors: true }), g = new THREE35.Group();
+  const solid = matte(16777215, { vertexColors: true }), g = new THREE36.Group();
   root.add(g);
   const mesh2 = (geometry2, material2 = solid, to2 = g) => {
-    const m = new THREE35.Mesh(geometry2, material2);
+    const m = new THREE36.Mesh(geometry2, material2);
     m.raycast = () => {
     };
     to2.add(m);
     return m;
   };
-  const glow = (c, a) => new THREE35.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false, blending: THREE35.AdditiveBlending });
+  const glow = (c, a) => new THREE36.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false, blending: THREE36.AdditiveBlending });
   const slab3 = ({ plug: b }) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, 10328721];
   let walls = null, slide = 0, opened = false;
-  const door = new THREE35.Group();
+  const door = new THREE36.Group();
   g.add(door);
-  const leaf = new THREE35.Group();
+  const leaf = new THREE36.Group();
   door.add(leaf);
   mesh2(blocks2([
     [0.2, 2.36, 2.36, -0.2, 1.18, 0, 4870231],
@@ -51150,29 +51370,29 @@ function createSecrets({ root, info, blocks: blocks2 }) {
     [0.09, 0.46, 0.34, -0.06, 1.3, 0.42, 1777186],
     ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((k) => [0.03, 0.06, 0.06, -0.01, 1.36 - r * 0.085, 0.34 + k * 0.08, 11449528]))
   ]), solid, leaf);
-  const screen = mesh2(new THREE35.BoxGeometry(0.02, 0.06, 0.24).translate(-0.01, 1.46, 0.42), new THREE35.MeshBasicMaterial({ color: 16758062, toneMapped: false }), leaf);
-  const crack = mesh2(new THREE35.PlaneGeometry(0.5, 2.3).rotateX(-Math.PI / 2).translate(0.27, 0.02, 0), glow(16758062, 0.35), door);
-  const room = new THREE35.Group();
+  const screen = mesh2(new THREE36.BoxGeometry(0.02, 0.06, 0.24).translate(-0.01, 1.46, 0.42), new THREE36.MeshBasicMaterial({ color: 16758062, toneMapped: false }), leaf);
+  const crack = mesh2(new THREE36.PlaneGeometry(0.5, 2.3).rotateX(-Math.PI / 2).translate(0.27, 0.02, 0), glow(16758062, 0.35), door);
+  const room = new THREE36.Group();
   g.add(room);
-  mesh2(blocks2([[0.9, 0.5, 0.9, 0, 0, 0, 2764081], [1.1, 0.08, 1.1, 0, 0.04, 0, 16761415], ...[-1, 1].flatMap((k) => [[7.4, 0.06, 0.1, 0, 2.5, k * 3.85, 16770992], [7.4, 1.6, 0.05, 0, 1.2, k * 3.92, 5909024]])]), new THREE35.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), room);
-  mesh2(new THREE35.CylinderGeometry(0.42, 0.75, 2.8, 16, 1, true).translate(0, 1.45, 0), glow(16761415, 0.16), room);
+  mesh2(blocks2([[0.9, 0.5, 0.9, 0, 0, 0, 2764081], [1.1, 0.08, 1.1, 0, 0.04, 0, 16761415], ...[-1, 1].flatMap((k) => [[7.4, 0.06, 0.1, 0, 2.5, k * 3.85, 16770992], [7.4, 1.6, 0.05, 0, 1.2, k * 3.92, 5909024]])]), new THREE36.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), room);
+  mesh2(new THREE36.CylinderGeometry(0.42, 0.75, 2.8, 16, 1, true).translate(0, 1.45, 0), glow(16761415, 0.16), room);
   const pc = mesh2(blocks2([[0.34, 0.28, 0.3, 0, 0.27, -0.04, 10262148], [0.27, 0.19, 0.02, 0, 0.285, 0.115, 1318938], [0.4, 0.1, 0.36, 0, 0.07, -0.04, 9077876], [0.1, 0.015, 0.01, 0.1, 0.075, 0.143, 3815990], [0.36, 0.03, 0.13, 0, 0.02, 0.25, 11051664], ...[0, 1, 2].map((r) => [0.32, 0.012, 0.025, 0, 0.038, 0.215 + r * 0.033, 7235932])]));
-  const rocket = new THREE35.Group();
+  const rocket = new THREE36.Group();
   root.add(rocket);
   rocket.visible = false;
-  mesh2(new THREE35.CylinderGeometry(1.3, 1.3, 12, 14), matte(14277852), rocket);
-  mesh2(new THREE35.ConeGeometry(1.3, 3.6, 14).translate(0, 7.8, 0), matte(12071466), rocket);
-  for (let i = 0; i < 4; i++) mesh2(new THREE35.BoxGeometry(2.6, 2.4, 0.2).translate(1.6, -5, 0).rotateY(i * Math.PI / 2), matte(12071466), rocket);
-  mesh2(new THREE35.ConeGeometry(1.1, 16, 12).rotateX(Math.PI).translate(0, -14, 0), glow(16752688, 0.7), rocket);
-  const cloud = new THREE35.Group();
+  mesh2(new THREE36.CylinderGeometry(1.3, 1.3, 12, 14), matte(14277852), rocket);
+  mesh2(new THREE36.ConeGeometry(1.3, 3.6, 14).translate(0, 7.8, 0), matte(12071466), rocket);
+  for (let i = 0; i < 4; i++) mesh2(new THREE36.BoxGeometry(2.6, 2.4, 0.2).translate(1.6, -5, 0).rotateY(i * Math.PI / 2), matte(12071466), rocket);
+  mesh2(new THREE36.ConeGeometry(1.1, 16, 12).rotateX(Math.PI).translate(0, -14, 0), glow(16752688, 0.7), rocket);
+  const cloud = new THREE36.Group();
   root.add(cloud);
   cloud.visible = false;
-  const smoke3 = new THREE35.MeshLambertMaterial({ color: 7035472, emissive: 16738848, emissiveIntensity: 1 });
-  const cap2 = mesh2(new THREE35.TorusGeometry(26, 17, 12, 24).rotateX(Math.PI / 2).translate(0, 96, 0), smoke3, cloud);
-  mesh2(new THREE35.SphereGeometry(30, 18, 12).scale(1, 0.75, 1).translate(0, 104, 0), smoke3, cloud);
-  mesh2(new THREE35.CylinderGeometry(11, 24, 96, 18, 1, true).translate(0, 46, 0), smoke3, cloud);
-  const ring2 = mesh2(new THREE35.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE35.MeshBasicMaterial({ color: 16769200, transparent: true, depthWrite: false, side: THREE35.DoubleSide }), cloud);
-  const from2 = new THREE35.Vector3(), to = new THREE35.Vector3(), dir = new THREE35.Vector3();
+  const smoke3 = new THREE36.MeshLambertMaterial({ color: 7035472, emissive: 16738848, emissiveIntensity: 1 });
+  const cap2 = mesh2(new THREE36.TorusGeometry(26, 17, 12, 24).rotateX(Math.PI / 2).translate(0, 96, 0), smoke3, cloud);
+  mesh2(new THREE36.SphereGeometry(30, 18, 12).scale(1, 0.75, 1).translate(0, 104, 0), smoke3, cloud);
+  mesh2(new THREE36.CylinderGeometry(11, 24, 96, 18, 1, true).translate(0, 46, 0), smoke3, cloud);
+  const ring2 = mesh2(new THREE36.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE36.MeshBasicMaterial({ color: 16769200, transparent: true, depthWrite: false, side: THREE36.DoubleSide }), cloud);
+  const from2 = new THREE36.Vector3(), to = new THREE36.Vector3(), dir = new THREE36.Vector3();
   return {
     /** Começo da partida: qual porta existe e onde está o computador (yaw: para onde a tela olha). */
     set(secret, computer, yaw) {
@@ -51237,14 +51457,14 @@ function createSecrets({ root, info, blocks: blocks2 }) {
 
 // src/br/visual.js
 var NEAR3 = 38;
-var MAX3 = 900;
-var up2 = new THREE36.Vector3(0, 1, 0);
+var MAX4 = 900;
+var up2 = new THREE37.Vector3(0, 1, 0);
 function bevel(w, h, d, b = Math.min(w, h, d) * 0.18) {
-  const x = w / 2 - b, y = h / 2 - b, r = new THREE36.Shape([new THREE36.Vector2(-x, -y), new THREE36.Vector2(x, -y), new THREE36.Vector2(x, y), new THREE36.Vector2(-x, y)]);
-  return new THREE36.ExtrudeGeometry(r, { depth: d - b * 2, steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }).translate(0, 0, b - d / 2);
+  const x = w / 2 - b, y = h / 2 - b, r = new THREE37.Shape([new THREE37.Vector2(-x, -y), new THREE37.Vector2(x, -y), new THREE37.Vector2(x, y), new THREE37.Vector2(-x, y)]);
+  return new THREE37.ExtrudeGeometry(r, { depth: d - b * 2, steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }).translate(0, 0, b - d / 2);
 }
 function blocks(list2, soft5 = false) {
-  const pos = [], nor = [], col2 = [], c = new THREE36.Color();
+  const pos = [], nor = [], col2 = [], c = new THREE37.Color();
   for (const o of list2) {
     let g2;
     if (o.g) {
@@ -51254,7 +51474,7 @@ function blocks(list2, soft5 = false) {
       c.setHex(o.c);
     } else {
       const [w, h, d, x, y, z, color, rz = 0] = o;
-      g2 = (soft5 ? bevel(w, h, d) : new THREE36.BoxGeometry(w, h, d)).rotateZ(rz).translate(x, y, z);
+      g2 = (soft5 ? bevel(w, h, d) : new THREE37.BoxGeometry(w, h, d)).rotateZ(rz).translate(x, y, z);
       c.setHex(color);
     }
     if (g2.index) g2 = g2.toNonIndexed();
@@ -51262,14 +51482,14 @@ function blocks(list2, soft5 = false) {
     nor.push(...g2.attributes.normal.array);
     for (let i = 0; i < g2.attributes.position.count; i++) col2.push(c.r, c.g, c.b);
   }
-  const g = new THREE36.BufferGeometry();
-  g.setAttribute("position", new THREE36.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE36.Float32BufferAttribute(nor, 3));
-  g.setAttribute("color", new THREE36.Float32BufferAttribute(col2, 3));
+  const g = new THREE37.BufferGeometry();
+  g.setAttribute("position", new THREE37.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE37.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE37.Float32BufferAttribute(col2, 3));
   return g;
 }
-var tube4 = (r, h, at, c, turn2, r22 = r, n2 = 12) => ({ g: new THREE36.CylinderGeometry(r22, r, h, n2), at, c, turn: turn2 });
-var ball = (r, k, at, c, low = Math.PI / 2, turn2) => ({ g: new THREE36.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn: turn2 });
+var tube4 = (r, h, at, c, turn2, r22 = r, n2 = 12) => ({ g: new THREE37.CylinderGeometry(r22, r, h, n2), at, c, turn: turn2 });
+var ball = (r, k, at, c, low = Math.PI / 2, turn2) => ({ g: new THREE37.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn: turn2 });
 var ammo = (c, big = 1) => {
   const n2 = big > 1.4 ? 4 : 6, r = 0.012 * big, l = [[0.34, 0.15, 0.2, 0, 0.075, 0, 5200444], [0.35, 0.03, 0.21, 0, 0.05, 0, 3818284], [0.345, 0.05, 0.205, 0, 0.1, 0, c], [0.34, 0.02, 0.18, 0, 0.19, 0.115, 5924422], [0.05, 0.07, 0.02, 0, 0.13, -0.105, 2764081]];
   for (let i = 0; i < n2; i++) for (let k = 0; k < 2; k++) {
@@ -51312,29 +51532,29 @@ var SHAPES = {
 };
 var keyOf = (it) => it.kind === "gun" || it.kind === "knife" ? it.what : it.kind === "vest" || it.kind === "helmet" ? `${it.kind}_${it.what}` : it.what;
 function createVisual({ scene: scene2, camera: camera2, info }) {
-  const root = new THREE36.Group();
+  const root = new THREE37.Group();
   root.name = "battle-royale";
   scene2.add(root);
-  const m4 = new THREE36.Matrix4(), q = new THREE36.Quaternion(), p = new THREE36.Vector3(), s = new THREE36.Vector3(1, 1, 1), color = new THREE36.Color();
+  const m4 = new THREE37.Matrix4(), q = new THREE37.Quaternion(), p = new THREE37.Vector3(), s = new THREE37.Vector3(1, 1, 1), color = new THREE37.Color();
   const solid = matte(16777215, { vertexColors: true });
   const inst = (geometry2, material2, n2) => {
-    const m = new THREE36.InstancedMesh(geometry2, material2, n2);
+    const m = new THREE37.InstancedMesh(geometry2, material2, n2);
     m.count = 0;
     m.frustumCulled = false;
     m.raycast = () => {
     };
-    m.instanceMatrix.setUsage(THREE36.DynamicDrawUsage);
+    m.instanceMatrix.setUsage(THREE37.DynamicDrawUsage);
     root.add(m);
     return m;
   };
-  const kinds = {}, tint = TIERS.map((t) => new THREE36.Color(t.color));
+  const kinds = {}, tint = TIERS.map((t) => new THREE37.Color(t.color));
   const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 0.01, size: 1.15 } : (() => {
     const w = worldItem(k);
     return { mesh: inst(w.geometry, w.material, 32), lift: w.half + 0.02, size: 1.15 };
   })();
-  const far3 = inst(new THREE36.BoxGeometry(0.62, 0.14, 0.24).translate(0, 0.09, 0), matte(16777215), MAX3);
+  const far3 = inst(new THREE37.BoxGeometry(0.62, 0.14, 0.24).translate(0, 0.09, 0), matte(16777215), MAX4);
   far3.setColorAt(0, tint[0]);
-  const beamGeo = new THREE36.BufferGeometry(), BP = [], BC = [], BI = [];
+  const beamGeo = new THREE37.BufferGeometry(), BP = [], BC = [], BI = [];
   for (let k = 0; k < 2; k++) {
     const x = k ? 0 : 1, z = k ? 1 : 0;
     for (const [u, v, a] of [[-0.09, 0, 0.75], [0.09, 0, 0.75], [0.05, 1.5, 0], [-0.05, 1.5, 0]]) {
@@ -51344,10 +51564,10 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     const o = k * 4;
     BI.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
-  beamGeo.setAttribute("position", new THREE36.Float32BufferAttribute(BP, 3));
-  beamGeo.setAttribute("color", new THREE36.Float32BufferAttribute(BC, 4));
+  beamGeo.setAttribute("position", new THREE37.Float32BufferAttribute(BP, 3));
+  beamGeo.setAttribute("color", new THREE37.Float32BufferAttribute(BC, 4));
   beamGeo.setIndex(BI);
-  const beam2 = inst(beamGeo, new THREE36.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE36.DoubleSide, toneMapped: false }), MAX3);
+  const beam2 = inst(beamGeo, new THREE37.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE37.DoubleSide, toneMapped: false }), MAX4);
   beam2.setColorAt(0, tint[0]);
   let wait2 = 0;
   function items(map) {
@@ -51361,11 +51581,11 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
       p.set(it.x, it.y + (k ? k.lift : 0), it.z);
       m4.compose(p, q, s);
       if (k && k.mesh.count < k.mesh.instanceMatrix.count) k.mesh.setMatrixAt(k.mesh.count++, m4);
-      else if (f < MAX3) {
+      else if (f < MAX4) {
         far3.setMatrixAt(f, m4);
         far3.setColorAt(f++, tint[it.tier]);
       }
-      if (b < MAX3) {
+      if (b < MAX4) {
         s.set(Math.max(1, d / 22), 1 + Math.min(1.2, d / 60), Math.max(1, d / 22));
         p.y = it.y + 0.05;
         m4.compose(p, q, s);
@@ -51381,7 +51601,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
       m.visible = m.count > 0;
     }
   }
-  const WOOD = 8016432, PLANK = 6176034, IN = 1840144, half = (r, w, c, x = 0) => ({ g: new THREE36.CylinderGeometry(r, r, w, 14, 1, false, 0, Math.PI), at: [x, 0, -0.34], turn: [0, 0, Math.PI / 2], c });
+  const WOOD = 8016432, PLANK = 6176034, IN = 1840144, half = (r, w, c, x = 0) => ({ g: new THREE37.CylinderGeometry(r, r, w, 14, 1, false, 0, Math.PI), at: [x, 0, -0.34], turn: [0, 0, Math.PI / 2], c });
   const chestBody = blocks([[1.1, 0.06, 0.68, 0, 0.05, 0, PLANK], [1.1, 0.44, 0.07, 0, 0.27, -0.305, WOOD], [1.1, 0.44, 0.07, 0, 0.27, 0.305, WOOD], [0.07, 0.44, 0.68, -0.515, 0.27, 0, WOOD], [0.07, 0.44, 0.68, 0.515, 0.27, 0, WOOD], [1, 0.03, 0.58, 0, 0.1, 0, IN], ...[0.17, 0.32].map((y) => [1.102, 0.015, 0.684, 0, y, 0, PLANK]).map((b) => [b[0], b[1], 0.01, 0, b[4], -0.342, PLANK])], true);
   const chestMetal = blocks([...[-0.4, 0.4].flatMap((x) => [[0.09, 0.5, 0.03, x, 0.25, -0.345, 16777215], [0.09, 0.5, 0.03, x, 0.25, 0.345, 16777215]]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [0.07, 0.5, 0.07, x * 0.53, 0.25, z * 0.32, 14211288])), [1.12, 0.05, 0.03, 0, 0.47, -0.345, 16777215], [0.17, 0.15, 0.04, 0, 0.4, -0.355, 16777215], tube4(0.025, 0.05, [0, 0.4, -0.375], 1382170, [Math.PI / 2, 0, 0])], true);
   const lidWood = blocks([half(0.34, 1.08, WOOD), [1, 0.02, 0.6, 0, 5e-3, -0.34, IN]]), lidMetal = blocks([half(0.355, 0.09, 16777215, -0.4), half(0.355, 0.09, 16777215, 0.4), half(0.35, 0.05, 15263976, -0.53), half(0.35, 0.05, 15263976, 0.53), [0.12, 0.13, 0.04, 0, 0, -0.7, 16777215]]);
@@ -51394,8 +51614,8 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
       m4.compose(p, q, s);
       for (const m of boxes) m.setMatrixAt(i, m4);
       boxes[1].setColorAt(i, color.setHex(chestTint[c.tier]));
-      const back2 = new THREE36.Vector3(0, 0.49, 0.34).applyQuaternion(q);
-      if (c.open) q.multiply(new THREE36.Quaternion().setFromAxisAngle(new THREE36.Vector3(1, 0, 0), 1.75));
+      const back2 = new THREE37.Vector3(0, 0.49, 0.34).applyQuaternion(q);
+      if (c.open) q.multiply(new THREE37.Quaternion().setFromAxisAngle(new THREE37.Vector3(1, 0, 0), 1.75));
       m4.compose(p.add(back2), q, s);
       for (const m of lids) m.setMatrixAt(i, m4);
       lids[1].setColorAt(i, color);
@@ -51409,13 +51629,13 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     }
   }
   const dropBox = blocks([[1.5, 1.1, 1.1, 0, 0.55, 0, 12071466], [1.54, 0.12, 1.14, 0, 0.3, 0, 15131868], [1.54, 0.12, 1.14, 0, 0.85, 0, 15131868], [0.14, 1.14, 1.14, -0.45, 0.56, 0, 2764081], [0.14, 1.14, 1.14, 0.45, 0.56, 0, 2764081]]), drops3 = [];
-  const smokeMat = new THREE36.MeshBasicMaterial({ color: 16730676, transparent: true, opacity: 0.3, depthWrite: false }), smokeGeo = new THREE36.CylinderGeometry(1.6, 0.35, 34, 10, 1, true).translate(0, 18, 0);
+  const smokeMat = new THREE37.MeshBasicMaterial({ color: 16730676, transparent: true, opacity: 0.3, depthWrite: false }), smokeGeo = new THREE37.CylinderGeometry(1.6, 0.35, 34, 10, 1, true).translate(0, 18, 0);
   function crates(list2, time) {
     while (drops3.length > list2.length) root.remove(drops3.pop());
     list2.forEach((c, i) => {
       if (!drops3[i]) {
-        const g2 = drops3[i] = new THREE36.Group();
-        g2.add(new THREE36.Mesh(dropBox, solid), new THREE36.Mesh(smokeGeo, smokeMat));
+        const g2 = drops3[i] = new THREE37.Group();
+        g2.add(new THREE37.Mesh(dropBox, solid), new THREE37.Mesh(smokeGeo, smokeMat));
         g2.traverse((o) => {
           o.raycast = () => {
           };
@@ -51433,7 +51653,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     });
   }
   const secrets = createSecrets({ root, info, blocks });
-  const G6 = 6253144, D = 4146748, plane = new THREE36.Mesh(blocks([
+  const G6 = 6253144, D = 4146748, plane = new THREE37.Mesh(blocks([
     [3, 3, 17, 0, 0, 0, G6],
     [2.4, 2.4, 3, 0, -0.1, -9.6, G6],
     [2.5, 0.9, 0.6, 0, 0.7, -10.6, 10470360],
@@ -51443,27 +51663,27 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     [1.8, 1.2, 0.3, 0, -0.6, 8.7, 2237738],
     ...[-9, -4.5, 4.5, 9].flatMap((x) => [[1.1, 1.1, 3, x, 1.2, -2.4, G6], [0.3, 0.3, 0.6, x, 1.2, -4.1, 2237738]])
   ]), solid), props = [-9, -4.5, 4.5, 9].map((x) => {
-    const m = new THREE36.Mesh(new THREE36.BoxGeometry(3.6, 0.22, 0.08), matte(2237738));
+    const m = new THREE37.Mesh(new THREE37.BoxGeometry(3.6, 0.22, 0.08), matte(2237738));
     m.position.set(x, 1.2, -4.4);
     plane.add(m);
     return m;
   });
   plane.visible = false;
   root.add(plane);
-  const dome2 = new THREE36.SphereGeometry(2.7, 14, 5, 0, Math.PI * 2, 0, 1.15).scale(1, 0.62, 0.8).translate(0, 3.6, 0), dc = [];
+  const dome2 = new THREE37.SphereGeometry(2.7, 14, 5, 0, Math.PI * 2, 0, 1.15).scale(1, 0.62, 0.8).translate(0, 3.6, 0), dc = [];
   for (let i = 0, a = dome2.attributes.position; i < a.count; i++) {
     const k = Math.floor((Math.atan2(a.getZ(i), a.getX(i)) + Math.PI) / (Math.PI / 5)) % 2 ? 0.72 : 1;
     dc.push(k, k, k);
   }
-  dome2.setAttribute("color", new THREE36.Float32BufferAttribute(dc, 3));
-  const chutes = inst(dome2, new THREE36.MeshLambertMaterial({ vertexColors: true, side: THREE36.DoubleSide }), 40), CLOTH = [14251051, 15131868, 5086719, 12857375, 8034892];
+  dome2.setAttribute("color", new THREE37.Float32BufferAttribute(dc, 3));
+  const chutes = inst(dome2, new THREE37.MeshLambertMaterial({ vertexColors: true, side: THREE37.DoubleSide }), 40), CLOTH = [14251051, 15131868, 5086719, 12857375, 8034892];
   chutes.setColorAt(0, color);
   const ropes = inst(blocks([[0.03, 3.5, 0.03, -0.95, 2.7, 0, 2764081, 0.5], [0.03, 3.5, 0.03, 0.95, 2.7, 0, 2764081, -0.5]]), solid, 40);
   let hung = 0;
-  const wall = new THREE36.Mesh(new THREE36.CylinderGeometry(1, 1, 170, 96, 1, true), new THREE36.ShaderMaterial({
+  const wall = new THREE37.Mesh(new THREE37.CylinderGeometry(1, 1, 170, 96, 1, true), new THREE37.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE36.DoubleSide,
+    side: THREE37.DoubleSide,
     toneMapped: false,
     uniforms: { t: { value: 0 }, r: { value: 1 } },
     vertexShader: "varying vec2 vUv; varying float h, far; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); h = w.y; far = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }",
@@ -51550,7 +51770,7 @@ function createBackpack({ bus: bus2, input: input2, act, drawIcon, keys }) {
   root.id = "brPack";
   root.hidden = true;
   root.setAttribute("aria-label", "Mochila");
-  root.innerHTML = '<div class="near" data-zone="near"><h2>Perto de você</h2><div class="list"></div></div><div class="mine" data-zone="bag"><h2>Mochila</h2><p class="kg"><span>Peso</span><b></b></p><div class="bar"><i></i></div><div class="list"></div></div><div class="worn"><h2>Em uso</h2><div class="gun" data-zone="primary"></div><div class="gun" data-zone="pistol"></div><div class="row"><div data-zone="knife"></div><div data-zone="vest"></div><div data-zone="helmet"></div></div></div><p class="how"></p>';
+  root.innerHTML = '<div class="near" data-zone="near"><h2>Perto de você</h2><div class="list"></div></div><div class="mine" data-zone="bag"><h2>Mochila</h2><p class="kg"><span>Peso</span><b></b></p><div class="bar"><i></i></div><div class="list"></div></div><div class="worn"><h2>Em uso</h2><div class="gun" data-zone="primary"></div><div class="gun" data-zone="pistol"></div><div class="row"><div data-zone="knife"></div><div data-zone="vest"></div><div data-zone="helmet"></div></div></div><p class="how"></p><div class="menu" role="menu" hidden></div>';
   const mouse = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   mouse.setAttribute("viewBox", "0 0 24 24");
   mouse.id = "brCursor";
@@ -51562,6 +51782,8 @@ function createBackpack({ bus: bus2, input: input2, act, drawIcon, keys }) {
   document.body.append(root, ghost, mouse);
   const kg = root.querySelector(".kg b"), bar2 = root.querySelector(".bar i");
   const [near, mine2] = root.querySelectorAll(".list"), zones = Object.fromEntries([...root.querySelectorAll(".worn [data-zone]")].map((e) => [e.dataset.zone, e]));
+  const how = root.querySelector(".how"), menu = root.querySelector(".menu");
+  let busy = false, sayT = 0, picked = null;
   let open = false, x = 0, y = 0, held = null, moved = 0, was = "", again = 0;
   const icons = /* @__PURE__ */ new Map();
   function picture(it) {
@@ -51635,7 +51857,7 @@ function createBackpack({ bus: bus2, input: input2, act, drawIcon, keys }) {
   };
   let lit = null, over = null;
   function hover() {
-    const e = at(), i = e?.closest?.("#brPack .it") ?? null, z = held ? e?.closest?.("#brPack [data-zone]") ?? null : null;
+    const e = at(), i = e?.closest?.("#brPack .opt") ?? e?.closest?.("#brPack .it") ?? null, z = held ? e?.closest?.("#brPack [data-zone]") ?? null : null;
     if (i !== lit) {
       lit?.classList.remove("hover");
       i?.classList.add("hover");
@@ -51653,14 +51875,38 @@ function createBackpack({ bus: bus2, input: input2, act, drawIcon, keys }) {
     ghost.replaceChildren();
     hover();
   }
-  function tap({ _it: it, _from: from2 }, right2) {
+  function choices({ _it: it, _from: from2 }) {
+    const what = from2 === "bag" ? it : { kind: from2 };
+    if (from2 === "bag" && it.kind === "med") return [[`Usar (${SUPPLIES[it.what].time} s)`, () => act.use(it.what)], ["Soltar no chão", () => act.drop(it)]];
+    if (from2 === "bag") return [["Soltar um pacote", () => act.drop(it, true)], ["Soltar tudo", () => act.drop(it)]];
+    if (from2 === "primary" || from2 === "pistol" || from2 === "knife") return [["Usar", () => act.wield(from2)], ["Soltar no chão", () => act.drop(what)]];
+    return [["Soltar no chão", () => act.drop(what)]];
+  }
+  function shut() {
+    picked = null;
+    menu.hidden = true;
+    menu.replaceChildren();
+  }
+  function offer(card2) {
+    shut();
+    if (card2._from === "near") {
+      act.take(card2._it);
+      return;
+    }
+    picked = card2;
+    menu.append(...choices(card2).map(([text4, fn]) => {
+      const b = el5("div", "opt", text4);
+      b.setAttribute("role", "menuitem");
+      b._do = fn;
+      return b;
+    }));
+    menu.hidden = false;
+    menu.style.transform = `translate(${Math.min(x + 6, innerWidth - menu.offsetWidth - 8)}px,${Math.min(y + 4, innerHeight - menu.offsetHeight - 8)}px)`;
+  }
+  function tap({ _it: it, _from: from2 }) {
     if (from2 === "near") act.take(it);
-    else if (right2) act.drop(from2 === "bag" ? it : { kind: from2 }, true);
     else if (from2 === "bag") {
-      if (it.kind === "med") {
-        toggle(false);
-        act.use(it.what);
-      }
+      if (it.kind === "med") act.use(it.what);
     } else if (from2 === "primary" || from2 === "pistol" || from2 === "knife") act.wield(from2);
   }
   function release(zone) {
@@ -51675,10 +51921,7 @@ function createBackpack({ bus: bus2, input: input2, act, drawIcon, keys }) {
       return;
     }
     if (from2 === "primary" && zone === "pistol" || from2 === "pistol" && zone === "primary") act.swap();
-    else if (it.kind === "med" && from2 === "bag" && zone !== "bag") {
-      toggle(false);
-      act.use(it.what);
-    }
+    else if (it.kind === "med" && from2 === "bag" && zone !== "bag") act.use(it.what);
   }
   bus2.on("uiMove", (e) => {
     if (!open) return;
@@ -51697,48 +51940,80 @@ function createBackpack({ bus: bus2, input: input2, act, drawIcon, keys }) {
   });
   bus2.on("uiClick", (e) => {
     if (!open) return;
-    const i = at()?.closest?.("#brPack .it");
-    if (!i) return;
-    if (e.right) {
-      tap(i, true);
+    const t = at(), o = t?.closest?.("#brPack .opt");
+    if (o) {
+      shut();
+      o._do();
       paint();
       return;
     }
+    const i = t?.closest?.("#brPack .it"), was2 = picked;
+    shut();
+    if (!i) return;
+    if (e.right) {
+      offer(i);
+      paint();
+      return;
+    }
+    if (was2) return;
     held = i;
     moved = 0;
   });
   bus2.on("uiRelease", () => {
     if (!open || !held) return;
-    if (moved <= 6) tap(held, false);
+    if (moved <= 6) tap(held);
     else release(at()?.closest?.("#brPack [data-zone]")?.dataset.zone);
     letGo();
     if (open) paint();
   });
   bus2.on("uiEsc", (e) => {
     if (open) {
-      toggle(false);
+      if (picked) shut();
+      else toggle(false);
       e.handled = true;
     }
   });
+  const help = () => {
+    sayT = 0;
+    how.classList.remove("say", "work");
+    how.textContent = `Arraste para pegar, equipar ou soltar. Botão direito num item mostra Usar e Soltar. ${keys("bag")} fecha.`;
+  };
   function toggle(v) {
     if (v === open) return;
     open = v;
     root.hidden = !v;
     mouse.style.display = v ? "" : "none";
     document.getElementById("hud").classList.toggle("packed", v);
+    shut();
     letGo();
     input2.setUi(v ? "bag" : null);
     if (v) {
       x = innerWidth / 2;
       y = innerHeight / 2;
       mouse.style.transform = `translate(${x}px,${y}px)`;
-      root.querySelector(".how").textContent = `Arraste para pegar, equipar ou soltar. Clique num item perto para pegar, numa arma para pôr na mão, num remédio para usar. Botão direito solta no chão, um pacote de balas por vez. ${keys("bag")} fecha.`;
+      help();
       paint(true);
     }
   }
-  return { toggle, get open() {
+  return { toggle, say(text4) {
+    how.textContent = text4;
+    how.classList.remove("work");
+    how.classList.add("say");
+    sayT = 2.2;
+  }, get open() {
     return open;
-  }, update(dt) {
+  }, update(dt, work = null) {
+    if (open && work) {
+      busy = true;
+      sayT = 0;
+      how.textContent = `Usando ${work.name}: ${work.left.toFixed(1).replace(".", ",")} s`;
+      how.classList.add("say", "work");
+      how.style.setProperty("--k", `${work.k * 100}%`);
+    } else if (busy) {
+      busy = false;
+      help();
+    }
+    if (sayT > 0 && (sayT -= dt) <= 0) help();
     if (open && !held && (again -= dt) <= 0) {
       again = 0.12;
       paint();
@@ -51832,7 +52107,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
     bag.append(e);
     rows3.device = { e, k, n: n2 };
   }
-  const TIPS = [() => ["Ache suas armas", `Você cai sem nada. As casas têm armas, munição, colete e cura. ${key3("use")} pega, ${key3("bag")} abre a mochila. Azul é raro, roxo é épico, dourado é lendário.`], () => ["Fuja da zona", `O círculo azul do mapa (${key3("map")}) fecha devagar até o fim. Ficar fora dele tira muita vida.`], () => ["Drops e baús", "Drops caem com fumaça vermelha e trazem as melhores coisas. Baús fazem barulho: quanto mais raro, mais baixinho."], () => ["Cinco minutos de treino", `Até os 5 minutos quem morre volta. Aliado caído: segure ${key3("use")} ao lado dele por 10 segundos.`], () => ["A ilha tem segredos", "Existe uma sala trancada por código e um computador escondido. Preste atenção no avião e escute perto das paredes."]];
+  const TIPS = [() => ["Ache suas armas", `Você cai sem nada. As casas têm armas, munição, colete e cura. ${key3("use")} pega, ${key3("bag")} abre a mochila. Azul é raro, roxo é épico, dourado é lendário.`], () => ["Fuja da zona", `O círculo azul do mapa (${key3("map")}) fecha devagar até o fim. Ficar fora dele tira muita vida.`], () => ["Drops e baús", "Drops caem com fumaça vermelha e trazem as melhores coisas. Baús fazem barulho: quanto mais raro, mais baixinho."], () => ["Três minutos de treino", `Até os 3 minutos quem morre volta. Aliado caído: segure ${key3("use")} ao lado dele por 10 segundos.`], () => ["A ilha tem segredos", "Existe uma sala trancada por código e um computador escondido. Preste atenção no avião e escute perto das paredes."]];
   let tipT = -1;
   function tip(dt) {
     if (tipT < 0) return;
@@ -52166,7 +52441,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
         fallen.querySelector("i").style.transform = `scaleX(${Math.max(0, s.down.left / (s.down.full || 30))})`;
       }
       on(eye, !!s.watching);
-      if (s.watching) set(eye, `Assistindo ${s.watching}`);
+      if (s.watching) set(eye, `Assistindo ${s.watching}${s.swap ? `. ${key3("jump")}: ${s.third ? "primeira" : "terceira"} pessoa` : ""}${s.others ? ". Clique: próximo aliado" : ""}`);
       on(rows3.device.e, s.device > 0);
       set(rows3.device.n, s.device);
       set(rows3.device.k, key3("inspect"));
@@ -53042,7 +53317,7 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
 }
 
 // src/br/partida.js
-var HAZE = new THREE37.Fog(12834528, 90, 1100);
+var HAZE = new THREE38.Fog(12834528, 90, 1100);
 var YARD2 = { x: -40, z: -160, r: 11, shown: 11 };
 var WARM2 = 14;
 var WARM_NET = 25;
@@ -53053,10 +53328,11 @@ var GLIDE = 7.5;
 var OPEN2 = 62;
 var NAMES4 = ["Sagui", "Tatu", "Onça", "Jacaré", "Carcará", "Sucuri", "Lobo-guará", "Tucano", "Capivara", "Piranha", "Gavião", "Arara", "Jaguatirica", "Quati", "Harpia", "Boto", "Tamanduá", "Caipora", "Saci", "Curupira", "Boitatá", "Cangaceiro", "Vaqueiro", "Pescador", "Garimpeiro", "Seringueiro", "Jangadeiro", "Tropeiro", "Bandeirante", "Sabiá", "Marimbondo", "Cascavel"];
 var ME = "eu";
-var v3 = (x = 0, y = 0, z = 0) => new THREE37.Vector3(x, y, z);
+var v3 = (x = 0, y = 0, z = 0) => new THREE38.Vector3(x, y, z);
 function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, input: input2, camera: camera2, scene: scene2, view: view3, settings, drawIcon, audio: audio2, onAgain, onExit, onNeedClick = () => {
 } }) {
   const state = { eyes: { on: false, scoped: false }, watching: null, phase: "end", falling: false }, hud2 = createRoyaleHud({ settings, onAgain, onExit });
+  const watcher = createSpectator({ bus: bus2, world: world2, player: player2, characters: characters2, input: input2, camera: camera2, view: view3, state, rules: { watchThird: true, deathCam: 1.2 } });
   const pad = createKeypad({ bus: bus2, input: input2 });
   let nuke = null;
   const score = createScore({ deck: () => audio2?.deck ?? null });
@@ -53067,19 +53343,19 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   const pend = /* @__PURE__ */ new Set(), asks = /* @__PURE__ */ new Map(), acts = [];
   let hitN = 0, poseIn = 0, helloIn = 0, saveIn = 0, savedAs = "";
   let mine2 = null, work = null, aimed = null, look = 0, endIn = 0, result = null, warned = "", nextZone = {}, self2 = null, prompt = null;
-  const ray = { distance: 0, point: v3(), normal: v3(), surface: "" }, a = v3(), b = v3(), DOWN = v3(0, -1, 0), pos = v3();
+  const ray = { distance: 0, point: v3(), normal: v3(), surface: "" }, a = v3(), b = v3(), DOWN2 = v3(0, -1, 0), pos = v3();
   const fit = { radius: 0.36, height: 1.8, stepHeight: 0.4, wasOnGround: false };
   const ground = (x, z) => world2.groundAt(x, z);
   ground.free = (x, y, z) => world2.canStand(b.set(x, y + 0.04, z), 0.12, 0.3);
   ground.under = (p) => {
     a.set(p.x, p.y + 0.6, p.z);
-    return world2.raycast(a, DOWN, 60, ray) ? ray.point.y + 0.02 : p.y;
+    return world2.raycast(a, DOWN2, 60, ray) ? ray.point.y + 0.02 : p.y;
   };
   ground.clear = (x, z) => {
     const y = ground(x, z);
     for (const [u, v] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) {
       a.set(x + u, y + 40, z + v);
-      if (!world2.raycast(a, DOWN, 60, ray) || Math.abs(ray.point.y - y) > 1) return false;
+      if (!world2.raycast(a, DOWN2, 60, ray) || Math.abs(ray.point.y - y) > 1) return false;
     }
     return true;
   };
@@ -53183,7 +53459,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     acts.length = 0;
     pings.length = 0;
     watching = null;
-    follow2.at = null;
+    watcher.reset();
+    watcher.restart();
     eyeLow = 0;
     player2.limit.low = false;
     mapOn = false;
@@ -53301,6 +53578,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   function stop() {
     if (!on) return;
     pad.close();
+    watcher.reset();
     document.body.classList.remove("nuke");
     pack.toggle(false);
     on = false;
@@ -53492,7 +53770,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     for (const c of characters2.list) if (c.net && c.alive) {
       const k = c.bits;
       c.rig.root.visible = !(k & FL.hide);
-      c.drive.sky = k & (FL.sky | FL.down) ? 1 : 0;
+      c.drive.sky = k & FL.sky ? 1 : 0;
       c.drive.hang = k & FL.chute ? 1 : 0;
       if (k & FL.chute && !(k & FL.hide)) visual.chute(c.position, c.yaw, 1, 1 + c.index);
     }
@@ -53573,6 +53851,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       if (c?.alive) characters2.damage(c, e.amount, { sure: true, health: e.hp, by: who, part: e.part, weapon: e.weapon, point: e.point, direction: e.direction, distance: e.distance, walls: e.walls, how: e.how, helmet: !!server.actors.get(e.id).helmet, quiet: e.by !== ME && !close(c) || e.by === ME && pend.delete(e.n) });
     },
     down(e) {
+      bots3?.alarm(server.actors.get(e.id));
       const by0 = e.by ? nameOf(e.by) : "", c = by.get(e.id);
       hud2.kill(by0, "derrubou", nameOf(e.id), e.by === ME || e.id === ME);
       if (c) {
@@ -53611,7 +53890,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     },
     kill(e) {
       hud2.kill(e.killer ? nameOf(e.killer) : "", GUN2(e.weapon), nameOf(e.victim), e.killer === ME || e.victim === ME);
-      if (e.killer === ME) hud2.note(`Você derrubou ${nameOf(e.victim)}`, server.free ? "Ele volta de paraquedas: a partida de verdade começa aos 5 minutos." : "", 3);
+      if (e.killer === ME) hud2.note(`Você derrubou ${nameOf(e.victim)}`, server.free ? `Ele volta de paraquedas: a partida de verdade começa aos ${FREE_TIME / 60} minutos.` : "", 3);
     },
     dead(e) {
       if (nuke && nuke.t < FALL_TIME) {
@@ -53634,11 +53913,12 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       spill();
       weapons2.setInventory({});
       const k = by.get(e.by), why = k ? `${k.name} derrubou você com ${GUN2(e.weapon)}.` : e.weapon === "zona" ? "A zona pegou você." : "";
-      if (e.back) hud2.note("Você caiu", `${why} Nos primeiros 5 minutos você volta de paraquedas.`, 4.5);
+      if (e.back) hud2.note("Você caiu", `${why} Nos primeiros ${FREE_TIME / 60} minutos você volta de paraquedas.`, 4.5);
       else {
         result = why;
         if (mates().some((q) => q.state !== "out")) {
           watching = null;
+          watcher.fell();
           hud2.note("Você está fora", "Agora você acompanha a sua equipe.", 5);
         } else endIn = 2.6;
       }
@@ -53736,7 +54016,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   const own2 = (slot) => weapons2.state.owned[slot], front = (k = 0.9) => {
     const s = player2.state, x = s.position.x - Math.sin(s.yaw) * k, z = s.position.z - Math.cos(s.yaw) * k;
     a.set(x, s.position.y + 1, z);
-    return { x, y: world2.raycast(a, DOWN, 12, ray) ? ray.point.y + 0.01 : s.position.y, z };
+    return { x, y: world2.raycast(a, DOWN2, 12, ray) ? ray.point.y + 0.01 : s.position.y, z };
   };
   const left = /* @__PURE__ */ new Set();
   let auto = false, autoT = 0;
@@ -53844,7 +54124,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     take(it, slot = null, hand = false) {
       const no = refusal2(it);
       if (no) {
-        hud2.note(no, "", 1.6);
+        tell(no);
         return;
       }
       want = slot || hand ? { slot, hand } : null;
@@ -53870,12 +54150,14 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
         return;
       }
       if (it.kind === "ammo") {
+        if (!pool[it.what]) return;
         leave({ type: "drop", goods: [{ kind: "ammo", what: it.what, n: part ? Math.min(pool[it.what], AMMO_PACK[it.what]) : pool[it.what] }], ...at });
         pool[it.what] -= part ? Math.min(pool[it.what], AMMO_PACK[it.what]) : pool[it.what];
         return;
       }
       if (it.kind === "med") {
         if (bag[it.what] > 0) {
+          if (work?.what === it.what) cancel();
           bag[it.what]--;
           leave({ type: "drop", goods: [{ kind: "med", what: it.what }], ...at });
         }
@@ -53955,10 +54237,14 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     weapons2.setRules({ locked: false });
   }
   let soundT = 0;
+  const tell = (text4) => {
+    if (pack.open) pack.say(text4);
+    else hud2.note(text4, "", 1.6);
+  };
   function startUse(id) {
     if (work || !bag[id]) return;
     if (SUPPLIES[id].heal && me.hp >= 100) {
-      hud2.note("Sua vida já está cheia", "", 1.6);
+      tell("Sua vida já está cheia");
       return;
     }
     work = { what: id, k: 0 };
@@ -54003,7 +54289,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
   }
   const mates = () => server ? server.list.filter((q) => q !== me && q.team === me.team) : [];
-  const v4 = new THREE37.Vector3(), mark = [];
+  const v4 = new THREE38.Vector3(), mark = [];
   function marks() {
     mark.length = 0;
     const put3 = (x, y, z, o) => {
@@ -54068,25 +54354,13 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     return true;
   }
   function follow2(dt) {
-    const l = mates().filter((q) => q.state !== "out");
-    if (!l.length) {
-      watching = null;
+    if (!mates().some((q) => q.state !== "out")) {
+      watching = state.watching = null;
       if (endIn <= 0 && !hud2.ended) endIn = 1.5;
       return;
     }
-    if (!l.includes(watching)) watching = l[0];
-    if (input2.pressed("fire") && l.length > 1) watching = l[(l.indexOf(watching) + 1) % l.length];
-    const c = by.get(watching.id), yaw = c?.yaw ?? 0;
-    a.set(Math.sin(yaw) * 0.97, 0.24, Math.cos(yaw) * 0.97).normalize();
-    b.set(watching.pos.x, watching.pos.y + 1.6, watching.pos.z);
-    let d = 4.2;
-    if (world2.raycast(b, a, d + 0.3, ray)) d = Math.max(0.5, ray.distance - 0.3);
-    v4.copy(b).addScaledVector(a, d);
-    const k = 1 - Math.exp(-9 * dt);
-    if (camera2.position.distanceTo(v4) > 25 || !follow2.at) follow2.at = v4.clone();
-    else follow2.at.lerp(v4, k);
-    camera2.position.copy(follow2.at);
-    camera2.lookAt(b);
+    watcher.update(dt);
+    watching = state.watching ? server.actors.get(state.watching.id) : null;
   }
   function witness() {
     const z = nuke.at;
@@ -54155,10 +54429,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       const q = server.actors.get(c.id);
       c.drive.down = q.state === "down";
       if (c.net) continue;
-      if (q.state === "down") {
-        c.drive.sky = 1;
-        c.drive.hang = 0;
-      } else if (!c.puppet || c.onGround) {
+      if (q.state === "down") c.drive.sky = c.drive.hang = 0;
+      else if (!c.puppet || c.onGround) {
         if (q.state === "play") c.drive.sky = 0;
       }
     }
@@ -54176,8 +54448,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     me.speed = s.speed;
     me.low = s.crouch > 0.5;
     if (alive && input2.pressed("bag")) pack.toggle(!pack.open);
-    if (pack.open && (!alive || work)) pack.toggle(false);
-    pack.update(dt);
+    if (pack.open && !alive) pack.toggle(false);
+    pack.update(dt, work && { name: SUPPLIES[work.what].name, left: (1 - work.k) * SUPPLIES[work.what].time, k: work.k });
     if (input2.pressed("map")) mapOn = !mapOn;
     prompt = null;
     aimed = null;
@@ -54192,8 +54464,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
         prompt = { key: "use", text: "Digitar o código da porta" };
         if (input2.pressed("use")) pad.show({ kind: "porta", title: "Código da porta", size: 3, send: (code) => server.handle(ME, { type: "panel", code }) });
       } else if (aimed?.pc) {
-        prompt = { key: "use", text: server.free ? "Computador sem energia" : "Usar o computador" };
-        if (input2.pressed("use") && !server.free) pad.show({ kind: "pc", title: "Lançamento", size: 3, letters: true, send: (code) => server.handle(ME, { type: "nuke", code }) });
+        prompt = { key: "use", text: server.time < PC_TIME ? "Computador sem energia" : "Usar o computador" };
+        if (input2.pressed("use") && server.time >= PC_TIME) pad.show({ kind: "pc", title: "Lançamento", size: 3, letters: true, send: (code) => server.handle(ME, { type: "nuke", code }) });
       } else if (aimed) {
         const no = aimed.it ? refusal2(aimed.it) : "";
         prompt = { key: "use", text: aimed.crate ? "Abrir o drop" : aimed.chest ? `Abrir o baú (${TIERS[aimed.chest.tier].name})` : no ? `${itemName2(aimed.it)}: ${no.toLowerCase()}` : `Pegar ${itemName2(aimed.it)} (${TIERS[aimed.it.tier].name})`, tier: (aimed.it ?? aimed.chest ?? aimed.crate).tier };
@@ -54637,6 +54909,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       mates: squad > 1 ? mates() : [],
       teams: squad > 1 ? server.teamsAlive : 0,
       watching: me.state === "out" ? watching?.name : "",
+      third: watcher.third,
+      swap: !!state.watching && !state.watching.drive.down && !state.watching.drive.sky,
+      others: me.state === "out" && mates().filter((q) => q.state === "play" || q.state === "air" || q.state === "down").length > 1,
       pings,
       outside: away > 0 && me.state === "play",
       away,
@@ -54684,7 +54959,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     active: false,
     closePack: () => pack.toggle(false),
     pack,
-    watch() {
+    watch(dt, busy) {
+      if (state.watching && (me?.state !== "out" || nuke)) state.watching = null;
+      watcher.show(dt, busy);
     },
     hold() {
     },
@@ -54724,18 +55001,18 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
 
 // src/main.js
 var canvas = document.getElementById("game");
-var renderer = new THREE38.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
-renderer.shadowMap.type = THREE38.PCFShadowMap;
+var renderer = new THREE39.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
+renderer.shadowMap.type = THREE39.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
-renderer.toneMapping = THREE38.ACESFilmicToneMapping;
+renderer.toneMapping = THREE39.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 renderer.autoClear = false;
 renderer.info.autoReset = false;
-var scene = new THREE38.Scene();
-var camera = new THREE38.PerspectiveCamera(60, 1, 0.05, 260);
+var scene = new THREE39.Scene();
+var camera = new THREE39.PerspectiveCamera(60, 1, 0.05, 260);
 camera.rotation.order = "YXZ";
-var viewScene = new THREE38.Scene();
-var viewCamera = new THREE38.PerspectiveCamera(50, 1, 0.01, 6);
+var viewScene = new THREE39.Scene();
+var viewCamera = new THREE39.PerspectiveCamera(50, 1, 0.01, 6);
 var bus = createBus();
 var input = createInput({ canvas, bus });
 var world = createWorld({ scene, renderer, bus });
@@ -55216,7 +55493,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE: THREE38, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { music, THREE: THREE39, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);

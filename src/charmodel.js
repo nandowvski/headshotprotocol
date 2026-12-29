@@ -671,6 +671,16 @@ function solveArm(m1, m2, shoulder, hand, poleDir) {
   twoBone(m1, m2, shoulder, hand, UPARM, FOREARM);
 }
 
+const Qg = Q(), Qb = Q(); // caído no chão: inclinação do terreno e corpo deitado sem o giro de lado
+/** Do último tiro para a mão que aperta: { bone, x, y, z, side (mão), leg (perna ferida ou 0) }. Só lugares que a mão alcança e que ficam à vista com o corpo de lado. */
+function gripOf(m) {
+  if (!m || m.bone > 12) return { bone: 1, x: -0.19, y: 0.06, z: -0.08, side: -1, leg: 0 }; // sem tiro (zona, queda): a barriga
+  const b = m.bone;
+  if (b >= 7) { const sd = b < 10 ? -1 : 1, thigh = b === 7 || b === 10; return { bone: sd < 0 ? 7 : 10, x: sd * 0.09, y: thigh ? clamp(m.y, -0.3, -0.08) : -0.34, z: -0.07, side: sd, leg: sd }; }
+  if (b >= 3) { const sd = b < 5 ? -1 : 1, up = b === 3 || b === 5; return { bone: up ? b : b - 1, x: -sd * 0.03, y: up ? clamp(m.y, -0.24, -0.04) : -0.26, z: -0.08, side: -sd, leg: 0 }; } // braço ferido: a outra mão aperta
+  const sd = m.x < 0 ? -1 : 1; if (b === 2) return { bone: 2, x: sd * 0.14, y: clamp(m.y, 0.06, 0.2), z: -0.06, side: sd, leg: 0 };
+  return { bone: b, x: sd * 0.19, y: b ? clamp(m.y, 0.02, 0.32) : clamp(m.y, -0.05, 0.1), z: clamp(m.z, -0.12, 0.02), side: sd, leg: 0 };
+}
 const newFoot = (side) => ({ side, x: 0, y: 0, z: 0, yaw: 0, sx: 0, sy: 0, sz: 0, syaw: 0, swing: false, armed: true, s: 0, rate: 4, lift: 0, high: 0.07, tip: { x: 0, v: 0 }, pitch: 0, nx: 0, nz: 0, ankle: V(), ground: V(), tilt: Q() });
 
 /**
@@ -753,6 +763,7 @@ export class Rig {
       if (this.raycast(A.x - dx, A.y - dy, A.z - dz, dx, dy, dz, 2, woundHit)) { bone = woundHit.bone; tmp.set(A.x + dx * (woundHit.distance - 1), A.y + dy * (woundHit.distance - 1), A.z + dz * (woundHit.distance - 1)); } else { bone = b; tmp.copy(A); }
     }
     const e = this.bones[bone].matrixWorld.elements, i2 = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), x = tmp.x - e[12], y = tmp.y - e[13], z = tmp.z - e[14];
+    this.mark = { bone, x: (e[0] * x + e[1] * y + e[2] * z) * i2, y: (e[4] * x + e[5] * y + e[6] * z) * i2, z: (e[8] * x + e[9] * y + e[10] * z) * i2 }; // onde a mão vai se este tiro derrubar
     const wx = (e[0] * x + e[1] * y + e[2] * z) * i2 + REST_X[bone], wy = (e[4] * x + e[5] * y + e[6] * z) * i2 + REST_Y[bone], wz = (e[8] * x + e[9] * y + e[10] * z) * i2, now = performance.now();
     for (let i = 0; i < this.hurt; i++) { const w = this.wounds[i]; if (Math.hypot(w.x - wx, w.y - wy, w.z - wz) < 0.05) { w.r = Math.min(0.24, Math.hypot(w.r, size)); this.bleed(now); return; } }
     let w = this.wounds[this.hurt]; if (w) this.hurt++; else w = this.wounds.reduce((a, b) => (b.r < a.r ? b : a));
@@ -779,7 +790,7 @@ export class Rig {
   reset(drive) {
     this.clean(); this.legYaw = this.course = this.heading = 0; this.backing = false;
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) { s.x = 0; s.v = 0; }
-    this.slope = 0; this.speed = 0; this.phase = 0; this.air = this.sky = this.hang = this.skyT = 0; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
+    this.slope = 0; this.speed = 0; this.phase = 0; this.air = this.sky = this.hang = this.skyT = this.low = this.crawl = 0; this.lie = 0.25; this.gx = this.gz = 0; this.mark = this.grip = null; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
     if (this.xray) this.xray.visible = this.seeThrough;
     this.hold.set(HOLD[this.kind].blend);
     this.wasGround = true; this.vy = 0; this.lastSpeed = 0; this.move = 0; this.fallSide = 0; this.fallDir.set(0, 0, 0);
@@ -986,6 +997,18 @@ export class Rig {
       qe(Qs, lerp(-1.38 - 0.42 * dive + 0.04 * Math.sin(gust * 3.1), -0.12 + 0.07 * Math.sin(gust * 1.7), hang), 0, -side * (0.5 + 0.5 * flat) + 0.05 * Math.sin(gust * 2.3));
       Qp.slerp(Qs, sky); P.lerp(tmp.set(0, drive.down ? 0.27 + Math.abs(Math.sin(gust * 2.6)) * 0.03 * Math.min(1, Math.hypot(vel.x, vel.z)) : 0.95, 0), sky); // drive.down: caído, se arrastando no chão
     }
+    // Caído esperando ajuda (drive.down): se arrasta meio de lado, um braço e uma perna puxam e a outra mão aperta o ferimento.
+    this.low += ((live && drive.down ? 1 : 0) - this.low) * k(7); const low = this.low < 0.004 ? (this.low = 0) : this.low; let grip = this.grip, ps = 0, cs = 0, pull = 0, up = 0;
+    if (!drive.down && !low) this.grip = null; else if (!grip) grip = this.grip = gripOf(this.mark);
+    if (low) {
+      ps = grip.side; cs = -ps; this.gx += ((cy * (this.feet[0].nx + this.feet[1].nx) - sy * (this.feet[0].nz + this.feet[1].nz)) / 2 - this.gx) * k(8); this.gz += ((sy * (this.feet[0].nx + this.feet[1].nx) + cy * (this.feet[0].nz + this.feet[1].nz)) / 2 - this.gz) * k(8);
+      const go = Math.min(speed, 3) * (vel.x * sy + vel.z * cy > 0.2 ? -1 : 1); this.crawl = (this.crawl + dt * go / 0.66 + 1) % 1;
+      const c = this.crawl; if (c < 0.6) pull = c / 0.6; else { const u = (c - 0.6) / 0.4; pull = 1 - u * u * (3 - 2 * u); up = Math.sin(Math.PI * u); }
+      const gn = Math.hypot(this.gx, this.gz); if (gn > 1e-4) Qg.setFromAxisAngle(tmp.set(this.gz / gn, 0, -this.gx / gn), Math.asin(Math.min(0.8, gn))); else Qg.identity();
+      const heave = Math.sin(this.breath * 1.6), wag = Math.sin(TAU * c) * Math.min(1, speed);
+      Qb.copy(Qg).multiply(qe(q1, -1.5, 0, 0)); Qs.copy(Qb).multiply(qe(q1, 0, cs * (0.72 + 0.03 * heave + 0.07 * wag), 0.09 * wag)); Qp.slerp(Qs, low); P.lerp(tmp.set(0, this.lie, 0.2), low);
+    }
+    const floor = (x, z) => -(this.gx * x + this.gz * z) / Math.sqrt(Math.max(0.36, 1 - this.gx * this.gx - this.gz * this.gz));
     this.pelvis.copy(P);
 
     // ----- tronco e cabeça -----
@@ -996,12 +1019,14 @@ export class Rig {
     if (ar > 0 || ap) { qe(q2, ap * 0.42 * alive, 0.2 * aim * ar * alive, 0); q1.premultiply(q2); }
     if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
     if (sky) q1.slerp(qe(q2, 0.2 * (1 - hang), 0, 0), sky); // peito arqueado contra o vento
+    if (low) q1.slerp(qe(q2, 0.2 + 0.03 * Math.sin(this.breath * 1.6), 0, cs * 0.06 * Math.sin(TAU * this.crawl)), low); // peito um pouco acima do chão, apoiado no braço
     Qc.copy(Qp).multiply(q1);
     H.set(0, NECK, 0).applyQuaternion(Qc).add(C);
     qe(q1, -0.03 * run - 0.05 * cr - br * 0.008 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
     if (ap || ar > 0) { qe(q2, ap * 0.85 - 0.06 * ar, 0, -0.12 * ar); q1.premultiply(q2); }
     Qh.copy(q1);
     if (sky) Qh.slerp(qe(q2, lerp(-0.5, -0.3, hang), 0, 0), sky);
+    if (low) Qh.slerp(qe(q2, -0.4 + 0.1 * Math.sin(this.breath * 0.9), cs * 0.12, cs * -0.22).premultiply(Qg), low); // olha para a frente, com a cabeça pesada
     if (limp > 0) { // cabeça mole acompanha o tronco
       const f = this.fallDir;
       qe(q2, 0.12 * f.z + 0.2 * Math.max(0, -f.z), 0.45 * (this.fallSide || 1) * Math.abs(f.z), -0.12 * f.x);
@@ -1045,6 +1070,7 @@ export class Rig {
           T.lerp(gripL, bl);
         }
         if (sky) { const w1 = Math.sin(gust * 9 + i * 2) * 0.018 * (1 - hang); gripL.set(sd * lerp(0.56, 0.25, hang), lerp(0.6, 0.93, hang) + w1, lerp(0.13, -0.06, hang) + w1).applyQuaternion(Qc).add(C); T.lerp(gripL, sky); }
+        if (low && sd === cs) { const z = A.z - 0.44 + 0.38 * pull, x = A.x + cs * 0.12; gripL.set(x, floor(x, z) + 0.055 + 0.1 * up, z); T.lerp(gripL, low); }
       }
       else {
         // ponto que a mão segurava, no tronco -> braço solto
@@ -1060,6 +1086,7 @@ export class Rig {
       pole.set(sd * lerp(0.75, 0.95, run), -0.9, 0.55).applyQuaternion(Qc);
       if (!i && bl > 0) { tmp.set(-1.1, 0.25, -0.75).applyQuaternion(Qc); pole.lerp(tmp, bl); } // cotovelo para fora: o antebraço cruza o rosto
       if (sky) pole.lerp(tmp.set(sd, lerp(-0.5, 0, hang), lerp(0.1, -0.3, hang)).applyQuaternion(Qc), sky);
+      if (low) pole.lerp(tmp.set(sd, 0.35, 0.5), low);
       pole.y += 1.6 * w; // caído: cotovelo para cima do chão
       solveArm(M[3 + i * 2].matrix, M[4 + i * 2].matrix, A, T, pole);
     }
@@ -1086,8 +1113,20 @@ export class Rig {
         gripL.set(sd * lerp(0.31, 0.1, hang), lerp(-0.63, -0.8, hang), lerp(0.3, 0.1 + i * 0.07, hang) + w1).applyQuaternion(Qp).add(P); T.lerp(gripL, sky);
         right.lerp(tmp.set(1, sd * 0.28 * (1 - hang), 0).applyQuaternion(Qp), sky).normalize(); q1.copy(Qp).multiply(qe(q2, lerp(-1.75, -0.6, hang), -sd * 0.25, 0)); Qf.slerp(q1, sky);
       }
+      if (low) {
+        const bad = grip.leg === sd, push = grip.leg ? !bad : sd === ps, z = P.z + (bad ? 0.5 : push ? 0.46 + 0.36 * pull : 0.8), x = sd * (bad ? 0.26 : push ? 0.3 - 0.1 * pull : 0.13);
+        gripL.set(x, floor(x, z) + 0.085 + (push ? 0.05 * up : 0), z); T.lerp(gripL, low); const o = bad ? 1.25 : push ? 1.2 : 0.35;
+        right.lerp(tmp.set(Math.cos(o), 0, sd * Math.sin(o)).applyQuaternion(Qb), low).normalize(); q1.copy(Qb).multiply(qe(q2, -1.25, -sd * (push || bad ? 0.7 : 0.3), 0)); Qf.slerp(q1, low);
+      }
       solveLeg(M[7 + i * 3].matrix, M[8 + i * 3].matrix, hipP, T, right);
       M[9 + i * 3].matrix.compose(T, Qf, ONE);
+    }
+    if (low) { // a mão no ferimento vai por último: ele pode estar na perna, que já está no lugar
+      const i = ps > 0 ? 1 : 0; A.set(ps * SHOULDER_X, SHOULDER_Y, 0).applyQuaternion(Qc).add(C); T.set(grip.x, grip.y, grip.z).applyMatrix4(M[grip.bone].matrix);
+      T.y = Math.max(T.y, floor(T.x, T.z) + 0.06); gripL.setFromMatrixPosition(M[4 + i * 2].matrix).addScaledVector(tmp.setFromMatrixColumn(M[4 + i * 2].matrix, 1), -FOREARM); T.lerp(gripL, 1 - low);
+      pole.set(ps, 0.9, 0.35); solveArm(M[3 + i * 2].matrix, M[4 + i * 2].matrix, A, T, pole);
+      let under = 1; for (let b = 0; b < 2; b++) { const m = M[b].matrix.elements, p = shared.hit[b].support; for (let j = 0; j < p.length; j += 3) { const x = m[0] * p[j] + m[4] * p[j + 1] + m[8] * p[j + 2] + m[12], y = m[1] * p[j] + m[5] * p[j + 1] + m[9] * p[j + 2] + m[13], z = m[2] * p[j] + m[6] * p[j + 1] + m[10] * p[j + 2] + m[14]; under = Math.min(under, y - floor(x, z)); } }
+      if (low > 0.6) this.lie = clamp(this.lie - under * k(14), 0.12, 0.45); // o tronco encosta no chão, sem entrar nele
     }
     if (this.dead) { // nada do corpo entra no chão: sobe o que faltar
       let low = 0;
