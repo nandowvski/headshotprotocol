@@ -26,6 +26,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   }
   settings.mapZoom = Math.min(Math.max(Number(settings.mapZoom) || 1, 0.5), 2);
   settings.sensY = Number(settings.sensY) || settings.sens; // quem já tinha uma só fica com as duas iguais
+  if (settings.hand !== 'canhoto') settings.hand = 'destro';
   if (settings.side !== 'ct') settings.side = 'tr';
   if (!['facil', 'medio', 'dificil', 'tryhard'].includes(settings.level)) settings.level = 'medio';
   settings.keys = cleanKeys(settings.keys);
@@ -42,6 +43,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     for (const r of document.querySelectorAll('input[name=crossColor]')) r.checked = r.value === settings.crossColor;
     for (const el of document.querySelectorAll('.cross')) { const t = settings.crossThick; el.style.setProperty('--w', `${settings.crossW}px`); el.style.setProperty('--h', `${settings.crossH}px`); el.style.setProperty('--t', `${t}px`); el.style.setProperty('--o', `${-Math.floor(t / 2)}px`); el.style.setProperty('--odd', `${t % 2}px`); el.style.setProperty('--gap', `${Math.round(5 * settings.crossGap)}px`); el.dataset.w = settings.crossW; el.dataset.h = settings.crossH; el.classList.toggle('plain', !settings.crossEdge); el.style.setProperty('--color', settings.crossColor); el.dataset.style = settings.crossStyle; }
     document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
+    document.querySelector(`input[name=hand][value=${settings.hand}]`).checked = true;
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
     document.querySelector(`input[name=level][value=${settings.level}]`).checked = true;
     for (const m of [minimap, mapDemo]) m.setView(Number(settings.mapZoom), settings.mapTurn);
@@ -60,6 +62,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   document.querySelectorAll('input[name=quality]').forEach((r) => r.addEventListener('change', () => { settings.quality = r.value; changed(); }));
   document.querySelectorAll('input[name=crossColor]').forEach((r) => r.addEventListener('change', () => { settings.crossColor = r.value; changed(); }));
   document.querySelectorAll('input[name=crossStyle]').forEach((r) => r.addEventListener('change', () => { settings.crossStyle = r.value; changed(); }));
+  document.querySelectorAll('input[name=hand]').forEach((r) => r.addEventListener('change', () => { settings.hand = r.value; changed(); }));
   for (const k in checks) checks[k].addEventListener('change', () => { settings[k] = checks[k].checked; changed(); });
   // ---------- Troca de teclas ----------
   const keyButtons = {};

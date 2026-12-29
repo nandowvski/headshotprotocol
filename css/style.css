@@ -142,8 +142,8 @@ body:not([data-screen=home]) .brand h1{font-size:clamp(56px,11.5vh,88px)} /* pai
 .sides{width:100%;margin-top:6px}.sides legend{font-size:15px;font-weight:700}.mode .sides span{padding:9px 12px;text-align:left;color:var(--paper);background:var(--ink);border:2px solid var(--ink);font-size:14px;line-height:1.25}.sides b{display:block;font:800 26px/1 var(--big);color:inherit}
 .mode .sides input:checked+span{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}.sides input:focus-visible+span{outline-color:#fff!important;outline-offset:3px}
 #playBomb{width:100%;font:800 28px/1 var(--big);background:#fff;color:var(--red);border-color:#fff;padding:12px 16px 14px}#playBomb:focus-visible{outline-color:var(--ink)}
-@media(min-width:1000px){.modes{grid-template-columns:minmax(0,1fr) minmax(0,2fr) repeat(3,minmax(0,1fr))}.mode{padding:16px 14px}}
-@media(min-width:1000px) and (max-width:1500px){.mode strong{font-size:27px}}
+@media(min-width:1000px){.modes{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) repeat(4,minmax(0,1fr))}.mode{padding:16px 14px}}
+@media(min-width:1000px) and (max-width:1500px){.mode strong{font-size:24px}.mode{padding:14px 11px}}
 /* Partida */
 #scoreTables td small{margin-left:8px;font-size:12px}
 :is(#match,#banner,#feed,#work,#prompt,#watch,#c4,#map,#hurt){display:none}
@@ -249,3 +249,13 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 #mapDemo{flex:none;width:128px;height:128px;background:rgb(21 23 26/.9);border-radius:4px;box-shadow:0 0 0 1px rgb(230 228 220/.25)}
 #enter{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgb(21 23 26/.95);cursor:pointer;text-align:center}#enter[hidden]{display:none}
 #enter strong{font:800 clamp(44px,8vw,104px)/1 var(--big);color:#fff}#enter span{font-size:22px;color:var(--paper)}
+
+/* Perfil de jogador e placar com cursor */
+.perfil{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,92vw);background:#1b1e22;border:1px solid #50555b;border-top:5px solid var(--red);border-radius:4px;padding:18px 20px 20px;z-index:8;box-shadow:0 18px 60px rgb(0 0 0/.55)}
+.perfil[hidden]{display:none}.perfil header{display:flex;align-items:center;gap:12px}.perfil h3{flex:1;margin:0;font:800 34px/1 var(--big);color:#fff;overflow:hidden;text-overflow:ellipsis}.perfil .x{min-height:34px;padding:6px 12px;font-size:14px}
+.perfil .kd{margin:12px 0 4px;font:800 26px/1 var(--big);color:var(--mute)}.perfil .kd strong{font-size:68px;color:#fff}.perfil dl{display:flex;gap:10px;margin:10px 0 16px}.perfil dl div{flex:1;background:#2a2d31;border-radius:4px;padding:8px 10px}.perfil dt{font-size:13px;color:var(--mute)}.perfil dd{margin:2px 0 0;font:800 26px/1 var(--big);color:#fff;font-variant-numeric:tabular-nums}
+.perfil .go{width:100%}.perfil .tie{margin:0;color:var(--mute)}.perfil .say{margin:10px 0 0}.perfil button.hover{filter:brightness(1.25)}
+#scoreHow{margin:10px 0 0;font-size:14px;color:var(--mute)}#scoreTables tr.hover{background:#3b4149;outline:2px solid #fff;outline-offset:-2px}
+#scoreTip{position:fixed;left:0;top:0;margin:0;z-index:6;pointer-events:none;background:#0f1113;border:1px solid #50555b;border-radius:4px;padding:8px 12px;font-weight:700;display:grid;gap:2px}#scoreTip[hidden]{display:none}#scoreTip b{font:800 20px/1 var(--big);color:#fff}#scoreTip small{color:var(--mute);font-weight:400}#cursor{z-index:9}
+body:not([data-mode=playing]) #scoreTip,body:not([data-mode=menu]) #menuCard{display:none}
+#who #toProfile{flex:1;width:auto;min-width:0;min-height:0;background:none;border:0;padding:0;text-align:left}#toProfile:hover strong{text-decoration:underline}

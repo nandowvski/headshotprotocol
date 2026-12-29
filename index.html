@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="f121aa0a2fb8">
+<meta name="versao" content="8e4792a581bb">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -153,8 +153,8 @@ body:not([data-screen=home]) .brand h1{font-size:clamp(56px,11.5vh,88px)} /* pai
 .sides{width:100%;margin-top:6px}.sides legend{font-size:15px;font-weight:700}.mode .sides span{padding:9px 12px;text-align:left;color:var(--paper);background:var(--ink);border:2px solid var(--ink);font-size:14px;line-height:1.25}.sides b{display:block;font:800 26px/1 var(--big);color:inherit}
 .mode .sides input:checked+span{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}.sides input:focus-visible+span{outline-color:#fff!important;outline-offset:3px}
 #playBomb{width:100%;font:800 28px/1 var(--big);background:#fff;color:var(--red);border-color:#fff;padding:12px 16px 14px}#playBomb:focus-visible{outline-color:var(--ink)}
-@media(min-width:1000px){.modes{grid-template-columns:minmax(0,1fr) minmax(0,2fr) repeat(3,minmax(0,1fr))}.mode{padding:16px 14px}}
-@media(min-width:1000px) and (max-width:1500px){.mode strong{font-size:27px}}
+@media(min-width:1000px){.modes{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) repeat(4,minmax(0,1fr))}.mode{padding:16px 14px}}
+@media(min-width:1000px) and (max-width:1500px){.mode strong{font-size:24px}.mode{padding:14px 11px}}
 /* Partida */
 #scoreTables td small{margin-left:8px;font-size:12px}
 :is(#match,#banner,#feed,#work,#prompt,#watch,#c4,#map,#hurt){display:none}
@@ -260,6 +260,16 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 #mapDemo{flex:none;width:128px;height:128px;background:rgb(21 23 26/.9);border-radius:4px;box-shadow:0 0 0 1px rgb(230 228 220/.25)}
 #enter{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgb(21 23 26/.95);cursor:pointer;text-align:center}#enter[hidden]{display:none}
 #enter strong{font:800 clamp(44px,8vw,104px)/1 var(--big);color:#fff}#enter span{font-size:22px;color:var(--paper)}
+
+/* Perfil de jogador e placar com cursor */
+.perfil{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,92vw);background:#1b1e22;border:1px solid #50555b;border-top:5px solid var(--red);border-radius:4px;padding:18px 20px 20px;z-index:8;box-shadow:0 18px 60px rgb(0 0 0/.55)}
+.perfil[hidden]{display:none}.perfil header{display:flex;align-items:center;gap:12px}.perfil h3{flex:1;margin:0;font:800 34px/1 var(--big);color:#fff;overflow:hidden;text-overflow:ellipsis}.perfil .x{min-height:34px;padding:6px 12px;font-size:14px}
+.perfil .kd{margin:12px 0 4px;font:800 26px/1 var(--big);color:var(--mute)}.perfil .kd strong{font-size:68px;color:#fff}.perfil dl{display:flex;gap:10px;margin:10px 0 16px}.perfil dl div{flex:1;background:#2a2d31;border-radius:4px;padding:8px 10px}.perfil dt{font-size:13px;color:var(--mute)}.perfil dd{margin:2px 0 0;font:800 26px/1 var(--big);color:#fff;font-variant-numeric:tabular-nums}
+.perfil .go{width:100%}.perfil .tie{margin:0;color:var(--mute)}.perfil .say{margin:10px 0 0}.perfil button.hover{filter:brightness(1.25)}
+#scoreHow{margin:10px 0 0;font-size:14px;color:var(--mute)}#scoreTables tr.hover{background:#3b4149;outline:2px solid #fff;outline-offset:-2px}
+#scoreTip{position:fixed;left:0;top:0;margin:0;z-index:6;pointer-events:none;background:#0f1113;border:1px solid #50555b;border-radius:4px;padding:8px 12px;font-weight:700;display:grid;gap:2px}#scoreTip[hidden]{display:none}#scoreTip b{font:800 20px/1 var(--big);color:#fff}#scoreTip small{color:var(--mute);font-weight:400}#cursor{z-index:9}
+body:not([data-mode=playing]) #scoreTip,body:not([data-mode=menu]) #menuCard{display:none}
+#who #toProfile{flex:1;width:auto;min-width:0;min-height:0;background:none;border:0;padding:0;text-align:left}#toProfile:hover strong{text-decoration:underline}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
@@ -305,7 +315,10 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
   <div id="scoreTables"><table><thead><tr><th id="allyHead">Aliados</th><th>Kills</th><th>Assist.</th><th>Mortes</th><th>Dinheiro</th><th>Ping</th></tr></thead><tbody id="scoreAlly"></tbody></table>
   <table><thead><tr><th id="enemyHead">Inimigos</th><th>Kills</th><th>Assist.</th><th>Mortes</th><th>Dinheiro</th><th>Ping</th></tr></thead><tbody id="scoreEnemy"></tbody></table>
   <p id="scoreSum"></p></div>
+  <p id="scoreHow"></p>
+  <div id="scoreCard" class="perfil" hidden></div>
 </section>
+<p id="scoreTip" role="status" hidden></p>
 <section id="end" aria-label="Fim de partida" hidden>
   <header><h2 id="endTitle"></h2><strong id="endScore"></strong></header>
   <div id="endBody"></div>
@@ -325,6 +338,10 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
   <input id="sensY" type="range" min="0.1" max="5" step="0.1">
   <label for="fov">Campo de visão <output id="fovOut"></output></label>
   <input id="fov" type="range" min="70" max="110" step="1">
+  <fieldset><legend>Mão da arma</legend>
+    <label><input type="radio" name="hand" value="destro"><span>Destro</span></label>
+    <label><input type="radio" name="hand" value="canhoto"><span>Canhoto</span></label>
+  </fieldset>
   <label for="volume">Volume geral <output id="volumeOut"></output></label>
   <input id="volume" type="range" min="0" max="1" step="0.05">
   <label for="music">Música do menu <output id="musicOut"></output></label>
@@ -386,7 +403,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
     <button id="toModes" class="main" type="button">Jogar</button>
     <button id="toOptions" class="second" type="button" aria-expanded="false">Configurações</button>
     <button id="toFriends" class="second" type="button">Amigos <span id="palCount" hidden></span></button>
-    <div id="who"><button id="toLogin" type="button">Entrar ou criar conta</button><p id="whoIn" hidden><strong id="whoName"></strong><button id="toNick" type="button">Trocar nick</button><button id="signOut" type="button" aria-label="Sair da conta">Sair</button></p></div>
+    <div id="who"><button id="toLogin" type="button">Entrar ou criar conta</button><p id="whoIn" hidden><button id="toProfile" type="button" aria-label="Ver meu perfil"><strong id="whoName"></strong></button><button id="toNick" type="button">Trocar nick</button><button id="signOut" type="button" aria-label="Sair da conta">Sair</button></p></div>
     <p class="notice" role="alert" hidden></p>
   </nav>
   <section id="modes" aria-label="Escolha o modo de jogo">
@@ -397,6 +414,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v16a14 14 0 0 1-28 0zM18 12H8q0 14 11 15M46 12h10q0 14-11 15M32 38v10M20 56h24M24 56q1-8 8-8t8 8"/></svg><strong>Competitivo</strong><span>Partida em rodadas, um time contra o outro.</span><em>Em breve</em></button>
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><use class="full" href="#skullShape" x="7" y="6" width="50" height="50"/></svg><strong>Deathmatch</strong><span>Todo mundo renasce na hora. Ganha quem abater mais.</span><em>Em breve</em></button>
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 58V8M10 10h22l-5 8 5 8H10M54 58V8M54 32H32l5 8-5 8h22"/></svg><strong>Clã-fronto</strong><span>Seu clã contra outro clã.</span><em>Em breve</em></button>
+    <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 28a24 22 0 0 1 48 0q-6-5-12 0-6-5-12 0-6-5-12 0-6-5-12 0zM8 28l20 20M56 28L36 48M20 28l10 20M44 28L34 48M25 48h14v11H25z"/></svg><strong>Battle Royale</strong><span>32 jogadores no mesmo mapa. Vence quem sobreviver por último. Solo, dupla ou até 4 pessoas.</span><em>Em breve</em></button>
     </div>
   </section>
   <section id="maps" class="board" aria-label="Destruição: mapa e adversários">
@@ -476,6 +494,8 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
     <li><kbd>Esc</kbd> Pausar e ajustar</li>
   </ul><p class="teams"><span class="enemy">Contorno vermelho: inimigo</span><span class="ally">Contorno azul: aliado</span></p></aside>
 </main>
+
+<div id="menuCard" class="perfil" role="dialog" aria-label="Perfil do jogador" hidden></div>
 
 <section id="pause" class="panel" aria-label="Pausa">
   <h2>Pausa</h2>
@@ -606,7 +626,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, volume: 0.7, music: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
@@ -896,11 +916,11 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     });
   }
   function goFullscreen() {
-    const el4 = doc.documentElement;
-    if (doc.fullscreenElement || !el4.requestFullscreen) return Promise.resolve();
+    const el5 = doc.documentElement;
+    if (doc.fullscreenElement || !el5.requestFullscreen) return Promise.resolve();
     let p;
     try {
-      p = Promise.resolve(el4.requestFullscreen({ navigationUI: "hide" })).catch(() => {
+      p = Promise.resolve(el5.requestFullscreen({ navigationUI: "hide" })).catch(() => {
       });
     } catch {
       return Promise.resolve();
@@ -1093,6 +1113,10 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
       return;
     }
     if (soft2) attempt(raw);
+    if (e.button === 2 && held("score")) {
+      bus2.emit("scoreCursor");
+      return;
+    }
     const action = bind[BUTTON_CODES[e.button]];
     if (!action) return;
     lift(BUTTON_CODES[e.button]);
@@ -1469,6 +1493,72 @@ var bots = [
 
 // src/maps/fabrica.js
 import { ShapeUtils, Vector2 } from "three";
+
+// src/maps/letras.js
+var FONT = {
+  A: ["0,0 0,4.6 1.4,6 2.6,6 4,4.6 4,0", "0,2.6 4,2.6"],
+  B: ["0,0 0,6 3,6 4,5 4,4 3,3.1 0,3.1", "3,3.1 4,2.2 4,1 3,0 0,0"],
+  C: ["4,6 1,6 0,5 0,1 1,0 4,0"],
+  D: ["0,0 0,6 2.8,6 4,4.8 4,1.2 2.8,0 0,0"],
+  E: ["4,6 0,6 0,0 4,0", "0,3 3.2,3"],
+  F: ["4,6 0,6 0,0", "0,3 3.2,3"],
+  G: ["4,6 1,6 0,5 0,1 1,0 4,0 4,3 2.4,3"],
+  H: ["0,0 0,6", "4,0 4,6", "0,3 4,3"],
+  I: ["2,0 2,6"],
+  K: ["0,0 0,6", "4,6 0,2.6", "1.3,3.6 4,0"],
+  L: ["0,6 0,0 4,0"],
+  V: ["0,6 2,0 4,6"],
+  M: ["0,0 0,6 2,3.4 4,6 4,0"],
+  N: ["0,0 0,6 4,0 4,6"],
+  O: ["1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0"],
+  P: ["0,0 0,6 3,6 4,5 4,3.9 3,2.9 0,2.9"],
+  Q: ["1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0", "2.6,1.6 4.2,-0.2"],
+  R: ["0,0 0,6 3,6 4,5 4,3.9 3,2.9 0,2.9", "2,2.9 4,0"],
+  S: ["4,6 1,6 0,5 0,4 1,3 3,3 4,2 4,1 3,0 0,0"],
+  T: ["0,6 4,6", "2,6 2,0"],
+  U: ["0,6 0,1 1,0 3,0 4,1 4,6"],
+  X: ["0,0 4,6", "0,6 4,0"],
+  Y: ["0,6 2,3.2 4,6", "2,3.2 2,0"],
+  ">": ["0,3 4,3", "2.2,4.9 4.1,3 2.2,1.1"],
+  "<": ["4,3 0,3", "1.8,4.9 -0.1,3 1.8,1.1"],
+  "'": ["1.4,7 2.8,8"],
+  "^": ["2,0 2,6", "0.2,4 2,6.1 3.8,4"]
+};
+function text2(str2, h, bold = 0.9) {
+  const k = h / 6, out = [], adv = (c) => c === " " ? 3 : c === "I" ? 3.4 : c === "'" ? 0 : 5.6;
+  let u = -([...str2].reduce((s, c) => s + adv(c), 0) - 1.6) / 2;
+  for (const c of str2) {
+    for (const st of FONT[c] ?? []) {
+      const p = st.split(" ").map((q) => q.split(",").map(Number)), t = bold / 2;
+      const off = c === "'" ? u - 5.6 : c === "I" ? u - 1.1 : u, n2 = p.length, ring2 = n2 > 2 && p[0][0] === p[n2 - 1][0] && p[0][1] === p[n2 - 1][1];
+      const dir = (i) => {
+        const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay);
+        return [(bx - ax) / l, (by - ay) / l];
+      };
+      const edge = (i) => {
+        const a = i > 0 ? dir(i - 1) : ring2 ? dir(n2 - 2) : null, b = i < n2 - 1 ? dir(i) : ring2 ? dir(0) : null, d = a ?? b;
+        let mx = -d[1] * t, my = d[0] * t, ex = 0, ey = 0;
+        if (a && b) {
+          const k2 = t / Math.max(0.35, 1 + a[0] * b[0] + a[1] * b[1]);
+          mx = (-a[1] - b[1]) * k2;
+          my = (a[0] + b[0]) * k2;
+        } else {
+          ex = d[0] * (a ? t : -t) * 0.9;
+          ey = d[1] * (a ? t : -t) * 0.9;
+        }
+        return [[p[i][0] + mx + ex, p[i][1] + my + ey], [p[i][0] - mx + ex, p[i][1] - my + ey]];
+      };
+      for (let i = 1; i < n2; i++) {
+        const a = edge(i - 1), b = edge(i);
+        out.push([a[1], b[1], b[0], a[0]].map(([q, w]) => [(q + off) * k, (w - 3) * k]));
+      }
+    }
+    u += adv(c);
+  }
+  return out;
+}
+
+// src/maps/fabrica.js
 var K2 = 0.086;
 var X = (px) => (px - 638) * K2;
 var Z = (py) => (py - 371) * K2;
@@ -2034,68 +2124,6 @@ function buildFabrica() {
   const floorsM = ROOMS.map((r) => r[3].map(P)), roomAt = (x, z) => ROOMS[floorsM.findIndex((q) => inPoly(q, x, z))]?.[0];
   const decal2 = (pos, n2, color, polys, o = {}) => decals2.push({ at: pos, n: n2, color, polys, scale: 1, rot: 0, lift: 0.012, ...o });
   const rect2 = (u0, u1, v0, v1) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
-  const FONT = {
-    A: ["0,0 0,4.6 1.4,6 2.6,6 4,4.6 4,0", "0,2.6 4,2.6"],
-    B: ["0,0 0,6 3,6 4,5 4,4 3,3.1 0,3.1", "3,3.1 4,2.2 4,1 3,0 0,0"],
-    C: ["4,6 1,6 0,5 0,1 1,0 4,0"],
-    D: ["0,0 0,6 2.8,6 4,4.8 4,1.2 2.8,0 0,0"],
-    E: ["4,6 0,6 0,0 4,0", "0,3 3.2,3"],
-    F: ["4,6 0,6 0,0", "0,3 3.2,3"],
-    G: ["4,6 1,6 0,5 0,1 1,0 4,0 4,3 2.4,3"],
-    H: ["0,0 0,6", "4,0 4,6", "0,3 4,3"],
-    I: ["2,0 2,6"],
-    K: ["0,0 0,6", "4,6 0,2.6", "1.3,3.6 4,0"],
-    L: ["0,6 0,0 4,0"],
-    V: ["0,6 2,0 4,6"],
-    M: ["0,0 0,6 2,3.4 4,6 4,0"],
-    N: ["0,0 0,6 4,0 4,6"],
-    O: ["1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0"],
-    P: ["0,0 0,6 3,6 4,5 4,3.9 3,2.9 0,2.9"],
-    Q: ["1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0", "2.6,1.6 4.2,-0.2"],
-    R: ["0,0 0,6 3,6 4,5 4,3.9 3,2.9 0,2.9", "2,2.9 4,0"],
-    S: ["4,6 1,6 0,5 0,4 1,3 3,3 4,2 4,1 3,0 0,0"],
-    T: ["0,6 4,6", "2,6 2,0"],
-    U: ["0,6 0,1 1,0 3,0 4,1 4,6"],
-    X: ["0,0 4,6", "0,6 4,0"],
-    Y: ["0,6 2,3.2 4,6", "2,3.2 2,0"],
-    ">": ["0,3 4,3", "2.2,4.9 4.1,3 2.2,1.1"],
-    "<": ["4,3 0,3", "1.8,4.9 -0.1,3 1.8,1.1"],
-    "'": ["1.4,7 2.8,8"],
-    "^": ["2,0 2,6", "0.2,4 2,6.1 3.8,4"]
-  };
-  function text3(str2, h, bold = 0.9) {
-    const k = h / 6, out = [], adv = (c) => c === " " ? 3 : c === "I" ? 3.4 : c === "'" ? 0 : 5.6;
-    let u = -([...str2].reduce((s, c) => s + adv(c), 0) - 1.6) / 2;
-    for (const c of str2) {
-      for (const st of FONT[c] ?? []) {
-        const p = st.split(" ").map((q) => q.split(",").map(Number)), t = bold / 2;
-        const off = c === "'" ? u - 5.6 : c === "I" ? u - 1.1 : u, n2 = p.length, ring2 = n2 > 2 && p[0][0] === p[n2 - 1][0] && p[0][1] === p[n2 - 1][1];
-        const dir = (i) => {
-          const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay);
-          return [(bx - ax) / l, (by - ay) / l];
-        };
-        const edge = (i) => {
-          const a = i > 0 ? dir(i - 1) : ring2 ? dir(n2 - 2) : null, b = i < n2 - 1 ? dir(i) : ring2 ? dir(0) : null, d = a ?? b;
-          let mx = -d[1] * t, my = d[0] * t, ex = 0, ey = 0;
-          if (a && b) {
-            const k2 = t / Math.max(0.35, 1 + a[0] * b[0] + a[1] * b[1]);
-            mx = (-a[1] - b[1]) * k2;
-            my = (a[0] + b[0]) * k2;
-          } else {
-            ex = d[0] * (a ? t : -t) * 0.9;
-            ey = d[1] * (a ? t : -t) * 0.9;
-          }
-          return [[p[i][0] + mx + ex, p[i][1] + my + ey], [p[i][0] - mx + ex, p[i][1] - my + ey]];
-        };
-        for (let i = 1; i < n2; i++) {
-          const a = edge(i - 1), b = edge(i);
-          out.push([a[1], b[1], b[0], a[0]].map(([q, w]) => [(q + off) * k, (w - 3) * k]));
-        }
-      }
-      u += adv(c);
-    }
-    return out;
-  }
   function sign(px, py, y, str2, h, color, { back: back2 = null, bold, lift = 0.012 } = {}) {
     const [x, z] = P([px, py]);
     let best = null;
@@ -2103,7 +2131,7 @@ function buildFabrica() {
       const u = (x - f.A[0]) * f.d[0] + (z - f.A[1]) * f.d[1], off = (x - f.A[0]) * -f.d[1] + (z - f.A[1]) * f.d[0];
       if (u > 0 && u < f.len && (!best || Math.abs(off) < Math.abs(best.off))) best = { f, u, off };
     }
-    const s = Math.sign(best.off), d = best.f.d, n2 = [-d[1] * s, 0, d[0] * s], pos = [best.f.A[0] + d[0] * best.u + n2[0] * HALF_T, y, best.f.A[1] + d[1] * best.u + n2[2] * HALF_T], polys = text3(str2, h, bold);
+    const s = Math.sign(best.off), d = best.f.d, n2 = [-d[1] * s, 0, d[0] * s], pos = [best.f.A[0] + d[0] * best.u + n2[0] * HALF_T, y, best.f.A[1] + d[1] * best.u + n2[2] * HALF_T], polys = text2(str2, h, bold);
     if (back2 !== null) {
       const w = Math.max(...polys.flat().map((q) => q[0])) + h * 0.35;
       decal2(pos, n2, back2, [rect2(-w, w, -h * 0.85, h * (str2.includes("'") ? 1 : 0.85))], { lift: lift + 0.01 });
@@ -2133,7 +2161,7 @@ function buildFabrica() {
       const a = i / 28 * 6.28319, b = (i + 1) / 28 * 6.28319;
       ring2.push([[Math.cos(a) * 1.95, Math.sin(a) * 1.95], [Math.cos(b) * 1.95, Math.sin(b) * 1.95], [Math.cos(b) * 1.72, Math.sin(b) * 1.72], [Math.cos(a) * 1.72, Math.sin(a) * 1.72]].reverse());
     }
-    paint(...spot, 0, PALETTE.white, [...ring2.map((q) => [...q].reverse()), ...text3(id, 1.9, 1.15)]);
+    paint(...spot, 0, PALETTE.white, [...ring2.map((q) => [...q].reverse()), ...text2(id, 1.9, 1.15)]);
   }
   stripe2([[640, 240], [688, 262], [688, 350], [640, 420], [632, 480], [660, 560]], 0.12, COL.yellow, { dash: 1.2 });
   stripe2([[845, 641], [1010, 575]], 0.12, COL.yellow, { dash: 1.2 });
@@ -3937,11 +3965,11 @@ function richMapMaterial(noise2, ground, surfaces2, { BOUNDS: BOUNDS2, concrete 
 function buildSky(sunDir) {
   const W3 = 768, H4 = 192, d = new Uint8Array(W3 * H4), top2 = SKY_TOP;
   for (let k = 0; k < H4; k++) for (let i = 0; i < W3; i++) {
-    const az = i / W3 * Math.PI * 2, el4 = (k + 0.5) / H4 * top2, y = Math.sin(el4), l = Math.cos(el4) / (y + 0.16);
+    const az = i / W3 * Math.PI * 2, el5 = (k + 0.5) / H4 * top2, y = Math.sin(el5), l = Math.cos(el5) / (y + 0.16);
     const x = Math.cos(az) * l * 1.15 + 40, z = Math.sin(az) * l * 1.9 + 40;
     const v = fbm(x, z, 4096, 5, 51) + 0.35 * (fbm(x * 0.45, z * 0.45, 4096, 2, 77) - 0.5);
     const c = Math.max(0, Math.min(1, (v - 0.53) / 0.24));
-    d[k * W3 + i] = 255 * smooth(c) * Math.min(1, el4 / 0.12);
+    d[k * W3 + i] = 255 * smooth(c) * Math.min(1, el5 / 0.12);
   }
   const t = new THREE2.DataTexture(d, W3, H4, THREE2.RedFormat);
   t.wrapS = THREE2.RepeatWrapping;
@@ -8822,10 +8850,10 @@ function createSmoke({ scene: scene2, camera: camera2, world: world2, bus: bus2,
 }
 
 // src/gearbar.js
-var el = (tag, cls, text3) => {
+var el = (tag, cls, text4) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text3 !== void 0) e.textContent = text3;
+  if (text4 !== void 0) e.textContent = text4;
   return e;
 };
 var GUNS = [["primary", "slot1"], ["pistol", "slot2"], ["knife", "slot3"]];
@@ -13324,16 +13352,16 @@ function makeMaterial() {
   g.textBaseline = "middle";
   g.textAlign = "left";
   Object.values(MARKS).forEach(([big, small], i) => {
-    const y = i * ROW, line = (text3, size, cy) => {
+    const y = i * ROW, line = (text4, size, cy) => {
       g.font = `600 ${size}px "Arial Narrow", Arial, sans-serif`;
-      const k = Math.min(1, (W2 - 16) / g.measureText(text3).width);
+      const k = Math.min(1, (W2 - 16) / g.measureText(text4).width);
       g.save();
       g.translate(8, y + cy);
       g.scale(k, 1);
       g.fillStyle = "rgba(0,0,0,0.85)";
-      g.fillText(text3, -1, -1.6);
+      g.fillText(text4, -1, -1.6);
       g.fillStyle = "rgba(206,210,212,0.82)";
-      g.fillText(text3, 0, 0);
+      g.fillText(text4, 0, 0);
       g.restore();
     };
     line(big, 36, 21);
@@ -13800,9 +13828,9 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
     warm = false;
     for (const id in models) models[id].root.visible = id === shown;
   };
-  function muzzleWorld(out) {
+  function muzzleWorld(out, left = false) {
     const k = Math.tan(camera2.fov * Math.PI / 360) / camera2.zoom / Math.tan(viewCamera2.fov * Math.PI / 360);
-    return out.set(muzzleView.x * k, muzzleView.y * k, muzzleView.z).applyQuaternion(camera2.quaternion).add(camera2.position);
+    return out.set(muzzleView.x * (left ? -k : k), muzzleView.y * k, muzzleView.z).applyQuaternion(camera2.quaternion).add(camera2.position);
   }
   function reset() {
     for (const k in S2) S2[k].reset();
@@ -16152,22 +16180,22 @@ var KINDS = [
 ];
 var TARGET = "button, a[href], summary, select, label, input[type=range], input[type=checkbox], input[type=radio]";
 var NOTES = [0, 2, 4, 7, 9, -3, -5];
-function soundOf(el4) {
-  if (el4.tagName === "LABEL") {
-    el4 = el4.control;
-    if (!el4 || !/^(checkbox|radio)$/.test(el4.type)) return null;
+function soundOf(el5) {
+  if (el5.tagName === "LABEL") {
+    el5 = el5.control;
+    if (!el5 || !/^(checkbox|radio)$/.test(el5.type)) return null;
   }
-  if (el4.disabled) return null;
-  const kind = KINDS.find(([q]) => el4.matches(q))?.[1];
+  if (el5.disabled) return null;
+  const kind = KINDS.find(([q]) => el5.matches(q))?.[1];
   if (!kind) return null;
-  const key3 = el4.type === "radio" ? [...document.getElementsByName(el4.name)].indexOf(el4) : [...(el4.closest("li")?.parentElement ?? el4.parentElement).children].indexOf(el4.closest("li") ?? el4);
+  const key3 = el5.type === "radio" ? [...document.getElementsByName(el5.name)].indexOf(el5) : [...(el5.closest("li")?.parentElement ?? el5.parentElement).children].indexOf(el5.closest("li") ?? el5);
   if (kind === "arma") return { kind, rate: 1 };
   return { kind, rate: 2 ** (NOTES[Math.max(0, key3) % NOTES.length] / 12) };
 }
 function listenButtons(play2, unlock) {
   let over = null, at = 0;
-  function touch(el4, click) {
-    const s = el4 && soundOf(el4);
+  function touch(el5, click) {
+    const s = el5 && soundOf(el5);
     if (!s) return;
     if (!click && performance.now() - at < 35) return;
     at = performance.now();
@@ -16176,14 +16204,14 @@ function listenButtons(play2, unlock) {
   addEventListener("pointerdown", unlock, { capture: true, passive: true });
   addEventListener("keydown", unlock, { capture: true, passive: true });
   document.addEventListener("pointerover", (e) => {
-    const el4 = e.target.closest?.(TARGET) ?? null;
-    if (el4 === over) return;
-    over = el4;
-    if (el4 && e.pointerType !== "touch") touch(el4, false);
+    const el5 = e.target.closest?.(TARGET) ?? null;
+    if (el5 === over) return;
+    over = el5;
+    if (el5 && e.pointerType !== "touch") touch(el5, false);
   }, { passive: true });
   document.addEventListener("click", (e) => {
-    const el4 = e.target.closest?.(TARGET);
-    if (el4 && el4.tagName !== "LABEL" && el4.type !== "range") touch(el4, true);
+    const el5 = e.target.closest?.(TARGET);
+    if (el5 && el5.tagName !== "LABEL" && el5.type !== "range") touch(el5, true);
   }, { capture: true, passive: true });
   return { touch };
 }
@@ -16949,7 +16977,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     if (ctx && ctx.state !== "running") ctx.resume().catch(() => {
     });
   });
-  on("button", ({ el: el4, click }) => buttons?.touch(el4, click));
+  on("button", ({ el: el5, click }) => buttons?.touch(el5, click));
   if (context) boot();
   let tick = -1;
   return {
@@ -16981,21 +17009,21 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
 var TRACKS = ["sons/calma-1.mp3", "sons/calma-2.mp3"];
 var PAUSE = 2.5;
 function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } = {}) {
-  let el4 = null, track = 0, level = 0, gain = 0, target = 0, wanted = true, allowed2 = true, timer = 0, last2 = 0, wait2 = 0;
+  let el5 = null, track = 0, level = 0, gain = 0, target = 0, wanted = true, allowed2 = true, timer = 0, last2 = 0, wait2 = 0;
   const audible = () => allowed2 && wanted && level > 0 && !document.hidden;
   function load() {
-    el4 = new Player();
-    el4.preload = "auto";
-    el4.volume = 0;
-    el4.src = base3 + TRACKS[track];
-    el4.addEventListener("ended", () => {
+    el5 = new Player();
+    el5.preload = "auto";
+    el5.volume = 0;
+    el5.src = base3 + TRACKS[track];
+    el5.addEventListener("ended", () => {
       track = (track + 1) % TRACKS.length;
-      el4 = null;
+      el5 = null;
       wait2 = performance.now() + PAUSE * 1e3;
       run();
     });
-    el4.addEventListener("error", () => {
-      el4 = null;
+    el5.addEventListener("error", () => {
+      el5 = null;
       allowed2 = false;
     });
   }
@@ -17010,9 +17038,9 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
     last2 = now3;
     target = audible() ? level : 0;
     if (target > 0 && now3 >= wait2) {
-      if (!el4) load();
-      if (el4.paused) {
-        const mine2 = el4;
+      if (!el5) load();
+      if (el5.paused) {
+        const mine2 = el5;
         mine2.play()?.then?.(() => bus2.emit("soundAllowed", {}), (e) => {
           if (e?.name === "NotAllowedError" && allowed2) {
             allowed2 = false;
@@ -17023,9 +17051,9 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
     }
     const speed = target > gain ? 0.5 : wanted ? 2 : 1.1;
     gain = target > gain ? Math.min(target, gain + speed * dt) : Math.max(target, gain - speed * dt);
-    if (el4) el4.volume = Math.min(1, gain);
-    if (gain === target && !(target > 0 && !el4)) {
-      if (!target && el4 && !el4.paused) el4.pause();
+    if (el5) el5.volume = Math.min(1, gain);
+    if (gain === target && !(target > 0 && !el5)) {
+      if (!target && el5 && !el5.paused) el5.pause();
       clearInterval(timer);
       timer = 0;
     }
@@ -17051,7 +17079,7 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
       level = v;
       run();
     },
-    state: () => ({ playing: !!el4 && !el4.paused, volume: el4 ? el4.volume : 0, track, target })
+    state: () => ({ playing: !!el5 && !el5.paused, volume: el5 ? el5.volume : 0, track, target })
   };
 }
 
@@ -17060,10 +17088,10 @@ import * as THREE22 from "three";
 
 // src/info.js
 var n = (v, d = 0) => v.toLocaleString("pt-BR", { maximumFractionDigits: d });
-var el2 = (tag, cls, text3) => {
+var el2 = (tag, cls, text4) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text3 !== void 0) e.textContent = text3;
+  if (text4 !== void 0) e.textContent = text4;
   return e;
 };
 var cash = (v) => `$ ${n(v)}`;
@@ -17677,6 +17705,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   }
   settings.mapZoom = Math.min(Math.max(Number(settings.mapZoom) || 1, 0.5), 2);
   settings.sensY = Number(settings.sensY) || settings.sens;
+  if (settings.hand !== "canhoto") settings.hand = "destro";
   if (settings.side !== "ct") settings.side = "tr";
   if (!["facil", "medio", "dificil", "tryhard"].includes(settings.level)) settings.level = "medio";
   settings.keys = cleanKeys(settings.keys);
@@ -17694,21 +17723,22 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     }
     document.querySelector(`input[name=quality][value=${settings.quality}]`).checked = true;
     for (const r of document.querySelectorAll("input[name=crossColor]")) r.checked = r.value === settings.crossColor;
-    for (const el4 of document.querySelectorAll(".cross")) {
+    for (const el5 of document.querySelectorAll(".cross")) {
       const t = settings.crossThick;
-      el4.style.setProperty("--w", `${settings.crossW}px`);
-      el4.style.setProperty("--h", `${settings.crossH}px`);
-      el4.style.setProperty("--t", `${t}px`);
-      el4.style.setProperty("--o", `${-Math.floor(t / 2)}px`);
-      el4.style.setProperty("--odd", `${t % 2}px`);
-      el4.style.setProperty("--gap", `${Math.round(5 * settings.crossGap)}px`);
-      el4.dataset.w = settings.crossW;
-      el4.dataset.h = settings.crossH;
-      el4.classList.toggle("plain", !settings.crossEdge);
-      el4.style.setProperty("--color", settings.crossColor);
-      el4.dataset.style = settings.crossStyle;
+      el5.style.setProperty("--w", `${settings.crossW}px`);
+      el5.style.setProperty("--h", `${settings.crossH}px`);
+      el5.style.setProperty("--t", `${t}px`);
+      el5.style.setProperty("--o", `${-Math.floor(t / 2)}px`);
+      el5.style.setProperty("--odd", `${t % 2}px`);
+      el5.style.setProperty("--gap", `${Math.round(5 * settings.crossGap)}px`);
+      el5.dataset.w = settings.crossW;
+      el5.dataset.h = settings.crossH;
+      el5.classList.toggle("plain", !settings.crossEdge);
+      el5.style.setProperty("--color", settings.crossColor);
+      el5.dataset.style = settings.crossStyle;
     }
     document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
+    document.querySelector(`input[name=hand][value=${settings.hand}]`).checked = true;
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
     document.querySelector(`input[name=level][value=${settings.level}]`).checked = true;
     for (const m of [minimap, mapDemo]) m.setView(Number(settings.mapZoom), settings.mapTurn);
@@ -17743,6 +17773,10 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   }));
   document.querySelectorAll("input[name=crossStyle]").forEach((r) => r.addEventListener("change", () => {
     settings.crossStyle = r.value;
+    changed();
+  }));
+  document.querySelectorAll("input[name=hand]").forEach((r) => r.addEventListener("change", () => {
+    settings.hand = r.value;
     changed();
   }));
   for (const k in checks) checks[k].addEventListener("change", () => {
@@ -17830,7 +17864,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   $("resume").addEventListener("click", () => onPlay());
   $("restart").addEventListener("click", onRestart);
   $("exit").addEventListener("click", onExit);
-  const text3 = (id, v) => {
+  const text4 = (id, v) => {
     if (shown.get(id) !== v) {
       shown.set(id, v);
       $(id).textContent = v;
@@ -17844,9 +17878,9 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     }
   };
   const pops = Array.from({ length: 14 }, () => {
-    const el4 = document.createElement("span");
-    $("pops").append(el4);
-    return { el: el4, t: 0, at: new THREE22.Vector3() };
+    const el5 = document.createElement("span");
+    $("pops").append(el5);
+    return { el: el5, t: 0, at: new THREE22.Vector3() };
   });
   const proj = new THREE22.Vector3();
   let nextPop = 0, markT = 0, nameT = 0, lastId = "";
@@ -17881,16 +17915,16 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     replay($("headshot"));
   }
   let kills = 0, killAge = 99;
-  function replay(el4) {
-    el4.classList.remove("go");
-    void el4.offsetWidth;
-    el4.classList.add("go");
+  function replay(el5) {
+    el5.classList.remove("go");
+    void el5.offsetWidth;
+    el5.classList.add("go");
   }
   function clearKills() {
     kills = 0;
     $("skulls").replaceChildren();
     flag("kills", "any", false);
-    text3("killCount", 0);
+    text4("killCount", 0);
   }
   function countKill(head2) {
     kills++;
@@ -17899,7 +17933,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     if (head2) s.classList.add("head");
     $("skulls").append(s);
     if ($("skulls").childElementCount > 5) $("skulls").firstElementChild.remove();
-    text3("killCount", kills);
+    text4("killCount", kills);
     flag("kills", "any", true);
     flag("kills", "dim", false);
     bus2.emit("streak", { count: kills });
@@ -18022,9 +18056,9 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
     });
     const arcs = Array.from({ length: 4 }, () => {
-      const el4 = document.createElement("i");
-      $("hurt").append(el4);
-      return { el: el4, t: 0, x: 0, z: 0, deg: NaN, o: 0 };
+      const el5 = document.createElement("i");
+      $("hurt").append(el5);
+      return { el: el5, t: 0, x: 0, z: 0, deg: NaN, o: 0 };
     });
     let nextArc = 0, red = 0, redShown = 0, death = "";
     when("playerHurt", (e) => {
@@ -18048,8 +18082,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       flag("hud", "replay", e.on);
       flag("hud", "zoom", e.on && e.scoped);
       if (e.on) {
-        text3("replayName", e.name);
-        text3("replayGun", gunName(e.weapon));
+        text4("replayName", e.name);
+        text4("replayGun", gunName(e.weapon));
       }
     });
     when("playerDeath", (e) => {
@@ -18077,7 +18111,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       purse = s.money;
       purseSide = s.side;
       purseRound = s.round;
-      text3("cashNow", cash(purse));
+      text4("cashNow", cash(purse));
       if (fresh) return;
       $("cashUp").textContent = `${gain > 0 ? "+" : "−"}${Math.abs(gain).toLocaleString("pt-BR")}`;
       $("cashUp").classList.toggle("down", gain < 0);
@@ -18089,7 +18123,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       const is = `${k}${n2}`;
       if (is === shopAt) return;
       shopAt = is;
-      text3("shopTime", k === "shut" ? "Loja fechada" : k === "late" ? `Loja fecha em ${n2} s` : `Loja aberta: ${n2} s`);
+      text4("shopTime", k === "shut" ? "Loja fechada" : k === "late" ? `Loja fecha em ${n2} s` : `Loja aberta: ${n2} s`);
       flag("cash", "late", k === "late");
       flag("cash", "closed", k === "shut");
     }
@@ -18103,8 +18137,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     function prompt(key3, words2) {
       flag("prompt", "on", !!words2);
       if (words2) {
-        text3("promptKey", label2(key3));
-        text3("promptText", words2);
+        text4("promptKey", label2(key3));
+        text4("promptText", words2);
       }
     }
     return {
@@ -18160,20 +18194,20 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         const t = planted ? bomb.left : s.time, n2 = over ? -1 : Math.ceil(t - 1e-3);
         if (n2 !== clockAt) {
           clockAt = n2;
-          text3("clock", over ? "Fim" : clock(t));
+          text4("clock", over ? "Fim" : clock(t));
         }
         flag("match", "bomb", planted);
         flag("match", "soon", !over && (planted || s.phase === "live") && n2 <= 10);
         const line = s.phase === "freeze" ? "Preparação" : planted ? bomb.site === "A" ? "C4 no bomb A" : "C4 no bomb B" : 0;
-        if (line) text3("phase", line);
+        if (line) text4("phase", line);
         else if (shown.get("round") !== s.round || !String(shown.get("phase")).startsWith("Rodada")) {
           shown.set("round", s.round);
-          text3("phase", `Rodada ${s.round}`);
+          text4("phase", `Rodada ${s.round}`);
         }
-        text3("usScore", tr ? s.score.tr : s.score.ct);
-        text3("themScore", tr ? s.score.ct : s.score.tr);
-        text3("usSide", tr ? "TR" : "CT");
-        text3("themSide", tr ? "CT" : "TR");
+        text4("usScore", tr ? s.score.tr : s.score.ct);
+        text4("themScore", tr ? s.score.ct : s.score.tr);
+        text4("usSide", tr ? "TR" : "CT");
+        text4("themSide", tr ? "CT" : "TR");
         let us = alive ? 1 : 0, them = 0;
         for (let i = 0; i < characters2.list.length; i++) {
           const c = characters2.list[i];
@@ -18187,13 +18221,13 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         const carried = tr && !over && bomb.state === "carried", loose = tr && !over && bomb.state === "dropped";
         flag("c4", "on", carried || loose);
         flag("c4", "me", carried && bomb.carrier === "player");
-        if (loose) text3("c4Who", "C4 no chão");
-        else if (carried) text3("c4Who", bomb.carrier === "player" ? "Você está com a C4" : bomb.carrier?.name ?? "");
+        if (loose) text4("c4Who", "C4 no chão");
+        else if (carried) text4("c4Who", bomb.carrier === "player" ? "Você está com a C4" : bomb.carrier?.name ?? "");
         const a = s.action, mineNow = !!a && (a.who === "player" || !!s.watching && a.who === s.watching);
         flag("work", "on", mineNow);
         if (mineNow) {
           const left = Math.ceil((a.time || seconds(a.kind)) * (1 - a.progress) * 10), k = Math.round(Math.min(a.progress, 1) * 250);
-          text3("workText", a.kind === "plant" ? "Plantando a C4" : "Desarmando a C4");
+          text4("workText", a.kind === "plant" ? "Plantando a C4" : "Desarmando a C4");
           if (shown.get("workLeft") !== left) {
             shown.set("workLeft", left);
             $("workTime").textContent = `${Math.floor(left / 10)},${left % 10} s`;
@@ -18212,19 +18246,19 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         flag("watch", "on", !alive && s.phase !== "end");
         if (!alive) {
           const c = s.watching;
-          text3("watchWhy", death || "Você caiu");
+          text4("watchWhy", death || "Você caiu");
           flag("watch", "alone", !c);
-          text3("watchName", c ? c.name : us ? "" : "Nenhum aliado vivo");
-          if (c) text3("watchHp", Math.ceil(c.health));
+          text4("watchName", c ? c.name : us ? "" : "Nenhum aliado vivo");
+          if (c) text4("watchHp", Math.ceil(c.health));
         }
         flag("kitOn", "on", s.kit);
         flag("vestOn", "on", s.vest > 0);
-        if (s.vest > 0) text3("vest", Math.ceil(s.vest));
+        if (s.vest > 0) text4("vest", Math.ceil(s.vest));
         flag("helmetOn", "on", !!s.helmet);
         money(s);
         shopClock(s, alive);
         flag("wait", "on", !!s.waiting);
-        if (s.waiting) text3("wait", s.waiting === "host" ? "O dono da sala caiu. Esperando voltar..." : "Você entra na próxima rodada");
+        if (s.waiting) text4("wait", s.waiting === "host" ? "O dono da sala caiu. Esperando voltar..." : "Você entra na próxima rodada");
         flag("life", "low", pl.health <= 30);
         if (bannerT > 0 && ((bannerT -= dt) <= 0 || s.phase === "end")) {
           bannerT = 0;
@@ -18304,8 +18338,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       if (w.id !== lastId) {
         lastId = w.id;
         nameT = 1.6;
-        text3("wname", w.name ?? "");
-        text3("bigName", w.name ?? "");
+        text4("wname", w.name ?? "");
+        text4("bigName", w.name ?? "");
       }
       nameT -= dt;
       markT -= dt;
@@ -18321,21 +18355,21 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
       flag("bigName", "on", nameT > 0);
       flag("marker", "on", markT > 0);
-      text3("hp", Math.ceil(pl.health));
+      text4("hp", Math.ceil(pl.health));
       game2.update(dt, pl);
       const isGun = w.kind === "gun", counts = isGun || w.kind === "grenade";
       flag("ammo", "knife", !counts);
       flag("ammo", "none", w.kind === "none");
       flag("ammo", "single", w.kind === "grenade");
       if (counts) {
-        text3("mag", w.infinite && w.kind === "grenade" ? "∞" : w.mag);
-        text3("reserve", w.infinite ? "∞" : w.reserve);
+        text4("mag", w.infinite && w.kind === "grenade" ? "∞" : w.mag);
+        text4("reserve", w.infinite ? "∞" : w.reserve);
       }
       flag("ammo", "low", isGun && w.mag <= CONFIG.weapons[w.id].mag * 0.25);
       const empty = isGun && w.mag === 0 && w.action !== "reload" && !(settings.autoReload && w.reserve > 0);
       flag("hint", "on", empty || warnT > 0);
-      if (warnT > 0) text3("hint", warn || (game2.canBuy ? `Acabou. Aperte ${label2("buy")} para pegar mais.` : "Acabou."));
-      else if (empty) text3("hint", w.reserve > 0 ? `Pressione ${label2("reload")} para recarregar` : "Sem munição");
+      if (warnT > 0) text4("hint", warn || (game2.canBuy ? `Acabou. Aperte ${label2("buy")} para pegar mais.` : "Acabou."));
+      else if (empty) text4("hint", w.reserve > 0 ? `Pressione ${label2("reload")} para recarregar` : "Sem munição");
       flag("scope", "on", w.scoped && !w.light);
       flag("lens", "on", !!w.light);
       flag("cross", "off", w.scoped || isGun && w.ads > 0.7);
@@ -18361,12 +18395,126 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       frames++;
       busy += ms;
       if (now3 - since < 500) return;
-      if (settings.fps) text3("fps", `${Math.round(frames * 1e3 / (now3 - since))} FPS · ${(busy / frames).toFixed(1).replace(".", ",")} ms`);
+      if (settings.fps) text4("fps", `${Math.round(frames * 1e3 / (now3 - since))} FPS · ${(busy / frames).toFixed(1).replace(".", ",")} ms`);
       since = now3;
       frames = 0;
       busy = 0;
     }
   };
+}
+
+// src/perfil.js
+var el3 = (tag, cls, text4) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text4 !== void 0) e.textContent = text4;
+  return e;
+};
+var FRESH = 2e4;
+var kd = (c) => (c.kills / Math.max(1, c.deaths)).toFixed(2).replace(".", ",");
+var TIE = { friend: "Vocês são amigos", sent: "Pedido de amizade enviado", self: "Este é você" };
+function createProfiles(account2) {
+  const known = /* @__PURE__ */ new Map();
+  function ask(id, onChange = () => {
+  }) {
+    if (!account2.user) return { card: null, error: "Entre na sua conta para ver perfis." };
+    const old = known.get(id);
+    if (old && (old.wait || performance.now() - old.at < FRESH)) {
+      if (old.wait) old.wait.then(onChange);
+      return old;
+    }
+    const now3 = { at: performance.now(), card: old?.card ?? null, error: "", wait: null };
+    known.set(id, now3);
+    now3.wait = account2.call("player_card", { who: id }).then((c) => {
+      now3.card = c;
+    }, (e) => {
+      now3.error = e.message;
+      now3.at = -FRESH;
+    }).then(() => {
+      now3.wait = null;
+    });
+    now3.wait.then(onChange);
+    return now3;
+  }
+  account2.on("user", () => known.clear());
+  function panel2(box4) {
+    let id = "", name = "", say2 = "", busy = false;
+    function paint() {
+      if (!id) {
+        box4.hidden = true;
+        return;
+      }
+      const { card, error } = known.get(id) ?? ask(id), tie = card?.tie;
+      const head2 = el3("header"), title = el3("h3", "", card?.name ?? name), shut = el3("button", "x", "Fechar");
+      shut.type = "button";
+      shut.dataset.do = "close";
+      head2.append(title, shut);
+      const parts3 = [head2];
+      if (card) {
+        const big = el3("p", "kd");
+        big.append(el3("strong", "", kd(card)), " KD");
+        parts3.push(big);
+        const list2 = el3("dl");
+        for (const [k, v] of [["Kills", card.kills], ["Mortes", card.deaths], ["Partidas", card.matches]]) {
+          const d = el3("div");
+          d.append(el3("dt", "", k), el3("dd", "", String(v)));
+          list2.append(d);
+        }
+        parts3.push(list2);
+        if (tie === "none" || tie === "asked") {
+          const b = el3("button", "go", tie === "asked" ? "Aceitar pedido de amizade" : "Adicionar como amigo");
+          b.type = "button";
+          b.dataset.do = "add";
+          b.disabled = busy;
+          parts3.push(b);
+        } else parts3.push(el3("p", "tie", TIE[tie] ?? ""));
+      } else parts3.push(el3("p", "tie", error || "Carregando..."));
+      if (say2) parts3.push(el3("p", "say", say2));
+      box4.replaceChildren(...parts3);
+      box4.hidden = false;
+    }
+    async function add2() {
+      const c = known.get(id)?.card, who = id;
+      if (!c || busy) return;
+      busy = true;
+      say2 = "";
+      paint();
+      try {
+        const r = await account2.call("add_friend", { friend_name: c.name });
+        c.tie = r === "pedido" || r === "ja_pedido" ? "sent" : "friend";
+        account2.pulse();
+      } catch (e) {
+        if (id === who) say2 = e.message;
+      }
+      busy = false;
+      paint();
+    }
+    return {
+      open(who, label2 = "") {
+        id = who;
+        name = label2;
+        say2 = "";
+        ask(who, paint);
+        paint();
+      },
+      close() {
+        id = "";
+        paint();
+      },
+      /** Clique que veio do cursor desenhado ou do mouse de verdade. */
+      act(target) {
+        const b = target?.closest?.("[data-do]");
+        if (!b || !box4.contains(b)) return false;
+        if (b.dataset.do === "close") this.close();
+        else add2();
+        return true;
+      },
+      get id() {
+        return id;
+      }
+    };
+  }
+  return { ask, panel: panel2 };
 }
 
 // src/overlays.js
@@ -18381,10 +18529,10 @@ var sold = Object.values(CONFIG.slots).flat();
 var TYPES = [["Submetralhadoras", "smg"], ["Rifles", "rifle"], ["Snipers", "sniper"], ["Pistolas", "pistol"], ["Facas", "knife"], ["Granadas", "grenade"], ["Equipamento", ""]].map(([name, kind]) => ({ name, items: kind ? sold.filter((id) => kindOf3(id) === kind) : EXTRAS }));
 var COLUMNS2 = [[0, 1], [2, 3], [4, 5, 6]];
 var slotFor = (id) => SLOTS2.find((s) => CONFIG.slots[s].includes(id));
-var el3 = (tag, cls, text3) => {
+var el4 = (tag, cls, text4) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text3 !== void 0) e.textContent = text3;
+  if (text4 !== void 0) e.textContent = text4;
   return e;
 };
 function createOverlays({ bus: bus2, input: input2, weapons: weapons2, characters: characters2, settings, save, drawIcon, openGear, onRestart, onExit }) {
@@ -18394,35 +18542,35 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   weapons2.setLoadout(loadout);
   function createKit(root, onPick) {
     let slot = "primary";
-    const list2 = el3("div", "slots"), bag = el3("div", "bag"), title = el3("h3"), items = el3("div", "items"), sheet = el3("aside", "sheet"), chest = el3("div", "case");
+    const list2 = el4("div", "slots"), bag = el4("div", "bag"), title = el4("h3"), items = el4("div", "items"), sheet = el4("aside", "sheet"), chest = el4("div", "case");
     bag.append(title, items);
     chest.append(bag, sheet);
     root.append(list2, chest);
     const info = createInfo(sheet);
     const icon = (id) => {
-      const c = el3("canvas");
+      const c = el4("canvas");
       c.width = 260;
       c.height = 104;
       c.dataset.icon = id;
       return c;
     };
     const slotEls = SLOTS2.map((s, i) => {
-      const b = el3("button");
+      const b = el4("button");
       b.type = "button";
       b.dataset.slot = s;
-      const name = el3("strong"), pic = el3("span", "pic");
-      b.append(el3("kbd", "", isNade(CONFIG.slots[s][0]) ? 4 : i + 1), el3("small", "", NAMES2[s]), name, pic);
+      const name = el4("strong"), pic = el4("span", "pic");
+      b.append(el4("kbd", "", isNade(CONFIG.slots[s][0]) ? 4 : i + 1), el4("small", "", NAMES2[s]), name, pic);
       list2.append(b);
       return { s, b, name, pic, id: "" };
     });
     const itemEls = {};
     for (const s of SLOTS2) CONFIG.slots[s].forEach((id, i) => {
-      const b = el3("button");
+      const b = el4("button");
       b.type = "button";
       b.dataset.id = id;
       const w = CONFIG.weapons[id];
-      b.append(icon(id), el3("strong", "", w.name));
-      if (w.side) b.append(el3("em", w.side, w.side.toUpperCase()));
+      b.append(icon(id), el4("strong", "", w.name));
+      if (w.side) b.append(el4("em", w.side, w.side.toUpperCase()));
       items.append(b);
       itemEls[id] = { s, b };
     });
@@ -18478,23 +18626,23 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   function createShop() {
     const root = $2("shopCols"), info = createInfo($2("shopSheet")), cards = {}, groups = [];
     for (const list2 of COLUMNS2) {
-      const col2 = el3("div", "col3");
+      const col2 = el4("div", "col3");
       root.append(col2);
       for (const t of list2) {
-        const g = el3("section"), items = el3("div", "wares");
-        g.append(el3("h3", "", TYPES[t].name), items);
-        g.firstChild.prepend(el3("kbd", "", t + 1));
+        const g = el4("section"), items = el4("div", "wares");
+        g.append(el4("h3", "", TYPES[t].name), items);
+        g.firstChild.prepend(el4("kbd", "", t + 1));
         col2.append(g);
         groups[t] = { g, ids: TYPES[t].items, now: [] };
         for (const id of TYPES[t].items) {
-          const b = el3("button"), key3 = el3("kbd"), price = el3("b"), note = el3("small"), pic = EXTRAS.includes(id) ? picture(id) : el3("canvas");
+          const b = el4("button"), key3 = el4("kbd"), price = el4("b"), note = el4("small"), pic = EXTRAS.includes(id) ? picture(id) : el4("canvas");
           b.type = "button";
           b.dataset.id = id;
           if (pic.tagName === "CANVAS") {
             pic.width = 260;
             pic.height = 104;
           }
-          b.append(key3, pic, el3("strong", "", itemName(id)), price, note);
+          b.append(key3, pic, el4("strong", "", itemName(id)), price, note);
           items.append(b);
           cards[id] = { b, key: key3, price, note, pic, was: "" };
         }
@@ -18537,11 +18685,11 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
           if (c.b === hovered) c.b.classList.add("hover");
         }
       });
-      const buying = m?.buy ?? { phase: "open", left: 0 }, left = Math.ceil(buying.left - 1e-3), text3 = !m ? "Treino: tudo grátis, dos dois lados" : buying.phase === "closed" ? "Fechada" : buying.phase === "late" ? `Rodada valendo: fecha em ${left} s` : `Aberta: a rodada começa em ${left} s`;
-      const h = `${text3}|${m?.money}`;
+      const buying = m?.buy ?? { phase: "open", left: 0 }, left = Math.ceil(buying.left - 1e-3), text4 = !m ? "Treino: tudo grátis, dos dois lados" : buying.phase === "closed" ? "Fechada" : buying.phase === "late" ? `Rodada valendo: fecha em ${left} s` : `Aberta: a rodada começa em ${left} s`;
+      const h = `${text4}|${m?.money}`;
       if (h === head2) return;
       head2 = h;
-      $2("shopState").textContent = text3;
+      $2("shopState").textContent = text4;
       $2("shopState").className = m ? buying.phase : "open";
       $2("money").textContent = m ? cash(m.money) : "";
       $2("money").hidden = !m;
@@ -18638,6 +18786,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   const fighting = () => !!match2?.active;
   const canBuy = () => !fighting() || match2.state.canBuy && alive("player");
   let shown = null;
+  let people2 = null, card = null;
   let team = false, shopAge = 0;
   const pointer = { x: 0, y: 0 }, cursor = $2("cursor");
   let hovered = null;
@@ -18645,14 +18794,45 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     pointer.x = Math.min(Math.max(pointer.x + dx, 0), innerWidth - 1);
     pointer.y = Math.min(Math.max(pointer.y + dy, 0), innerHeight - 1);
     cursor.style.transform = `translate(${pointer.x}px,${pointer.y}px)`;
-    const b = document.elementFromPoint(pointer.x, pointer.y)?.closest("#shopCols button,#end button") ?? null;
+    const b = document.elementFromPoint(pointer.x, pointer.y)?.closest("#shopCols button,#end button,#scoreCard button,#scoreTables tr[data-who]") ?? null;
+    if (shown === "score" || shown === "end") tip(b?.dataset.who ? b : null);
     if (b === hovered) return;
     hovered?.classList.remove("hover");
     b?.classList.add("hover");
     hovered = b;
     if (shown === "buy" && b) shop.preview(b);
-    if (b) bus2.emit("button", { el: b, click: false });
+    if (b && !b.dataset.who) bus2.emit("button", { el: b, click: false });
   }
+  let tipFor = null;
+  function tip(tr) {
+    const box4 = $2("scoreTip");
+    tipFor = tr ? { id: tr.dataset.who, name: tr.dataset.name } : null;
+    box4.hidden = !tr || !!card?.id;
+    if (box4.hidden) return;
+    const { id, name } = tipFor, who = id !== "bot" && people2 ? people2.ask(id, () => {
+      if (tipFor?.id === id && !box4.hidden) write2();
+    }) : null;
+    function write2() {
+      const c = who?.card;
+      box4.replaceChildren(el4("b", "", c?.name ?? name), c ? `KD ${kd(c)}` : who && !who.error ? "Carregando..." : "Indisponível");
+      if (c) box4.append(el4("small", "", `${c.kills} kills, ${c.deaths} mortes`));
+      const w = box4.offsetWidth, h = box4.offsetHeight;
+      box4.style.transform = `translate(${Math.min(pointer.x + 22, innerWidth - w - 8)}px,${Math.min(pointer.y + 14, innerHeight - h - 8)}px)`;
+    }
+    write2();
+  }
+  function clickRow(at) {
+    if (card?.act(at)) return;
+    const tr = at?.closest("#scoreTables tr[data-who]");
+    if (!tr || tr.dataset.who === "bot" || !card) return;
+    $2(shown).append($2("scoreCard"));
+    card.open(tr.dataset.who, tr.dataset.name);
+    tip(null);
+    bus2.emit("button", { el: tr, click: true });
+  }
+  bus2.on("scoreCursor", () => {
+    if (!shown && scoreOn) openCursor("score");
+  });
   function openBuy() {
     if (!canBuy()) {
       bus2.emit("noBuy", { reason: alive("player") ? "time" : "dead", id: "" });
@@ -18686,6 +18866,8 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   }
   function close(silent = false) {
     if (!shown) return;
+    card?.close();
+    tip(null);
     if (shown === "chat") {
       $2("chatText").blur();
       $2("chatForm").hidden = true;
@@ -18704,7 +18886,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   }
   bus2.on("uiMove", (e) => movePointer(e.x, e.y));
   bus2.on("uiEsc", (e) => {
-    if (shown === "buy" || shown === "chat") {
+    if (shown === "buy" || shown === "chat" || shown === "score") {
       close();
       e.handled = true;
     }
@@ -18712,6 +18894,10 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   bus2.on("uiClick", (e) => {
     const at = document.elementFromPoint(pointer.x, pointer.y);
     if (shown === "buy") shop.act(at, e);
+    else if (shown === "score") {
+      if (e?.right) close();
+      else clickRow(at);
+    } else if (shown === "end" && !e?.right && at?.closest("#scoreTables,#scoreCard")) clickRow(at);
     else if (shown === "end" && !e?.right && at?.closest("#end button")) {
       bus2.emit("button", { el: at.closest("button"), click: true });
       choose(at.closest("button").id);
@@ -18721,27 +18907,27 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     if (shown === "buy") shop.digit(n2, ctrl);
   });
   const lines = [];
-  function line(name, text3, forTeam, side3) {
-    const li = el3("li", `${forTeam ? "team " : ""}${side3 ?? ""}`);
-    li.append(el3("b", "", `${forTeam ? "[Equipe] " : ""}${name}: `), text3);
+  function line(name, text4, forTeam, side3) {
+    const li = el4("li", `${forTeam ? "team " : ""}${side3 ?? ""}`);
+    li.append(el4("b", "", `${forTeam ? "[Equipe] " : ""}${name}: `), text4);
     $2("chatLog").append(li);
     lines.push({ li, t: CHAT_TIME });
     if (lines.length > CHAT_MAX) lines.shift().li.remove();
   }
-  function say2(text3, forTeam) {
-    line("Você", text3, forTeam);
-    bus2.emit("chat", { text: text3, team: forTeam });
+  function say2(text4, forTeam) {
+    line("Você", text4, forTeam);
+    bus2.emit("chat", { text: text4, team: forTeam });
   }
   bus2.on("chatIn", (e) => {
-    const text3 = String(e.text ?? "").slice(0, 120).trim();
-    if (text3) line(String(e.name ?? "Jogador").slice(0, 24), text3, !!e.team, e.side === "tr" || e.side === "ct" ? e.side : "");
+    const text4 = String(e.text ?? "").slice(0, 120).trim();
+    if (text4) line(String(e.name ?? "Jogador").slice(0, 24), text4, !!e.team, e.side === "tr" || e.side === "ct" ? e.side : "");
   });
   $2("chatText").addEventListener("keydown", (e) => {
     if (e.isComposing || e.code !== "Enter" && e.code !== "NumpadEnter") return;
     e.preventDefault();
-    const text3 = $2("chatText").value.trim();
-    if (text3) say2(text3, team);
-    close(!!text3);
+    const text4 = $2("chatText").value.trim();
+    if (text4) say2(text4, team);
+    close(!!text4);
   });
   $2("chatForm").addEventListener("submit", (e) => e.preventDefault());
   const me = { kills: 0, heads: 0, damage: 0, shots: 0, hits: 0 };
@@ -18763,9 +18949,15 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     }
   });
   let scoreOn = false, scoreAge = 0;
-  function row(cells, cls) {
-    const tr = el3("tr", cls);
-    for (const c of cells) tr.append(el3("td", "", c));
+  function row(cells, cls, who, name) {
+    const tr = el4("tr", cls);
+    tr.dataset.who = who;
+    tr.dataset.name = name;
+    if (tipFor && shown && who !== "bot" && tipFor.id === who) {
+      tr.classList.add("hover");
+      hovered = tr;
+    }
+    for (const c of cells) tr.append(el4("td", "", c));
     return tr;
   }
   function paintScore() {
@@ -18778,17 +18970,18 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     const done = m && (m.phase === "over" || m.phase === "end");
     const cells = (name, k, money, ping) => [name, k.kills || 0, k.assists || 0, k.deaths || 0, money, ping];
     const mine2 = m?.selfName ? `${m.selfName} (você)` : "Você", ms = (p) => p == null ? "–" : `${Math.round(p)} ms`;
-    const rows3 = [[me, row(cells(mine2, m ? m.me : me, m ? cash(m.money) : "", m ? ms(m.me.ping) : ""), `me${alive("player") || m?.phase === "end" ? "" : " out"}`), m ? m.me.kills : 0]], foes = [];
+    const rows3 = [[me, row(cells(mine2, m ? m.me : me, m ? cash(m.money) : "", m ? ms(m.me.ping) : ""), `me${alive("player") || m?.phase === "end" ? "" : " out"}`, m?.selfId || people2?.self() || "bot", m?.selfName || "Você"), m ? m.me.kills : 0]], foes = [];
     for (const c of characters2.list) {
       const near = c.team === "ally", money = !m || c.money === void 0 ? "–" : near || done ? cash(c.money) : "oculto";
-      (near ? rows3 : foes).push([c, row(cells(c.name, m ? c : { deaths: c.deaths }, money, c.ping == null ? "bot" : ms(c.ping)), c.alive || m?.phase === "end" ? "" : "out"), c.kills || 0]);
+      (near ? rows3 : foes).push([c, row(cells(c.name, m ? c : { deaths: c.deaths }, money, c.ping == null ? "bot" : ms(c.ping)), c.alive || m?.phase === "end" ? "" : "out", c.net ? c.id : "bot", c.name), c.kills || 0]);
     }
     const order = (list2) => (m ? list2.sort((a, b) => b[2] - a[2]) : list2).map((r) => r[1]);
     ally.replaceChildren(...order(rows3));
     enemy.replaceChildren(...order(foes));
     if (m && m.phase !== "end") {
-      for (const body3 of [ally, enemy]) for (const tr of body3.children) if (tr.classList.contains("out")) tr.firstChild.append(el3("small", "", "morto"));
+      for (const body3 of [ally, enemy]) for (const tr of body3.children) if (tr.classList.contains("out")) tr.firstChild.append(el4("small", "", "morto"));
     }
+    $2("scoreHow").textContent = shown === "score" ? "Clique num nome para ver o perfil. Botão direito, Esc ou Tab fecha." : "Botão direito: soltar o cursor";
     $2("scoreSum").textContent = `${m ? `Rodada ${m.round}, vence quem fizer ${m.need} · ` : ""}Dano ${Math.round(me.damage)} · Precisão ${pct(me.hits, me.shots)} · Na cabeça ${pct(me.heads, m ? m.me.kills : me.kills)} das kills`;
   }
   function openEnd() {
@@ -18829,6 +19022,10 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
       match2 = m;
       player2 = pl;
     },
+    setPeople(p) {
+      people2 = p;
+      card = p.panel($2("scoreCard"));
+    },
     update(dt) {
       const ended = fighting() && match2.state.phase === "end";
       if (ended ? shown !== "end" : shown === "end") {
@@ -18846,8 +19043,10 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
         else openBuy();
       } else if (!shown && input2.pressed("chatTeam")) openChat(true);
       else if (!shown && input2.pressed("chatAll")) openChat(false);
-      const want = input2.isDown("score") && !shown;
+      if (shown === "score" && input2.pressed("score")) close();
+      const want = shown === "score" || input2.isDown("score") && !shown;
       if (want !== scoreOn) {
+        tip(null);
         scoreOn = want;
         if (want) $2("score").prepend($2("scoreTitle"), $2("scoreTables"));
         $2("score").hidden = !want;
@@ -21272,13 +21471,13 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
   function lookAround(b, dt) {
     const c = b.c, p = c.position, j = b.job;
     eyeOf(b.unit, eye);
-    let x, y, z, spring3 = CONFIG2.idleSpring, top2 = CONFIG2.idleTop, known1 = null, kd = 26;
+    let x, y, z, spring3 = CONFIG2.idleSpring, top2 = CONFIG2.idleTop, known1 = null, kd2 = 26;
     for (let i = 0; i < units.length; i++) {
       const M6 = b.memory[i];
       if (units[i].alive && units[i].side !== c.side && clock - M6.t < 4.5) {
         const d = flat(M6, p);
-        if (d < kd) {
-          kd = d;
+        if (d < kd2) {
+          kd2 = d;
           known1 = M6;
         }
       }
@@ -21614,7 +21813,7 @@ var other2 = (side3) => side3 === "tr" ? "ct" : "tr";
 var slotOf = (id) => id === "c4" ? "bomb" : SLOTS3.find((s) => CONFIG.slots[s].includes(id));
 var emptyBag = () => ({ primary: null, pistol: null, knife: null, he: null, flash: null, smoke: null, bomb: null });
 function createServer({ world: world2, send, random: random2 = Math.random }) {
-  const people = /* @__PURE__ */ new Map();
+  const people2 = /* @__PURE__ */ new Map();
   const items = /* @__PURE__ */ new Map();
   const score = { tr: 0, ct: 0 }, losses = { tr: 0, ct: 0 };
   const bomb = { state: "carried", carrier: null, pos: new THREE27.Vector3(), yaw: 0, site: null, left: 0, item: 0 };
@@ -21623,16 +21822,16 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
   let action = null;
   let dirty = false, statsIn = 0, syncIn = SYNC, started = false, saved = null;
   const eye = new THREE27.Vector3(), dir = new THREE27.Vector3(), spot = new THREE27.Vector3(), ray = { distance: 0, point: new THREE27.Vector3(), normal: new THREE27.Vector3(), surface: "" };
-  const all = () => [...people.values()];
+  const all = () => [...people2.values()];
   const fighting = () => phase === "live" || phase === "planted";
   const living = (side3) => {
     let n2 = 0;
-    for (const p of people.values()) if (p.in && p.alive && p.side === side3) n2++;
+    for (const p of people2.values()) if (p.in && p.alive && p.side === side3) n2++;
     return n2;
   };
   const present = (side3) => {
     let n2 = 0;
-    for (const p of people.values()) if (p.on && !p.kicked && p.side === side3) n2++;
+    for (const p of people2.values()) if (p.on && !p.kicked && p.side === side3) n2++;
     return n2;
   };
   const touch = () => {
@@ -21694,7 +21893,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       poseAt: -1,
       fresh: false
     };
-    people.set(p.id, p);
+    people2.set(p.id, p);
     return p;
   }
   function room(members) {
@@ -21702,7 +21901,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     for (const m of Array.isArray(members) ? members : []) {
       if (!isObject(m) || !str(m.id, 80) || m.side !== "tr" && m.side !== "ct") continue;
       now3.add(m.id);
-      const p = people.get(m.id);
+      const p = people2.get(m.id);
       if (p) p.member = true;
       else add2(m);
     }
@@ -21713,7 +21912,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     touch();
   }
   function lost(id) {
-    const p = people.get(id);
+    const p = people2.get(id);
     if (!p?.on) return;
     p.on = false;
     p.want = "";
@@ -21730,7 +21929,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     touch();
   }
   function hello(id, m) {
-    const p = people.get(id);
+    const p = people2.get(id);
     if (!p?.member) return;
     const session2 = str(m.s, 40) ?? "", same = p.on && p.session === session2 && p.in;
     if (CONFIG.slots.knife.includes(m.knife)) p.knife = m.knife;
@@ -21804,10 +22003,10 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
   const told = /* @__PURE__ */ new Map();
   function news() {
     const out = [];
-    for (const p of people.values()) {
-      const r = row(p), text3 = JSON.stringify(r);
-      if (told.get(p.id) !== text3) {
-        told.set(p.id, text3);
+    for (const p of people2.values()) {
+      const r = row(p), text4 = JSON.stringify(r);
+      if (told.get(p.id) !== text4) {
+        told.set(p.id, text4);
         out.push(r);
       }
     }
@@ -21858,7 +22057,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       flipped = !flipped;
       losses.tr = losses.ct = 0;
     }
-    for (const p of people.values()) {
+    for (const p of people2.values()) {
       if (swap) {
         p.side = other2(p.side);
         p.money = overtime ? M4.money.overtime : M4.money.start;
@@ -21882,7 +22081,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     time = freezeTime(round, score, need);
     buyLeft = M4.buy;
     const at = { tr: round - 1, ct: round - 1 };
-    for (const p of people.values()) {
+    for (const p of people2.values()) {
       p.in = p.alive = false;
       if (p.on && !p.kicked) place2(p, at[p.side]++ % 5);
     }
@@ -21890,7 +22089,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     if (tr.length) carry(tr[Math.min(Math.floor(random2() * tr.length), tr.length - 1)]);
     saved = snapshot();
     shout({ k: "round", swap: !!swap, ...full(), where: all().filter((p) => p.in).map(where) });
-    for (const p of people.values()) if (p.in) tell(p, bag(p));
+    for (const p of people2.values()) if (p.in) tell(p, bag(p));
     shout({ k: "save", d: saved });
     dirty = false;
     syncIn = SYNC;
@@ -21913,7 +22112,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     phase = "live";
     time = M4.round;
     const pen = {};
-    for (const p of people.values()) {
+    for (const p of people2.values()) {
       if (p.in && p.owed) pen[p.id] = p.owed;
       p.owed = 0;
     }
@@ -21932,7 +22131,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     buyLeft = 0;
     score[who]++;
     const pay = roundPay(who, why, losses);
-    for (const p of people.values()) if (p.in && !p.kicked) p.money = clampMoney(p.money + pay[p.side]);
+    for (const p of people2.values()) if (p.in && !p.kicked) p.money = clampMoney(p.money + pay[p.side]);
     shout({ k: "over", ...full() });
     dirty = false;
     saved = snapshot();
@@ -22029,7 +22228,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     by.money = clampMoney(by.money + killReward(gun2));
     let best = null, most = M4.assist - EPS2;
     for (const [id, n2] of v.from) {
-      const q = people.get(id);
+      const q = people2.get(id);
       if (q && q !== by && q.side === by.side && n2 > most) {
         best = q;
         most = n2;
@@ -22062,7 +22261,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     const no = () => {
       if (num(m.n, 1, 1e9)) tell(p, { k: "no", n: m.n });
     };
-    const v = str(m.v, 80) && people.get(m.v), cfg = weapon(m.w), n2 = num(m.n, 1, 1e9), s = num(m.s, 0, 1e9), part = PARTS3.has(m.p) ? m.p : null;
+    const v = str(m.v, 80) && people2.get(m.v), cfg = weapon(m.w), n2 = num(m.n, 1, 1e9), s = num(m.s, 0, 1e9), part = PARTS3.has(m.p) ? m.p : null;
     if (!v || v === p || !cfg || n2 === null || s === null || !part || (phase === "freeze" || phase === "end")) return no();
     if (!p.in || !p.alive && clock - p.deadAt > GRACE || !v.in || !v.alive) return no();
     if (!Object.values(p.inv).includes(m.w) && !p.loose.has(m.w) && !p.loose.has(`shot:${m.w}`)) return no();
@@ -22255,7 +22454,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
   function work(dt) {
     if (action && (action.p.want !== action.kind || !can(action.p, action.kind, true))) cancel();
     if (!action) {
-      for (const p of people.values()) if (p.want && can(p, p.want, false)) {
+      for (const p of people2.values()) if (p.want && can(p, p.want, false)) {
         action = { p, kind: p.want, spent: 0, time: p.want === "plant" ? M4.plant : p.kit ? M4.defuseKit : M4.defuse, from: p.pos.clone() };
         shout({ k: "act", id: p.id, a: p.want, t: action.time });
         break;
@@ -22324,7 +22523,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     if (phase === "end") return;
     watchEmpty(dt);
     if (phase === "end") return;
-    for (const p of people.values()) {
+    for (const p of people2.values()) {
       if (p.goneIn > 0 && (p.goneIn -= dt) <= 0) {
         scatter(p);
         strip(p);
@@ -22407,12 +22606,12 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       p.chatAt = clock;
       const out = { k: "chat", id: p.id, x, t: m.t ? 1 : 0 };
       if (m.t) {
-        for (const q of people.values()) if (q.on && q.side === p.side) tell(q, out);
+        for (const q of people2.values()) if (q.on && q.side === p.side) tell(q, out);
       } else shout(out);
     }
   };
   function receive(id, m) {
-    const p = people.get(id);
+    const p = people2.get(id);
     if (!p?.member) return;
     if (m instanceof Uint8Array) {
       if (p.on) pose3(p, m);
@@ -22428,7 +22627,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
   }
   function flush() {
     const list2 = [];
-    for (const p of people.values()) if (p.fresh) {
+    for (const p of people2.values()) if (p.fresh) {
       p.fresh = false;
       if (p.in && p.alive) list2.push({ slot: p.slot, pose: p.pose });
     }
@@ -22450,7 +22649,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       score[k] = num(s.score[k], 0, 99) ?? 0;
       losses[k] = num(s.losses?.[k], 0, 99) ?? 0;
     }
-    people.clear();
+    people2.clear();
     for (const q of s.people.slice(0, 16)) {
       if (!isObject(q) || !str(q.id, 80) || q.side !== "tr" && q.side !== "ct") continue;
       const p = add2({ id: q.id, name: q.name, side: q.side });
@@ -22472,7 +22671,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     started = true;
     if (s.done === true) {
       for (const q of s.people) {
-        const p = isObject(q) && people.get(q.id);
+        const p = isObject(q) && people2.get(q.id);
         if (p) p.in = p.alive = q.up === true;
       }
       nextRound();
@@ -22490,13 +22689,13 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     restore,
     finish,
     ping(id, ms) {
-      const p = people.get(id);
+      const p = people2.get(id);
       if (p) {
         p.ping = ms === null ? null : Math.round(ms);
       }
     },
-    connected: (id) => !!people.get(id)?.on,
-    has: (id) => !!people.get(id)?.member,
+    connected: (id) => !!people2.get(id)?.on,
+    has: (id) => !!people2.get(id)?.member,
     get saved() {
       return saved;
     },
@@ -22506,7 +22705,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     get state() {
       return full();
     },
-    person: (id) => people.get(id),
+    person: (id) => people2.get(id),
     items
   };
 }
@@ -22552,6 +22751,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     online: true,
     waiting: "",
     selfName: "",
+    selfId: "",
     empty: 0
     // empty: s até acabar por falta de adversário
   };
@@ -22616,7 +22816,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     poseIn = flushIn = pingIn = 0;
     want = "";
     const mine2 = list2.find((m) => m.id === self2.id);
-    Object.assign(state, { side: sideOk(mine2?.side) ? mine2.side : "tr", phase: "freeze", time: 0, round: 0, need: M5.need, winner: null, reason: null, overtime: false, pistol: true, expelled: false, penalty: 0, money: M5.money.start, waiting: "", selfName: clean(self2.name, 24), empty: 0 });
+    Object.assign(state, { side: sideOk(mine2?.side) ? mine2.side : "tr", phase: "freeze", time: 0, round: 0, need: M5.need, winner: null, reason: null, overtime: false, pistol: true, expelled: false, penalty: 0, money: M5.money.start, waiting: "", selfId: self2.id, selfName: clean(self2.name, 24), empty: 0 });
     state.score.tr = state.score.ct = 0;
     Object.assign(state.me, { kills: 0, deaths: 0, assists: 0, teamKills: 0, ping: null });
     world2.load?.(M5.map);
@@ -23146,8 +23346,8 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       bus2.emit("bombExplode", evAt);
     },
     chat(m) {
-      const r = rows3.get(m.id), text3 = clean(typeof m.x === "string" ? m.x.slice(0, 400) : "", 120);
-      if (r && text3 && r.id !== self2.id) bus2.emit("chatIn", { name: r.name, text: text3, team: m.t === 1, side: r.side });
+      const r = rows3.get(m.id), text4 = clean(typeof m.x === "string" ? m.x.slice(0, 400) : "", 120);
+      if (r && text4 && r.id !== self2.id) bus2.emit("chatIn", { name: r.name, text: text4, team: m.t === 1, side: r.side });
     },
     tk(m) {
       bus2.emit("teamKill", { count: num(m.n, 1, 9) ?? 1, time: num(m.t, 0, 60) ?? 5 });
@@ -23251,7 +23451,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   bus2.on("chat", (e) => {
     if (active && typeof e.text === "string") chat(e.text, e.team);
   });
-  const chat = (text3, team) => up2({ k: "chat", x: clean(text3, 120), t: team ? 1 : 0 });
+  const chat = (text4, team) => up2({ k: "chat", x: clean(text4, 120), t: team ? 1 : 0 });
   const nades = {
     thrown(id, o, d, kind, v) {
       const g = ++nadeN;
@@ -23671,10 +23871,10 @@ function base2({ kind, self: self2, host, rate, wire: wire3 }) {
       }
       emit("message", from, m);
     },
-    gone(id, text3) {
+    gone(id, text4) {
       if (!heard.delete(id)) return;
       ping.delete(id);
-      emit("state", { up: false, id, text: text3 });
+      emit("state", { up: false, id, text: text4 });
     },
     setHost(id) {
       if (t.host === id) return;
@@ -23918,7 +24118,7 @@ function createRealtime({ client, code, self: self2, host, players = 2 }) {
   open();
   return t;
 }
-var text2 = new TextEncoder();
+var text3 = new TextEncoder();
 var untext = new TextDecoder();
 function pipes(t, links) {
   function one(id, m, fast) {
@@ -23936,7 +24136,7 @@ function pipes(t, links) {
     }
   }
   function* split(s) {
-    const b = text2.encode(s);
+    const b = text3.encode(s);
     for (let i = 0; i < b.length; i += 14e3) {
       const p = b.subarray(i, i + 14e3), o = new Uint8Array(p.length + 2);
       o[0] = 254;
@@ -32915,9 +33115,9 @@ function createFetchClient(options) {
         },
         body: body3 ? JSON.stringify(body3) : void 0
       });
-      const text3 = await res.text();
+      const text4 = await res.text();
       const isJson = (res.headers.get("content-type") || "").includes("application/json");
-      const data = isJson && text3 ? JSON.parse(text3) : text3;
+      const data = isJson && text4 ? JSON.parse(text4) : text4;
       if (!res.ok) {
         const errBody = isJson ? data : void 0;
         const errorDetail = errBody?.error;
@@ -33485,7 +33685,7 @@ var isPlainObject = (value) => {
   return (prototype === null || prototype === Object.prototype || Object.getPrototypeOf(prototype) === null) && !(Symbol.toStringTag in value) && !(Symbol.iterator in value);
 };
 var recursiveToCamel = (item) => {
-  if (Array.isArray(item)) return item.map((el4) => recursiveToCamel(el4));
+  if (Array.isArray(item)) return item.map((el5) => recursiveToCamel(el5));
   else if (typeof item === "function" || item !== Object(item)) return item;
   const result = {};
   Object.entries(item).forEach(([key3, value]) => {
@@ -45472,11 +45672,11 @@ function fail(code) {
 }
 function read2(error) {
   if (SAY2[error?.message]) return fail(error.message);
-  const text3 = `${error?.name} ${error?.code} ${error?.message}`;
-  if (/invalid_credentials|Invalid login/i.test(text3)) return fail("login_errado");
-  if (/rate_limit|429/.test(text3)) return fail("devagar");
-  if (/PGRST30|JWT|refresh_token|session/i.test(text3)) return fail("sem_login");
-  if (error?.status === 0 || /fetch|network|abort|timeout|Load failed/i.test(text3)) return fail("conexao");
+  const text4 = `${error?.name} ${error?.code} ${error?.message}`;
+  if (/invalid_credentials|Invalid login/i.test(text4)) return fail("login_errado");
+  if (/rate_limit|429/.test(text4)) return fail("devagar");
+  if (/PGRST30|JWT|refresh_token|session/i.test(text4)) return fail("sem_login");
+  if (error?.status === 0 || /fetch|network|abort|timeout|Load failed/i.test(text4)) return fail("conexao");
   return fail("erro");
 }
 function createAccount({ url = URL_BASE, key: key3 = PUBLIC_KEY, storage, transport } = {}) {
@@ -46084,29 +46284,29 @@ var SIDES2 = { tr: "TR", ct: "CT" };
 var go = (screen) => document.dispatchEvent(new CustomEvent("goto", { detail: screen }));
 var screenNow = () => document.body.dataset.screen;
 var playing = () => document.body.dataset.mode === "playing";
-function make(tag, text3, cls) {
-  const el4 = document.createElement(tag);
-  if (text3 !== void 0) el4.textContent = text3;
-  if (cls) el4.className = cls;
-  return el4;
+function make(tag, text4, cls) {
+  const el5 = document.createElement(tag);
+  if (text4 !== void 0) el5.textContent = text4;
+  if (cls) el5.className = cls;
+  return el5;
 }
-function button(text3, key3, fn, cls) {
-  const b = make("button", text3, cls);
+function button(text4, key3, fn, cls) {
+  const b = make("button", text4, cls);
   b.type = "button";
   b.dataset.k = key3;
   b.addEventListener("click", () => fn(b));
   return b;
 }
 var drawn = /* @__PURE__ */ new WeakMap();
-function fill(el4, sign, build3) {
+function fill(el5, sign, build3) {
   sign = JSON.stringify(sign);
-  if (drawn.get(el4) === sign) return;
-  drawn.set(el4, sign);
-  const k = el4.contains(document.activeElement) ? document.activeElement.dataset.k : null;
-  el4.replaceChildren(...build3());
-  if (k) [...el4.querySelectorAll("[data-k]")].find((x) => x.dataset.k === k)?.focus({ preventScroll: true });
+  if (drawn.get(el5) === sign) return;
+  drawn.set(el5, sign);
+  const k = el5.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  el5.replaceChildren(...build3());
+  if (k) [...el5.querySelectorAll("[data-k]")].find((x) => x.dataset.k === k)?.focus({ preventScroll: true });
 }
-function createLobby({ account: account2, gate = false, onMatch = () => {
+function createLobby({ account: account2, people: people2, gate = false, onMatch = () => {
 }, onLeave = () => {
 } }) {
   let room = null, stop = null, called = 0;
@@ -46164,9 +46364,9 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     delete document.body.dataset.room;
     onLeave();
   }
-  function lost(text3) {
+  function lost(text4) {
     drop();
-    note = text3;
+    note = text4;
     if (screenNow() === "room") go("maps");
     paint();
   }
@@ -46205,24 +46405,24 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     await reload();
   }
   const busy = /* @__PURE__ */ new WeakSet();
-  async function act(el4, say2, fn) {
-    if (busy.has(el4)) return;
-    busy.add(el4);
-    el4.setAttribute("aria-busy", "true");
+  async function act(el5, say2, fn) {
+    if (busy.has(el5)) return;
+    busy.add(el5);
+    el5.setAttribute("aria-busy", "true");
     tell(say2, "");
     try {
       await fn();
     } catch (e) {
       tell(say2, e.message, true);
     }
-    busy.delete(el4);
-    el4.removeAttribute("aria-busy");
+    busy.delete(el5);
+    el5.removeAttribute("aria-busy");
     paint();
   }
-  function tell(id, text3, bad = false) {
-    const el4 = $3(id);
-    el4.textContent = text3;
-    el4.classList.toggle("bad", bad);
+  function tell(id, text4, bad = false) {
+    const el5 = $3(id);
+    el5.textContent = text4;
+    el5.classList.toggle("bad", bad);
   }
   const on = (id, fn, event = "click") => $3(id).addEventListener(event, (e) => {
     if (event === "submit") e.preventDefault();
@@ -46354,9 +46554,9 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     }
   });
   on("leaveRoom", leave);
-  for (const el4 of document.querySelectorAll("[data-team]")) el4.addEventListener("click", () => {
-    const side3 = el4.dataset.team;
-    if (room?.phase === "lobby" && me()?.side !== side3) act(el4, "roomSay", async () => {
+  for (const el5 of document.querySelectorAll("[data-team]")) el5.addEventListener("click", () => {
+    const side3 = el5.dataset.team;
+    if (room?.phase === "lobby" && me()?.side !== side3) act(el5, "roomSay", async () => {
       await account2.call("set_side", { to_side: side3 });
       await reload();
     });
@@ -46377,6 +46577,12 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     await reload();
   }));
   on("roomFriends", () => go("friends"));
+  const card = people2?.panel($3("menuCard"));
+  $3("menuCard").addEventListener("click", (e) => card?.act(e.target));
+  on("toProfile", () => {
+    card?.open(account2.user.id, account2.user.name);
+    $3("menuCard").querySelector("button")?.focus();
+  });
   on("toFriends", () => {
     if (logged("friends")) go("friends");
   });
@@ -46392,7 +46598,7 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     tell("friendsSay", { pedido: `Pedido enviado para ${name}.`, aceito: `Agora você e ${name} são amigos.`, ja_amigo: `Você e ${name} já são amigos.`, ja_pedido: `Seu pedido para ${name} ainda espera resposta.` }[r] ?? "");
     account2.pulse();
   }), "submit");
-  const answer = (el4, id, accept) => act(el4, "friendsSay", async () => {
+  const answer = (el5, id, accept) => act(el5, "friendsSay", async () => {
     await account2.call("answer_friend", { friend: id, accept });
     if (!accept && sel === id) {
       sel = null;
@@ -46400,11 +46606,11 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     }
     await account2.pulse();
   });
-  const invite = (el4, id, say2) => act(el4, say2, async () => {
+  const invite = (el5, id, say2) => act(el5, say2, async () => {
     await account2.call("invite_friend", { friend: id });
     tell(say2, `Convite enviado para ${pal(id)?.name}.`);
   });
-  const follow2 = (el4, id) => act(el4, "talkSay", () => enter(() => account2.call("follow_friend", { friend: id })));
+  const follow2 = (el5, id) => act(el5, "talkSay", () => enter(() => account2.call("follow_friend", { friend: id })));
   const pal = (id) => account2.friends.find((f) => f.id === id);
   const state = (f) => !f.online ? "Offline" : f.playing ? "Jogando" : "Online";
   const here = (id) => room?.members.some((m) => m.id === id);
@@ -46447,12 +46653,12 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     paint();
   });
   on("talkForm", () => act($3("talkForm"), "talkSay", async () => {
-    const to = sel, text3 = $3("talkText").value.trim().slice(0, 300);
-    if (!text3) return;
-    const id = await account2.call("send_message", { friend: to, text_body: text3 });
-    if ($3("talkText").value.trim().slice(0, 300) === text3) $3("talkText").value = "";
+    const to = sel, text4 = $3("talkText").value.trim().slice(0, 300);
+    if (!text4) return;
+    const id = await account2.call("send_message", { friend: to, text_body: text4 });
+    if ($3("talkText").value.trim().slice(0, 300) === text4) $3("talkText").value = "";
     if (sel === to && !log.some((m) => m.id === id)) {
-      log.push({ id, sender: account2.user.id, receiver: to, body: text3 });
+      log.push({ id, sender: account2.user.id, receiver: to, body: text4 });
       log.sort((a, b) => a.id - b.id);
     }
   }), "submit");
@@ -46493,8 +46699,8 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
   };
   on("newsYes", () => press((n2) => n2.onYes()));
   on("newsNo", () => press((n2) => n2.onNo()));
-  const set = (id, text3) => {
-    if ($3(id).textContent !== text3) $3(id).textContent = text3;
+  const set = (id, text4) => {
+    if ($3(id).textContent !== text4) $3(id).textContent = text4;
   };
   function paint() {
     if (playing()) return;
@@ -46610,6 +46816,10 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     })] : [
       can[1] && button("Entrar na partida dele", "follow", (b) => follow2(b, f.id), "go"),
       can[0] && button("Convidar para a sala", "invite", (b) => invite(b, f.id, "talkSay")),
+      button("Ver perfil", "card", () => {
+        card?.open(f.id, f.name);
+        $3("menuCard").querySelector("button")?.focus();
+      }),
       button("Desfazer amizade", "end", () => {
         asking = true;
         paint();
@@ -46643,6 +46853,7 @@ function createLobby({ account: account2, gate = false, onMatch = () => {
     }
     paint();
     if (name === from) return;
+    card?.close();
     if (name === "login") $3("loginName").focus({ preventScroll: true });
     if (name === "nick") {
       $3("nickName").value = account2.user?.renames < 0 ? "" : account2.user?.name ?? "";
@@ -46713,7 +46924,7 @@ var smoke2 = createSmoke({ scene, camera, world, bus, renderer });
 var grenades = createGrenades({ scene, camera, world, characters, player, effects, bus });
 var weapons = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite: CONFIG.training.infinite });
 var view2 = createView({ viewScene, viewCamera, camera, player, weapons, bus });
-effects.setMuzzleSource(view2.muzzleWorld);
+effects.setMuzzleSource((out) => view2.muzzleWorld(out, hud.settings.hand === "canhoto"));
 var drops2 = createDrops({ scene, world, bus });
 weapons.setDrops(drops2);
 var parts2 = { bus, world, player, weapons, characters, drops: drops2, input, camera, grenades };
@@ -46877,18 +47088,18 @@ document.body.append(wire2);
 var flash = "";
 var flashFor = 0;
 var wireText = "";
-function say(text3, seconds = 5) {
-  flash = text3;
+function say(text4, seconds = 5) {
+  flash = text4;
   flashFor = seconds;
   showWire(0);
 }
 function showWire(dt) {
   if (flashFor > 0) flashFor -= dt;
   const s = current === online && online.active ? online.state : null;
-  const text3 = flashFor > 0 ? flash : !s || s.phase === "end" ? "" : !online.linked && !s.waiting ? "Conectando com o dono da sala..." : s.empty > 0 ? `Esperando adversário. Sem ninguém, a partida acaba em ${s.empty} s.` : "";
-  if (text3 === wireText) return;
-  wireText = wire2.textContent = text3;
-  wire2.hidden = !text3;
+  const text4 = flashFor > 0 ? flash : !s || s.phase === "end" ? "" : !online.linked && !s.waiting ? "Conectando com o dono da sala..." : s.empty > 0 ? `Esperando adversário. Sem ninguém, a partida acaba em ${s.empty} s.` : "";
+  if (text4 === wireText) return;
+  wireText = wire2.textContent = text4;
+  wire2.hidden = !text4;
 }
 bus.on("net", (e) => {
   if (e.kind === "lost") say("A conexão caiu. Tentando voltar...", 4);
@@ -46967,12 +47178,21 @@ function label() {
 var closeSoon = () => {
   if (session && session.owner === session.self.id && !online.state.expelled && !ending) ending = setTimeout(backToRoom, 2e4);
 };
+bus.on("roundEnd", () => {
+  if (!session || !online.hosting || !account.user) return;
+  const s = online.state, list2 = [{ id: session.self.id, kills: s.me.kills, deaths: s.me.deaths }, ...characters.list.filter((c) => c.net).map((c) => ({ id: c.id, kills: c.kills ?? 0, deaths: c.deaths ?? 0 }))];
+  account.call("report_stats", { match_number: session.matchNo, list: list2 }).catch(() => {
+  });
+});
 bus.on("matchEnd", closeSoon);
 bus.on("net", (e) => {
   if (e.kind === "host" && e.self && online.state.phase === "end") closeSoon();
 });
 var account = createAccount();
-var lobby = createLobby({ account, onMatch: enterOnline, onLeave: closeOnline, gate: !new URLSearchParams(location.search).has("test") });
+var people = createProfiles(account);
+people.self = () => account.user?.id;
+overlays.setPeople(people);
+var lobby = createLobby({ account, people, onMatch: enterOnline, onLeave: closeOnline, gate: !new URLSearchParams(location.search).has("test") });
 lobby.on("room", (r) => {
   if (!session || r.code !== session.code) return;
   if (r.phase !== "match" || r.matchNo !== session.matchNo) {
@@ -47075,7 +47295,13 @@ function render() {
   renderer.render(scene, camera);
   if (mode !== "menu" && (killcam.on ? !killcam.scoped : !weapons.state.scoped && player.state.alive !== false)) {
     renderer.clearDepth();
+    const left = hud.settings.hand === "canhoto";
+    if (left) viewScene.scale.x = -1;
     renderer.render(viewScene, viewCamera);
+    if (left) {
+      viewScene.scale.x = 1;
+      viewScene.updateMatrixWorld(true);
+    }
   }
 }
 function resize() {

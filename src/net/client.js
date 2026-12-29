@@ -18,7 +18,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     side: 'tr', phase: 'end', time: 0, round: 0, score: { tr: 0, ct: 0 }, need: M.need, canBuy: false, winner: null, reason: null,
     bomb, action: null, hint: null, watching: null, me: { kills: 0, deaths: 0, assists: 0, teamKills: 0, ping: null },
     overtime: false, pistol: false, expelled: false, penalty: 0, money: 0, kit: false, vest: 0, helmet: false, given: { he: 0, flash: 0, smoke: 0 }, prices: M.prices, buy: { phase: 'closed', left: 0 },
-    online: true, waiting: '', selfName: '', empty: 0, // empty: s até acabar por falta de adversário
+    online: true, waiting: '', selfName: '', selfId: '', empty: 0, // empty: s até acabar por falta de adversário
   };
   let active = false, transport = null, server = null, self = null, members = [], owner = '', saved = null, off = [];
   let inbox = [], clock = 0, session = '', welcomed = false, helloIn = 0, needBag = false, down = false, playing = false; // playing: estou nesta rodada
@@ -62,7 +62,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     session = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
     rows.clear(); chars.clear(); slots.clear(); pending.clear(); acts.length = 0; buying = 0; hitN = shotN = nadeN = tagN = 0; poseIn = flushIn = pingIn = 0; want = '';
     const mine = list.find((m) => m.id === self.id);
-    Object.assign(state, { side: sideOk(mine?.side) ? mine.side : 'tr', phase: 'freeze', time: 0, round: 0, need: M.need, winner: null, reason: null, overtime: false, pistol: true, expelled: false, penalty: 0, money: M.money.start, waiting: '', selfName: clean(self.name, 24), empty: 0 });
+    Object.assign(state, { side: sideOk(mine?.side) ? mine.side : 'tr', phase: 'freeze', time: 0, round: 0, need: M.need, winner: null, reason: null, overtime: false, pistol: true, expelled: false, penalty: 0, money: M.money.start, waiting: '', selfId: self.id, selfName: clean(self.name, 24), empty: 0 });
     state.score.tr = state.score.ct = 0; Object.assign(state.me, { kills: 0, deaths: 0, assists: 0, teamKills: 0, ping: null });
     world.load?.(M.map);
     weapons.setInfinite(false); weapons.setDrops(netDrops); grenades?.setMode?.(M.grenades); grenades?.setNet?.(nades); player.setGear?.(null);

@@ -25,7 +25,7 @@ function fill(el, sign, build) {
  * onLeave(): a pessoa não está mais na sala (saiu, caiu por tempo, trocou de sala ou de conta).
  * gate: sem conta aberta, o menu mostra só o login, e depois só a escolha do nick (body data-gate).
  */
-export function createLobby({ account, gate = false, onMatch = () => {}, onLeave = () => {} }) {
+export function createLobby({ account, people, gate = false, onMatch = () => {}, onLeave = () => {} }) {
   let room = null, stop = null, called = 0; // sala atual, parar de escutar, última partida entregue a onMatch
   let offer = null, note = '', after = ''; // sala deixada para trás, aviso solto, tela pedida antes do login
   let sel = null, log = [], asking = false; // conversa aberta
@@ -162,6 +162,9 @@ export function createLobby({ account, gate = false, onMatch = () => {}, onLeave
   on('roomPrivate', () => act($('roomPrivate'), 'roomSay', async () => { try { await account.call('set_private', { is_private: $('roomPrivate').checked }); } finally { await reload(); } }), 'change');
   on('startRoom', () => act($('startRoom'), 'roomSay', async () => { await account.call('start_match'); await reload(); }));
   on('roomFriends', () => go('friends'));
+  const card = people?.panel($('menuCard'));
+  $('menuCard').addEventListener('click', (e) => card?.act(e.target));
+  on('toProfile', () => { card?.open(account.user.id, account.user.name); $('menuCard').querySelector('button')?.focus(); });
 
   // ---------- Amigos ----------
   on('toFriends', () => { if (logged('friends')) go('friends'); });
@@ -297,6 +300,7 @@ export function createLobby({ account, gate = false, onMatch = () => {}, onLeave
     const can = [f.online && !!room && !here(f.id), f.online && f.open && !here(f.id)];
     fill($('talkDo'), [f.id, can, asking], () => (asking ? [make('span', `Desfazer a amizade com ${f.name}?`), button('Desfazer', 'yes', (b) => answer(b, f.id, false), 'go'), button('Cancelar', 'no', () => { asking = false; paint(); $('talkDo').querySelector('[data-k=end]').focus(); })] : [
       can[1] && button('Entrar na partida dele', 'follow', (b) => follow(b, f.id), 'go'), can[0] && button('Convidar para a sala', 'invite', (b) => invite(b, f.id, 'talkSay')),
+      button('Ver perfil', 'card', () => { card?.open(f.id, f.name); $('menuCard').querySelector('button')?.focus(); }),
       button('Desfazer amizade', 'end', () => { asking = true; paint(); $('talkDo').querySelector('[data-k=no]').focus(); })].filter(Boolean)));
     const box = $('talkLog'), sign = drawn.get(box);
     fill(box, [sel, log.map((m) => m.id)], () => (log.length ? log.map((m) => { const li = make('li', undefined, m.sender === sel ? '' : 'own'); li.append(make('span', m.sender === sel ? `${f.name}: ` : 'Você: ', 'unseen'), m.body); return li; }) : [make('li', 'Nenhuma mensagem ainda.', 'free')]));
@@ -313,6 +317,7 @@ export function createLobby({ account, gate = false, onMatch = () => {}, onLeave
     if (name === 'room' && !room) { go('home'); return; }
     paint();
     if (name === from) return;
+    card?.close();
     if (name === 'login') $('loginName').focus({ preventScroll: true });
     if (name === 'nick') { $('nickName').value = account.user?.renames < 0 ? '' : account.user?.name ?? ''; tell('nickSay', ''); $('nickName').focus({ preventScroll: true }); }
     if (name === 'room') { tell('roomSay', ''); $('copyCode').focus({ preventScroll: true }); }

@@ -21,6 +21,7 @@ import { createBots } from './bots.js';
 import { createOnline } from './net/client.js';
 import { createLocal, createRtc, createSfu, localSignal, openTransport } from './net/transport.js';
 import { createAccount } from './net/account.js';
+import { createProfiles } from './perfil.js';
 import { createKillcam } from './killcam.js';
 import { createUpdater } from './update.js';
 import { createLobby } from './lobby.js';
@@ -52,7 +53,7 @@ const smoke = createSmoke({ scene, camera, world, bus, renderer });
 const grenades = createGrenades({ scene, camera, world, characters, player, effects, bus });
 const weapons = createWeapons({ camera, world, characters, player, grenades, input, bus, infinite: CONFIG.training.infinite });
 const view = createView({ viewScene, viewCamera, camera, player, weapons, bus });
-effects.setMuzzleSource(view.muzzleWorld);
+effects.setMuzzleSource((out) => view.muzzleWorld(out, hud.settings.hand === 'canhoto'));
 const drops = createDrops({ scene, world, bus });
 weapons.setDrops(drops);
 const parts = { bus, world, player, weapons, characters, drops, input, camera, grenades };
@@ -191,9 +192,17 @@ function label() {
   $('exit').textContent = session.owner === session.self.id ? 'Encerrar a partida para todos' : 'Sair da partida e voltar para a sala';
 }
 const closeSoon = () => { if (session && session.owner === session.self.id && !online.state.expelled && !ending) ending = setTimeout(backToRoom, 20000); }; // dá tempo de ver o placar
+// KD da conta: no fim de cada rodada o dono manda o total de cada um na partida (o banco não soma a mesma partida duas vezes).
+bus.on('roundEnd', () => {
+  if (!session || !online.hosting || !account.user) return;
+  const s = online.state, list = [{ id: session.self.id, kills: s.me.kills, deaths: s.me.deaths }, ...characters.list.filter((c) => c.net).map((c) => ({ id: c.id, kills: c.kills ?? 0, deaths: c.deaths ?? 0 }))];
+  account.call('report_stats', { match_number: session.matchNo, list }).catch(() => {}); // a próxima rodada manda de novo
+});
 bus.on('matchEnd', closeSoon); bus.on('net', (e) => { if (e.kind === 'host' && e.self && online.state.phase === 'end') closeSoon(); });
 const account = createAccount();
-const lobby = createLobby({ account, onMatch: enterOnline, onLeave: closeOnline, gate: !new URLSearchParams(location.search).has('test') });
+const people = createProfiles(account); people.self = () => account.user?.id;
+overlays.setPeople(people);
+const lobby = createLobby({ account, people, onMatch: enterOnline, onLeave: closeOnline, gate: !new URLSearchParams(location.search).has('test') });
 lobby.on('room', (r) => {
   if (!session || r.code !== session.code) return;
   if (r.phase !== 'match' || r.matchNo !== session.matchNo) { closeOnline(); return; }
@@ -270,7 +279,14 @@ function render() {
   if (mode !== 'menu') smoke.prepare();
   renderer.clear();
   renderer.render(scene, camera);
-  if (mode !== 'menu' && (killcam.on ? !killcam.scoped : !weapons.state.scoped && player.state.alive !== false)) { renderer.clearDepth(); renderer.render(viewScene, viewCamera); }
+  if (mode !== 'menu' && (killcam.on ? !killcam.scoped : !weapons.state.scoped && player.state.alive !== false)) {
+    renderer.clearDepth();
+    // Canhoto: a cena da arma é espelhada só na hora de desenhar; animação e mãos continuam pensando como destro.
+    const left = hud.settings.hand === 'canhoto';
+    if (left) viewScene.scale.x = -1;
+    renderer.render(viewScene, viewCamera);
+    if (left) { viewScene.scale.x = 1; viewScene.updateMatrixWorld(true); }
+  }
 }
 
 function resize() {

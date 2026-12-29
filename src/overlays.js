@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { EXTRAS, allowedFor, carryMax, priceOf, refusal } from './economy.js';
 import { cash, createInfo, itemName } from './info.js';
+import { kd } from './perfil.js';
 
 const $ = (id) => document.getElementById(id);
 const SLOTS = Object.keys(CONFIG.slots);
@@ -138,7 +139,8 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   let match = null; // Destruição; no treino fica parado
   const fighting = () => !!match?.active;
   const canBuy = () => !fighting() || (match.state.canBuy && alive('player'));
-  let shown = null; // null | 'buy' | 'chat' | 'end'
+  let shown = null; // null | 'buy' | 'chat' | 'end' | 'score' (placar com cursor)
+  let people = null, card = null; // perfis (src/perfil.js), só com conta
   let team = false, shopAge = 0;
   const pointer = { x: 0, y: 0 }, cursor = $('cursor');
   let hovered = null;
@@ -146,12 +148,32 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     pointer.x = Math.min(Math.max(pointer.x + dx, 0), innerWidth - 1);
     pointer.y = Math.min(Math.max(pointer.y + dy, 0), innerHeight - 1);
     cursor.style.transform = `translate(${pointer.x}px,${pointer.y}px)`;
-    const b = document.elementFromPoint(pointer.x, pointer.y)?.closest('#shopCols button,#end button') ?? null;
+    const b = document.elementFromPoint(pointer.x, pointer.y)?.closest('#shopCols button,#end button,#scoreCard button,#scoreTables tr[data-who]') ?? null;
+    if (shown === 'score' || shown === 'end') tip(b?.dataset.who ? b : null);
     if (b === hovered) return;
     hovered?.classList.remove('hover'); b?.classList.add('hover'); hovered = b;
     if (shown === 'buy' && b) shop.preview(b);
-    if (b) bus.emit('button', { el: b, click: false });
+    if (b && !b.dataset.who) bus.emit('button', { el: b, click: false });
   }
+  // ---------- Placar com cursor: quem é quem ----------
+  let tipFor = null; // { id, name } da linha debaixo do cursor
+  function tip(tr) {
+    const box = $('scoreTip'); tipFor = tr ? { id: tr.dataset.who, name: tr.dataset.name } : null;
+    box.hidden = !tr || !!card?.id; if (box.hidden) return;
+    const { id, name } = tipFor, who = id !== 'bot' && people ? people.ask(id, () => { if (tipFor?.id === id && !box.hidden) write(); }) : null;
+    function write() {
+      const c = who?.card; box.replaceChildren(el('b', '', c?.name ?? name), c ? `KD ${kd(c)}` : who && !who.error ? 'Carregando...' : 'Indisponível');
+      if (c) box.append(el('small', '', `${c.kills} kills, ${c.deaths} mortes`));
+      const w = box.offsetWidth, h = box.offsetHeight; box.style.transform = `translate(${Math.min(pointer.x + 22, innerWidth - w - 8)}px,${Math.min(pointer.y + 14, innerHeight - h - 8)}px)`;
+    }
+    write();
+  }
+  function clickRow(at) {
+    if (card?.act(at)) return;
+    const tr = at?.closest('#scoreTables tr[data-who]'); if (!tr || tr.dataset.who === 'bot' || !card) return;
+    $(shown).append($('scoreCard')); card.open(tr.dataset.who, tr.dataset.name); tip(null); bus.emit('button', { el: tr, click: true });
+  }
+  bus.on('scoreCursor', () => { if (!shown && scoreOn) openCursor('score'); });
   function openBuy() {
     if (!canBuy()) { bus.emit('noBuy', { reason: alive('player') ? 'time' : 'dead', id: '' }); return; }
     shop.open();
@@ -176,6 +198,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   }
   function close(silent = false) {
     if (!shown) return;
+    card?.close(); tip(null);
     if (shown === 'chat') { $('chatText').blur(); $('chatForm').hidden = true; $('chat').classList.remove('on'); }
     else { $(shown).hidden = true; cover('covered', false); cover('ended', false); cursor.setAttribute('hidden', ''); hovered?.classList.remove('hover'); hovered = null; }
     shown = null;
@@ -183,10 +206,12 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     if (!silent) bus.emit('ui', { kind: 'close' });
   }
   bus.on('uiMove', (e) => movePointer(e.x, e.y));
-  bus.on('uiEsc', (e) => { if (shown === 'buy' || shown === 'chat') { close(); e.handled = true; } });
+  bus.on('uiEsc', (e) => { if (shown === 'buy' || shown === 'chat' || shown === 'score') { close(); e.handled = true; } });
   bus.on('uiClick', (e) => {
     const at = document.elementFromPoint(pointer.x, pointer.y);
     if (shown === 'buy') shop.act(at, e);
+    else if (shown === 'score') { if (e?.right) close(); else clickRow(at); }
+    else if (shown === 'end' && !e?.right && at?.closest('#scoreTables,#scoreCard')) clickRow(at);
     else if (shown === 'end' && !e?.right && at?.closest('#end button')) { bus.emit('button', { el: at.closest('button'), click: true }); choose(at.closest('button').id); }
   });
   bus.on('uiDigit', ({ n, ctrl }) => { if (shown === 'buy') shop.digit(n, ctrl); });
@@ -230,7 +255,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     if (h.killed) { me.kills++; if (h.part === 'head') me.heads++; }
   });
   let scoreOn = false, scoreAge = 0;
-  function row(cells, cls) { const tr = el('tr', cls); for (const c of cells) tr.append(el('td', '', c)); return tr; }
+  function row(cells, cls, who, name) { const tr = el('tr', cls); tr.dataset.who = who; tr.dataset.name = name; if (tipFor && shown && who !== 'bot' && tipFor.id === who) { tr.classList.add('hover'); hovered = tr; } for (const c of cells) tr.append(el('td', '', c)); return tr; }
   function paintScore() {
     const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–'), m = fighting() ? match.state : null;
     const ally = $('scoreAlly'), enemy = $('scoreEnemy'), foeSide = m?.side === 'tr' ? 'ct' : 'tr';
@@ -240,14 +265,15 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     const done = m && (m.phase === 'over' || m.phase === 'end'); // no fim da rodada o dinheiro do inimigo aparece
     const cells = (name, k, money, ping) => [name, k.kills || 0, k.assists || 0, k.deaths || 0, money, ping];
     const mine = m?.selfName ? `${m.selfName} (você)` : 'Você', ms = (p) => (p == null ? '–' : `${Math.round(p)} ms`);
-    const rows = [[me, row(cells(mine, m ? m.me : me, m ? cash(m.money) : '', m ? ms(m.me.ping) : ''), `me${alive('player') || m?.phase === 'end' ? '' : ' out'}`), m ? m.me.kills : 0]], foes = [];
+    const rows = [[me, row(cells(mine, m ? m.me : me, m ? cash(m.money) : '', m ? ms(m.me.ping) : ''), `me${alive('player') || m?.phase === 'end' ? '' : ' out'}`, m?.selfId || people?.self() || 'bot', m?.selfName || 'Você'), m ? m.me.kills : 0]], foes = [];
     for (const c of characters.list) {
       const near = c.team === 'ally', money = !m || c.money === undefined ? '–' : near || done ? cash(c.money) : 'oculto';
-      (near ? rows : foes).push([c, row(cells(c.name, m ? c : { deaths: c.deaths }, money, c.ping == null ? 'bot' : ms(c.ping)), c.alive || m?.phase === 'end' ? '' : 'out'), c.kills || 0]);
+      (near ? rows : foes).push([c, row(cells(c.name, m ? c : { deaths: c.deaths }, money, c.ping == null ? 'bot' : ms(c.ping)), c.alive || m?.phase === 'end' ? '' : 'out', c.net ? c.id : 'bot', c.name), c.kills || 0]);
     }
     const order = (list) => (m ? list.sort((a, b) => b[2] - a[2]) : list).map((r) => r[1]);
     ally.replaceChildren(...order(rows)); enemy.replaceChildren(...order(foes));
     if (m && m.phase !== 'end') for (const body of [ally, enemy]) for (const tr of body.children) if (tr.classList.contains('out')) tr.firstChild.append(el('small', '', 'morto'));
+    $('scoreHow').textContent = shown === 'score' ? 'Clique num nome para ver o perfil. Botão direito, Esc ou Tab fecha.' : 'Botão direito: soltar o cursor';
     $('scoreSum').textContent = `${m ? `Rodada ${m.round}, vence quem fizer ${m.need} · ` : ''}Dano ${Math.round(me.damage)} · Precisão ${pct(me.hits, me.shots)} · Na cabeça ${pct(me.heads, m ? m.me.kills : me.kills)} das kills`;
   }
 
@@ -273,6 +299,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     start() { menuKit.paint(); menuKit.icons(); shop.icons(); },
     close,
     setMatch(m, pl) { match = m; player = pl; },
+    setPeople(p) { people = p; card = p.panel($('scoreCard')); },
     update(dt) {
       const ended = fighting() && match.state.phase === 'end';
       if (ended ? shown !== 'end' : shown === 'end') { close(true); if (ended) openEnd(); }
@@ -282,8 +309,9 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
       if (shown === 'buy' ? input.pressed('buy') : !shown && input.pressed('buy')) { if (shown) close(); else openBuy(); }
       else if (!shown && input.pressed('chatTeam')) openChat(true);
       else if (!shown && input.pressed('chatAll')) openChat(false);
-      const want = input.isDown('score') && !shown;
-      if (want !== scoreOn) { scoreOn = want; if (want) $('score').prepend($('scoreTitle'), $('scoreTables')); $('score').hidden = !want; cover('covered', want || shown === 'buy'); scoreAge = 1; }
+      if (shown === 'score' && input.pressed('score')) close();
+      const want = shown === 'score' || (input.isDown('score') && !shown);
+      if (want !== scoreOn) { tip(null); scoreOn = want; if (want) $('score').prepend($('scoreTitle'), $('scoreTables')); $('score').hidden = !want; cover('covered', want || shown === 'buy'); scoreAge = 1; }
       if (scoreOn && (scoreAge += dt) > 0.25) { scoreAge = 0; paintScore(); }
       for (let i = lines.length - 1; i >= 0; i--) {
         const l = lines[i]; if (l.t <= 0) continue;

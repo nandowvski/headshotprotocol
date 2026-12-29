@@ -218,6 +218,7 @@ export function createInput({ canvas, bus }) {
     eat(e);
     if (ui) { if (ui === 'cursor' && (e.button === 0 || e.button === 2)) { evClick.right = e.button === 2; evClick.ctrl = e.ctrlKey; bus.emit('uiClick', evClick); } return; }
     if (soft) attempt(raw);
+    if (e.button === 2 && held('score')) { bus.emit('scoreCursor'); return; } // placar aberto: o botão direito solta o cursor
     const action = bind[BUTTON_CODES[e.button]];
     if (!action) return;
     lift(BUTTON_CODES[e.button]);

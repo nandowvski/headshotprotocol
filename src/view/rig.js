@@ -384,9 +384,9 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   };
 
   /** Posição, no mundo, da boca do cano. Corrige a diferença entre o campo de visão da arma e o do jogo. */
-  function muzzleWorld(out) {
+  function muzzleWorld(out, left = false) {
     const k = Math.tan(camera.fov * Math.PI / 360) / camera.zoom / Math.tan(viewCamera.fov * Math.PI / 360);
-    return out.set(muzzleView.x * k, muzzleView.y * k, muzzleView.z).applyQuaternion(camera.quaternion).add(camera.position);
+    return out.set(muzzleView.x * (left ? -k : k), muzzleView.y * k, muzzleView.z).applyQuaternion(camera.quaternion).add(camera.position);
   }
 
   function reset() {
