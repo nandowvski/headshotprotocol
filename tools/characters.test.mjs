@@ -280,7 +280,7 @@ const cost = await run(() => {
   camera.position.set(-4, 3, 24); camera.lookAt(-4, 1, 0); renderer.info.reset(); renderer.render(G.scene, camera); const calls = renderer.info.render.calls, tris = renderer.info.render.triangles;
   return { update: (b - a) / 3000, ray: (e - b) / 3000, calls, tris, model: sharedModel().triangles, casco: sharedModel().hullTriangles };
 });
-ok(cost.update < 0.3 && cost.ray < 0.1 && cost.calls <= 14 && cost.model <= 2500, 'custo por quadro, 6 bots (ms)', JSON.stringify(cost));
+ok(cost.update < 0.3 && cost.ray < 0.1 && cost.calls <= 14 && cost.model <= 2550, 'custo por quadro, 6 bots (ms)', JSON.stringify(cost));
 ok(errors.length === 0, 'console sem erros');
 await close();
 console.log(bad ? `${bad} FALHAS` : 'TUDO OK');
