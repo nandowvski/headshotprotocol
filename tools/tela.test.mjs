@@ -16,7 +16,7 @@ await page.waitForTimeout(500);
 
 // ---------- Lobby ----------
 await page.click('#toModes');
-ok(await page.isEnabled('#play') && await page.isEnabled('#toMaps') && await page.locator('.mode:disabled').count() === 4, 'Treino e Destruição jogáveis, quatro em breve');
+ok(await page.isEnabled('#play') && await page.isEnabled('#toMaps') && await page.locator('.mode:disabled').count() === 3 && await page.isEnabled('#toRoyale'), 'Treino, Destruição e Battle Royale jogáveis, três em breve');
 await page.click('#toMaps'); await page.click('input[name=side][value=ct] + span');
 ok(await page.evaluate(() => __game.hud.settings.side === 'ct' && JSON.parse(localStorage.getItem('headshot-protocol-settings')).side === 'ct'), 'lado escolhido fica salvo');
 ok(!await page.evaluate(() => [...document.querySelectorAll('.modes,.mode,.mode *')].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display === 'block' || (e.classList.contains('modes') && e.parentElement.scrollHeight > e.parentElement.clientHeight + 1))), 'lobby cabe sem rolar');
