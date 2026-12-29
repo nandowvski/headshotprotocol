@@ -771,6 +771,23 @@ function drone(t, notes) { for (const [c, out] of t.ch.entries()) for (const [f,
 add('voo.motor', 5, 1, function* (t) { drone(t, [[58, 0.5, 1.7], [59.3, 0.4, 0.9], [116, 0.34, 2.3], [174, 0.2, 1.3], [233, 0.12, 3.1], [349, 0.06, 2.2]]); yield; hiss(t, 0.5, 60, 420, 3, 0.35); yield; hiss(t, 0.12, 900, 3800, 2, 0.4); yield; t.drive(1.3, 0.05); round(t); return t.finish(0.6, 0); }, 2);
 add('voo.vento', 6, 1, function* (t) { hiss(t, 1.1, 90, 520, 1.6, 0.55); yield; hiss(t, 0.5, 500, 2600, 2.4, 0.6); yield; hiss(t, 0.16, 2600, 9000, 4, 0.7); yield; round(t); return t.finish(0.7, 0); }, 2);
 add('voo.vela', 5, 1, function* (t) { hiss(t, 0.5, 80, 420, 1.2, 0.5); yield; for (let at = 0.05; at < 4.7; at += 0.1 + t.rnd() * 0.24) { t.noise({ at, a: 0.012, d: 0.028, g: 0.12 + t.rnd() * 0.3, type: 'bp', f0: 260 + t.rnd() * 420, q: 0.7, ch: t.rnd() < 0.5 ? 0 : 1 }); } yield; hiss(t, 0.1, 1400, 5000, 6, 0.9); round(t); return t.finish(0.55, 0); }, 2);
+// Morte no Battle Royale: a pancada, o ar que some e uma nota grave que desce, para não haver dúvida de que acabou.
+add('br.morte', 2.6, 1, function* (t) {
+  t.thud(0, 1.7, 40, 140, 0.08); t.shock({ f: 85, g: 1.1 }); yield;
+  for (const [c, out] of t.ch.entries()) { let a = 0, b = 0, d = 0; for (let i = 0; i < t.n; i++) { const u = i / RATE, f = 98 + 122 * Math.exp(-u * 1.5) + c * 0.4; a += TAU * f / RATE; b += TAU * f * 1.189 / RATE; d += TAU * f * 0.5 / RATE; out[i] += (Math.sin(a) * 0.34 + Math.sin(b) * 0.24 + Math.sin(2 * a) * 0.1 + Math.sin(d) * 0.4) * Math.min(1, u * 9) * Math.exp(-u * 1.35); } } yield;
+  for (const [at, g] of [[0.62, 0.9], [0.86, 0.6], [1.5, 0.5]]) t.thud(at, g, 44, 95, 0.05); // o coração parando
+  yield; t.noise({ at: 0.05, a: 0.25, d: 0.5, g: 0.12, f0: 900, f1: 140 }); t.drive(1.2, 0.04); return t.finish(0.8, 0.4);
+}, 2);
+// Derrubado, mas ainda vivo: pancada, zumbido no ouvido e o coração rápido.
+add('br.caiu', 2, 1, function* (t) {
+  t.thud(0, 1.4, 48, 160, 0.06); t.cloth(0.05, 0.35, 0.3); yield; for (const at of [0.5, 0.68, 1.15, 1.33]) t.thud(at, 0.8, 46, 100, 0.045); yield;
+  for (const out of t.ch) for (let i = 0; i < t.n; i++) { const u = i / RATE; out[i] += Math.sin(TAU * 2650 * u) * 0.045 * Math.min(1, u * 14) * Math.exp(-u * 2.2); } return t.finish(0.75, 0.2);
+}, 2);
+// Zona: sirene grave de duas notas quando começa a fechar; aviso curto no caminho; bip duplo para quem está fora.
+const horn = (t, at, d, f0, f1, g) => { for (const [c, out] of t.ch.entries()) { let a = 0; for (let i = Math.floor(at * RATE), e = Math.min(t.n, Math.floor((at + d) * RATE)), s = i; i < e; i++) { const u = (i - s) / RATE, k = u / d; a += TAU * (f0 + (f1 - f0) * Math.min(1, k * 1.6) + c * 0.8) / RATE; out[i] += g * (Math.sin(a) + 0.5 * Math.sin(2 * a) + 0.32 * Math.sin(3 * a) + 0.18 * Math.sin(5 * a)) * Math.min(1, u * 16) * Math.min(1, (d - u) * 7); } } };
+add('zona.sirene', 3.8, 1, function* (t) { for (let i = 0; i < 3; i++) { horn(t, i * 1.2, 0.62, 196, 247, 0.42); horn(t, i * 1.2 + 0.58, 0.6, 247, 175, 0.42); yield; } hiss(t, 0.18, 200, 1400, 3, 0.6); t.drive(1.3, 0.06); return t.finish(0.65, 0.2); }, 2);
+add('zona.aviso', 1.3, 1, function* (t) { horn(t, 0, 0.5, 220, 220, 0.4); yield; horn(t, 0.55, 0.65, 175, 165, 0.4); return t.finish(0.55, 0.15); }, 2);
+add('zona.fora', 0.6, 1, function* (t) { horn(t, 0, 0.14, 620, 620, 0.3); yield; horn(t, 0.2, 0.2, 520, 520, 0.3); return t.finish(0.45, 0.05); });
 add('zona.campo', 4, 1, function* (t) { drone(t, [[70, 0.4, 0.7], [140.6, 0.3, 1.1], [281, 0.12, 2.6]]); yield; hiss(t, 0.3, 300, 1800, 9, 0.9); yield; t.grains({ dur: 3.8, n: 46, g: 0.3, f0: 1800, f1: 7000, bias: 1 }); round(t); return t.finish(0.5, 0); }, 2);
 add('sala.zumbido', 4, 1, function* (t) { drone(t, [[55, 0.5, 0.4], [82.4, 0.3, 0.6], [110.4, 0.28, 0.9], [220.8, 0.08, 1.4], [659, 0.012, 0.8]]); yield; hiss(t, 0.1, 120, 500, 1, 0.6); round(t); return t.finish(0.5, 0); });
 add('voo.abre', 1.5, 2, function* (t) { // o pano sai, estica e segura o corpo

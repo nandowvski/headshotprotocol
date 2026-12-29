@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="3280323db190">
+<meta name="versao" content="8b7be6c6d8bd">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1902,16 +1902,16 @@ function buildFabrica() {
     b(748, 792, 214, 230, 1.42, H - 0.46);
     b(792, 808, 214, 255, 1.42, H - 0.46);
   }
-  const slab3 = { kind: KIND.concrete, color: 10855066, top: 11578788 };
+  const slab4 = { kind: KIND.concrete, color: 10855066, top: 11578788 };
   {
     const y = DOCK, xa = X(906);
-    ramp2(X(882) + 0.25, xa, Z(340) - 1.8, Z(340) + 1.8, "x", 0, y, slab3);
-    box4(X(882) + 0.25, xa, Z(255) + 0.25, Z(340) - 1.8, 0, y, slab3);
-    box4(X(882) + 0.25, xa, Z(340) + 1.8, Z(387) - 0.25, 0, y, slab3);
-    box4(xa, X(970) + 0.3, Z(255) + 0.25, Z(387) - 0.25, 0, y, slab3);
-    prism2([[X(970) + 0.3, Z(255) - 0.246], [X(1075) - 0.2, Z(255) - 0.246], [X(1080) - 0.2, Z(322)], [X(1059) - 0.2, Z(387) - 0.2], [X(970) + 0.3, Z(387) - 0.2]], 0, y, slab3);
+    ramp2(X(882) + 0.25, xa, Z(340) - 1.8, Z(340) + 1.8, "x", 0, y, slab4);
+    box4(X(882) + 0.25, xa, Z(255) + 0.25, Z(340) - 1.8, 0, y, slab4);
+    box4(X(882) + 0.25, xa, Z(340) + 1.8, Z(387) - 0.25, 0, y, slab4);
+    box4(xa, X(970) + 0.3, Z(255) + 0.25, Z(387) - 0.25, 0, y, slab4);
+    prism2([[X(970) + 0.3, Z(255) - 0.246], [X(1075) - 0.2, Z(255) - 0.246], [X(1080) - 0.2, Z(322)], [X(1059) - 0.2, Z(387) - 0.2], [X(970) + 0.3, Z(387) - 0.2]], 0, y, slab4);
     const x0 = X(1030) - 2.1, x1 = X(1030) + 2.1, z1 = Z(255) - 0.246;
-    ramp2(x0, x1, z1 - 2.2, z1, "z", 0, y, slab3);
+    ramp2(x0, x1, z1 - 2.2, z1, "z", 0, y, slab4);
   }
   {
     const y = SKY_FLOOR, o = { kind: KIND.siding, surface: "metal", color: COL.sidingA, top: 9278616 };
@@ -2151,7 +2151,7 @@ function buildFabrica() {
   parcels(1112, 455, -14, 3);
   barrels(1132.7, 386.2, [[0, 0, COL.blue], [-0.1, 0.72, COL.blue]]);
   pile(1076.2, 370.2, -18, [[0, 0, 1.3, 1.3], [0, 0, 1, 0.9, 1.3]]);
-  box4(X(985), X(1085), Z(85) + 0.25, Z(118), 0, 1, { ...slab3, bands: [[0.85, 10855066], [1, COL.yellow]] });
+  box4(X(985), X(1085), Z(85) + 0.25, Z(118), 0, 1, { ...slab4, bands: [[0.85, 10855066], [1, COL.yellow]] });
   obstacles.push([[X(985), Z(118)], [X(1085), Z(118)], [X(1085), Z(85)], [X(985), Z(85)]]);
   for (let i = 0; i < 4; i++) box4(X(1085) + i * 0.4, X(1085) + i * 0.4 + 0.4, Z(92), Z(118), 0, 0.8 - i * 0.2, { move: false, color: 10526358, top: 11841959, skip: "X" });
   ramp2(X(1085), X(1085) + 2, Z(92), Z(118), "x", 1, 0, BODY);
@@ -3053,7 +3053,7 @@ function buildParaiso() {
     const count = Math.floor(f.len / 3.4);
     if (!count) continue;
     const gap2 = f.len / count, room3 = f.top - f.a.h, n2 = [f.n[0], 0, f.n[1]], pt = (u, y) => [f.A[0] + f.d[0] * u, y, f.A[1] + f.d[1] * u];
-    const slab3 = (u0, u1, y0, y1, out, color, kind = KIND.lime) => prism2([[u0, 0], [u1, 0], [u1, out], [u0, out]].map(([u, v]) => [f.A[0] + f.d[0] * u + f.n[0] * v, f.A[1] + f.d[1] * u + f.n[1] * v]), y0, y1, { ...V2, kind, color, seam: true });
+    const slab4 = (u0, u1, y0, y1, out, color, kind = KIND.lime) => prism2([[u0, 0], [u1, 0], [u1, out], [u0, out]].map(([u, v]) => [f.A[0] + f.d[0] * u + f.n[0] * v, f.A[1] + f.d[1] * u + f.n[1] * v]), y0, y1, { ...V2, kind, color, seam: true });
     for (let i = 0; i < count; i++) {
       const u = gap2 * (i + 0.5), k = decoN++, free = (r) => f.holes.every(([p, e]) => u + r < p - 0.2 || u - r > e + 0.2) && signs.every((s) => s.f !== f || Math.abs(s.u - u) > s.w + r);
       if (!free(0.9)) continue;
@@ -3062,18 +3062,18 @@ function buildParaiso() {
         decal2(pt(u, y), n2, k % 2 ? COL2.blue : COL2.blueDark, [rect2(-0.5, 0.5, 0, 2.1)], { lift: 0.012 });
         decal2(pt(u, y), n2, COL2.dark, [rect2(-0.012, 0.012, 0.1, 2.05), rect2(0.08, 0.13, 0.95, 1.1)], { lift: 0.02 });
         decal2(pt(u, y), n2, 6132669, [rect2(-0.42, -0.08, 0.2, 0.9), rect2(0.08 + 0.1, 0.42, 0.2, 0.9), rect2(-0.42, -0.08, 1.15, 1.95), rect2(0.18, 0.42, 1.15, 1.95)], { lift: 0.018 });
-        slab3(u - 0.64, u - 0.5, y, y + 2.24, 0.06, COL2.stone);
-        slab3(u + 0.5, u + 0.64, y, y + 2.24, 0.06, COL2.stone);
-        slab3(u - 0.5, u + 0.5, y + 2.1, y + 2.24, 0.06, COL2.stone);
+        slab4(u - 0.64, u - 0.5, y, y + 2.24, 0.06, COL2.stone);
+        slab4(u + 0.5, u + 0.64, y, y + 2.24, 0.06, COL2.stone);
+        slab4(u - 0.5, u + 0.5, y + 2.1, y + 2.24, 0.06, COL2.stone);
       } else if (room3 > 3.5) {
         const c = y + Math.min(2.75, room3 - 0.95), blue = k % 3 ? COL2.blue : COL2.green;
         decal2(pt(u, c), n2, COL2.frame, [rect2(-0.47, 0.47, -0.62, 0.62)], { lift: 0.01 });
         decal2(pt(u, c), n2, COL2.glass, [rect2(-0.38, -0.03, -0.53, 0.53), rect2(0.03, 0.38, -0.53, 0.53)], { lift: 0.018 });
         for (const s of [-1, 1]) {
           const p = u + s * 0.7;
-          slab3(p - 0.22, p + 0.22, c - 0.62, c + 0.62, 0.05, blue, KIND.wood);
+          slab4(p - 0.22, p + 0.22, c - 0.62, c + 0.62, 0.05, blue, KIND.wood);
         }
-        slab3(u - 0.56, u + 0.56, c - 0.72, c - 0.62, 0.14, COL2.stone);
+        slab4(u - 0.56, u + 0.56, c - 0.72, c - 0.62, 0.14, COL2.stone);
         if (k % 4 === 0) {
           const [x, , z] = pt(u, 0);
           for (let q = 0; q < 5; q++) {
@@ -18705,6 +18705,71 @@ add("voo.vela", 5, 1, function* (t) {
   round(t);
   return t.finish(0.55, 0);
 }, 2);
+add("br.morte", 2.6, 1, function* (t) {
+  t.thud(0, 1.7, 40, 140, 0.08);
+  t.shock({ f: 85, g: 1.1 });
+  yield;
+  for (const [c, out] of t.ch.entries()) {
+    let a = 0, b = 0, d = 0;
+    for (let i = 0; i < t.n; i++) {
+      const u = i / RATE, f = 98 + 122 * Math.exp(-u * 1.5) + c * 0.4;
+      a += TAU3 * f / RATE;
+      b += TAU3 * f * 1.189 / RATE;
+      d += TAU3 * f * 0.5 / RATE;
+      out[i] += (Math.sin(a) * 0.34 + Math.sin(b) * 0.24 + Math.sin(2 * a) * 0.1 + Math.sin(d) * 0.4) * Math.min(1, u * 9) * Math.exp(-u * 1.35);
+    }
+  }
+  yield;
+  for (const [at, g] of [[0.62, 0.9], [0.86, 0.6], [1.5, 0.5]]) t.thud(at, g, 44, 95, 0.05);
+  yield;
+  t.noise({ at: 0.05, a: 0.25, d: 0.5, g: 0.12, f0: 900, f1: 140 });
+  t.drive(1.2, 0.04);
+  return t.finish(0.8, 0.4);
+}, 2);
+add("br.caiu", 2, 1, function* (t) {
+  t.thud(0, 1.4, 48, 160, 0.06);
+  t.cloth(0.05, 0.35, 0.3);
+  yield;
+  for (const at of [0.5, 0.68, 1.15, 1.33]) t.thud(at, 0.8, 46, 100, 0.045);
+  yield;
+  for (const out of t.ch) for (let i = 0; i < t.n; i++) {
+    const u = i / RATE;
+    out[i] += Math.sin(TAU3 * 2650 * u) * 0.045 * Math.min(1, u * 14) * Math.exp(-u * 2.2);
+  }
+  return t.finish(0.75, 0.2);
+}, 2);
+var horn = (t, at, d, f0, f1, g) => {
+  for (const [c, out] of t.ch.entries()) {
+    let a = 0;
+    for (let i = Math.floor(at * RATE), e = Math.min(t.n, Math.floor((at + d) * RATE)), s = i; i < e; i++) {
+      const u = (i - s) / RATE, k = u / d;
+      a += TAU3 * (f0 + (f1 - f0) * Math.min(1, k * 1.6) + c * 0.8) / RATE;
+      out[i] += g * (Math.sin(a) + 0.5 * Math.sin(2 * a) + 0.32 * Math.sin(3 * a) + 0.18 * Math.sin(5 * a)) * Math.min(1, u * 16) * Math.min(1, (d - u) * 7);
+    }
+  }
+};
+add("zona.sirene", 3.8, 1, function* (t) {
+  for (let i = 0; i < 3; i++) {
+    horn(t, i * 1.2, 0.62, 196, 247, 0.42);
+    horn(t, i * 1.2 + 0.58, 0.6, 247, 175, 0.42);
+    yield;
+  }
+  hiss(t, 0.18, 200, 1400, 3, 0.6);
+  t.drive(1.3, 0.06);
+  return t.finish(0.65, 0.2);
+}, 2);
+add("zona.aviso", 1.3, 1, function* (t) {
+  horn(t, 0, 0.5, 220, 220, 0.4);
+  yield;
+  horn(t, 0.55, 0.65, 175, 165, 0.4);
+  return t.finish(0.55, 0.15);
+}, 2);
+add("zona.fora", 0.6, 1, function* (t) {
+  horn(t, 0, 0.14, 620, 620, 0.3);
+  yield;
+  horn(t, 0.2, 0.2, 520, 520, 0.3);
+  return t.finish(0.45, 0.05);
+});
 add("zona.campo", 4, 1, function* (t) {
   drone(t, [[70, 0.4, 0.7], [140.6, 0.3, 1.1], [281, 0.12, 2.6]]);
   yield;
@@ -51364,7 +51429,7 @@ function createSecrets({ root, info, blocks: blocks2 }) {
     return m;
   };
   const glow = (c, a) => new THREE36.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false, blending: THREE36.AdditiveBlending });
-  const slab3 = ({ plug: b }) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, 10328721];
+  const slab4 = ({ plug: b }) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, 10328721];
   let walls = null, slide = 0, opened = false;
   const door = new THREE36.Group();
   g.add(door);
@@ -51408,7 +51473,7 @@ function createSecrets({ root, info, blocks: blocks2 }) {
         g.remove(walls);
         walls.geometry.dispose();
       }
-      const list2 = info.pits.filter((_, i) => i !== secret).map(slab3);
+      const list2 = info.pits.filter((_, i) => i !== secret).map(slab4);
       walls = list2.length ? mesh2(blocks2(list2)) : null;
       const p = info.pits[secret];
       door.visible = room.visible = !!p;
@@ -51466,6 +51531,7 @@ function createSecrets({ root, info, blocks: blocks2 }) {
 // src/br/visual.js
 var NEAR3 = 38;
 var MAX4 = 900;
+var CHUTE = 0.7;
 var up2 = new THREE37.Vector3(0, 1, 0);
 function bevel(w, h, d, b = Math.min(w, h, d) * 0.18) {
   const x = w / 2 - b, y = h / 2 - b, r = new THREE37.Shape([new THREE37.Vector2(-x, -y), new THREE37.Vector2(x, -y), new THREE37.Vector2(x, y), new THREE37.Vector2(-x, y)]);
@@ -51497,28 +51563,32 @@ function blocks(list2, soft5 = false) {
   return g;
 }
 var tube4 = (r, h, at, c, turn2, r22 = r, n2 = 12) => ({ g: new THREE37.CylinderGeometry(r22, r, h, n2), at, c, turn: turn2 });
-var ball = (r, k, at, c, low = Math.PI / 2, turn2) => ({ g: new THREE37.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn: turn2 });
+var ball = (r, k, at, c, low = Math.PI / 2, turn2) => ({ g: new THREE37.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn: turn2 });
 var ammo = (c, big = 1) => {
-  const n2 = big > 1.4 ? 4 : 6, r = 0.012 * big, l = [[0.34, 0.15, 0.2, 0, 0.075, 0, 5200444], [0.35, 0.03, 0.21, 0, 0.05, 0, 3818284], [0.345, 0.05, 0.205, 0, 0.1, 0, c], [0.34, 0.02, 0.18, 0, 0.19, 0.115, 5924422], [0.05, 0.07, 0.02, 0, 0.13, -0.105, 2764081]];
-  for (let i = 0; i < n2; i++) for (let k = 0; k < 2; k++) {
-    const x = (i - (n2 - 1) / 2) * 0.29 / n2, z = (k - 0.5) * 0.075;
-    l.push(tube4(r, 0.09 * big, [x, 0.16, z], 13212222, void 0, r, 8), tube4(r, 0.045 * big, [x, 0.16 + 0.0675 * big, z], 11887930, void 0, 2e-3, 8));
+  const nx = big > 1.4 ? 4 : 6, nz = big > 1.4 ? 2 : 3, r = 0.0105 * big, long2 = 0.05 * big, l = [[0.25, 0.1, 0.15, 0, 0.05, 0, 9072458], [0.2515, 0.045, 0.1515, 0, 0.045, 0, c], [0.232, 8e-3, 0.132, 0, 0.1, 0, 2826520], [0.25, 6e-3, 0.075, 0, 0.108, 0.108, 10716506], [0.1, 0.02, 0.153, 0, 0.045, 0, 15788763]];
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const x = (i - (nx - 1) / 2) * 0.215 / nx, z = (k - (nz - 1) / 2) * 0.12 / nz;
+    l.push(tube4(r, 0.03, [x, 0.108, z], 13673027, void 0, r, 8), tube4(r * 0.94, 0.028 * big, [x, 0.123 + 0.014 * big, z], 11887930, void 0, 2e-3, 8));
+  }
+  for (const [x, z, w] of [[0.18, -0.03, 0.4], [0.2, 0.05, -0.5], [-0.17, -0.06, 1.2]]) {
+    const dx = -Math.sin(w), dz = -Math.cos(w), at = (d) => [x + dx * d, r, z + dz * d], turn2 = [-Math.PI / 2, w, 0];
+    l.push(tube4(r, long2, at(0), 13673027, turn2, r, 8), tube4(r * 0.94, long2 * 0.6, at(long2 * 0.8), 11887930, turn2, 2e-3, 8));
   }
   return l;
 };
+var slab3 = (points, h, y, c, b = 0.018) => {
+  const sh = new THREE37.Shape(points.map(([x, z]) => new THREE37.Vector2(x, -z)));
+  return { g: new THREE37.ExtrudeGeometry(sh, { depth: Math.max(1e-3, h - b * 2), steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }).rotateX(-Math.PI / 2), at: [0, y + b, 0], c };
+};
+var mirror2 = (p) => [...p, ...p.slice().reverse().map(([x, z]) => [-x, z])];
 var vest = (c, dark, trim2) => [
-  [0.46, 0.13, 0.44, 0, 0.08, 0.03, c],
-  [0.4, 0.05, 0.36, 0, 0.155, 0.04, dark],
-  [0.12, 0.09, 0.2, -0.15, 0.09, -0.26, c],
-  [0.12, 0.09, 0.2, 0.15, 0.09, -0.26, c],
-  [0.13, 0.02, 0.06, -0.15, 0.145, -0.26, trim2],
-  [0.13, 0.02, 0.06, 0.15, 0.145, -0.26, trim2],
-  ...[-0.13, 0, 0.13].map((x) => [0.11, 0.06, 0.14, x, 0.19, 0.13, c]),
-  ...[-0.13, 0, 0.13].map((x) => [0.112, 0.02, 0.05, x, 0.222, 0.08, dark]),
-  [0.3, 0.025, 0.05, 0, 0.187, -0.06, trim2],
-  [0.3, 0.025, 0.03, 0, 0.187, -0.12, dark],
-  [0.05, 0.1, 0.3, -0.24, 0.07, 0.07, dark],
-  [0.05, 0.1, 0.3, 0.24, 0.07, 0.07, dark]
+  slab3(mirror2([[0.2, 0.24], [0.22, 0.02], [0.175, -0.08], [0.16, -0.215], [0.085, -0.215], [0.062, -0.155]]), 0.09, 0, c, 0.024),
+  slab3(mirror2([[0.15, 0.19], [0.15, 0], [0.105, -0.085]]), 0.035, 0.085, dark, 0.012),
+  ...[-0.12, 0.12].flatMap((x) => [[0.066, 0.03, 0.09, x, 0.1, -0.165, dark], [0.045, 0.016, 0.026, x, 0.12, -0.145, trim2]]),
+  ...[-0.1, 0, 0.1].flatMap((x) => [[0.086, 0.05, 0.13, x, 0.143, 0.125, c], [0.088, 0.014, 0.05, x, 0.17, 0.085, dark], [0.02, 0.01, 0.022, x, 0.18, 0.1, trim2]]),
+  ...[-0.045, -0.012, 0.021].map((z) => [0.24, 8e-3, 0.016, 0, 0.123, z, c]),
+  [0.12, 0.012, 0.04, 0, 0.126, -0.03, trim2],
+  ...[-0.235, 0.235].map((x) => [0.045, 0.06, 0.2, x, 0.045, 0.12, dark])
 ];
 var helmet = (c, dark, trim2) => [ball(0.17, [0.92, 0.95, 1.08], [0, 0.07, 0], c), tube4(0.172, 0.045, [0, 0.055, 5e-3], dark, void 0, 0.17, 16), [0.05, 0.12, 0.12, -0.155, 0.06, 0.01, dark], [0.05, 0.12, 0.12, 0.155, 0.06, 0.01, dark], [0.09, 0.05, 0.04, 0, 0.15, -0.165, 2237738], [0.05, 0.02, 0.24, 0, 0.232, 0.01, trim2]];
 var cross = (c, w, y, x = 0, z = 0) => [[w, 0.012, w * 0.32, x, y, z, c], [w * 0.32, 0.013, w, x, y, z, c]];
@@ -51538,6 +51608,8 @@ var SHAPES = {
   energetico: [tube4(0.05, 0.17, [0, 0.105, 0], 2333018, void 0, 0.05, 16), tube4(0.0505, 0.05, [0, 0.12, 0], 16771381, void 0, 0.0505, 16), tube4(0.04, 0.02, [0, 0.01, 0], 12173508, void 0, 0.05, 16), tube4(0.05, 0.02, [0, 0.2, 0], 12173508, void 0, 0.04, 16), [0.03, 6e-3, 0.02, 0, 0.213, 6e-3, 9081238]],
   device: [[0.34, 0.12, 0.24, 0, 0.06, 0, 2764081], [0.3, 0.02, 0.2, 0, 0.125, 0, 4870231], ...cross(3800986, 0.13, 0.142, -0.06), [0.06, 0.03, 0.09, 0.09, 0.14, 0, 14699066], tube4(8e-3, 0.22, [0.14, 0.2, 0.09], 12173508), [0.022, 0.022, 0.022, 0.14, 0.31, 0.09, 3800986]]
 };
+var SCALE4 = { mm9: 0.72, c556: 0.76, c762: 0.8, c50: 0.86, bandagem: 0.62, avancada: 0.68, kit: 0.72, energetico: 0.78, device: 0.62 };
+var sizeOf3 = (k) => SCALE4[k] ?? (k[0] === "v" ? 0.86 : 0.82);
 var keyOf = (it) => it.kind === "gun" || it.kind === "knife" ? it.what : it.kind === "vest" || it.kind === "helmet" ? `${it.kind}_${it.what}` : it.what;
 function createVisual({ scene: scene2, camera: camera2, info }) {
   const root = new THREE37.Group();
@@ -51556,26 +51628,33 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     return m;
   };
   const kinds = {}, tint = TIERS.map((t) => new THREE37.Color(t.color));
-  const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 0.01, size: 1.15 } : (() => {
+  const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 5e-3, size: sizeOf3(k) } : (() => {
     const w = worldItem(k);
-    return { mesh: inst(w.geometry, w.material, 32), lift: w.half + 0.02, size: 1.15 };
+    return { mesh: inst(w.geometry, w.material, 32), lift: w.half + 0.01, size: 1 };
   })();
-  const far3 = inst(new THREE37.BoxGeometry(0.62, 0.14, 0.24).translate(0, 0.09, 0), matte(16777215), MAX4);
+  const far3 = inst(new THREE37.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(16777215), MAX4);
   far3.setColorAt(0, tint[0]);
-  const beamGeo = new THREE37.BufferGeometry(), BP = [], BC = [], BI = [];
-  for (let k = 0; k < 2; k++) {
-    const x = k ? 0 : 1, z = k ? 1 : 0;
-    for (const [u, v, a] of [[-0.09, 0, 0.75], [0.09, 0, 0.75], [0.05, 1.5, 0], [-0.05, 1.5, 0]]) {
-      BP.push(u * x, v, u * z);
-      BC.push(1, 1, 1, a);
-    }
-    const o = k * 4;
-    BI.push(o, o + 1, o + 2, o, o + 2, o + 3);
-  }
-  beamGeo.setAttribute("position", new THREE37.Float32BufferAttribute(BP, 3));
-  beamGeo.setAttribute("color", new THREE37.Float32BufferAttribute(BC, 4));
-  beamGeo.setIndex(BI);
-  const beam2 = inst(beamGeo, new THREE37.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE37.DoubleSide, toneMapped: false }), MAX4);
+  const beamGeo = new THREE37.BufferGeometry();
+  beamGeo.setAttribute("position", new THREE37.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
+  beamGeo.setAttribute("part", new THREE37.Float32BufferAttribute([0, 0, 0, 0, 1, 1, 1, 1], 1));
+  beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]);
+  const beam2 = inst(beamGeo, new THREE37.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE37.DoubleSide,
+    toneMapped: false,
+    vertexShader: `attribute float part; varying vec2 vAt; varying vec3 vTint; varying float vPart, vFar;
+      void main() { vec3 at = instanceMatrix[3].xyz; float d = distance(at, cameraPosition), wide = 0.12 * max(1.0, d / 14.0), tall = 1.0 + min(2.0, d / 16.0); vec2 side = normalize(vec2(cameraPosition.z - at.z, at.x - cameraPosition.x) + 1e-5);
+        vec3 w = part < 0.5 ? at + vec3(side.x * position.x * wide, position.y * tall, side.y * position.x * wide) : at + vec3(position.x, 0.0, position.z) * 0.29;
+        vAt = part < 0.5 ? position.xy : position.xz; vPart = part; vFar = smoothstep(1.2, 7.0, d); vTint = instanceColor; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+        vec4 near = projectionMatrix * viewMatrix * vec4(w + normalize(cameraPosition - w) * min(0.3, d * 0.2) * part, 1.0); gl_Position.z = near.z / near.w * gl_Position.w; }`,
+    fragmentShader: `varying vec2 vAt; varying vec3 vTint; varying float vPart, vFar;
+      void main() { float a; vec3 c = vTint;
+        if (vPart < 0.5) { float x = abs(vAt.x), core = exp(-x * x * 26.0), glow = exp(-x * x * 5.0) * (1.0 - x); a = (core * 0.8 + glow * 0.55) * pow(1.0 - vAt.y, 1.15) * mix(0.35, 1.0, vFar); c = mix(c, vec3(1.0), core * 0.45); }
+        else { float r = length(vAt); a = (1.0 - smoothstep(0.1, 1.0, r)) * 0.12 + 0.5 * exp(-pow((r - 0.8) * 13.0, 2.0)); }
+        if (a < 0.004) discard; gl_FragColor = vec4(c, min(a, 0.95)); #include <colorspace_fragment>
+      }`.replace("; #include", ";\n#include")
+  }), MAX4);
   beam2.setColorAt(0, tint[0]);
   let wait2 = 0;
   function items(map) {
@@ -51594,9 +51673,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
         far3.setColorAt(f++, tint[it.tier]);
       }
       if (b < MAX4) {
-        s.set(Math.max(1, d / 22), 1 + Math.min(1.2, d / 60), Math.max(1, d / 22));
-        p.y = it.y + 0.05;
-        m4.compose(p, q, s);
+        m4.makeTranslation(it.x, it.y + 0.02, it.z);
         beam2.setMatrixAt(b, m4);
         beam2.setColorAt(b++, tint[it.tier]);
       }
@@ -51656,7 +51733,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
       g.children[0].visible = true;
       if (up3 > 0) {
         p.set(c.x, c.y + up3 - 0.3, c.z);
-        api.chute(p, 0, 1, 3);
+        api.chute(p, 0, 1, 3, 1.45);
       }
     });
   }
@@ -51684,9 +51761,15 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     dc.push(k, k, k);
   }
   dome2.setAttribute("color", new THREE37.Float32BufferAttribute(dc, 3));
-  const chutes = inst(dome2, new THREE37.MeshLambertMaterial({ vertexColors: true, side: THREE37.DoubleSide }), 40), CLOTH = [14251051, 15131868, 5086719, 12857375, 8034892];
+  const silk = new THREE37.MeshLambertMaterial({ vertexColors: true, side: THREE37.DoubleSide, transparent: true, depthWrite: false });
+  silk.onBeforeCompile = (h) => {
+    h.fragmentShader = h.fragmentShader.replace("#include <opaque_fragment>", "diffuseColor.a = mix(0.3, 0.72, smoothstep(9.0, 24.0, length(vViewPosition)));\n#include <opaque_fragment>");
+  };
+  silk.customProgramCacheKey = () => "paraquedas";
+  dome2.scale(CHUTE, CHUTE, CHUTE).translate(0, 0.35, 0);
+  const chutes = inst(dome2, silk, 40), CLOTH = [14251051, 15131868, 5086719, 12857375, 8034892];
   chutes.setColorAt(0, color);
-  const ropes = inst(blocks([[0.03, 3.5, 0.03, -0.95, 2.7, 0, 2764081, 0.5], [0.03, 3.5, 0.03, 0.95, 2.7, 0, 2764081, -0.5]]), solid, 40);
+  const ropes = inst(blocks([-1, 1].flatMap((x) => [-0.28, 0.28].map((z) => [0.016, 3.5, 0.016, x * 0.95, 2.7, z, 2764081, -x * 0.5]))).scale(CHUTE, CHUTE, CHUTE).translate(0, 0.35, 0), solid, 40);
   let hung = 0;
   const wall = new THREE37.Mesh(new THREE37.CylinderGeometry(1, 1, 170, 96, 1, true), new THREE37.ShaderMaterial({
     transparent: true,
@@ -51718,10 +51801,10 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     begin() {
       hung = 0;
     },
-    chute(at, yaw, open, tone2) {
+    chute(at, yaw, open, tone2, size = 1) {
       if (hung >= 40) return;
       q.setFromAxisAngle(up2, yaw);
-      s.set(open, 0.4 + 0.6 * open, open);
+      s.set(open, 0.4 + 0.6 * open, open).multiplyScalar(size);
       p.copy(at).setY(at.y + 0.9);
       m4.compose(p, q, s);
       chutes.setMatrixAt(hung, m4);
@@ -53476,6 +53559,11 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     work = aimed = result = null;
     endIn = 0;
     warned = "";
+    blooded = false;
+    calm = true;
+    chain2 = 0;
+    chainAt = -99;
+    pulseT = outT = 0;
     heard.table = heard.series = null;
   }
   function dress() {
@@ -53646,8 +53734,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     bus2.emit("som", q.c ? { name: "voo.abre", position: q.a.pos, gain: 0.7, near: 12 } : { name: "voo.abre", gain: 0.85, wobble: 0.02 });
   }
   const edge = v3();
+  let pulseT = 0, outT = 0, calm = true;
   const parts3 = PARTS4, door = () => server.panel;
-  function noises() {
+  function noises(dt) {
     const f = visual.plane, loop = (id, name, o) => bus2.emit("loop", { id, name, ...o });
     if (f.visible) loop("motor", "voo.motor", mine2?.stage === "plane" ? { gain: 0.42 } : { gain: 0.9, position: f.position, near: 16, cutoff: 2600 });
     if (mine2 && mine2.stage !== "plane") {
@@ -53656,14 +53745,27 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       if (chute) loop("vela", "voo.vela", { gain: 0.34 * mine2.open });
     }
     if (parts3.secret && !door().open) {
-      const q = world2.info.pits[server.secret].door, d2 = Math.hypot(q.x - camera2.position.x, (1.2 - camera2.position.y) * 1.3, q.z - camera2.position.z);
-      if (d2 < 3.6) loop("sala", "sala.zumbido", { gain: 0.5 * Math.min(1, (3.6 - d2) / 2.2), position: { x: q.x, y: 1.2, z: q.z }, near: 30 });
+      const q3 = world2.info.pits[server.secret].door, d2 = Math.hypot(q3.x - camera2.position.x, (1.2 - camera2.position.y) * 1.3, q3.z - camera2.position.z);
+      if (d2 < 3.6) loop("sala", "sala.zumbido", { gain: 0.5 * Math.min(1, (3.6 - d2) / 2.2), position: { x: q3.x, y: 1.2, z: q3.z }, near: 30 });
     }
     const z = server.zone, x = camera2.position.x - z.x, w = camera2.position.z - z.z, d = Math.hypot(x, w) || 1, off = d - z.r;
-    if (!mine2 && off > -32) {
+    const alarm = (name, gain) => bus2.emit("som", { name, gain, group: "feedback", priority: 3, wobble: 0 }), t = server.time, q = server.mode.zone;
+    if (!warming && !nuke && t >= q.wait && t < q.close) {
+      if ((pulseT += dt) >= 45) {
+        pulseT = 0;
+        alarm("zona.aviso", 0.4);
+      }
+    }
+    if (!mine2 && off > 0 && me.state === "play") {
+      if ((outT -= dt) <= 0) {
+        outT = 2.4;
+        alarm("zona.fora", 0.5);
+      }
+    } else outT = 0;
+    if (!mine2 && off > -55) {
       edge.set(z.x + x / d * z.r, camera2.position.y, z.z + w / d * z.r);
-      if (off > 0) loop("zona", "zona.campo", { gain: 0.34, rate: 0.9 });
-      else loop("zona", "zona.campo", { gain: 0.4, position: edge, near: 5 });
+      if (off > 0) loop("zona", "zona.campo", { gain: 0.5, rate: 0.9 });
+      else loop("zona", "zona.campo", { gain: 0.7, position: edge, near: 9 });
     }
     for (const c of server.crates) if (!c.fell && c.land <= server.time) {
       c.fell = true;
@@ -53803,6 +53905,16 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     if (!plane && world2.raycast(b, a, back3 + 0.3, ray)) d = Math.max(0.6, ray.distance - 0.3);
     camera2.position.copy(b).addScaledVector(a, d);
   }
+  let blooded = false, chain2 = 0, chainAt = -99;
+  function praise(head2, kill) {
+    if (kill) {
+      chain2 = server.time - chainAt < 20 ? chain2 + 1 : 1;
+      chainAt = server.time;
+      bus2.emit("streak", { count: chain2 });
+    }
+    const name = kill && !blooded ? "first" : head2 ? "headshot" : kill && chain2 > 1 ? String(Math.min(chain2, 9)) : "";
+    if (name) bus2.emit("voice", { name });
+  }
   function hear(e) {
     if (net?.host) {
       if (e.type === "end") e.series = tally(e.table);
@@ -53859,6 +53971,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       if (c?.alive) characters2.damage(c, e.amount, { sure: true, health: e.hp, by: who, part: e.part, weapon: e.weapon, point: e.point, direction: e.direction, distance: e.distance, walls: e.walls, how: e.how, helmet: !!server.actors.get(e.id).helmet, quiet: e.by !== ME && !close(c) || e.by === ME && pend.delete(e.n) });
     },
     down(e) {
+      if (e.by === ME && e.id !== ME && e.part === "head") praise(true, false);
       bots3?.alarm(server.actors.get(e.id));
       const by0 = e.by ? nameOf(e.by) : "", c = by.get(e.id);
       hud2.kill(by0, "derrubou", nameOf(e.id), e.by === ME || e.id === ME);
@@ -53875,6 +53988,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       cancel();
       mapOn = false;
       player2.state.health = DOWN_LIFE;
+      bus2.emit("som", { name: "br.caiu", gain: 1, group: "feedback", priority: 4, wobble: 0 });
       hud2.note("Você caiu", e.team ? "Arraste-se até um lugar seguro: um aliado pode levantar você." : "", 4.5);
     },
     up(e) {
@@ -53897,6 +54011,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       bus2.emit("som", { name: "marca", gain: 0.5, rate: e.kind === "inimigo" ? 0.8 : 1 });
     },
     kill(e) {
+      if (e.killer === ME) praise(e.part === "head", true);
+      if (e.killer && !server.actors.get(e.killer)?.bot) blooded = true;
       hud2.kill(e.killer ? nameOf(e.killer) : "", GUN2(e.weapon), nameOf(e.victim), e.killer === ME || e.victim === ME);
       if (e.killer === ME) hud2.note(`Você derrubou ${nameOf(e.victim)}`, server.free ? `Ele volta de paraquedas: a partida de verdade começa aos ${FREE_TIME / 60} minutos.` : "", 3);
     },
@@ -53911,9 +54027,10 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
         if (c) c.gone = e.back ? 0 : 20;
         return;
       }
+      bus2.emit("som", { name: "br.morte", gain: 1, group: "feedback", priority: 4, wobble: 0 });
       if (player2.state.alive) {
-        player2.state.health = 100;
-        player2.damage(100, { by: null, part: "torso", weapon: "none" });
+        player2.state.health = 1;
+        player2.damage(999, { by: null, part: "torso", weapon: "none" });
       }
       pack.toggle(false);
       mapOn = false;
@@ -54516,7 +54633,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     pad.update(dt);
     if (pad.open && !alive) pad.close();
     if (nuke) blast(dt);
-    noises();
+    noises(dt);
     visual.zone(server.zone);
     visual.update(dt, server.items);
     world2.scenery?.update(dt, camera2.position);
@@ -54911,8 +55028,14 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     const s0 = player2.state, t = server.time, free = server.free, w = server.mode.zone, away = Math.hypot(me.pos.x - server.zone.x, me.pos.z - server.zone.z) - server.zone.r;
     const step2 = t < w.wait ? ["A zona fecha em", w.wait - t] : null;
     if (warming) {
+    } else if (warned === "" && t >= w.wait - 10 && t < w.wait && calm) {
+      calm = false;
+      hud2.note("A zona fecha em 10 segundos", "Veja o círculo azul no mapa.", 4);
+      bus2.emit("som", { name: "zona.aviso", gain: 0.55, group: "feedback", priority: 3, wobble: 0 });
     } else if (warned === "" && t >= w.wait) {
       warned = "zone";
+      pulseT = 0;
+      bus2.emit("som", { name: "zona.sirene", gain: 0.7, group: "feedback", priority: 4, wobble: 0 });
       hud2.note("A zona começou a fechar", "Fique dentro do círculo azul do mapa.", 5);
     } else if (warned === "zone" && !free) {
       warned = "real";

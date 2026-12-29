@@ -6,7 +6,7 @@ import { worldItem } from '../view/world.js';
 import { TIERS } from './regras.js';
 import { createSecrets } from './segredos.js';
 
-const NEAR = 38, MAX = 900;
+const NEAR = 38, MAX = 900, CHUTE = 0.7;
 const up = new THREE.Vector3(0, 1, 0);
 
 /** Caixa de cantos chanfrados. */
@@ -24,13 +24,20 @@ function blocks(list, soft = false) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
 }
-const tube = (r, h, at, c, turn, r2 = r, n = 12) => ({ g: new THREE.CylinderGeometry(r2, r, h, n), at, c, turn }), ball = (r, k, at, c, low = Math.PI / 2, turn) => ({ g: new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn });
-// Lata de munição aberta, com as balas aparecendo na cor do calibre.
-const ammo = (c, big = 1) => { const n = big > 1.4 ? 4 : 6, r = 0.012 * big, l = [[0.34, 0.15, 0.2, 0, 0.075, 0, 0x4f5a3c], [0.35, 0.03, 0.21, 0, 0.05, 0, 0x3a432c], [0.345, 0.05, 0.205, 0, 0.1, 0, c], [0.34, 0.02, 0.18, 0, 0.19, 0.115, 0x5a6646], [0.05, 0.07, 0.02, 0, 0.13, -0.105, 0x2a2d31]];
-  for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { const x = (i - (n - 1) / 2) * 0.29 / n, z = (k - 0.5) * 0.075; l.push(tube(r, 0.09 * big, [x, 0.16, z], 0xc99a3e, undefined, r, 8), tube(r, 0.045 * big, [x, 0.16 + 0.0675 * big, z], 0xb5653a, undefined, 0.002, 8)); } return l; };
-// Colete deitado: costas arredondadas, ombreiras, bolsos e faixa.
-const vest = (c, dark, trim) => [[0.46, 0.13, 0.44, 0, 0.08, 0.03, c], [0.4, 0.05, 0.36, 0, 0.155, 0.04, dark], [0.12, 0.09, 0.2, -0.15, 0.09, -0.26, c], [0.12, 0.09, 0.2, 0.15, 0.09, -0.26, c], [0.13, 0.02, 0.06, -0.15, 0.145, -0.26, trim], [0.13, 0.02, 0.06, 0.15, 0.145, -0.26, trim],
-  ...[-0.13, 0, 0.13].map((x) => [0.11, 0.06, 0.14, x, 0.19, 0.13, c]), ...[-0.13, 0, 0.13].map((x) => [0.112, 0.02, 0.05, x, 0.222, 0.08, dark]), [0.3, 0.025, 0.05, 0, 0.187, -0.06, trim], [0.3, 0.025, 0.03, 0, 0.187, -0.12, dark], [0.05, 0.1, 0.3, -0.24, 0.07, 0.07, dark], [0.05, 0.1, 0.3, 0.24, 0.07, 0.07, dark]];
+const tube = (r, h, at, c, turn, r2 = r, n = 12) => ({ g: new THREE.CylinderGeometry(r2, r, h, n), at, c, turn }), ball = (r, k, at, c, low = Math.PI / 2, turn) => ({ g: new THREE.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn });
+// Caixinha de munição aberta: papelão com faixa na cor do calibre, as pontas das balas em fila e três balas soltas do lado.
+const ammo = (c, big = 1) => {
+  const nx = big > 1.4 ? 4 : 6, nz = big > 1.4 ? 2 : 3, r = 0.0105 * big, long = 0.05 * big, l = [[0.25, 0.1, 0.15, 0, 0.05, 0, 0x8a6f4a], [0.2515, 0.045, 0.1515, 0, 0.045, 0, c], [0.232, 0.008, 0.132, 0, 0.1, 0, 0x2b2118], [0.25, 0.006, 0.075, 0, 0.108, 0.108, 0xa3855a], [0.1, 0.02, 0.153, 0, 0.045, 0, 0xf0eadb]];
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = (i - (nx - 1) / 2) * 0.215 / nx, z = (k - (nz - 1) / 2) * 0.12 / nz; l.push(tube(r, 0.03, [x, 0.108, z], 0xd0a243, undefined, r, 8), tube(r * 0.94, 0.028 * big, [x, 0.123 + 0.014 * big, z], 0xb5653a, undefined, 0.002, 8)); }
+  for (const [x, z, w] of [[0.18, -0.03, 0.4], [0.2, 0.05, -0.5], [-0.17, -0.06, 1.2]]) { const dx = -Math.sin(w), dz = -Math.cos(w), at = (d) => [x + dx * d, r, z + dz * d], turn = [-Math.PI / 2, w, 0]; l.push(tube(r, long, at(0), 0xd0a243, turn, r, 8), tube(r * 0.94, long * 0.6, at(long * 0.8), 0xb5653a, turn, 0.002, 8)); }
+  return l; };
+/** Placa de contorno livre deitada no chão (x, z), com quinas arredondadas. */
+const slab = (points, h, y, c, b = 0.018) => { const sh = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z))); return { g: new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, h - b * 2), steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }).rotateX(-Math.PI / 2), at: [0, y + b, 0], c }; };
+// Colete deitado de costas: corpo recortado, ombreiras, placa, três bolsos de carregador, fitas e fivelas.
+const mirror = (p) => [...p, ...p.slice().reverse().map(([x, z]) => [-x, z])];
+const vest = (c, dark, trim) => [slab(mirror([[0.2, 0.24], [0.22, 0.02], [0.175, -0.08], [0.16, -0.215], [0.085, -0.215], [0.062, -0.155]]), 0.09, 0, c, 0.024), slab(mirror([[0.15, 0.19], [0.15, 0.0], [0.105, -0.085]]), 0.035, 0.085, dark, 0.012),
+  ...[-0.12, 0.12].flatMap((x) => [[0.066, 0.03, 0.09, x, 0.1, -0.165, dark], [0.045, 0.016, 0.026, x, 0.12, -0.145, trim]]), ...[-0.1, 0, 0.1].flatMap((x) => [[0.086, 0.05, 0.13, x, 0.143, 0.125, c], [0.088, 0.014, 0.05, x, 0.17, 0.085, dark], [0.02, 0.01, 0.022, x, 0.18, 0.1, trim]]),
+  ...[-0.045, -0.012, 0.021].map((z) => [0.24, 0.008, 0.016, 0, 0.123, z, c]), [0.12, 0.012, 0.04, 0, 0.126, -0.03, trim], ...[-0.235, 0.235].map((x) => [0.045, 0.06, 0.2, x, 0.045, 0.12, dark])];
 const helmet = (c, dark, trim) => [ball(0.17, [0.92, 0.95, 1.08], [0, 0.07, 0], c), tube(0.172, 0.045, [0, 0.055, 0.005], dark, undefined, 0.17, 16), [0.05, 0.12, 0.12, -0.155, 0.06, 0.01, dark], [0.05, 0.12, 0.12, 0.155, 0.06, 0.01, dark], [0.09, 0.05, 0.04, 0, 0.15, -0.165, 0x22252a], [0.05, 0.02, 0.24, 0, 0.232, 0.01, trim]];
 const cross = (c, w, y, x = 0, z = 0) => [[w, 0.012, w * 0.32, x, y, z, c], [w * 0.32, 0.013, w, x, y, z, c]];
 const SHAPES = {
@@ -42,6 +49,8 @@ const SHAPES = {
   energetico: [tube(0.05, 0.17, [0, 0.105, 0], 0x23995a, undefined, 0.05, 16), tube(0.0505, 0.05, [0, 0.12, 0], 0xffe935, undefined, 0.0505, 16), tube(0.04, 0.02, [0, 0.01, 0], 0xb9c0c4, undefined, 0.05, 16), tube(0.05, 0.02, [0, 0.2, 0], 0xb9c0c4, undefined, 0.04, 16), [0.03, 0.006, 0.02, 0, 0.213, 0.006, 0x8a9196]],
   device: [[0.34, 0.12, 0.24, 0, 0.06, 0, 0x2a2d31], [0.3, 0.02, 0.2, 0, 0.125, 0, 0x4a5057], ...cross(0x39ff9a, 0.13, 0.142, -0.06), [0.06, 0.03, 0.09, 0.09, 0.14, 0, 0xe04a3a], tube(0.008, 0.22, [0.14, 0.2, 0.09], 0xb9c0c4), [0.022, 0.022, 0.022, 0.14, 0.31, 0.09, 0x39ff9a]],
 };
+/** Tamanho no chão, perto do real. Quem mostra onde está o item é o brilho, não o tamanho. */
+const SCALE = { mm9: 0.72, c556: 0.76, c762: 0.8, c50: 0.86, bandagem: 0.62, avancada: 0.68, kit: 0.72, energetico: 0.78, device: 0.62 }, sizeOf = (k) => SCALE[k] ?? (k[0] === 'v' ? 0.86 : 0.82);
 const keyOf = (it) => (it.kind === 'gun' || it.kind === 'knife' ? it.what : it.kind === 'vest' || it.kind === 'helmet' ? `${it.kind}_${it.what}` : it.what);
 
 export function createVisual({ scene, camera, info }) {
@@ -52,13 +61,23 @@ export function createVisual({ scene, camera, info }) {
 
   // ---------- Itens ----------
   const kinds = {}, tint = TIERS.map((t) => new THREE.Color(t.color));
-  const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 0.01, size: 1.15 } : (() => { const w = worldItem(k); return { mesh: inst(w.geometry, w.material, 32), lift: w.half + 0.02, size: 1.15 }; })();
-  const far = inst(new THREE.BoxGeometry(0.62, 0.14, 0.24).translate(0, 0.09, 0), matte(0xffffff), MAX); far.setColorAt(0, tint[0]);
-  // Facho: dois planos cruzados que somem para cima, na cor da raridade. Baixo e discreto de perto, visível de longe.
-  const beamGeo = new THREE.BufferGeometry(), BP = [], BC = [], BI = [];
-  for (let k = 0; k < 2; k++) { const x = k ? 0 : 1, z = k ? 1 : 0; for (const [u, v, a] of [[-0.09, 0, 0.75], [0.09, 0, 0.75], [0.05, 1.5, 0], [-0.05, 1.5, 0]]) { BP.push(u * x, v, u * z); BC.push(1, 1, 1, a); } const o = k * 4; BI.push(o, o + 1, o + 2, o, o + 2, o + 3); }
-  beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(BP, 3)); beamGeo.setAttribute('color', new THREE.Float32BufferAttribute(BC, 4)); beamGeo.setIndex(BI);
-  const beam = inst(beamGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), MAX); beam.setColorAt(0, tint[0]);
+  const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 0.005, size: sizeOf(k) } : (() => { const w = worldItem(k); return { mesh: inst(w.geometry, w.material, 32), lift: w.half + 0.01, size: 1 }; })();
+  const far = inst(new THREE.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(0xffffff), MAX); far.setColorAt(0, tint[0]);
+  // Brilho da raridade: um fio de luz macio, sempre de frente para a câmera, e uma auréola no chão. De perto quase some, para não cobrir o item; de longe alarga e continua visível.
+  const beamGeo = new THREE.BufferGeometry();
+  beamGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); beamGeo.setAttribute('part', new THREE.Float32BufferAttribute([0, 0, 0, 0, 1, 1, 1, 1], 1)); beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]);
+  const beam = inst(beamGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, 
+    vertexShader: `attribute float part; varying vec2 vAt; varying vec3 vTint; varying float vPart, vFar;
+      void main() { vec3 at = instanceMatrix[3].xyz; float d = distance(at, cameraPosition), wide = 0.12 * max(1.0, d / 14.0), tall = 1.0 + min(2.0, d / 16.0); vec2 side = normalize(vec2(cameraPosition.z - at.z, at.x - cameraPosition.x) + 1e-5);
+        vec3 w = part < 0.5 ? at + vec3(side.x * position.x * wide, position.y * tall, side.y * position.x * wide) : at + vec3(position.x, 0.0, position.z) * 0.29;
+        vAt = part < 0.5 ? position.xy : position.xz; vPart = part; vFar = smoothstep(1.2, 7.0, d); vTint = instanceColor; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+        vec4 near = projectionMatrix * viewMatrix * vec4(w + normalize(cameraPosition - w) * min(0.3, d * 0.2) * part, 1.0); gl_Position.z = near.z / near.w * gl_Position.w; }`,
+    fragmentShader: `varying vec2 vAt; varying vec3 vTint; varying float vPart, vFar;
+      void main() { float a; vec3 c = vTint;
+        if (vPart < 0.5) { float x = abs(vAt.x), core = exp(-x * x * 26.0), glow = exp(-x * x * 5.0) * (1.0 - x); a = (core * 0.8 + glow * 0.55) * pow(1.0 - vAt.y, 1.15) * mix(0.35, 1.0, vFar); c = mix(c, vec3(1.0), core * 0.45); }
+        else { float r = length(vAt); a = (1.0 - smoothstep(0.1, 1.0, r)) * 0.12 + 0.5 * exp(-pow((r - 0.8) * 13.0, 2.0)); }
+        if (a < 0.004) discard; gl_FragColor = vec4(c, min(a, 0.95)); #include <colorspace_fragment>
+      }`.replace('; #include', ';\n#include') }), MAX); beam.setColorAt(0, tint[0]);
   let wait = 0;
   function items(map) {
     for (const k in kinds) kinds[k].mesh.count = 0; let f = 0, b = 0; const e = camera.position;
@@ -66,7 +85,7 @@ export function createVisual({ scene, camera, info }) {
       const d = Math.hypot(it.x - e.x, it.y - e.y, it.z - e.z), close = d < NEAR, k = close ? kind(keyOf(it)) : null;
       q.setFromAxisAngle(up, it.yaw); s.setScalar(k ? k.size : 1); p.set(it.x, it.y + (k ? k.lift : 0), it.z); m4.compose(p, q, s);
       if (k && k.mesh.count < k.mesh.instanceMatrix.count) k.mesh.setMatrixAt(k.mesh.count++, m4); else if (f < MAX) { far.setMatrixAt(f, m4); far.setColorAt(f++, tint[it.tier]); }
-      if (b < MAX) { s.set(Math.max(1, d / 22), 1 + Math.min(1.2, d / 60), Math.max(1, d / 22)); p.y = it.y + 0.05; m4.compose(p, q, s); beam.setMatrixAt(b, m4); beam.setColorAt(b++, tint[it.tier]); }
+      if (b < MAX) { m4.makeTranslation(it.x, it.y + 0.02, it.z); beam.setMatrixAt(b, m4); beam.setColorAt(b++, tint[it.tier]); }
     }
     far.count = f; beam.count = b; for (const m of [far, beam, ...Object.values(kinds).map((k) => k.mesh)]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0; }
   }
@@ -93,7 +112,7 @@ export function createVisual({ scene, camera, info }) {
     list.forEach((c, i) => {
       if (!drops[i]) { const g = drops[i] = new THREE.Group(); g.add(new THREE.Mesh(dropBox, solid), new THREE.Mesh(smokeGeo, smokeMat)); g.traverse((o) => { o.raycast = () => {}; }); root.add(g); }
       const up = Math.max(0, c.land - time) * 5.5, g = drops[i]; g.position.set(c.x, c.y + up, c.z); g.children[1].visible = !c.open && up <= 0; g.children[0].visible = true;
-      if (up > 0) { p.set(c.x, c.y + up - 0.3, c.z); api.chute(p, 0, 1, 3); }
+      if (up > 0) { p.set(c.x, c.y + up - 0.3, c.z); api.chute(p, 0, 1, 3, 1.45); }
     });
   }
   const secrets = createSecrets({ root, info, blocks });
@@ -105,8 +124,12 @@ export function createVisual({ scene, camera, info }) {
   const dome = new THREE.SphereGeometry(2.7, 14, 5, 0, Math.PI * 2, 0, 1.15).scale(1, 0.62, 0.8).translate(0, 3.6, 0), dc = []; // gomos claros e escuros
   for (let i = 0, a = dome.attributes.position; i < a.count; i++) { const k = Math.floor((Math.atan2(a.getZ(i), a.getX(i)) + Math.PI) / (Math.PI / 5)) % 2 ? 0.72 : 1; dc.push(k, k, k); }
   dome.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3));
-  const chutes = inst(dome, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 40), CLOTH = [0xd9742b, 0xe6e4dc, 0x4d9dff, 0xc4301f, 0x7a9a4c]; chutes.setColorAt(0, color);
-  const ropes = inst(blocks([[0.03, 3.5, 0.03, -0.95, 2.7, 0, 0x2a2d31, 0.5], [0.03, 3.5, 0.03, 0.95, 2.7, 0, 0x2a2d31, -0.5]]), solid, 40);
+  // Pano translúcido: 30% menor e mais transparente para quem está perto (o meu), para enxergar onde vai cair.
+  const silk = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+  silk.onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a = mix(0.3, 0.72, smoothstep(9.0, 24.0, length(vViewPosition)));\n#include <opaque_fragment>'); }; silk.customProgramCacheKey = () => 'paraquedas';
+  dome.scale(CHUTE, CHUTE, CHUTE).translate(0, 0.35, 0);
+  const chutes = inst(dome, silk, 40), CLOTH = [0xd9742b, 0xe6e4dc, 0x4d9dff, 0xc4301f, 0x7a9a4c]; chutes.setColorAt(0, color);
+  const ropes = inst(blocks([-1, 1].flatMap((x) => [-0.28, 0.28].map((z) => [0.016, 3.5, 0.016, x * 0.95, 2.7, z, 0x2a2d31, -x * 0.5]))).scale(CHUTE, CHUTE, CHUTE).translate(0, 0.35, 0), solid, 40);
   let hung = 0;
 
   // ---------- Zona ----------
@@ -121,7 +144,7 @@ export function createVisual({ scene, camera, info }) {
     zone(z) { wall.position.set(z.x, 0, z.z); wall.scale.set(z.r, 1, z.r); wall.material.uniforms.r.value = z.r * 6.283; },
     /** Todos os paraquedas abertos deste quadro, um por vez, entre begin e end. */
     begin() { hung = 0; },
-    chute(at, yaw, open, tone) { if (hung >= 40) return; q.setFromAxisAngle(up, yaw); s.set(open, 0.4 + 0.6 * open, open); p.copy(at).setY(at.y + 0.9); m4.compose(p, q, s); chutes.setMatrixAt(hung, m4); chutes.setColorAt(hung, color.setHex(CLOTH[tone % CLOTH.length])); ropes.setMatrixAt(hung++, m4); },
+    chute(at, yaw, open, tone, size = 1) { if (hung >= 40) return; q.setFromAxisAngle(up, yaw); s.set(open, 0.4 + 0.6 * open, open).multiplyScalar(size); p.copy(at).setY(at.y + 0.9); m4.compose(p, q, s); chutes.setMatrixAt(hung, m4); chutes.setColorAt(hung, color.setHex(CLOTH[tone % CLOTH.length])); ropes.setMatrixAt(hung++, m4); },
     end() { chutes.count = ropes.count = hung; chutes.visible = ropes.visible = hung > 0; if (hung) { chutes.instanceMatrix.needsUpdate = ropes.instanceMatrix.needsUpdate = chutes.instanceColor.needsUpdate = true; } },
     update(dt, map) { secrets.update(dt, wall.material.uniforms.t.value); wall.material.uniforms.t.value += dt; if (plane.visible) for (const m of props) m.rotation.z += dt * 30; if ((wait -= dt) <= 0) { wait = 0.3; items(map); } },
     dispose() { scene.remove(root); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
