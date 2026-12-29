@@ -33,7 +33,7 @@ export function readPoses(b, kind, serial) {
 }
 
 // ---------- Itens em poucas letras ----------
-const KINDS = ['gun', 'knife', 'ammo', 'med', 'vest', 'helmet', 'device'];
+const KINDS = ['gun', 'knife', 'ammo', 'med', 'vest', 'helmet', 'device', 'nade'];
 const short = (it) => [it.id, KINDS.indexOf(it.kind), it.what, it.n ?? it.mag ?? (it.left === undefined ? 0 : r2(it.left)), r2(it.x), r2(it.y), r2(it.z), r2(it.yaw)];
 function long([id, k, what, v, x, y, z, yaw]) { const kind = KINDS[k], it = { id, kind, what, x, y, z, yaw }; if (kind === 'ammo') it.n = v; if (kind === 'gun' || kind === 'knife') it.mag = v; if (kind === 'vest' && v) it.left = v; it.tier = R.itemTier(it); return it; }
 
@@ -44,7 +44,7 @@ export function cleanGoods(list) {
   const out = []; for (const g of Array.isArray(list) ? list.slice(0, 40) : []) {
     if (!isObject(g) || typeof g.what !== 'string') continue; const w = weapon(g.what);
     if (g.kind === 'gun' && w?.kind === 'gun') out.push({ kind: 'gun', what: g.what, mag: clamp(num(g.mag) ?? 0, 0, w.mag) }); else if (g.kind === 'knife' && CONFIG.slots.knife.includes(g.what)) out.push({ kind: 'knife', what: g.what, mag: 1 });
-    else if (g.kind === 'ammo' && hasOwn(R.CALIBERS, g.what) && int(g.n, 2000)) out.push({ kind: 'ammo', what: g.what, n: g.n }); else if (g.kind === 'med' && hasOwn(R.SUPPLIES, g.what)) out.push({ kind: 'med', what: g.what });
+    else if (g.kind === 'ammo' && hasOwn(R.CALIBERS, g.what) && int(g.n, 2000)) out.push({ kind: 'ammo', what: g.what, n: g.n }); else if (g.kind === 'med' && hasOwn(R.SUPPLIES, g.what)) out.push({ kind: 'med', what: g.what }); else if (g.kind === 'nade' && hasOwn(R.NADES, g.what)) out.push({ kind: 'nade', what: g.what });
   }
   return out;
 }
@@ -64,10 +64,15 @@ const PARTS_OF = ['head', 'torso', 'arm', 'leg'], ASK = {
 export function cleanAsk(m, p) { if (!isObject(m) || typeof m.type !== 'string' || !hasOwn(ASK, m.type)) return null; const a = ASK[m.type](m, p); return a && { ...a, type: m.type }; }
 /** O que a pessoa carrega, guardado pelo dono para ela voltar sem perder nada. */
 export function cleanSave(d) {
-  if (!isObject(d)) return null; const gun = (g) => (Array.isArray(g) && weapon(g[0])?.kind === 'gun' ? [g[0], clamp(num(g[1]) ?? 0, 0, weapon(g[0]).mag)] : null), out = { one: gun(d.one), two: gun(d.two), knife: CONFIG.slots.knife.includes(d.knife) ? d.knife : null, pool: {}, bag: {} };
-  for (const k in R.CALIBERS) out.pool[k] = int(d.pool?.[k], 5000) ?? 0; for (const k in R.SUPPLIES) out.bag[k] = Math.min(int(d.bag?.[k], 50) ?? 0, R.SUPPLIES[k].max); return out;
+  if (!isObject(d)) return null; const gun = (g) => (Array.isArray(g) && weapon(g[0])?.kind === 'gun' ? [g[0], clamp(num(g[1]) ?? 0, 0, weapon(g[0]).mag)] : null), out = { one: gun(d.one), two: gun(d.two), knife: CONFIG.slots.knife.includes(d.knife) ? d.knife : null, pool: {}, bag: {}, nades: {} };
+  for (const k in R.CALIBERS) out.pool[k] = int(d.pool?.[k], 5000) ?? 0; for (const k in R.SUPPLIES) out.bag[k] = Math.min(int(d.bag?.[k], 50) ?? 0, R.SUPPLIES[k].max); for (const k in R.NADES) out.nades[k] = Math.min(int(d.nades?.[k], 50) ?? 0, R.NADES[k].max); return out;
 }
-export function goodsOf(s) { const l = []; if (!s) return l; for (const g of [s.one, s.two]) if (g) l.push({ kind: 'gun', what: g[0], mag: g[1] }); if (s.knife) l.push({ kind: 'knife', what: s.knife }); for (const k in s.pool) if (s.pool[k]) l.push({ kind: 'ammo', what: k, n: s.pool[k] }); for (const k in s.bag) for (let i = 0; i < s.bag[k]; i++) l.push({ kind: 'med', what: k }); return l; }
+export function goodsOf(s) { const l = []; if (!s) return l; for (const g of [s.one, s.two]) if (g) l.push({ kind: 'gun', what: g[0], mag: g[1] }); if (s.knife) l.push({ kind: 'knife', what: s.knife }); for (const k in s.pool) if (s.pool[k]) l.push({ kind: 'ammo', what: k, n: s.pool[k] }); for (const k in s.bag) for (let i = 0; i < s.bag[k]; i++) l.push({ kind: 'med', what: k }); for (const k in s.nades) for (let i = 0; i < s.nades[k]; i++) l.push({ kind: 'nade', what: k }); return l; }
+/** Granada jogada por outra pessoa: números conferidos, ou null. p: onde ela está. */
+export function cleanThrow(m, p) {
+  const v = (l, hi) => (Array.isArray(l) && l.length === 3 && l.every((q) => num(q, -hi, hi) !== null) ? { x: l[0], y: l[1], z: l[2] } : null), o = v(m.o, 1000), d = v(m.d, 1.01), w = v(m.v, 40); if (!o || !d || !w || !hasOwn(R.NADES, m.id) || (m.s !== 'long' && m.s !== 'short')) return null;
+  const l = Math.hypot(d.x, d.y, d.z); return Math.abs(l - 1) > 0.05 || (p && Math.hypot(o.x - p.x, o.y - p.y - 1.4, o.z - p.z) > 6) ? null : { id: m.id, s: m.s, o, d, v: w };
+}
 
 // ---------- Dono ----------
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), vests = (v) => (v ? { kind: v.kind, left: r2(v.left) } : null);

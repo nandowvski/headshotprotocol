@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 import { keyName } from '../keys.js';
 import { HALF } from './terreno.js';
 import { PICTURES } from './mochila.js';
-import { SUPPLIES, TIERS, VESTS, HELMETS, CALIBERS, caliber, POINTS } from './regras.js';
+import { NADES, SUPPLIES, TIERS, VESTS, HELMETS, CALIBERS, caliber, POINTS } from './regras.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const clock = (t) => { const n = Math.max(0, Math.ceil(t)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
@@ -30,6 +30,7 @@ export function createRoyaleHud({ settings, onAgain, onExit }) {
   const set = (e, v) => { if (old.get(e) !== v) { old.set(e, v); e.textContent = v; } }, on = (e, v) => { v = !!v; if (e._on !== v) { e._on = v; e.classList.toggle('on', v); } };
   const key = (a) => keyName(settings.keysBR[a]);
   const rows = {}; for (const id in SUPPLIES) { const e = el('p'), k = el('kbd'), n = el('b'); e.title = SUPPLIES[id].name; e.innerHTML = `<svg viewBox="0 0 40 40">${PICTURES[id]}</svg>`; e.append(n, k); bag.append(e); rows[id] = { e, k, n }; }
+  for (const id in NADES) { const e = el('p'), k = el('kbd'), n = el('b'); e.title = CONFIG.weapons[id].name; e.innerHTML = `<svg viewBox="0 0 40 40">${PICTURES[id]}</svg>`; e.append(n, k); bag.append(e); rows[id] = { e, k, n }; }
   { const e = el('p'), n = el('b'), k = el('kbd'); e.title = 'Aparelho de ressurreição'; e.innerHTML = '<svg viewBox="0 0 40 40"><rect x="6" y="13" width="28" height="20" rx="3" fill="#4a5057"/><path d="M18 16h4v5h5v4h-5v5h-4v-5h-5v-4h5z" fill="#39ff9a"/><path d="M30 13V4" stroke="#c9ced3" stroke-width="2"/></svg>'; e.append(n, k); bag.append(e); rows.device = { e, k, n }; }
   /** Tutorial da primeira vez: 5 dicas de 6 s. */
   const TIPS = [() => ['Ache suas armas', `Você cai sem nada. As casas têm armas, munição, colete e cura. ${key('use')} pega, ${key('bag')} abre a mochila. Azul é raro, roxo é épico, dourado é lendário.`], () => ['Fuja da zona', `O círculo azul do mapa (${key('map')}) fecha devagar até o fim. Ficar fora dele tira muita vida.`], () => ['Drops e baús', 'Drops caem com fumaça vermelha e trazem as melhores coisas. Baús fazem barulho: quanto mais raro, mais baixinho.'], () => ['Três minutos de treino', `Até os 3 minutos quem morre volta. Aliado caído: segure ${key('use')} ao lado dele por 10 segundos.`], () => ['A ilha tem segredos', 'Existe uma sala trancada por código e um computador escondido. Preste atenção no avião e escute perto das paredes.']];
@@ -89,6 +90,7 @@ export function createRoyaleHud({ settings, onAgain, onExit }) {
       set(T.alive, s.alive); set(T.teams, s.teams); if (T.teams.parentNode.hidden !== !s.teams) T.teams.parentNode.hidden = !s.teams; set(T.kills, s.kills); set(T.time, clock(s.clock)); set(T.phase, s.phase); on(clockBox, s.clock < 10 && s.free); clockBar.style.transform = `scaleX(${Math.min(1, Math.max(0, s.part))})`; drawCompass(s.yaw);
       root.classList.toggle('flying', !!s.air); on(codeBox, !!s.code); if (s.code) set(codeBox.children[1], s.code);
       for (const id in SUPPLIES) { const r = rows[id], n = s.bag[id]; on(r.e, n > 0); set(r.n, n); set(r.k, key(SUPPLIES[id].key)); }
+      for (const id in NADES) { const r = rows[id], n = s.nades?.[id] ?? 0; on(r.e, n > 0); set(r.n, n); set(r.k, key('nade')); }
       const v = s.vest, hp = Math.max(0, Math.round(s.hp)); if (hp < hpSeen) hitT = 0.45; if (hp > hpSlow) hpSlow = hp; hpSeen = hp; if ((hitT -= dt) < 0) hpSlow += (hp - hpSlow) * (1 - Math.exp(-7 * dt));
       set(hpText, hp); hpFill.style.transform = `scaleX(${hp / 100})`; hpLag.style.transform = `scaleX(${hpSlow / 100})`; on(hpBox, hp <= 30);
       const wear = (q, tier, left, name) => { on(q.e, tier !== null); if (tier !== null) { q.e.style.setProperty('--tier', TIERS[tier].color); q.bar.style.transform = `scaleX(${left})`; } if (q.e.title !== name) q.e.title = name; };

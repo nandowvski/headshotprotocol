@@ -17,9 +17,9 @@ export const AMMO_PACK = { mm9: 30, c556: 50, c762: 60, c50: 10 };
 
 /** Cura e energético: s parado (o energético toma andando), quanto da vida volta, e a tecla. */
 export const SUPPLIES = {
-  energetico: { name: 'Energético', key: 'slot4', time: 2, walk: true, max: 4 },
-  bandagem: { name: 'Bandagem', key: 'slot5', time: 3, heal: 25, max: 10 },
-  avancada: { name: 'Bandagem avançada', key: 'slot6', time: 5, heal: 50, max: 5 },
+  energetico: { name: 'Energético', key: 'boost', time: 2, walk: true, max: 4 },
+  bandagem: { name: 'Bandagem', key: 'heal', time: 3, heal: 25, max: 10 },
+  avancada: { name: 'Bandagem avançada', key: 'heal', time: 5, heal: 50, max: 5 },
   kit: { name: 'Kit médico', key: 'slot7', time: 7, heal: 100, max: 3 },
 };
 /** Só no Battle Royale: quanto tudo anda mais rápido que no jogo base (jogador e bots) e a velocidade no pulo em relação à corrida. */
@@ -28,16 +28,22 @@ export const BOOST = { time: 40, speed: 1.15, zone: 0.85 };
 
 /** Peso (kg) do que vai na mochila. As armas da mão, a faca, o colete e o capacete vão no corpo e não contam. */
 export const AMMO_KG = { mm9: 0.012, c556: 0.014, c762: 0.02, c50: 0.12 }, MED_KG = { energetico: 0.5, bandagem: 0.3, avancada: 0.8, kit: 2 }, DEVICE_KG = 1.5;
-export const PACK_KG = 8, POCKETS = { epico: 3, lendario: 5, souvenir: 6 }; // colete tem bolsos: cabe mais
-export const capacity = (vest) => PACK_KG + (vest ? POCKETS[vest.kind] : 0);
-export function load(pool, bag, devices = 0) { let w = devices * DEVICE_KG; for (const k in pool) w += pool[k] * AMMO_KG[k]; for (const k in bag) w += bag[k] * MED_KG[k]; return w; }
-export const weigh = (it) => (it.kind === 'ammo' ? (it.n ?? 1) * AMMO_KG[it.what] : it.kind === 'med' ? MED_KG[it.what] : it.kind === 'device' ? DEVICE_KG : 0);
+/** A tecla das bandagens é uma só: faltando mais do que a simples cura, vai a avançada. */
+export const bandage = (hp, bag) => (bag.avancada > 0 && (100 - hp > SUPPLIES.bandagem.heal || !(bag.bandagem > 0)) ? 'avancada' : 'bandagem');
+/** Granadas: peso (kg) e quantas de cada cabem. */
+export const NADES = { he: { kg: 0.6, max: 3 }, flash: { kg: 0.4, max: 3 }, smoke: { kg: 0.5, max: 3 } };
+export const PACK_KG = 10, CARRY = { raro: 14, epico: 18, lendario: 22, souvenir: 25 }; // peso total com cada colete (Nando, 29/12); sem colete é escolha do Claude
+/** Perdeu ou trocou o colete com a mochila cheia: nada cai, só não entra mais nada até aliviar o peso. */
+export const capacity = (vest) => CARRY[vest?.kind] ?? PACK_KG;
+export function load(pool, bag, devices = 0, nades = {}) { let w = devices * DEVICE_KG; for (const k in nades) w += nades[k] * NADES[k].kg; for (const k in pool) w += pool[k] * AMMO_KG[k]; for (const k in bag) w += bag[k] * MED_KG[k]; return w; }
+export const weigh = (it) => (it.kind === 'ammo' ? (it.n ?? 1) * AMMO_KG[it.what] : it.kind === 'med' ? MED_KG[it.what] : it.kind === 'device' ? DEVICE_KG : it.kind === 'nade' ? NADES[it.what].kg : 0);
 export const kilos = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
 /** Partes do protocolo 2 que já estão ligadas. */
 export const PARTS = { chests: true, down: true, devices: true, secret: true, nuke: true };
 
 /** hold: parte do dano que o colete segura contra arma rara, épica e lendária. */
 export const VESTS = {
+  raro: { name: 'Colete raro', tier: RARE, hold: [0.22, 0.2, 0.05], wear: 90 },
   epico: { name: 'Colete épico', tier: EPIC, hold: [0.3, 0.3, 0.12], wear: 130 },
   lendario: { name: 'Colete lendário', tier: LEGEND, hold: [0.35, 0.42, 0.5], wear: 190 },
   souvenir: { name: 'Colete souvenir', tier: LEGEND, hold: [0.4, 0.5, 0.6], wear: 240 },
@@ -63,6 +69,7 @@ export function settle(id, part, amount, who) {
     return h ? h.head[t] : (who.vest ? VEST_HEAD : BARE_HEAD)[t];
   }
   if (gun && who.vest?.left > 0 && part !== 'leg') { const v = VESTS[who.vest.kind], held = amount * v.hold[gunTier(id)]; who.vest.left -= held; amount -= held; if (who.vest.left <= 0) { who.vest = null; } }
+  if (w?.kind === 'grenade' && who.vest?.left > 0) { const held = amount * VESTS[who.vest.kind].hold[0]; who.vest.left -= held; amount -= held; if (who.vest.left <= 0) who.vest = null; } // estilhaço também gasta o colete
   return Math.max(1, Math.round(amount));
 }
 
@@ -86,9 +93,9 @@ export const zoneDamage = (t, mode) => 3 + 8 * Math.min(1, Math.max(0, (t - mode
 
 // ---------- O que nasce ----------
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
-export const itemTier = (it) => (it.what === 'glock' || it.what === 'mm9' || it.what === 'bandagem' || it.kind === 'knife' ? BASIC : it.kind === 'gun' || it.kind === 'knife' ? gunTier(it.what) : it.kind === 'vest' ? VESTS[it.what].tier : it.kind === 'helmet' ? HELMETS[it.what].tier : it.kind === 'device' ? LEGEND : it.kind === 'med' ? { bandagem: 0, energetico: 0, avancada: 1, kit: 2 }[it.what] : { c556: 0, c762: 1, c50: 2 }[it.what]);
+export const itemTier = (it) => (it.what === 'glock' || it.what === 'mm9' || it.what === 'bandagem' || it.kind === 'knife' ? BASIC : it.kind === 'gun' || it.kind === 'knife' ? gunTier(it.what) : it.kind === 'vest' ? VESTS[it.what].tier : it.kind === 'helmet' ? HELMETS[it.what].tier : it.kind === 'device' ? LEGEND : it.kind === 'nade' ? (it.what === 'he' ? EPIC : RARE) : it.kind === 'med' ? { bandagem: 0, energetico: 0, avancada: 1, kit: 2 }[it.what] : { c556: 0, c762: 1, c50: 2 }[it.what]);
 export function itemName(it) {
-  return { gun: () => CONFIG.weapons[it.what].name, knife: () => CONFIG.weapons[it.what].name, ammo: () => `Munição ${CALIBERS[it.what]} (${it.n})`, vest: () => VESTS[it.what].name, helmet: () => HELMETS[it.what].name, med: () => SUPPLIES[it.what].name, device: () => 'Aparelho de ressurreição' }[it.kind]();
+  return { gun: () => CONFIG.weapons[it.what].name, knife: () => CONFIG.weapons[it.what].name, nade: () => CONFIG.weapons[it.what].name, ammo: () => `Munição ${CALIBERS[it.what]} (${it.n})`, vest: () => VESTS[it.what].name, helmet: () => HELMETS[it.what].name, med: () => SUPPLIES[it.what].name, device: () => 'Aparelho de ressurreição' }[it.kind]();
 }
 const withAmmo = (id, packs) => { const c = caliber(id), out = [{ kind: 'gun', what: id, mag: CONFIG.weapons[id].mag }]; for (let i = 0; i < packs; i++) out.push({ kind: 'ammo', what: c, n: AMMO_PACK[c] }); return out; };
 export function chestTier(tier, rnd) { const r = rnd(); return tier === LEGEND ? (r < 0.45 ? LEGEND : EPIC) : tier === EPIC ? (r < 0.12 ? LEGEND : r < 0.7 ? EPIC : RARE) : r < 0.2 ? EPIC : RARE; }
@@ -97,15 +104,17 @@ function draw(odds, rnd) { let sum = 0; for (const k in odds) sum += odds[k]; le
 const CHEST = [{ mp8: 3, mac10: 3, fiveseven: 2, r9: 1, usp: 1 }, { m4: 3, galil: 2, parafal: 3, sg553: 3, scout: 2, deagle: 1, python: 1 }, { ak47: 5, aug: 5, awp: 1 }];
 /** As armas de cada casa: a cota é por tipo, e aqui sai qual delas. */
 const HOUSE_GUNS = { pistol: { glock: 5, usp: 2, r9: 2, fiveseven: 1.5, deagle: 0.5, python: 0.4 }, smg: { mp8: 1, mac10: 1 }, rifle: { m4: 3, galil: 3, parafal: 2.5, sg553: 2.5 }, gold: { ak47: 3, aug: 2 } };
+const NADE_ODDS = { he: 4, flash: 3, smoke: 3 };
 export function chestLoot(tier, rnd) {
   const out = withAmmo(draw(CHEST[tier], rnd), 2);
   out.push({ kind: 'med', what: tier === LEGEND ? 'kit' : tier === EPIC ? 'avancada' : 'bandagem' });
   if (tier) out.push({ kind: rnd() < 0.5 ? 'vest' : 'helmet', what: tier === LEGEND ? 'lendario' : 'epico' }); else out.push({ kind: 'med', what: 'energetico' });
+  if (rnd() < 0.4) out.push({ kind: 'nade', what: draw(NADE_ODDS, rnd) });
   return out;
 }
-export const dropLoot = (parts = PARTS) => [...(parts.devices ? [{ kind: 'device', what: 'device' }] : []), ...withAmmo('awp', 5), ...withAmmo('ak47', 2), { kind: 'vest', what: 'lendario' }, { kind: 'helmet', what: 'lendario' }, { kind: 'med', what: 'kit' }];
+export const dropLoot = (parts = PARTS) => [...(parts.devices ? [{ kind: 'device', what: 'device' }] : []), ...withAmmo('awp', 5), ...withAmmo('ak47', 2), { kind: 'vest', what: 'lendario' }, { kind: 'helmet', what: 'lendario' }, { kind: 'med', what: 'kit' }, { kind: 'nade', what: 'he' }, { kind: 'nade', what: 'smoke' }];
 /** Chances do Nando, por casa: em quantas de cada 10 aparece. A munição que não veio com a arma completa a conta dela. */
-export const HOUSE = { pistol: 10, smg: 6, rifle: 3, scout: 1, awp: 0.2, vest: 6, mm9: 10, c556: 6, c762: 3, c50: 1, helmet: 5, knife: 3, bandagem: 6, energetico: 4, avancada: 3, kit: 1 };
+export const HOUSE = { pistol: 10, smg: 6, rifle: 3, scout: 1, awp: 0.2, vest: 6, mm9: 10, c556: 6, c762: 3, c50: 1, helmet: 5, knife: 3, bandagem: 6, energetico: 4, avancada: 3, kit: 1, he: 3, flash: 2.5, smoke: 2.5 }; // granadas: escolha do Claude
 /** Escolhe casas até que, de qualquer casa, as `size` mais próximas (contando ela) tenham ao menos uma: é o "a cada 10 casas que eu entro" do Nando. */
 function spread(homes, size, rnd) {
   const near = homes.map((h) => new Set(homes.map((o, i) => [Math.hypot(o.x - h.x, o.z - h.z), i]).sort((a, b) => a[0] - b[0]).slice(0, size).map((q) => q[1]))), out = [];
@@ -127,8 +136,8 @@ export function houseLoot(homes, rnd) {
   const best = mix(all.filter((i) => homes[i].tier === LEGEND && !gold.includes(i))), smg = some('smg'), rifle = some('rifle', gold), awp = best.slice(0, quota('awp')), scout = spread(homes, Math.round(10 / HOUSE.scout), rnd);
   give(smg, () => withAmmo(draw(HOUSE_GUNS.smg, rnd), 1)); give(rifle, (n) => withAmmo(draw(n < gold.length ? HOUSE_GUNS.gold : HOUSE_GUNS.rifle, rnd), 1)); give(awp, () => withAmmo('awp', 1)); give(scout, () => withAmmo('scout', 1));
   const loose = (c, had) => give(some(c, had).filter((h) => !had.includes(h)), () => [{ kind: 'ammo', what: c, n: AMMO_PACK[c] }]); loose('c556', smg); loose('c762', rifle); loose('c50', [...new Set([...awp, ...scout])]);
-  for (const kind of ['vest', 'helmet']) for (const h of some(kind)) out[h].push([{ kind, what: homes[h].tier === LEGEND && rnd() < 0.4 ? 'lendario' : 'epico' }]);
-  give(some('knife'), () => [{ kind: 'knife', what: pick(KNIVES, rnd) }]); for (const k of ['bandagem', 'energetico', 'avancada', 'kit']) give(some(k), () => [{ kind: 'med', what: k }]);
+  for (const kind of ['vest', 'helmet']) for (const h of some(kind)) out[h].push([{ kind, what: homes[h].tier === LEGEND && rnd() < 0.4 ? 'lendario' : kind === 'vest' && rnd() < 0.5 ? 'raro' : 'epico' }]);
+  give(some('knife'), () => [{ kind: 'knife', what: pick(KNIVES, rnd) }]); for (const k of ['bandagem', 'energetico', 'avancada', 'kit']) give(some(k), () => [{ kind: 'med', what: k }]); for (const k in NADES) give(some(k), () => [{ kind: 'nade', what: k }]);
   return out;
 }
 /** Ponto fora de casa (contêiner, torre, praia). */

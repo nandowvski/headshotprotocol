@@ -85,7 +85,7 @@ hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
 bus.on('roundStart', () => { if (botMatch.active) bots.reset(); effects.reset(); smoke.reset(); });
 
-const royale = createRoyale({ ...parts, scene, audio, settings: hud.settings, drawIcon: (id, c) => view.drawIcon(renderer, id, c), onAgain: async () => { await input.capture(); if (session) royale.nextGame(); else restart(); }, onExit: exit, onNeedClick: () => { if (!session || mode !== 'playing') return; mode = 'paused'; $('resume').textContent = 'Entrar na partida'; hud.setMode(mode); } });
+const royale = createRoyale({ ...parts, smoke, scene, audio, settings: hud.settings, drawIcon: (id, c) => view.drawIcon(renderer, id, c), onAgain: async () => { await input.capture(); if (session) royale.nextGame(); else restart(); }, onExit: exit, onNeedClick: () => { if (!session || mode !== 'playing') return; mode = 'paused'; $('resume').textContent = 'Entrar na partida'; hud.setMode(mode); } });
 let updater = null; // atualização sozinha, só fora dos testes
 let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;

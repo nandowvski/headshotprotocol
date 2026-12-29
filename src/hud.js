@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { ACTIONS, ACTIONS_BR, DEFAULTS, DEFAULTS_BR, allowed, assign, cleanKeys, keyName } from './keys.js';
+import { ACTIONS, ACTIONS_BR, DEFAULTS, DEFAULTS_BR, allowed, assign, cleanKeys, keyName, moveKeysBR } from './keys.js';
 import { cash } from './info.js';
 import { createMapDemo, createMinimap } from './minimap.js';
 import { HOW } from './ballistics.js';
@@ -30,7 +30,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   if (settings.side !== 'ct') settings.side = 'tr';
   if (!(settings.place in CONFIG.modes.destruicao.maps)) settings.place = CONFIG.modes.destruicao.map;
   if (!['facil', 'medio', 'dificil', 'tryhard'].includes(settings.level)) settings.level = 'medio';
-  settings.keys = cleanKeys(settings.keys); settings.keysBR = cleanKeys(settings.keysBR, DEFAULTS_BR);
+  settings.keys = cleanKeys(settings.keys); settings.keysBR = cleanKeys(moveKeysBR(settings.keysBR), DEFAULTS_BR);
   const label = (a) => keyName(settings.keys[a] ?? LATER[a] ?? '');
   const minimap = createMinimap($('map')), mapDemo = createMapDemo($('mapDemo'));
   const shown = new Map(); // último valor escrito em cada elemento

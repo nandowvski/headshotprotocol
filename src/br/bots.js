@@ -9,9 +9,9 @@ const SIGHT = 62, NEAR = 120, FAR = 140; // m: até onde enxerga; dentro de NEAR
 const FEEL = [0, 0.6, -0.6, 1.15, -1.15, 1.8, -1.8];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createBots({ world, characters, player, server, bus, info, random = Math.random, report = null }) {
+export function createBots({ world, characters, player, server, bus, info, smoke = null, random = Math.random, report = null }) {
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
-  const from = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
+  const from = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3(), to = new THREE.Vector3();
   const evShot = { character: null, weapon: '', origin: new THREE.Vector3(), end, hit: null, surface: '', normal: ray.normal };
   const route = createPathfinder(world);
   const open = info.posts, minds = [];
@@ -23,7 +23,7 @@ export function createBots({ world, characters, player, server, bus, info, rando
 
   function sees(a, b) {
     eye(a, from); eye(b, dir).sub(from); const l = dir.length(); if (l > SIGHT || l < 0.01) return l < 1;
-    dir.multiplyScalar(1 / l); return !world.raycast(from, dir, l - 0.3, ray);
+    dir.multiplyScalar(1 / l); return !world.raycast(from, dir, l - 0.3, ray) && !smoke?.blocks(from, to.copy(from).addScaledVector(dir, l));
   }
   function setGoal(m, x, z, time = 40) { m.goal = { x, z }; m.until = time; m.best = Infinity; m.stuck = 0; }
   function chooseGoal(m) {
@@ -99,6 +99,7 @@ export function createBots({ world, characters, player, server, bus, info, rando
       if (q.team === a.team || (q.state !== 'play' && !(q.state === 'down' && m.foe === q && m.grim)) || q.shield > 0) continue;
       const d = Math.hypot(q.pos.x - p.x, q.pos.y - p.y, q.pos.z - p.z) * (q === m.foe ? 0.8 : 1); if (d < fd && sees(a, q)) { fd = d; foe = q; }
     }
+    if (m.c.blindTime > 0.3) foe = null; // flashbang: não enxerga ninguém
     if (foe !== m.foe) { m.foe = foe; m.seenFor = 0; m.cool = between(0.7, 1.4); m.grim = random() < 0.25; m.strafe = random() < 0.5 ? 1 : -1; }
     if (foe) {
       m.seenFor += dt; m.heal = 0; const x = foe.pos.x - p.x, z = foe.pos.z - p.z, d = Math.hypot(x, z), yaw = Math.atan2(-x, -z);

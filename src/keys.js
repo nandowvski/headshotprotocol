@@ -13,11 +13,16 @@ const same = (...l) => Object.fromEntries(l.map((a) => [a, ACTIONS[a]]));
 export const ACTIONS_BR = {
   ...same('forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'alt', 'reload'), use: ['Pegar, abrir, levantar aliado', 'KeyE'], bag: ['Mochila', 'Tab'], map: ['Mapa grande', 'KeyM'], inspect: ['Pular, paraquedas, aparelho de ressurreição', 'KeyF'], free: ['Olhar em volta', 'AltLeft'],
   slot1: ['Arma 1', 'Digit1', 'Numpad1'], slot2: ['Arma 2', 'Digit2', 'Numpad2'], slot3: ['Faca ou punhos', 'Digit3', 'Numpad3'], last: ['Arma anterior', 'KeyQ'], drop: ['Soltar a arma da mão', 'KeyG'],
-  slot4: ['Energético', 'Digit4', 'Numpad4'], slot5: ['Bandagem', 'Digit5', 'Numpad5'], slot6: ['Bandagem avançada', 'Digit6', 'Numpad6'], slot7: ['Kit médico', 'Digit7', 'Numpad7'], score: ['Placar', 'KeyL'], ping: ['Marcar lugar ou inimigo', 'Mouse1'], chatAll: ['Chat', 'KeyT'],
+  nade: ['Granadas (de novo troca)', 'Digit4', 'Numpad4'], heal: ['Bandagens (usa a melhor para a hora)', 'Digit5', 'Numpad5'], boost: ['Energético', 'Digit6', 'Numpad6'], slot7: ['Kit médico', 'Digit7', 'Numpad7'], score: ['Placar', 'KeyL'], ping: ['Marcar lugar ou inimigo', 'Mouse1'], chatAll: ['Chat', 'KeyT'],
 };
 export const DEFAULTS_BR = Object.fromEntries(Object.entries(ACTIONS_BR).map(([a, v]) => [a, v[1]]));
 export const DEFAULTS = Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));
 
+/** Até 29/12 o Battle Royale usava 4 energético, 5 bandagem e 6 avançada: quem tinha escolhido outra tecla para eles continua com ela. */
+export function moveKeysBR(s) {
+  if (!s || typeof s !== 'object' || 'boost' in s || !('slot4' in s)) return s;
+  const { slot4, slot5, slot6, ...rest } = s; if (slot4 !== 'Digit4') rest.boost = slot4; if (slot5 !== 'Digit5') rest.heal = slot5; return rest;
+}
 /** Completa e limpa o que veio do navegador. Tecla repetida ou desconhecida volta ao padrão. */
 export function cleanKeys(saved, base = DEFAULTS) {
   const keys = { ...base };

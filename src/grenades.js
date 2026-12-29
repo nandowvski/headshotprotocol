@@ -44,6 +44,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     if (!g) return;
     push.copy(velocity ?? (by === 'player' ? player.state.velocity : by.velocity));
     if (net && by === 'player') { origin = round(from.copy(origin)); direction = round(way.copy(direction)); g.tag = net.thrown(id, origin, direction, kind, round(push)); }
+    if (mode?.thrown && by === 'player') { origin = round(from.copy(origin)); direction = round(way.copy(direction)); mode.thrown(id, origin, direction, kind, round(push)); }
     const cfg = CONFIG.weapons[id], t = mode && kind === 'long' ? mode : cfg[kind];
     // Sai um pouco à frente da mão; encostado na parede, sai antes dela.
     const room = world.raycast(origin, direction, 0.6 + RADIUS, ray) ? Math.max(ray.distance - RADIUS * 2, 0) : 0.6;
@@ -108,6 +109,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     eye.copy(g.pos); eye.y += 0.12; // um pouco acima do chão, para a beirada de um degrau não proteger
     bus.emit('explode', evExplode);
     if (net) { if (g.by === 'player') net.boom(g.tag, g.pos); return; } // o dano vem do servidor
+    if (mode?.mine && g.by !== 'player') return; // Battle Royale: o dano é contado na tela de quem jogou
     for (const c of characters.list) {
       if (!c.alive) continue;
       const p = c.position, d = Math.hypot(p.x - eye.x, p.y + 1 - eye.y, p.z - eye.z);
@@ -135,7 +137,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     const amount = friendly(g.by !== 'player' && g.by.team === 'ally' ? 'ally' : 'enemy', Math.round(blastDamage(cfg, d) * (seen === HEIGHTS.length ? 1 : 0.7)));
     if (amount < 1) return;
     hit.point.set(p.x, p.y + 1.1, p.z); hit.direction.copy(hit.point).sub(eye).normalize(); hit.distance = d; hit.by = g.by;
-    player.damage(amount, hit);
+    if (mode.self) mode.self(amount, hit); else player.damage(amount, hit);
   }
 
   function dazzle(g) {

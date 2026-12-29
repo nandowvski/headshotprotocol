@@ -209,12 +209,15 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     bus.emit('equip', evOne);
   }
 
-  function readSelection() {
+  let nadeHeld = 0;
+  function readSelection(dt) {
     if (state.action === 'plant') return;
     let slot = null;
     for (const key in DIRECT) if (input.pressed(key) && (!rules.royale || key < 'slot4')) slot = DIRECT[key];
     if (rules.royale && slot && !chosen[slot]) { if (slot === 'knife' && state.kind !== 'none' && state.action !== 'throw') draw('none'); return; } // sem faca, a tecla 3 guarda a arma e levanta os punhos
-    if (input.pressed('slot4') && !rules.royale) { // 4: a primeira granada que tiver; de novo, a próxima
+    let turn = input.pressed(rules.royale ? 'nade' : 'slot4');
+    if (rules.royale) { nadeHeld = !turn && input.isDown('nade') ? nadeHeld + dt : 0; if (nadeHeld > 0.7 && state.kind === 'grenade') { turn = true; nadeHeld = 0; } } // Battle Royale: segurar a tecla também vai passando
+    if (turn) { // 4: a primeira granada que tiver; de novo, a próxima
       const i = NADES.findIndex(onHand); slot = NADES[0];
       for (let n = 1; n <= NADES.length; n++) { const s = NADES[(i + n) % NADES.length]; if (has(s)) { slot = s; break; } }
     }
@@ -494,7 +497,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     altClick = Math.max(altClick - dt, 0);
     held = input.isDown('fire') ? held + dt : 0;
     altHeld = input.isDown('alt') ? altHeld + dt : 0;
-    readSelection();
+    readSelection(dt);
     const buffer = state.kind === 'knife' ? KNIFE_BUFFER : CLICK_BUFFER;
     if (input.pressed('fire')) { click = buffer; held = 0; dried = false; }
     if (input.pressed('alt')) { altClick = buffer; altHeld = 0; }
@@ -555,7 +558,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     if (isNade(id) && has(slot) && rules.nades) ammo[id].mag += load?.mag ?? 1; else if (load) { ammo[id].mag = load.mag; ammo[id].reserve = load.reserve; } else fill(id);
     chosen[slot] = id;
     if (state.id === id) { state.mag = ammo[id].mag; state.reserve = ammo[id].reserve; return; }
-    if (was || state.kind === 'none') draw(id);
+    if (was || (state.kind === 'none' && !(rules.royale && isNade(id)))) draw(id); // no Battle Royale a granada achada não vai sozinha para a mão vazia
   }
   function collect() {
     if (player.state.alive === false || state.action === 'plant') return;

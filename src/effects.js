@@ -532,6 +532,27 @@ export function createEffects({ scene, camera, world, bus }) {
   // ---- traçantes
   const tracers = Array.from({ length: TRACERS }, () => ({ live: false, fresh: false, from: new THREE.Vector3(), to: new THREE.Vector3(), head: 0, spec: TRACER.rifle }));
   let nextTracer = 0, tracersOn = false;
+  // Rastro inteiro da bala (só no Battle Royale): um fio claro da arma até onde ela bateu, que nasce com a bala e some em menos de um segundo.
+  // Uma chamada de desenho para todos; quem anima é a placa de vídeo, o processador só escreve quando alguém atira.
+  const TRAILS = 96, TRAIL_LIFE = 0.8; let path = null, trailAt = 0, trailTime = 0, trailEnd = 0, trailsOn = false;
+  function makePath() {
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = TRAILS;
+    for (const [name, size] of [['a', 4], ['b', 4]]) { const at = new THREE.InstancedBufferAttribute(new Float32Array(TRAILS * size).fill(-99), size); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, at); }
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, uniforms: { t: { value: 0 }, px: { value: 0.002 } },
+      vertexShader: `attribute vec4 a, b; uniform float t, px; varying float vAcross, vAlpha;
+        void main() { vec3 d = b.xyz - a.xyz; float len = length(d), age = t - a.w; vAcross = position.x; vAlpha = 0.0; if (age < 0.0 || age > ${TRAIL_LIFE.toFixed(2)} + len / b.w) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+          d /= len; float s = position.y * min(age * b.w, len), old = (age - s / b.w) / ${TRAIL_LIFE.toFixed(2)}; vec3 p = a.xyz + d * s, eye = cameraPosition - p, side = cross(d, eye); float far = length(eye);
+          side = dot(side, side) < 1e-8 ? vec3(0.0, 1.0, 0.0) : normalize(side); p += side * position.x * max(0.013, far * px / projectionMatrix[1][1]);
+          vAlpha = pow(clamp(1.0 - old, 0.0, 1.0), 1.25) * smoothstep(0.4, 2.0, far) * 0.85; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: `varying float vAcross, vAlpha; void main() { float x = abs(vAcross); gl_FragColor = vec4(mix(vec3(1.0, 0.97, 0.88), vec3(1.0, 0.72, 0.32), x), vAlpha * (1.0 - x * x)); }` }));
+    m.frustumCulled = false; m.raycast = () => {}; m.visible = false; m.renderOrder = 4; m.name = 'rastros'; scene.add(m); return m;
+  }
+  function trace(from, to, speed) {
+    if (!trailsOn || from.distanceToSquared(to) < 4) return; path ??= makePath(); const { a, b } = path.geometry.attributes, i = trailAt = (trailAt + 1) % TRAILS;
+    a.setXYZW(i, from.x, from.y, from.z, trailTime); b.setXYZW(i, to.x, to.y, to.z, speed); a.needsUpdate = b.needsUpdate = true; path.visible = true; trailEnd = Math.max(trailEnd, trailTime + TRAIL_LIFE + from.distanceTo(to) / speed);
+  }
+  function runTrails(dt) { trailTime += dt; if (path?.visible) { const u = path.material.uniforms; u.t.value = trailTime; u.px.value = 2.8 / innerHeight; if (trailTime > trailEnd) path.visible = false; } }
+  bus.on('trails', ({ on }) => { trailsOn = on; if (on) { path ??= makePath(); path.visible = true; trailEnd = trailTime + 0.2; } else if (path) path.visible = false; }); // um instante visível: o shader compila no começo, não no primeiro tiro
   function drawTracers(dt) {
     let n = 0, alive = false;
     for (const t of tracers) {
@@ -541,7 +562,7 @@ export function createEffects({ scene, camera, world, bus }) {
         if (muzzle) muzzle(t.from);
         else t.from.copy(camera.position).addScaledVector(q.set(0.12, -0.12, -0.6).applyQuaternion(camera.quaternion), 1);
         if (!Number.isFinite(t.from.x + t.from.y + t.from.z)) { t.live = false; continue; }
-        t.head = t.spec[1] * 0.75;
+        t.head = t.spec[1] * 0.75; trace(t.from, t.to, t.spec[2]);
       } else t.head += t.spec[2] * dt;
       y.subVectors(t.to, t.from);
       const dist = y.length(), tail = Math.max(t.head - t.spec[1], 0);
@@ -755,7 +776,7 @@ export function createEffects({ scene, camera, world, bus }) {
   bus.on('botShot', (e) => {
     if (!e.origin || !e.end || !Number.isFinite(e.origin.x + e.origin.y + e.origin.z + e.end.x + e.end.y + e.end.z)) return;
     const kind = CONFIG.weapons[e.weapon]?.category ?? 'rifle', t = tracers[nextTracer = (nextTracer + 1) % TRACERS];
-    t.live = tracersOn = true; t.fresh = false; t.spec = TRACER[kind] || TRACER.rifle; const from = !e.replay && eyes?.() === e.character ? muzzle(seen) : e.origin; t.from.copy(from); t.to.copy(e.end); t.head = t.spec[1] * 0.75;
+    t.live = tracersOn = true; t.fresh = false; t.spec = TRACER[kind] || TRACER.rifle; const from = !e.replay && eyes?.() === e.character ? muzzle(seen) : e.origin; t.from.copy(from); t.to.copy(e.end); t.head = t.spec[1] * 0.75; trace(from, e.end, t.spec[2]);
     const far = camera.position.distanceTo(from), k = (kind === 'sniper' ? 1.5 : kind === 'pistol' ? 0.75 : 1) * Math.min(Math.max(far / 16, 0.8), 2) * rand(0.85, 1.15);
     p.subVectors(e.end, from).normalize().multiplyScalar(0.08).add(from);
     let o = fill(clouds.items[CLOUDS + (nextFlash = (nextFlash + 1) % FLASHES)], GLOW, FULL, p, C.flash, 1, 0.042, 0.17 * k, 0.24 * k, -999); o.hold = 0.5; o.grow = 40;
@@ -900,7 +921,7 @@ export function createEffects({ scene, camera, world, bus }) {
       if (clouds.on) drawClouds(dt);
       if (poolsOn) poolsOn = drawPools(dt);
       if (warm > 0) warm--;
-      if (tracersOn) tracersOn = drawTracers(dt);
+      if (tracersOn) tracersOn = drawTracers(dt); runTrails(dt);
       if (puffs.on) drawParticles(puffs, dt);
       if (bits.on) drawParticles(bits, dt);
       if (sparkles.on) drawParticles(sparkles, dt);
