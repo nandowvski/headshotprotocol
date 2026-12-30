@@ -254,8 +254,11 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
     const left = 2 - Math.max(user?.renames ?? 0, 0), first = user?.renames < 0;
     $('toNick').hidden = !left; set('nickTitle', first ? 'Escolha seu nick' : 'Trocar nick'); set('nickGo', first ? 'Confirmar nick' : `Trocar nick (${left === 1 ? 'resta 1' : `restam ${left}`})`);
     set('nickRule', first ? 'Escolha com calma: o nick fica para sempre, e depois só dá para trocar mais 2 vezes.' : left === 1 ? 'Esta é a sua última troca. Depois dela o nick não muda mais.' : 'Você ainda pode trocar 2 vezes. Depois disso o nick não muda mais.');
-    const count = account.friends.reduce((n, f) => n + (f.accepted ? f.unread : f.mine ? 0 : 1), 0);
-    $('palCount').hidden = !count; set('palCount', String(count)); $('toFriends').setAttribute('aria-label', count ? `Amigos, ${count} novidades` : 'Amigos');
+    // Pedidos de amizade esperando resposta (vermelho) e mensagens não lidas (azul) têm cada um a sua etiqueta.
+    const asks = account.friends.filter((f) => !f.accepted && !f.mine).length, mail = account.friends.reduce((n, f) => n + (f.accepted ? f.unread : 0), 0);
+    const askText = `${asks} ${asks === 1 ? 'pedido' : 'pedidos'}`, mailText = `${mail} ${mail === 1 ? 'mensagem' : 'mensagens'}`;
+    $('palCount').hidden = !asks; if (asks) set('palCount', askText); $('palMail').hidden = !mail; if (mail) set('palMail', String(mail)); $('palMail').title = mail ? mailText : '';
+    $('toFriends').setAttribute('aria-label', ['Amigos', asks && `${askText} de amizade`, mail && mailText].filter(Boolean).join(', '));
     item = news();
     if (!item && $('news').contains(document.activeElement)) $('toModes').focus({ preventScroll: true });
     $('news').hidden = !item; document.body.classList.toggle('hasNews', !!item);
