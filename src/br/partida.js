@@ -106,7 +106,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   function jumpAt(s) { const f = server.plane; return Math.min(Math.max((s.x - f.x) * f.dx + (s.z - f.z) * f.dz - 45 - Math.random() * 50, 130), f.long - 150); }
   /** Só a porta sorteada existe. O computador olha para o lado mais livre do canto dele. */
   function setSecrets() {
-    nuke = null; audio?.fetch('voz.nuclear', 'sons/vitoria-nuclear.mp3'); for (let i = 0; i < world.info.pits.length; i++) world.toggle(`door${i}`, true); const c = server.computer; let yaw = 0, far = 0;
+    nuke = null; audio?.fetch('voz.nuclear', 'sons/vitoria-nuclear.mp3'); audio?.fetch('voo.turbina', 'sons/turbina.mp3'); for (let i = 0; i < world.info.pits.length; i++) world.toggle(`door${i}`, true); const c = server.computer; let yaw = 0, far = 0;
     if (c) for (let k = 0; k < 4; k++) { const y = k * Math.PI / 2; a.set(c.x, c.y + 0.5, c.z); b.set(-Math.sin(y), 0, -Math.cos(y)); const d = world.raycast(a, b, 12, ray) ? ray.distance : 12; if (d > far) { far = d; yaw = y; } }
     visual.secrets.set(server.secret, c, yaw);
   }
@@ -129,7 +129,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   const parts = R.PARTS, door = () => server.panel;
   function noises(dt) {
     const f = visual.plane, loop = (id, name, o) => bus.emit('loop', { id, name, ...o });
-    if (f.visible) loop('motor', 'voo.motor', mine?.stage === 'plane' ? { gain: 0.42 } : { gain: 0.9, position: f.position, near: 16, cutoff: 2600 });
+    if (f.visible) { const jet = audio?.ready?.('voo.turbina'), k = jet ? 0.35 : 1; loop('motor', 'voo.motor', mine?.stage === 'plane' ? { gain: 0.42 * k } : { gain: 0.9 * k, position: f.position, near: 16, cutoff: 2600 }); if (jet) loop('turbina', 'voo.turbina', mine?.stage === 'plane' ? { gain: 0.6, cutoff: 6500 } : { gain: 1.5, position: f.position, near: 20, cutoff: 1500 + 900000 / (120 + Math.hypot(f.position.x - camera.position.x, f.position.y - camera.position.y, f.position.z - camera.position.z)) }); } // longe, sobra o ronco; perto, o assobio da turbina
     if (mine && mine.stage !== 'plane') { const v = mine.v.length(), chute = mine.stage === 'chute'; loop('vento', 'voo.vento', { gain: chute ? 0.16 + v * 0.008 : Math.min(0.75, 0.12 + v * 0.017), rate: 0.72 + Math.min(0.6, v * 0.014), cutoff: chute ? 1500 : 1800 + v * 170 }); if (chute) loop('vela', 'voo.vela', { gain: 0.34 * mine.open }); }
     if (parts.secret && !door().open) { const q = world.info.pits[server.secret].door, d = Math.hypot(q.x - camera.position.x, (1.2 - camera.position.y) * 1.3, q.z - camera.position.z); if (d < 3.6) loop('sala', 'sala.zumbido', { gain: 0.5 * Math.min(1, (3.6 - d) / 2.2), position: { x: q.x, y: 1.2, z: q.z }, near: 30 }); } // só se ouve a 2 ou 3 m
     const z = server.zone, x = camera.position.x - z.x, w = camera.position.z - z.z, d = Math.hypot(x, w) || 1, off = d - z.r;

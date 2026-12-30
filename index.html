@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="225f6964a557">
+<meta name="versao" content="b4a37957ba59">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -400,6 +400,8 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
   <input id="volume" type="range" min="0" max="1" step="0.05">
   <label for="music">Música do menu <output id="musicOut"></output></label>
   <input id="music" type="range" min="0" max="1" step="0.05">
+  <label for="ambient">Som ambiente (vento) <output id="ambientOut"></output></label>
+  <input id="ambient" type="range" min="0" max="1" step="0.05">
   <div class="mapSet"><div>
     <label for="mapZoom">Zoom do minimapa <output id="mapZoomOut"></output></label>
     <input id="mapZoom" type="range" min="0.5" max="2" step="0.1">
@@ -703,7 +705,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, ambient: 0.6, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
@@ -19504,7 +19506,8 @@ var PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 
 var SPINS = /* @__PURE__ */ new Set(["python", "deagle"]);
 var STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48];
 var VOICE_GAIN = 0.95;
-var AIR = 0.045;
+var AIR = 0.26;
+var AIR_SYNTH = 0.05;
 var SILENT = { unlock() {
 }, setVolume() {
 }, update() {
@@ -19658,9 +19661,16 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     for (let c = 0; c < 2; c++) b.copyToChannel(from2.getChannelData(c), c);
     master.echo.buffer = b;
   }
-  let airSources = null;
+  let airSources = null, airLevel = 0.6;
+  const airName = () => world2?.name === "ilha" ? "amb.ilha" : "amb.vento", airGain = (real) => (real ? AIR : AIR_SYNTH) * airLevel ** 1.3;
   function startAir() {
-    const buffer = bank.get("air").buffers[0];
+    const real = context ? null : bank.get(airName())?.buffers[0], buffer = real ?? bank.get("air").buffers[0];
+    if (!context && !real) api.fetch(airName(), `sons/${airName().slice(4)}.mp3`).then(() => {
+      if (bank.get(airName())?.buffers[0]) {
+        stopAir();
+        startAir();
+      }
+    });
     if (!ambience || !live() || !playing2 || !buffer || airSources) return;
     const t = ctx.currentTime, from2 = Math.random() * buffer.duration;
     airSources = [0, 0.5].map((half) => {
@@ -19672,8 +19682,10 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
       return s;
     });
     master.air.gain.cancelScheduledValues(t);
-    master.air.gain.setTargetAtTime(AIR, t, 0.5);
+    master.air.gain.setTargetAtTime(airGain(real), t, 1.2);
+    airReal = !!real;
   }
+  let airReal = false;
   function stopAir() {
     if (!ctx || !airSources) return;
     const t = ctx.currentTime;
@@ -20365,7 +20377,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   on("button", ({ el: el8, click }) => buttons?.touch(el8, click));
   if (context) boot();
   let tick = -1;
-  return {
+  const api = {
     unlock() {
       boot();
       if (ctx && !context && ctx.state !== "running") ctx.resume().catch(() => {
@@ -20394,6 +20406,13 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
         bank.delete(name);
       }
     },
+    ready: (name) => !!bank.get(name)?.buffers.length,
+    setAmbient(v) {
+      v = Math.min(1, Math.max(0, Number(v) || 0));
+      if (v === airLevel) return;
+      airLevel = v;
+      if (airSources) master.air.gain.setTargetAtTime(airGain(airReal), ctx.currentTime, 0.1);
+    },
     get deck() {
       return live() && !context ? { ctx, out: master.ui, playing: playing2 } : null;
     },
@@ -20403,6 +20422,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     },
     stats: () => ({ state: ctx ? ctx.state : "locked", ready: [...bank.values()].filter((s) => s.buffers.length).length, total: bank.size, supply, heard, playing: playing2, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 })
   };
+  return api;
 }
 
 // src/music.js
@@ -21189,9 +21209,9 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   const minimap = createMinimap($("map")), mapDemo = createMapDemo($("mapDemo"));
   const shown = /* @__PURE__ */ new Map();
   let gap2 = -1;
-  const fields = { sens: $("sens"), sensY: $("sensY"), fov: $("fov"), volume: $("volume"), music: $("music"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
+  const fields = { sens: $("sens"), sensY: $("sensY"), fov: $("fov"), volume: $("volume"), music: $("music"), ambient: $("ambient"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
   const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), scopeRifle: $("scopeRifle"), crossEdge: $("crossEdge"), mapTurn: $("mapTurn"), mapRight: $("mapRight") };
-  const show = { sens: (v) => v.toFixed(1).replace(".", ","), sensY: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligada", mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
+  const show = { sens: (v) => v.toFixed(1).replace(".", ","), sensY: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligada", ambient: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligado", mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) {
       fields[k].value = settings[k];
@@ -54123,6 +54143,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   function setSecrets() {
     nuke = null;
     audio2?.fetch("voz.nuclear", "sons/vitoria-nuclear.mp3");
+    audio2?.fetch("voo.turbina", "sons/turbina.mp3");
     for (let i = 0; i < world2.info.pits.length; i++) world2.toggle(`door${i}`, true);
     const c = server.computer;
     let yaw = 0, far3 = 0;
@@ -54209,7 +54230,11 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   const parts3 = PARTS4, door = () => server.panel;
   function noises(dt) {
     const f = visual.plane, loop = (id, name, o) => bus2.emit("loop", { id, name, ...o });
-    if (f.visible) loop("motor", "voo.motor", mine2?.stage === "plane" ? { gain: 0.42 } : { gain: 0.9, position: f.position, near: 16, cutoff: 2600 });
+    if (f.visible) {
+      const jet = audio2?.ready?.("voo.turbina"), k = jet ? 0.35 : 1;
+      loop("motor", "voo.motor", mine2?.stage === "plane" ? { gain: 0.42 * k } : { gain: 0.9 * k, position: f.position, near: 16, cutoff: 2600 });
+      if (jet) loop("turbina", "voo.turbina", mine2?.stage === "plane" ? { gain: 0.6, cutoff: 6500 } : { gain: 1.5, position: f.position, near: 20, cutoff: 1500 + 9e5 / (120 + Math.hypot(f.position.x - camera2.position.x, f.position.y - camera2.position.y, f.position.z - camera2.position.z)) });
+    }
     if (mine2 && mine2.stage !== "plane") {
       const v = mine2.v.length(), chute = mine2.stage === "chute";
       loop("vento", "voo.vento", { gain: chute ? 0.16 + v * 8e-3 : Math.min(0.75, 0.12 + v * 0.017), rate: 0.72 + Math.min(0.6, v * 0.014), cutoff: chute ? 1500 : 1800 + v * 170 });
@@ -56092,6 +56117,7 @@ function applySettings(s) {
   weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);
   player.setFov(s.fov);
   audio.setVolume(s.volume);
+  audio.setAmbient?.(s.ambient);
   music.setVolume(s.volume, s.music);
   if (quality !== s.quality) {
     quality = s.quality;
