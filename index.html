@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="abaab6554443">
+<meta name="versao" content="048e304d2558">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -14148,6 +14148,7 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
     g.wait = !!mode2 && kind === "long";
     g.touched = false;
     g.air = 0;
+    g.dud = false;
     g.axis.set(-direction.z, 0.25, direction.x).normalize();
     g.spin = kind === "long" ? -11 : -5;
     g.fuse = mode2?.fuse[id] ?? cfg.fuse;
@@ -14159,6 +14160,7 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
     g.mesh.quaternion.identity();
   }
   function move(g) {
+    if (!g.dud && (g.by === "player" ? player2.state.alive === false : g.by.alive === false)) g.dud = true;
     g.prev.copy(g.pos);
     g.fuse -= STEP;
     g.air += STEP;
@@ -14235,6 +14237,7 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
       if (g.by === "player") net.boom(g.tag, g.pos);
       return;
     }
+    if (g.dud) return;
     if (mode2?.mine && g.by !== "player") return;
     for (const c of characters2.list) {
       if (!c.alive) continue;
@@ -21609,7 +21612,7 @@ function createMapDemo(canvas2) {
 function createMinimap(canvas2) {
   const g = canvas2.getContext("2d"), plan = document.createElement("canvas");
   let match2 = null, world2 = null, characters2 = null, player2 = null;
-  let zoom = 1, turning = true, size = 0, dpr = 1, k = 1, wait2 = 0, dirty = true, drawn2 = null;
+  let zoom = 1, turning = true, size = 0, dpr = 1, k = 1, wait2 = 0, dirty = true, drawn2 = null, clock2 = 0;
   let left = 0, top2 = 0;
   let ox = 0, oz = 0, cos = 1, sin = 0, px = 0, py = 0, mid = 0, low = 0;
   function resize2() {
@@ -21647,6 +21650,17 @@ function createMinimap(canvas2) {
     g.stroke();
     g.fillStyle = color;
     g.fill();
+  }
+  function pulse() {
+    const t = clock2 % 1;
+    g.beginPath();
+    g.arc(px, py, (4 + 9 * t) * dpr, 0, TAU4);
+    g.lineWidth = 2 * dpr;
+    g.strokeStyle = ENEMY;
+    g.globalAlpha = 1 - t;
+    g.stroke();
+    g.globalAlpha = 1;
+    dot3(4 + 1.2 * Math.cos(t * TAU4), ENEMY);
   }
   function word(s, px1, color) {
     g.font = `800 ${px1 * dpr}px 'Saira Condensed',Impact,sans-serif`;
@@ -21724,8 +21738,8 @@ function createMinimap(canvas2) {
     }
     if (bomb.position && (bomb.state === "planted" || bomb.state === "dropped" && s.side === "tr")) {
       place3(bomb.position.x, bomb.position.z, true);
-      dot3(bomb.state === "planted" ? 7 : 5.5, bomb.state === "planted" ? ENEMY : C42);
-      if (bomb.state === "planted") word("C4", 11, "#fff");
+      if (bomb.state === "planted") pulse();
+      else dot3(5.5, C42);
     }
     arrow(g, dpr, mid, low, turn2 - yaw, 9 * dpr, who ? ALLY : "#fff");
   }
@@ -21746,6 +21760,7 @@ function createMinimap(canvas2) {
     },
     /** Redesenha no máximo 30 vezes por segundo. */
     update(dt) {
+      clock2 += dt;
       if ((wait2 -= dt) > 0) return;
       wait2 = Math.max(wait2 + RATE3, 0);
       if (dirty || drawn2 !== world2.info) build5();
@@ -26746,6 +26761,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
     v.alive = false;
     v.deaths++;
     v.deadAt = clock2;
+    v.nades.clear();
     v.want = "";
     v.goneIn = v.bot ? 0.05 : 1.5;
     v.shed = false;
@@ -26944,7 +26960,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
     if (!id || !o || !d || !v || !g || !p.in || !p.alive && clock2 - p.deadAt > GRACE || phase === "end" || phase === "freeze" || p.inv[id] !== id) return;
     if (Math.hypot(o[0] - p.pos.x, o[2] - p.pos.z) > 5) return;
     hand(p, id, -1);
-    if (id === "he") p.nades.set(g, { at: clock2, o });
+    if (id === "he" && p.alive) p.nades.set(g, { at: clock2, o });
     shout({ k: "nade", by: p.id, g, id, o, d, v, l: m.l === 1 ? 1 : 0 });
   }
   function onBoom(p, m) {

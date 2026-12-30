@@ -47,7 +47,7 @@ export function createMapDemo(canvas) {
 export function createMinimap(canvas) {
   const g = canvas.getContext('2d'), plan = document.createElement('canvas');
   let match = null, world = null, characters = null, player = null;
-  let zoom = 1, turning = true, size = 0, dpr = 1, k = 1, wait = 0, dirty = true, drawn = null; // k: pixels por metro
+  let zoom = 1, turning = true, size = 0, dpr = 1, k = 1, wait = 0, dirty = true, drawn = null, clock = 0; // k: pixels por metro
   let left = 0, top = 0; // canto da planta em metros
   // De onde o mapa é visto neste redesenho, e o ponto calculado por place().
   let ox = 0, oz = 0, cos = 1, sin = 0, px = 0, py = 0, mid = 0, low = 0;
@@ -73,6 +73,11 @@ export function createMinimap(canvas) {
     return false;
   }
   function dot(r, color) { g.beginPath(); g.arc(px, py, r * dpr, 0, TAU); g.lineWidth = 2 * dpr; g.strokeStyle = INK; g.stroke(); g.fillStyle = color; g.fill(); }
+  /** C4 plantada: círculo vermelho pequeno, com um anel que cresce e some a cada segundo. */
+  function pulse() {
+    const t = clock % 1; g.beginPath(); g.arc(px, py, (4 + 9 * t) * dpr, 0, TAU); g.lineWidth = 2 * dpr; g.strokeStyle = ENEMY; g.globalAlpha = 1 - t; g.stroke(); g.globalAlpha = 1;
+    dot(4 + 1.2 * Math.cos(t * TAU), ENEMY);
+  }
   function word(s, px1, color) { g.font = `800 ${px1 * dpr}px 'Saira Condensed',Impact,sans-serif`; g.lineWidth = 3 * dpr; g.strokeStyle = INK; g.strokeText(s, px, py); g.fillStyle = color; g.fillText(s, px, py); }
 
   function draw() {
@@ -96,7 +101,7 @@ export function createMinimap(canvas) {
       if (bomb.carrier === c) { px += 7 * dpr; py -= 7 * dpr; dot(3, C4); }
     }
     // C4 no chão só o TR sabe onde está; plantada, todo mundo vê.
-    if (bomb.position && (bomb.state === 'planted' || (bomb.state === 'dropped' && s.side === 'tr'))) { place(bomb.position.x, bomb.position.z, true); dot(bomb.state === 'planted' ? 7 : 5.5, bomb.state === 'planted' ? ENEMY : C4); if (bomb.state === 'planted') word('C4', 11, '#fff'); }
+    if (bomb.position && (bomb.state === 'planted' || (bomb.state === 'dropped' && s.side === 'tr'))) { place(bomb.position.x, bomb.position.z, true); if (bomb.state === 'planted') pulse(); else dot(5.5, C4); }
     arrow(g, dpr, mid, low, turn - yaw, 9 * dpr, who ? ALLY : '#fff');
   }
 
@@ -107,6 +112,7 @@ export function createMinimap(canvas) {
     setView(z, turn) { if (z !== zoom) dirty = true; zoom = z; turning = turn; },
     /** Redesenha no máximo 30 vezes por segundo. */
     update(dt) {
+      clock += dt;
       if ((wait -= dt) > 0) return;
       wait = Math.max(wait + RATE, 0);
       if (dirty || drawn !== world.info) build();

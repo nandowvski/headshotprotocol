@@ -53,7 +53,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     g.prev.copy(g.pos);
     g.vel.copy(direction); g.vel.y += t.up;
     g.vel.normalize().multiplyScalar(t.speed).addScaledVector(push, 0.6);
-    g.by = by; g.wait = !!mode && kind === 'long'; g.touched = false; g.air = 0;
+    g.by = by; g.wait = !!mode && kind === 'long'; g.touched = false; g.air = 0; g.dud = false;
     g.axis.set(-direction.z, 0.25, direction.x).normalize();
     g.spin = kind === 'long' ? -11 : -5;
     g.fuse = mode?.fuse[id] ?? cfg.fuse; g.rest = false; g.live = true; g.rolled = 0;
@@ -61,6 +61,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
   }
 
   function move(g) {
+    if (!g.dud && (g.by === 'player' ? player.state.alive === false : g.by.alive === false)) g.dud = true; // quem jogou morreu: estoura, mas não machuca (Nando, 30/12)
     g.prev.copy(g.pos);
     g.fuse -= STEP; g.air += STEP;
     if (g.wait && !g.touched && g.fuse < mode.touch && g.air < mode.limit) g.fuse = mode.touch; // lance longo: não explode antes de chegar
@@ -109,6 +110,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     eye.copy(g.pos); eye.y += 0.12; // um pouco acima do chão, para a beirada de um degrau não proteger
     bus.emit('explode', evExplode);
     if (net) { if (g.by === 'player') net.boom(g.tag, g.pos); return; } // o dano vem do servidor
+    if (g.dud) return;
     if (mode?.mine && g.by !== 'player') return; // Battle Royale: o dano é contado na tela de quem jogou
     for (const c of characters.list) {
       if (!c.alive) continue;
