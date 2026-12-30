@@ -51,7 +51,8 @@ export const VESTS = {
 /** Dano na cabeça com o capacete, de arma rara e épica. A lendária e a Scout matam com um tiro, com ou sem ele. */
 export const HELMETS = { epico: { name: 'Capacete épico', tier: EPIC, head: [45, 60] }, lendario: { name: 'Capacete lendário', tier: LEGEND, head: [35, 50] } };
 const BARE_HEAD = [80, 100], VEST_HEAD = [65, 80]; // sem capacete; com colete, a épica não mata de um tiro só
-const TORSO = { awp: 85, scout: 50, ak47: 34, aug: 32, deagle: 48, python: 55 }, LIMB = 0.65;
+// Scout: 50 até 30/12 (Nando pediu mais dano); a AWP continua acima.
+const TORSO = { awp: 85, scout: 70, ak47: 34, aug: 32, deagle: 48, python: 55 }, LIMB = 0.65;
 export const DOWN_LIFE = 100;
 
 /** Dano no corpo antes do colete. A distância e a parede tiram um pouco (left = o que sobrou depois de varar). */
@@ -74,17 +75,17 @@ export function settle(id, part, amount, who) {
 }
 
 export const FREE_TIME = 180; // s em que quem morre volta (Nando, 29/12: eram 5 minutos)
-export const PC_TIME = 300; // s até o computador nuclear ligar: sobra partida de verdade antes dele
+export const PC_TIME = 210; // s até o computador nuclear ligar: 30 s depois que a volta acaba
 export const POINTS = [10, 7, 5, 3, 2]; export const pointsFor = (place) => POINTS[place - 1] ?? 1;
 /** big: até 32; mini: 5 a 10. Tempos em segundos desde que o avião decola. */
 export const MODES = {
-  big: { name: 'Você e 32 bots', players: 33, zone: { wait: 100, close: 840 }, drops: [180, 360, 540, 720] },
-  mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, zone: { wait: 70, close: 600 }, drops: [180, 360] },
+  big: { name: 'Você e 32 bots', players: 33, zone: { wait: 60, close: 420 }, drops: [90, 170, 250, 330] },
+  mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, zone: { wait: 45, close: 300 }, drops: [90, 180] },
 };
 export const TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
 export const RAISE = 10; // s segurando a tecla para levantar alguém
 const START = 330, END = 5;
-/** Círculo seguro no instante t. Fecha devagar e sem parar, do tamanho da ilha até 5 m, escorregando para o ponto final. */
+/** Círculo seguro no instante t. Fecha sem parar (Nando, 30/12: metade do tempo de antes), do tamanho da ilha até 5 m, escorregando para o ponto final. */
 export function zoneAt(t, mode, last, out = {}) {
   const { wait, close } = mode.zone, u = Math.min(Math.max((t - wait) / (close - wait), 0), 1), k = 1 - (1 - u) ** 1.35;
   out.r = START + (END - START) * k; const m = Math.min(1, k * 1.12); out.x = last.x * m; out.z = last.z * m; return out;

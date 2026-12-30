@@ -134,7 +134,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     if (parts.secret && !door().open) { const q = world.info.pits[server.secret].door, d = Math.hypot(q.x - camera.position.x, (1.2 - camera.position.y) * 1.3, q.z - camera.position.z); if (d < 3.6) loop('sala', 'sala.zumbido', { gain: 0.5 * Math.min(1, (3.6 - d) / 2.2), position: { x: q.x, y: 1.2, z: q.z }, near: 30 }); } // só se ouve a 2 ou 3 m
     const z = server.zone, x = camera.position.x - z.x, w = camera.position.z - z.z, d = Math.hypot(x, w) || 1, off = d - z.r;
     const alarm = (name, gain) => bus.emit('som', { name, gain, group: 'feedback', priority: 3, wobble: 0 }), t = server.time, q = server.mode.zone;
-    if (!warming && !nuke && t >= q.wait && t < q.close) { if ((pulseT += dt) >= 45) { pulseT = 0; alarm('zona.aviso', 0.4); } } // lembrete enquanto ela anda
+    if (!warming && !nuke && t >= q.wait && t < q.close) { if ((pulseT += dt) >= 30) { pulseT = 0; alarm('zona.aviso', 0.4); } } // lembrete enquanto ela anda
     if (!mine && off > 0 && me.state === 'play') { if ((outT -= dt) <= 0) { outT = 2.4; alarm('zona.fora', 0.5); } } else outT = 0; // eu estou do lado de fora
     if (!mine && off > -55) { edge.set(z.x + x / d * z.r, camera.position.y, z.z + w / d * z.r); if (off > 0) loop('zona', 'zona.campo', { gain: 0.5, rate: 0.9 }); else loop('zona', 'zona.campo', { gain: 0.7, position: edge, near: 9 }); }
     for (const c of server.crates) if (!c.fell && c.land <= server.time) { c.fell = true; bus.emit('som', { name: 'drop.chega', position: c, gain: 1, near: 22 }); }

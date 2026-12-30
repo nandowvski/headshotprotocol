@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="e83b7017c6eb">
+<meta name="versao" content="c33c9488b9bd">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -496,7 +496,7 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
   <section id="royaleMenu" class="board" aria-label="Battle Royale: tamanho da partida">
     <div class="top"><h2>Battle Royale</h2><button type="button" data-back="modes">Voltar</button></div>
     <p>Versão de teste. Todos pulam do avião sem nada: armas, faca, colete e capacete você acha pela ilha. Nos primeiros 3 minutos quem morre volta; depois disso, é para valer.</p>
-    <fieldset class="sizes"><legend>Tamanho da partida</legend><label><input type="radio" name="brSize" value="big" checked><span><b>32 bots</b>Partida cheia, uns 14 minutos</span></label><label><input type="radio" name="brSize" value="mini"><span><b>9 bots</b>Partida curta, uns 10 minutos</span></label></fieldset>
+    <fieldset class="sizes"><legend>Tamanho da partida</legend><label><input type="radio" name="brSize" value="big" checked><span><b>32 bots</b>Partida cheia, uns 7 minutos</span></label><label><input type="radio" name="brSize" value="mini"><span><b>9 bots</b>Partida curta, uns 5 minutos</span></label></fieldset>
     <fieldset class="sizes"><legend>Equipe</legend><label><input type="radio" name="brTeam" value="solo" checked><span><b>Solo</b>Cada um por si</span></label><label><input type="radio" name="brTeam" value="dupla"><span><b>Dupla</b>Você e 1 bot aliado</span></label><label><input type="radio" name="brTeam" value="esquadrao"><span><b>Esquadrão</b>Você e 3 bots aliados</span></label></fieldset>
     <div class="brWays"><button id="playRoyale" type="button" class="go">Jogar contra bots</button>
       <section id="brOnline" aria-labelledby="brOnlineName" hidden><h3 id="brOnlineName">Online com amigos</h3><p>Até 8 pessoas na sala. Bots completam as vagas.</p><div class="line"><button id="makeRoyale" type="button" class="go">Criar sala</button><form id="codeFormBR" novalidate><input id="codeTextBR" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234" aria-label="Código da sala" aria-describedby="royaleSay"><button type="submit">Entrar com código</button></form></div><p id="royaleSay" class="say" role="status"></p></section></div>
@@ -526,7 +526,7 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
   <section id="room" class="board" aria-label="Sala">
     <div class="top"><p class="code"><span>Código da sala</span><strong id="roomCode"></strong><button id="copyCode" type="button">Copiar</button></p><fieldset class="roomMap"><legend>Mapa</legend><label><input type="radio" name="roomPlace" value="fabrica"><span>A Fábrica</span></label><label><input type="radio" name="roomPlace" value="paraiso"><span>Paraíso</span></label></fieldset><button id="leaveRoom" type="button">Sair da sala</button></div>
     <div class="brOpts">
-      <fieldset class="sizes"><legend>Tamanho</legend><label><input type="radio" name="roomSize" value="big"><span><b>32 jogadores</b>Uns 14 minutos</span></label><label><input type="radio" name="roomSize" value="mini"><span><b>10 jogadores</b>Uns 10 minutos</span></label></fieldset>
+      <fieldset class="sizes"><legend>Tamanho</legend><label><input type="radio" name="roomSize" value="big"><span><b>32 jogadores</b>Uns 7 minutos</span></label><label><input type="radio" name="roomSize" value="mini"><span><b>10 jogadores</b>Uns 5 minutos</span></label></fieldset>
       <fieldset class="sizes"><legend>Equipe</legend><label><input type="radio" name="roomTeam" value="solo"><span><b>Solo</b></span></label><label><input type="radio" name="roomTeam" value="dupla"><span><b>Dupla</b></span></label><label><input type="radio" name="roomTeam" value="esquadrao"><span><b>Esquadrão</b></span></label></fieldset>
       <fieldset class="sizes"><legend>Partidas</legend><label><input type="radio" name="roomGames" value="1"><span><b>1</b></span></label><label><input type="radio" name="roomGames" value="2"><span><b>2</b></span></label></fieldset>
     </div>
@@ -11738,7 +11738,7 @@ function hitscan(env, shot, maxDist = MAX_RANGE) {
   return shot;
 }
 var BALLISTICS = { hitscan, queda };
-var SPEED = { sniper: 600, rifle: 430, smg: 300, pistol: 280 };
+var SPEED = { sniper: 1800, rifle: 430, smg: 300, pistol: 280 };
 var LEG2 = 25;
 var FALL = 9.8;
 var from = new THREE10.Vector3();
@@ -50620,7 +50620,7 @@ var VESTS = {
 var HELMETS = { epico: { name: "Capacete épico", tier: EPIC, head: [45, 60] }, lendario: { name: "Capacete lendário", tier: LEGEND, head: [35, 50] } };
 var BARE_HEAD = [80, 100];
 var VEST_HEAD = [65, 80];
-var TORSO = { awp: 85, scout: 50, ak47: 34, aug: 32, deagle: 48, python: 55 };
+var TORSO = { awp: 85, scout: 70, ak47: 34, aug: 32, deagle: 48, python: 55 };
 var LIMB = 0.65;
 var DOWN_LIFE = 100;
 function bodyDamage(id, part, distance, left = 1) {
@@ -50658,12 +50658,12 @@ function settle(id, part, amount, who) {
   return Math.max(1, Math.round(amount));
 }
 var FREE_TIME = 180;
-var PC_TIME = 300;
+var PC_TIME = 210;
 var POINTS = [10, 7, 5, 3, 2];
 var pointsFor = (place3) => POINTS[place3 - 1] ?? 1;
 var MODES = {
-  big: { name: "Você e 32 bots", players: 33, zone: { wait: 100, close: 840 }, drops: [180, 360, 540, 720] },
-  mini: { name: "Mínimo, 5 a 10 jogadores", players: 10, zone: { wait: 70, close: 600 }, drops: [180, 360] }
+  big: { name: "Você e 32 bots", players: 33, zone: { wait: 60, close: 420 }, drops: [90, 170, 250, 330] },
+  mini: { name: "Mínimo, 5 a 10 jogadores", players: 10, zone: { wait: 45, close: 300 }, drops: [90, 180] }
 };
 var TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
 var RAISE = 10;
@@ -53270,7 +53270,7 @@ function cleanGoods(list2) {
   }
   return out;
 }
-var PARTS_OF = ["head", "torso", "arm", "leg"];
+var PARTS_OF = ["head", "torso", "arm", "thigh", "leg"];
 var ASK = {
   ground: () => ({}),
   skip: () => null,
@@ -54095,7 +54095,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     const z = server.zone, x = camera2.position.x - z.x, w = camera2.position.z - z.z, d = Math.hypot(x, w) || 1, off = d - z.r;
     const alarm = (name, gain) => bus2.emit("som", { name, gain, group: "feedback", priority: 3, wobble: 0 }), t = server.time, q = server.mode.zone;
     if (!warming && !nuke && t >= q.wait && t < q.close) {
-      if ((pulseT += dt) >= 45) {
+      if ((pulseT += dt) >= 30) {
         pulseT = 0;
         alarm("zona.aviso", 0.4);
       }
