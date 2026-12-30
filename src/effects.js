@@ -15,6 +15,7 @@ const BLAST = [
 ];
 // Tamanho da explosão: a granada é a medida; a C4 é a mesma receita com mais força, sem multiplicar as nuvens (custa quase o mesmo por quadro).
 const HE = { size: 1, speed: 1, life: 1, many: 1, scorch: 1.55, flash: 1, shake: 1, reach: 26, time: 0.45, bits: 1 };
+const BOMB = { size: 1.9, speed: 1.8, life: 1.35, many: 1, scorch: 2.6, flash: 1.9, shake: 1.8, reach: 46, time: 0.85, bits: 2 }; // zona vermelha do Battle Royale
 const C4 = { size: 2.5, speed: 2.3, life: 1.7, many: 1.25, scorch: 3.4, flash: 2.6, shake: 2.4, reach: 60, time: 1.2, bits: 2 };
 const FULL = 0, JET = 1, FLAT = 2; // orientação: virada para a câmera, esticada na direção do voo, deitada no chão
 const CLOUD = 0, GLOW = 1, RING = 2; // desenho no shader
@@ -688,6 +689,7 @@ export function createEffects({ scene, camera, world, bus }) {
 
   // ---- eventos
   bus.on('explode', (e) => burst(e, HE));
+  bus.on('bombaCaiu', (e) => burst(e, BOMB));
   bus.on('bombExplode', (e) => burst(e, C4));
   function burst(e, K) {
     const surface = findFloor(e.position, 1.4), s = SURFACES[surface || e.surface] || SURFACES.concrete, g = blast.grow * K.size, S = K.size, V = K.speed, L = K.life, low = floor.y;

@@ -147,9 +147,14 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
       if (Math.max(Math.abs(i - cx), Math.abs(k - cz)) !== r) continue; const slot = ((k % SIDE + SIDE) % SIDE) * SIDE + (i % SIDE + SIDE) % SIDE, id = `${i},${k}`; if (L.home[slot] === id) continue; L.home[slot] = id; fill(L, slot, i, k); left--;
     }
   }
-  const lawns = {};
+  const lawns = {}, burnt = [];
+  /** Buraco de bomba: ali o capim some. */
+  function burn(x, z, r = 1.7) {
+    for (let k = Math.floor((z - r + HALF) / cell); k <= Math.floor((z + r + HALF) / cell); k++) for (let i = Math.floor((x - r + HALF) / cell); i <= Math.floor((x + r + HALF) / cell); i++) if (i >= 0 && k >= 0 && i < PX && k < PX && !built[k * PX + i] && Math.hypot((i + 0.5) * cell - HALF - x, (k + 0.5) * cell - HALF - z) < r + cell * 0.5) { built[k * PX + i] = 1; burnt.push(k * PX + i); }
+    for (const d in lawns) { const L = lawns[d]; for (const u of [-r, r]) for (const v of [-r, r]) { const id = `${Math.floor((x + u) / L.tile)},${Math.floor((z + v) / L.tile)}`, s = L.home.indexOf(id); if (s >= 0) L.home[s] = ''; } }
+  }
   return {
-    group,
+    group, burn, /** Partida nova: o capim volta. */ heal() { for (const q of burnt) built[q] = 0; if (burnt.length) for (const d in lawns) lawns[d].home.fill(''); burnt.length = 0; },
     setDetail(d) {
       detail = d; lx = 1e9;
       for (const k of kinds) { if (d) k.near.geometry = k.rich ??= k.shape(); k.far.geometry = simple(k.kind === 'moita' ? 'bush' : k.kind, d); k.near.material = leaf; k.far.material = plainMaterial(d); }

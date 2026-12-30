@@ -78,7 +78,7 @@ export function createBots({ world, characters, player, server, bus, info, smoke
   function patient(m) {
     let best = null, bd = 160;
     for (const q of server.list) {
-      if (q.team !== m.a.team || q === m.a || q.state !== 'down' || (q.helper && q.helper !== m.a) || (q.bot && m.foe)) continue;
+      if (q.team !== m.a.team || q === m.a || q.state !== 'down' || (q.helper && q.helper !== m.a) || (q.bot && m.foe) || server.inRed(q.pos)) continue;
       const d = Math.hypot(q.pos.x - m.a.pos.x, q.pos.z - m.a.pos.z) - (q.bot ? 0 : 1000); if (d >= bd) continue;
       const mine = Math.hypot(q.pos.x - m.a.pos.x, q.pos.y - m.a.pos.y, q.pos.z - m.a.pos.z) - (m.save === q ? 4 : 0); // quem já está indo não troca à toa
       if (minds.some((o) => o !== m && o.a.team === m.a.team && o.a.state === 'play' && !(q.bot && o.foe) && Math.hypot(q.pos.x - o.a.pos.x, q.pos.y - o.a.pos.y, q.pos.z - o.a.pos.z) - (o.save === q ? 4 : 0) < mine)) continue;
@@ -123,7 +123,8 @@ export function createBots({ world, characters, player, server, bus, info, smoke
       return;
     }
     mv.pitch = 0; mv.aim = undefined;
-    if (a.hp < 70 && !m.foe && a.gun) { mv.x = mv.z = 0; mv.gait = 'crouch'; if ((m.heal += dt) > 5) { m.heal = 0; server.handle(a.id, { type: 'heal', what: 'bandagem' }); } if (Math.hypot(p.x - server.zone.x, p.z - server.zone.z) < server.zone.r) return; }
+    if (server.inRed(p) && !(m.flee > server.time)) { const r = server.red, l = Math.hypot(p.x - r.x, p.z - r.z) || 1, k = (r.r + 16) / l; m.flee = server.time + 5; m.idle = 0; setGoal(m, r.x + (p.x - r.x) * k, r.z + (p.z - r.z) * k, 9); } // zona vermelha: corre para fora dela
+    if (!(m.flee > server.time) && a.hp < 70 && !m.foe && a.gun) { mv.x = mv.z = 0; mv.gait = 'crouch'; if ((m.heal += dt) > 5) { m.heal = 0; server.handle(a.id, { type: 'heal', what: 'bandagem' }); } if (Math.hypot(p.x - server.zone.x, p.z - server.zone.z) < server.zone.r) return; }
     if (m.idle > 0) { m.idle -= dt; mv.x = mv.z = 0; mv.gait = 'idle'; if (random() < 0.06) mv.yaw = c.yaw + between(-1.4, 1.4); return; }
     if (!m.goal || (m.until -= dt) <= 0) { chooseGoal(m); if (!m.goal) return; }
     const x = m.goal.x - p.x, z = m.goal.z - p.z, d = Math.hypot(x, z);

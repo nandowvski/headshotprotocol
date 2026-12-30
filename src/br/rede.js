@@ -89,7 +89,7 @@ export function createHost({ transport, self, server, slots, serial, meta, poseO
   function start(g) {
     const p = server.actors.get(g.id), f = server.plane;
     transport.send(g.id, { k: 'go', n: serial, ...meta, size: server.modeId, people: server.list.map((q) => [q.id, q.name, q.team, q.bot ? 1 : 0, STATES.indexOf(q.state), Math.round(q.hp), q.kills, q.assists, Math.round(q.damage), q.place, vests(q.vest), q.helmet, r2(q.pos.x), r2(q.pos.y), r2(q.pos.z)]),
-      time: r2(server.time), warm: r2(server.warm), phase: server.phase, last: server.last, plane: { x: f.x, z: f.z, dx: f.dx, dz: f.dz, speed: f.speed, y: f.y, long: f.long }, vaults: server.panels.map((v) => (v ? (v.open ? 2 : 1) : 0)), computer: server.computer, code: server.code, chests: server.chests.map((c) => [c.tier, c.open ? 1 : 0]), crates: server.crates,
+      time: r2(server.time), warm: r2(server.warm), phase: server.phase, seed: server.seed, craters: server.craters.map(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]), last: server.last, plane: { x: f.x, z: f.z, dx: f.dx, dz: f.dz, speed: f.speed, y: f.y, long: f.long }, vaults: server.panels.map((v) => (v ? (v.open ? 2 : 1) : 0)), computer: server.computer, code: server.code, chests: server.chests.map((c) => [c.tier, c.open ? 1 : 0]), crates: server.crates,
       me: { ...mine(p), state: p.state, sky: !!(g.last && g.last.flags & FL.sky), pos: g.last ? { x: g.last.x, y: g.last.y, z: g.last.z, yaw: g.last.yaw } : null, save: g.save } }, false);
     const all = [...server.items.values()]; for (let i = 0; i < all.length; i += 150) transport.send(g.id, { k: 'it', n: serial, l: all.slice(i, i + 150).map(short), end: i + 150 >= all.length }, false);
     g.live = true; g.off = 0; g.sent.clear(); g.acts.clear(); told.delete(g.id);
@@ -137,7 +137,7 @@ export function createMirror({ m, info, me, place, send, emit }) {
   let time = num(m.time, 0, 1e5) ?? 0, warm = num(m.warm, 0, 200) ?? 0, phase = ['warm', 'play', 'end'].includes(m.phase) ? m.phase : 'play'; const asked = new Map();
   for (const r of m.people.slice(0, 40)) { const [id, name, team, bot, st, hp, kills, assists, damage, at, vest, helmet, x, y, z] = r; const pos = place(id); pos.set(num(x) ?? 0, num(y) ?? 0, num(z) ?? 0); actors.set(id, { id, name: clean(name, 24) || 'Jogador', team, bot: !!bot, pos, state: STATES[st] ?? 'air', hp: num(hp, 0, 100) ?? 100, kills, assists, damage, place: at, vest: gear(vest), helmet: helm(helmet), device: 0, boost: 0, lived: 0, left: 0, full: 0, helper: null, helped: 0, shield: 0, ping: null }); }
   function gear(v) { return isObject(v) && hasOwn(R.VESTS, v.kind) ? { kind: v.kind, left: num(v.left, 0, 999) ?? 0 } : null; } function helm(h) { return typeof h === 'string' && hasOwn(R.HELMETS, h) ? h : ''; }
-  let computer = xyz(m.computer);
+  let computer = xyz(m.computer); const seed = int(m.seed, 2 ** 32) ?? 1, red = { x: 0, z: 0, r: 0, on: false }, craters = (Array.isArray(m.craters) ? m.craters.slice(0, 700) : []).filter((c) => Array.isArray(c) && num(c[0], -4000, 4000) !== null && num(c[1], -4000, 4000) !== null).map(([x, z]) => [x / 10, z / 10]);
   const list = [...actors.values()], own = actors.get(me), chests = info.chests.map((c, i) => ({ ...c, i, tier: clamp(m.chests?.[i]?.[0] ?? 0, 0, 2), open: !!m.chests?.[i]?.[1] })).slice(0, m.chests?.length ?? 0), crates = (m.crates ?? []).map((c) => ({ ...c })), panels = info.pits.map((_, i) => (m.vaults?.[i] ? { open: m.vaults[i] === 2 } : null));
   function private_(q) { own.hp = num(q.hp, 0, 100) ?? own.hp; own.boost = num(q.boost, 0, 999) ?? 0; own.left = num(q.left, 0, 999) ?? 0; own.full = num(q.full, 0, 99) ?? 0; own.vest = gear(q.vest); own.helmet = helm(q.helmet); own.device = int(q.device, 20) ?? 0; }
   private_(m.me ?? {}); own.state = STATES.includes(m.me?.state) ? m.me.state : own.state;
@@ -154,11 +154,11 @@ export function createMirror({ m, info, me, place, send, emit }) {
     dead(e) { const p = actors.get(e.id); if (!p) return false; p.state = e.back ? 'wait' : 'out'; p.left = 4; p.hp = 0; p.vest = null; p.helmet = ''; p.device = 0; p.boost = 0; p.helper = null; if (!e.back) p.lived = time; },
     back(e) { const p = actors.get(e.id); if (!p) return false; p.state = 'air'; p.hp = 100; },
     panel(e) { const v = panels[e.pit]; if (!v) return false; if (e.ok) v.open = true; }, heal(e) { const p = actors.get(e.id); if (!p) return false; p.hp = e.hp; p.boost = e.boost; }, gear(e) { const p = actors.get(e.id); if (p) p.device = e.device; },
-    takeoff() { phase = 'play'; warm = 0; }, nuke() {}, ping() {}, computer(e) { computer = xyz(e); if (!computer) return false; },
+    takeoff() { phase = 'play'; warm = 0; }, nuke() {}, ping() {}, bomb(e) { const q = xyz(e); if (!q || num(e.t, 0, 1e5) === null) return false; if (!e.roof && craters.length < 700) craters.push([q.x, q.z]); }, computer(e) { computer = xyz(e); if (!computer) return false; },
     end(e) { phase = 'end'; for (const r of e.table) { const p = actors.get(r.id); if (p) { p.place = r.place; p.kills = r.kills; p.assists = r.assists; p.damage = r.damage; p.lived = r.lived; } } },
   };
   return {
-    actors, list, items, chests, crates, panels, zone, last, plane: { ...m.plane, t: time }, code: String(m.code ?? '').slice(0, 4), get computer() { return computer; }, mode, mirror: true, add,
+    actors, list, items, chests, crates, panels, zone, red, craters, seed, inRed: (p) => red.on && Math.hypot(p.x - red.x, p.z - red.z) < red.r + 6, last, plane: { ...m.plane, t: time }, code: String(m.code ?? '').slice(0, 4), get computer() { return computer; }, mode, mirror: true, add,
     get time() { return time; }, get phase() { return phase; }, get warm() { return warm; }, get free() { return time < R.FREE_TIME; },
     get alive() { let n = 0; for (const p of list) if (p.state !== 'out') n++; return n; }, get teamsAlive() { return new Set(list.filter((p) => p.state !== 'out').map((p) => p.team)).size; },
     handle(id, q) {
@@ -172,8 +172,8 @@ export function createMirror({ m, info, me, place, send, emit }) {
       if (isObject(s.me)) { const hp = own.hp; private_(s.me); if (own.state === 'wait' || own.state === 'out') own.hp = hp; const q = own.state === 'down' ? own : own.helping && actors.get(own.helping); if (q === own && q.helper) q.helped = num(s.me.helped, 0, 99) ?? q.helped; }
     },
     update(dt) {
-      if (phase === 'warm') { warm = Math.max(0, warm - dt); return; } if (phase !== 'play') return; time += dt; R.zoneAt(time, mode, last, zone); if (own.boost > 0) own.boost = Math.max(0, own.boost - dt);
-      for (const p of list) if (p.state === 'down') { if (p.helper) p.helped = Math.min(R.RAISE, p.helped + dt); else p.left = Math.max(0, p.left - dt); }
+      if (phase === 'warm') { warm = Math.max(0, warm - dt); return; } if (phase !== 'play') return; time += dt; R.zoneAt(time, mode, last, zone); R.redAt(time, mode, seed, red); if (own.boost > 0) own.boost = Math.max(0, own.boost - dt);
+      for (const p of list) if (p.state === 'down') { if (p.helper) p.helped = Math.min(R.RAISE, p.helped + dt); else if (!(red.on && Math.hypot(p.pos.x - red.x, p.pos.z - red.z) < red.r + 6)) p.left = Math.max(0, p.left - dt); }
     },
   };
 }
