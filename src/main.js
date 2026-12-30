@@ -264,6 +264,7 @@ function applySettings(s) {
 /** Online o jogo não para na pausa: ela só solta o mouse. */
 const running = () => mode === 'playing' || (mode === 'paused' && (current === online || (current === royale && royale.online)));
 function step(dt) {
+  player.state.lefty = hud.settings.hand === 'canhoto'; // os outros veem a arma na mão esquerda
   if (running()) {
     player.update(dt);
     bots.update(dt); if (online.hosting && online.withBots) netBots.update(dt);

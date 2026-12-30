@@ -5,7 +5,7 @@ import { GUNS, clean, isObject, num, r2, str, weapon } from '../net/wire.js';
 import * as R from './regras.js';
 import { forecast } from './tempo.js';
 
-export const FL = { crouch: 1, ground: 2, aim: 4, alive: 8, down: 16, sky: 32, chute: 64, hide: 128 };
+export const FL = { crouch: 1, ground: 2, aim: 4, alive: 8, down: 16, sky: 32, chute: 64, hide: 128, scope: 256, left: 512 }; // os dois últimos viajam no byte da arma (menos de 64 armas)
 export const RATE = 20, STATE_RATE = 4, NEAR = 140, HOLD = 120; // posições e placar por segundo; m do que vai sempre; s que quem caiu da internet tem para voltar
 const STATES = ['air', 'play', 'down', 'wait', 'out'], SPOT = 64, TAU = Math.PI * 2, HEAD = 15, MAX_ACTS = 6, FULL = 1000;
 const gunAt = new Map(GUNS.map((id, i) => [id, i])), clamp = (v, a, b) => Math.min(Math.max(v, a), b), far = (v) => clamp(Math.round(v * SPOT), -32768, 32767);
@@ -16,7 +16,7 @@ export function packPoses(kind, serial, list) {
   const b = new Uint8Array(n), d = new DataView(b.buffer); b[0] = kind; b[1] = serial; b[2] = list.length; let o = 3;
   for (const { slot, pose: p, acts } of list) {
     const k = Math.min(acts?.length ?? 0, MAX_ACTS);
-    b[o] = slot; d.setUint16(o + 1, p.time & 0xffff); d.setInt16(o + 3, far(p.x)); d.setInt16(o + 5, far(p.y)); d.setInt16(o + 7, far(p.z)); d.setInt16(o + 9, Math.round((p.yaw - TAU * Math.round(p.yaw / TAU)) / Math.PI * 32767)); d.setInt8(o + 11, clamp(Math.round(p.pitch * 80), -127, 127)); b[o + 12] = p.flags; b[o + 13] = gunAt.get(p.gun) ?? gunAt.get('none'); b[o + 14] = k; o += HEAD;
+    b[o] = slot; d.setUint16(o + 1, p.time & 0xffff); d.setInt16(o + 3, far(p.x)); d.setInt16(o + 5, far(p.y)); d.setInt16(o + 7, far(p.z)); d.setInt16(o + 9, Math.round((p.yaw - TAU * Math.round(p.yaw / TAU)) / Math.PI * 32767)); d.setInt8(o + 11, clamp(Math.round(p.pitch * 80), -127, 127)); b[o + 12] = p.flags; b[o + 13] = (gunAt.get(p.gun) ?? gunAt.get('none')) | (p.flags >> 2 & 192); b[o + 14] = k; o += HEAD;
     for (let i = 0; i < k; i++, o += 8) { const a = acts[i]; b[o] = a.kind; b[o + 1] = gunAt.get(a.gun) ?? 0; d.setInt16(o + 2, far(a.x)); d.setInt16(o + 4, far(a.y)); d.setInt16(o + 6, far(a.z)); }
   }
   return b;
@@ -25,8 +25,8 @@ export function readPoses(b, kind, serial) {
   if (!(b instanceof Uint8Array) || b.length < 3 || b.length > 1400 || b[0] !== kind || b[1] !== (serial & 255)) return null;
   const d = new DataView(b.buffer, b.byteOffset, b.byteLength), list = []; let o = 3;
   for (let i = 0; i < b[2]; i++) {
-    if (o + HEAD > b.length) return null; const gun = b[o + 13], n = b[o + 14]; if (gun >= GUNS.length || n > MAX_ACTS || o + HEAD + n * 8 > b.length) return null;
-    const e = { slot: b[o], pose: { time: d.getUint16(o + 1), x: d.getInt16(o + 3) / SPOT, y: d.getInt16(o + 5) / SPOT, z: d.getInt16(o + 7) / SPOT, yaw: d.getInt16(o + 9) / 32767 * Math.PI, pitch: d.getInt8(o + 11) / 80, flags: b[o + 12], gun: GUNS[gun] }, acts: [] }; o += HEAD;
+    if (o + HEAD > b.length) return null; const gun = b[o + 13] & 63, n = b[o + 14]; if (gun >= GUNS.length || n > MAX_ACTS || o + HEAD + n * 8 > b.length) return null;
+    const e = { slot: b[o], pose: { time: d.getUint16(o + 1), x: d.getInt16(o + 3) / SPOT, y: d.getInt16(o + 5) / SPOT, z: d.getInt16(o + 7) / SPOT, yaw: d.getInt16(o + 9) / 32767 * Math.PI, pitch: d.getInt8(o + 11) / 80, flags: b[o + 12] | (b[o + 13] & 192) << 2, gun: GUNS[gun] }, acts: [] }; o += HEAD;
     for (let k = 0; k < n; k++, o += 8) { if (b[o] > 5 || b[o + 1] >= GUNS.length) return null; e.acts.push({ kind: b[o], gun: GUNS[b[o + 1]], x: d.getInt16(o + 2) / SPOT, y: d.getInt16(o + 4) / SPOT, z: d.getInt16(o + 6) / SPOT }); }
     list.push(e);
   }

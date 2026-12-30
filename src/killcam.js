@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { Rig, wrap } from './charmodel.js';
+import { seen } from './net/wire.js';
 
 const STEP = 1 / 30, FRAMES = 110, SIZE = 11; // gravação: 3,6 s
 const BEFORE = 1.7, AFTER = 0.3, WAIT = 0.7; // s antes e depois da morte que aparecem; s vendo o próprio lugar antes
 const WARM = 0.3; // os bonecos começam um pouco antes, para entrar já andando
-const X = 0, VX = 3, YAW = 6, PITCH = 7, AIM = 8, FLAGS = 9, ALIVE = 1, GROUND = 2, CROUCH = 4;
+const X = 0, VX = 3, YAW = 6, PITCH = 7, AIM = 8, FLAGS = 9, ALIVE = 1, GROUND = 2, CROUCH = 4, SCOPE = 8, LEFT = 16; // 8 e 16: os de net/wire.js divididos por 32
 
 export function createKillcam({ scene, camera, characters, player, weapons, view, input, bus }) {
   const group = new THREE.Group(); group.name = 'replay'; group.visible = false; scene.add(group);
@@ -25,8 +26,8 @@ export function createKillcam({ scene, camera, characters, player, weapons, view
     const list = characters.list;
     if (cast.length !== list.length || cast.some((c, i) => c !== list[i])) { cast = [...list]; forget(); }
     const f = ring[n++ % FRAMES], p = player.state; f.t = clock;
-    put(f.a, 0, p.position, p.velocity, p.yaw, p.pitch, 1, (p.alive ? ALIVE : 0) | (p.onGround ? GROUND : 0) | (p.crouch > 0.5 ? CROUCH : 0)); if (p.alive) f.guns[0] = weapons.state.id; else f.guns[0] = ring[(n - 2 + FRAMES) % FRAMES].guns[0] ?? 'none';
-    for (let i = 0; i < list.length; i++) { const c = list[i]; put(f.a, i + 1, c.position, c.velocity, c.yaw, c.drive.pitch, c.drive.aim, (c.alive ? ALIVE : 0) | (c.onGround ? GROUND : 0) | (c.crouching ? CROUCH : 0)); f.guns[i + 1] = c.weapon; }
+    put(f.a, 0, p.position, p.velocity, p.yaw, p.pitch, 1, (p.alive ? ALIVE : 0) | (p.onGround ? GROUND : 0) | (p.crouch > 0.5 ? CROUCH : 0) | (seen(p, weapons.state) >> 5)); if (p.alive) f.guns[0] = weapons.state.id; else f.guns[0] = ring[(n - 2 + FRAMES) % FRAMES].guns[0] ?? 'none';
+    for (let i = 0; i < list.length; i++) { const c = list[i]; put(f.a, i + 1, c.position, c.velocity, c.yaw, c.drive.pitch, c.drive.aim, (c.alive ? ALIVE : 0) | (c.onGround ? GROUND : 0) | (c.crouching ? CROUCH : 0) | (c.drive.scope ? SCOPE : 0) | (c.drive.lefty ? LEFT : 0)); f.guns[i + 1] = c.weapon; }
   }
   function keep(who, e) {
     if (e.replay || !e.end) return;
@@ -56,7 +57,7 @@ export function createKillcam({ scene, camera, characters, player, weapons, view
 
   function pose(p, i, at, dt) {
     const gun = read(i, at), d = p.drive, alive = !!(now[FLAGS] & ALIVE);
-    d.position.set(now[X], now[X + 1], now[X + 2]); d.velocity.set(now[VX], now[VX + 1], now[VX + 2]); d.yaw = now[YAW]; d.pitch = alive ? now[PITCH] : 0; d.aim = now[AIM]; d.onGround = !!(now[FLAGS] & GROUND); d.crouch = alive && !!(now[FLAGS] & CROUCH);
+    d.position.set(now[X], now[X + 1], now[X + 2]); d.velocity.set(now[VX], now[VX + 1], now[VX + 2]); d.yaw = now[YAW]; d.pitch = alive ? now[PITCH] : 0; d.aim = now[AIM]; d.scope = !!(now[FLAGS] & SCOPE); d.lefty = !!(now[FLAGS] & LEFT); d.onGround = !!(now[FLAGS] & GROUND); d.crouch = alive && !!(now[FLAGS] & CROUCH);
     if (gun) p.rig.setWeapon(gun);
     if (alive && !p.alive) { p.alive = true; p.rig.reset(d); }
     if (!alive && p.alive) {

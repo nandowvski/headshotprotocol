@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { TEAM, matte } from './look.js';
+import { createEye } from './olho.js';
 
 export const BONES = { pelvis: 0, chest: 1, head: 2, upArmL: 3, foreArmL: 4, upArmR: 5, foreArmR: 6, thighL: 7, shinL: 8, footL: 9, thighR: 10, shinR: 11, footR: 12, rifle: 13 };
 const BONE_COUNT = 14;
@@ -663,16 +664,16 @@ function highLook(g, team) {
  */
 const viewport = { value: new THREE.Vector4(0, 0, 1280, 720) };
 function outlineMaterial(color) {
-  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, toneMapped: false, fog: false, depthWrite: false, transparent: true, blending: THREE.NoBlending });
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, toneMapped: false, fog: false, depthWrite: false, transparent: true, opacity: 0.75 }); // Nando: "bem sutil"
   m.onBeforeCompile = (s) => {
     s.uniforms.uViewport = viewport;
     s.vertexShader = `uniform vec4 uViewport;\n${s.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
       vec4 along = projectionMatrix * vec4(-transformedNormal, 0.0); // BackSide inverte a normal
       vec2 push = (along.xy * gl_Position.w - gl_Position.xy * along.w) * uViewport.zw;
-      float size = clamp(uViewport.w * 0.0012, 0.95, 2.2); // Nando: fino e discreto
+      float size = clamp(uViewport.w * 0.0009, 0.8, 1.7); // Nando: fino e discreto
       gl_Position.xy += push / max(length(push), 1e-6) * size * 2.0 / uViewport.zw * gl_Position.w;`);
   };
-  m.customProgramCacheKey = () => 'contorno-time';
+  m.customProgramCacheKey = () => 'contorno-time-2';
   return m;
 }
 /** Aliado atrás da parede: só os pixels escondidos do casco, com a borda forte e o meio quase transparente. Um material só, uma chamada por aliado. */
@@ -791,7 +792,7 @@ export class Rig {
     this.mesh = make(look.geometry, look.material); this.look = look; this.rich = false;
     // Enfeites só quando o corpo está grande na tela (uns 18 m, ou na luneta): de longe ninguém os veria e o quadro fica mais leve. Vale no quadro seguinte.
     this.mesh.onBeforeRender = (r, scene, camera) => { const a = camera.matrixWorld.elements, b = this.root.matrixWorld.elements, near = camera.projectionMatrix.elements[5] > 0.07 * Math.hypot(a[12] - b[12], a[13] - b[13], a[14] - b[14]); if (near !== this.rich) { this.rich = near; this.dress(); } };
-    this.outline.renderOrder = this.mesh.renderOrder = -1; this.xray = null; this.make = make;
+    this.outline.renderOrder = this.mesh.renderOrder = -1; this.xray = null; this.lined = true; this.eye = null; this.lefty = false; this.make = make;
     for (const b of this.bones) this.mesh.add(b);
     this.feet = [newFoot(-1), newFoot(1)];
     this.crouch = sp(); this.dip = sp(); this.fx = sp(); this.fz = sp(); this.fy = sp(); this.hx = sp(); this.hz = sp(); this.lean = sp(); this.turn = sp(); this.acc = sp(); this.ready = sp(); this.blind = sp();
@@ -814,6 +815,9 @@ export class Rig {
     this.dress();
     this.outline.geometry = shared.outlines[kind]; if (this.xray) this.xray.geometry = shared.outlines[kind];
   }
+
+  /** Contorno de time. Some na morte e volta ao nascer, se estiver ligado. */
+  setOutline(on) { this.lined = !!on; this.outline.visible = this.lined && !this.dead; }
 
   /** Ligado só para aliado. Desenhado antes de todos os corpos: enxerga apenas a profundidade do cenário. */
   setXray(on) {
@@ -867,6 +871,7 @@ export class Rig {
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) { s.x = 0; s.v = 0; }
     this.slope = 0; this.speed = 0; this.phase = 0; this.air = this.sky = this.hang = this.skyT = this.low = this.crawl = this.flat = 0; this.tail = { x: 0, y: 0, z: 0, nx: 0, nz: 0 }; this.lie = 0.25; this.gx = this.gz = 0; this.mark = this.grip = null; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
     if (this.xray) this.xray.visible = this.seeThrough;
+    this.outline.visible = this.lined; this.eye?.shut();
     this.hold.set(HOLD[this.kind].blend);
     this.wasGround = true; this.vy = 0; this.lastSpeed = 0; this.move = 0; this.fallSide = 0; this.fallDir.set(0, 0, 0);
     if (!drive) return;
@@ -905,7 +910,7 @@ export class Rig {
   }
   /** fallTime: tempo até o corpo bater no chão (explosão derruba mais rápido). */
   die(dx, dz, yaw, fallTime = 0.72) {
-    this.fallTime = fallTime; if (this.xray) this.xray.visible = false;
+    this.fallTime = fallTime; if (this.xray) this.xray.visible = false; this.outline.visible = false;
     const c = Math.cos(yaw), s = Math.sin(yaw), l = Math.hypot(dx, dz) || 1;
     this.fallDir.set((c * dx - s * dz) / l, 0, (s * dx + c * dz) / l);
     this.dead = true; this.deadT = 0; this.fallSide = this.fallDir.x >= 0 ? 1 : -1;
@@ -947,7 +952,7 @@ export class Rig {
     // mira da IA: rifle no ombro apontado para onde ela olha (pitch), tronco e cabeça acompanham; parado no treino é sempre 0
     spring(this.ready, live ? (drive.aim || 0) * (1 - bl) : 0, 11, dt);
     this.flat += ((live && drive.prone ? 1 : 0) - this.flat) * k(9); const pr = this.flat < 0.004 ? (this.flat = 0) : this.flat; // deitado (Battle Royale)
-    const ar = Math.max(clamp(this.ready.x, 0, 1), pr * (1 - bl)), ap = live ? drive.pitch || 0 : 0, ahead = hs < 0.3 ? 1 : clamp(-(vel.x * sy + vel.z * cy) / hs, -0.4, 1);
+    const ar = Math.max(clamp(this.ready.x, 0, 1), pr * (1 - bl)), hd = (this.lefty = !!drive.lefty) ? -1 : 1, trig = this.lefty ? 0 : 1, /* canhoto: gatilho na mão esquerda e pose do tronco espelhada */ ap = live ? drive.pitch || 0 : 0, ahead = hs < 0.3 ? 1 : clamp(-(vel.x * sy + vel.z * cy) / hs, -0.4, 1);
 
     // ----- passos: pé apoiado fica travado no mundo, então nunca patina -----
     const wasMoving = this.moving;
@@ -1099,8 +1104,8 @@ export class Rig {
     C.set(0, WAIST, 0).applyQuaternion(Qp).add(P); C.y += br * 0.003 * (1 - w);
     const alive = 1 - limp;
     qe(q1, (-(0.02 + 0.07 * run + 0.4 * cr) + br * 0.014 + air * -0.12 + gait * c2 * 0.012 - bl * lerp(0.24, 0.06, cr)) * alive + this.fx.x * 0.8,
-      (-0.2 * aim - twist * 1.75 + reel * 0.07) * alive + this.fy.x * 0.6 + limp * 0.12 * (this.fallSide || 1), (this.lean.x * 0.35 - side * 0.045 * gait + reel * 0.03) * alive + this.fz.x * 0.8);
-    if (ar > 0 || ap) { qe(q2, ap * 0.42 * alive, 0.2 * aim * ar * alive, 0); q1.premultiply(q2); }
+      (-0.2 * hd * aim - twist * 1.75 + reel * 0.07) * alive + this.fy.x * 0.6 + limp * 0.12 * (this.fallSide || 1), (this.lean.x * 0.35 - side * 0.045 * gait + reel * 0.03) * alive + this.fz.x * 0.8);
+    if (ar > 0 || ap) { qe(q2, ap * 0.42 * alive, 0.2 * hd * aim * ar * alive, 0); q1.premultiply(q2); }
     if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
     if (sky) q1.slerp(qe(q2, 0.2 * (1 - hang), 0, 0), sky); // peito arqueado contra o vento
     if (low) q1.slerp(qe(q2, 0.2 + 0.03 * Math.sin(this.breath * 1.6), 0, cs * 0.06 * Math.sin(TAU * this.crawl)), low); // peito um pouco acima do chão, apoiado no braço
@@ -1108,7 +1113,7 @@ export class Rig {
     Qc.copy(Qp).multiply(q1);
     H.set(0, NECK, 0).applyQuaternion(Qc).add(C);
     qe(q1, -0.03 * run - 0.05 * cr - br * 0.008 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
-    if (ap || ar > 0) { qe(q2, ap * 0.85 - 0.06 * ar, 0, -0.12 * ar); q1.premultiply(q2); }
+    if (ap || ar > 0) { qe(q2, ap * 0.85 - 0.06 * ar, 0, -0.12 * hd * ar); q1.premultiply(q2); }
     Qh.copy(q1);
     if (sky) Qh.slerp(qe(q2, lerp(-0.5, -0.3, hang), 0, 0), sky);
     if (low) Qh.slerp(qe(q2, -0.4 + 0.1 * Math.sin(this.breath * 0.9), cs * 0.12, cs * -0.22).premultiply(Qg), low); // olha para a frente, com a cabeça pesada
@@ -1124,15 +1129,15 @@ export class Rig {
     for (let i = 0; i < 14; i++) hold[i] += (goal[i] - hold[i]) * hk;
     rp.set(lerp(0.1, 0.09, run) + swing * lerp(0.008, 0.035, run), lerp(lerp(0.225, 0.17, run), 0.29, cr * aim) + gait * Math.cos(2 * TAU * (ph - duty / 2) - 0.7) * lerp(0.008, -0.018, run) + br * 0.004 + this.air * 0.05, lerp(-0.25, -0.24, run) + this.acc.x * 0.002);
     rp.x += hold[3]; rp.y += hold[4]; rp.z += hold[5];
-    rp.x += bl * 0.05; rp.y -= bl * 0.05; rp.z += bl * 0.03;
-    qe(q1, lerp(lerp(-0.3, 0.26, run), 0.1, cr * aim) + br * 0.012 + air * 0.15 - this.fx.x * 0.4 - bl * 0.38, lerp(lerp(0.52, 0.95, run), 0.3, cr * aim) * hold[6] + swing * lerp(0.03, 0.14, run), lerp(-0.12, -0.3, run) + swing * 0.05);
+    rp.x += bl * 0.05; rp.y -= bl * 0.05; rp.z += bl * 0.03; rp.x *= hd;
+    qe(q1, lerp(lerp(-0.3, 0.26, run), 0.1, cr * aim) + br * 0.012 + air * 0.15 - this.fx.x * 0.4 - bl * 0.38, hd * (lerp(lerp(0.52, 0.95, run), 0.3, cr * aim) * hold[6] + swing * lerp(0.03, 0.14, run)), hd * (lerp(-0.12, -0.3, run) + swing * 0.05));
     rp.applyQuaternion(Qc).add(C);
     Qr.copy(Qc).multiply(q1);
-    if (ar > 0 && !this.dead) { // no ombro direito, mira logo abaixo dos olhos
-      qe(q2, ap, 0, 0); tmp.set(hold[0], hold[1] - 0.02 * cr, hold[2]).applyQuaternion(q2).add(H); tmp.y += this.fx.x * 0.05;
+    if (ar > 0 && !this.dead) { // no ombro (direito; esquerdo se canhoto), mira logo abaixo dos olhos
+      qe(q2, ap, 0, 0); tmp.set(hold[0] * hd, hold[1] - 0.02 * cr, hold[2]).applyQuaternion(q2).add(H); tmp.y += this.fx.x * 0.05;
       rp.lerp(tmp, ar); Qr.slerp(q2, ar);
     }
-    if (this.jab > 0 && !this.dead) { this.jab = Math.max(0, this.jab - dt / 0.42); tmp.set(-0.12, 0.26, -0.34).applyQuaternion(qe(q2, ap, 0, 0)); rp.addScaledVector(tmp, Math.sin(Math.PI * Math.min(1, (1 - this.jab) * 1.25))); } // soco ou facada: a mão direita vai à frente do rosto
+    if (this.jab > 0 && !this.dead) { this.jab = Math.max(0, this.jab - dt / 0.42); tmp.set(-0.12 * hd, 0.26, -0.34).applyQuaternion(qe(q2, ap, 0, 0)); rp.addScaledVector(tmp, Math.sin(Math.PI * Math.min(1, (1 - this.jab) * 1.25))); } // soco ou facada: a mão direita vai à frente do rosto
     if (this.dead) { // o rifle escapa e cai ao lado
       const u = clamp((this.deadT - 0.04) / 0.6, 0, 1), g = u * u, f = this.fallDir, sd = this.fallSide || 1;
       tmp.set(f.x * 0.75 + -f.z * 0.42 * sd, HOLD[this.kind].lie ?? 0.034, f.z * 0.75 + f.x * 0.42 * sd);
@@ -1147,12 +1152,13 @@ export class Rig {
     for (let i = 0; i < 2; i++) { // braços
       const sd = i ? 1 : -1;
       A.set(sd * (SHOULDER_X - (sd === this.fallSide ? 0.09 * limp * Math.abs(this.fallDir.x) : 0)), SHOULDER_Y, i ? 0.005 : -0.01).applyQuaternion(Qc).add(C);
-      if (i) T.fromArray(TRIGGER_HAND); else T.set(hold[7], hold[8], hold[9]);
+      const helps = i !== trig; // a mão de apoio
+      if (!helps) T.fromArray(TRIGGER_HAND); else T.set(hold[7] * hd, hold[8], hold[9]);
       if (!this.dead) {
         T.applyQuaternion(Qr).add(rp);
-        if (!i && hold[10] > 0.001) { gripL.set(hold[11], hold[12], hold[13]).applyQuaternion(Qc).add(C); T.lerp(gripL, hold[10]); } // faca, granada, C4: a esquerda fica solta à frente do peito
-        if (!i && bl > 0) { // mão de apoio solta o rifle e sobe por fora até a frente dos olhos
-          gripL.set(0.05, 0.215, -0.19 - 0.1 * Math.sin(Math.PI * bl)).applyQuaternion(Qh).add(H);
+        if (helps && hold[10] > 0.001) { gripL.set(hold[11] * hd, hold[12], hold[13]).applyQuaternion(Qc).add(C); T.lerp(gripL, hold[10]); } // faca, granada, C4: a de apoio fica solta à frente do peito
+        if (helps && bl > 0) { // mão de apoio solta o rifle e sobe por fora até a frente dos olhos
+          gripL.set(0.05 * hd, 0.215, -0.19 - 0.1 * Math.sin(Math.PI * bl)).applyQuaternion(Qh).add(H);
           T.lerp(gripL, bl);
         }
         if (sky) { const w1 = Math.sin(gust * 9 + i * 2) * 0.018 * (1 - hang); gripL.set(sd * lerp(0.56, 0.25, hang), lerp(0.6, 0.93, hang) + w1, lerp(0.13, -0.06, hang) + w1).applyQuaternion(Qc).add(C); T.lerp(gripL, sky); }
@@ -1160,7 +1166,7 @@ export class Rig {
       }
       else {
         // ponto que a mão segurava, no tronco -> braço solto
-        qe(q1, -0.3, 0.52, -0.12); T.applyQuaternion(q1); T.x += 0.1; T.y += 0.225; T.z -= 0.25;
+        qe(q1, -0.3, 0.52 * hd, -0.12 * hd); T.applyQuaternion(q1); T.x += 0.1 * hd; T.y += 0.225; T.z -= 0.25;
         const f = this.fallDir, fl = Math.sin(Math.PI * clamp(this.deadT / 0.75, 0, 1));
         gripL.set(sd * (0.63 - 0.23 * Math.abs(f.x)), lerp(0.2, i ? 0.72 : 0.13, Math.abs(f.z)) + fl * 0.18, -f.z * -0.1 - 0.05 - 0.12 * Math.abs(f.x) - fl * 0.12);
         const lat = f.x * f.x, upper = sd !== (this.fallSide || 1); // de lado: o braço de cima tomba para a frente, o de baixo fica esticado
@@ -1170,7 +1176,7 @@ export class Rig {
         T.y = Math.max(T.y, 0.06); // mão nunca entra no chão
       }
       pole.set(sd * lerp(0.75, 0.95, run), -0.9, 0.55).applyQuaternion(Qc);
-      if (!i && bl > 0) { tmp.set(-1.1, 0.25, -0.75).applyQuaternion(Qc); pole.lerp(tmp, bl); } // cotovelo para fora: o antebraço cruza o rosto
+      if (helps && bl > 0) { tmp.set(-1.1 * hd, 0.25, -0.75).applyQuaternion(Qc); pole.lerp(tmp, bl); } // cotovelo para fora: o antebraço cruza o rosto
       if (sky) pole.lerp(tmp.set(sd, lerp(-0.5, 0, hang), lerp(0.1, -0.3, hang)).applyQuaternion(Qc), sky);
       if (low) pole.lerp(tmp.set(sd, 0.35, 0.5), low);
       if (pr) pole.lerp(tmp.set(sd * 0.7, -1, 0.1), pr);
@@ -1228,6 +1234,10 @@ export class Rig {
       for (let b = 0; b < 13; b++) { const m = M[b].matrix.elements, p = shared.hit[b].support; for (let i = 0; i < p.length; i += 3) low = Math.min(low, m[1] * p[i] + m[5] * p[i + 1] + m[9] * p[i + 2] + m[13]); }
       for (let b = 0; b < 13; b++) M[b].matrix.elements[13] -= low;
     }
+
+    // Olho na luneta (drive.scope): só enfeite, preso à cabeça e fora da hitbox.
+    if (live && drive.scope && bl < 0.5 && !low && !sky) (this.eye ??= createEye(M[2], this.team)).open(hd);
+    this.eye?.update(dt, live && !!drive.scope && bl < 0.5 && !low && !sky);
 
     // raiz: posição, giro e escala (o corpo encolhe em volta do quadril ao sumir)
     const s = this.scale, e = this.root.matrix.elements, off = this.dead ? 1 - s : 0;

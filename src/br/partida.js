@@ -18,7 +18,7 @@ import { botLevel, wireLevel } from './nivel.js';
 import { createFinder } from './acha-pc.js'; // finder: ajuda temporária de teste
 import { FALL_TIME } from './segredos.js';
 import { keyName } from '../keys.js';
-import { ACT, clean, isObject } from '../net/wire.js';
+import { ACT, clean, isObject, seen } from '../net/wire.js';
 import { FL, RATE, cleanAsk, cleanSave, cleanThrow, createHost, createMirror, packPoses, readPoses } from './rede.js';
 
 const HAZE = new THREE.Fog(0xc3d6e0, 90, 1100); // ar da ilha: o longe clareia e dá noção de distância
@@ -88,7 +88,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   }
   function dress() {
     scene.fog = HAZE; visual ??= createVisual({ scene, camera, info: world.info, ground, nature: () => world.scenery?.nature }); figures.paint(FIGURES); visual.weather.set(server); visual.weather.setDetail(CONFIG.quality[settings.quality]?.detail ?? 1); falling.length = 0; redSaid = false; visual.bombs.reset(server.craters); visual.root.visible = true; visual.dirty(); visual.chests(server.chests); setSecrets(); hud.setMap(world.scenery.mapImage());
-    if (!self) { self = { rig: new Rig('ally'), drive: { position: pos, velocity: v3(), yaw: 0, onGround: false, crouch: false, blind: 0, pitch: 0, aim: 0, brain: false } }; self.rig.outline.visible = false; self.rig.setWeapon('none'); scene.add(self.rig.root); }
+    if (!self) { self = { rig: new Rig('ally'), drive: { position: pos, velocity: v3(), yaw: 0, onGround: false, crouch: false, blind: 0, pitch: 0, aim: 0, brain: false } }; self.rig.setOutline(false); self.rig.setWeapon('none'); scene.add(self.rig.root); }
     self.rig.setDetail(CONFIG.quality[settings.quality]?.detail ?? 1); self.rig.reset(self.drive); self.rig.root.visible = false; on = true; state.phase = 'live'; document.body.dataset.game = 'royale'; bus.emit('trails', { on: true }); hud.show(true);
   }
   /** Sala de espera: todo mundo solto no pátio do Porto até o avião decolar. */
@@ -524,9 +524,9 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   /** A posição de alguém para a rede. */
   function poseOf(id, now) {
     if (id === ME) return myPose(now); const c = by.get(id), g = net.host?.guests.get(id); if (g) return g.last; const f = fliers.find((q) => q.c === c), q = server.actors.get(id); if (!c) return null;
-    return { time: Math.round(now) & 0xffff, x: c.position.x, y: c.position.y, z: c.position.z, yaw: c.yaw, pitch: c.move.pitch, gun: c.weapon, flags: (c.crouching ? FL.crouch : 0) | (c.onGround ? FL.ground : 0) | (c.drive.aim ? FL.aim : 0) | (c.alive ? FL.alive : 0) | (q.state === 'down' ? FL.down : 0) | (f && f.stage !== 'plane' ? FL.sky : 0) | (f?.stage === 'chute' ? FL.chute : 0) | (!c.rig.root.visible || f?.stage === 'plane' ? FL.hide : 0) };
+    return { time: Math.round(now) & 0xffff, x: c.position.x, y: c.position.y, z: c.position.z, yaw: c.yaw, pitch: c.move.pitch, gun: c.weapon, flags: (c.crouching ? FL.crouch : 0) | (c.onGround ? FL.ground : 0) | (c.drive.aim ? FL.aim : 0) | (c.drive.scope ? FL.scope : 0) | (c.alive ? FL.alive : 0) | (q.state === 'down' ? FL.down : 0) | (f && f.stage !== 'plane' ? FL.sky : 0) | (f?.stage === 'chute' ? FL.chute : 0) | (!c.rig.root.visible || f?.stage === 'plane' ? FL.hide : 0) };
   }
-  function myPose(now) { const s = player.state, p = me.pos; return { time: Math.round(now) & 0xffff, x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, gun: weapons.state.id ?? 'none', flags: (s.crouch > 0.5 ? FL.crouch : 0) | (s.onGround ? FL.ground : 0) | (weapons.state.ads > 0.3 ? FL.aim : 0) | (s.alive ? FL.alive : 0) | (me.state === 'down' ? FL.down : 0) | (mine && mine.stage !== 'plane' ? FL.sky : 0) | (mine?.stage === 'chute' || (!mine && s.prone > 0.5) ? FL.chute : 0) | (mine?.stage === 'plane' ? FL.hide : 0) }; }
+  function myPose(now) { const s = player.state, p = me.pos; return { time: Math.round(now) & 0xffff, x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, gun: weapons.state.id ?? 'none', flags: (s.crouch > 0.5 ? FL.crouch : 0) | (s.onGround ? FL.ground : 0) | (weapons.state.ads > 0.3 ? FL.aim : 0) | seen(s, weapons.state) | (s.alive ? FL.alive : 0) | (me.state === 'down' ? FL.down : 0) | (mine && mine.stage !== 'plane' ? FL.sky : 0) | (mine?.stage === 'chute' || (!mine && s.prone > 0.5) ? FL.chute : 0) | (mine?.stage === 'plane' ? FL.hide : 0) }; }
   const act = (kind, gun, at) => { if (!on || !net || !server) return; const a = { kind, gun, x: at.x, y: at.y, z: at.z }; if (net.host) net.host.act(ME, a); else if (acts.length < 6) acts.push(a); };
   bus.on('shot', (e) => act(e.hit === 'world' ? ACT.world : e.hit ? ACT.body : ACT.miss, e.weapon, e.end)); bus.on('swing', (e) => act(e.heavy ? ACT.heavy : ACT.quick, e.weapon, player.state.position)); bus.on('reload', (e) => { if (e.phase === 'start') act(ACT.reload, e.weapon, player.state.position); });
   const heardShot = { character: null, weapon: '', origin: v3(), end: v3(), hit: null, surface: '', normal: ray.normal }, d1 = v3();
