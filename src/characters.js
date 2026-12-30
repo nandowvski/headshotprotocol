@@ -418,7 +418,7 @@ export function createCharacters({ scene, world, player, bus }) {
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
       if (!c.alive || c === ignore) continue;
-      const x = c.position.x - origin.x, y = c.position.y + 0.9 - origin.y, z = c.position.z - origin.z; // esfera larga que contém qualquer pose
+      const x = c.position.x - origin.x, y = c.position.y + (c.drive.prone ? 0.3 : 0.9) - origin.y, z = c.position.z - origin.z; // esfera larga que contém qualquer pose
       const t = Math.max(0, (x * direction.x + y * direction.y + z * direction.z) / dl), ex = x - direction.x * t, ey = y - direction.y * t, ez = z - direction.z * t;
       if (ex * ex + ey * ey + ez * ez > 1.7) continue;
       if (c.rig.raycast(origin.x, origin.y, origin.z, direction.x, direction.y, direction.z, best, probe)) {

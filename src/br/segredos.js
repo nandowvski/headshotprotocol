@@ -33,13 +33,15 @@ export function createSecrets({ root, info, blocks }) {
   const from = new THREE.Vector3(), to = new THREE.Vector3(), dir = new THREE.Vector3();
 
   return {
-    /** Começo da partida: qual porta existe e onde está o computador (yaw: para onde a tela olha). */
-    set(secret, computer, yaw) {
+    /** Começo da partida: qual porta existe. */
+    set(secret) {
       if (walls) { g.remove(walls); walls.geometry.dispose(); } const list = info.pits.filter((_, i) => i !== secret).map(slab); walls = list.length ? mesh(blocks(list)) : null;
       const p = info.pits[secret]; door.visible = room.visible = !!p; if (p) { door.position.set(p.door.x, 0.06, p.door.z); room.position.set(p.room.x, 0.06, p.room.z); }
-      leaf.position.y = slide = 0; opened = false; crack.visible = true; screen.material.color.setHex(0xffb52e);
+      rocket.visible = cloud.visible = false; leaf.position.y = slide = 0; opened = false; crack.visible = true; screen.material.color.setHex(0xffb52e);
+    },
+    /** Onde está o computador, ou null (yaw: para onde a tela olha). */
+    computer(computer, yaw) {
       pc.visible = !!computer; if (computer) { pc.position.set(computer.x, computer.y, computer.z); pc.quaternion.setFromAxisAngle(UP, yaw + Math.PI); }
-      rocket.visible = cloud.visible = false;
     },
     open() { opened = true; screen.material.color.setHex(0x39ff9a); },
     /** t: segundos desde o código certo. */

@@ -137,6 +137,7 @@ export function createMirror({ m, info, me, place, send, emit }) {
   let time = num(m.time, 0, 1e5) ?? 0, warm = num(m.warm, 0, 200) ?? 0, phase = ['warm', 'play', 'end'].includes(m.phase) ? m.phase : 'play'; const asked = new Map();
   for (const r of m.people.slice(0, 40)) { const [id, name, team, bot, st, hp, kills, assists, damage, at, vest, helmet, x, y, z] = r; const pos = place(id); pos.set(num(x) ?? 0, num(y) ?? 0, num(z) ?? 0); actors.set(id, { id, name: clean(name, 24) || 'Jogador', team, bot: !!bot, pos, state: STATES[st] ?? 'air', hp: num(hp, 0, 100) ?? 100, kills, assists, damage, place: at, vest: gear(vest), helmet: helm(helmet), device: 0, boost: 0, lived: 0, left: 0, full: 0, helper: null, helped: 0, shield: 0, ping: null }); }
   function gear(v) { return isObject(v) && hasOwn(R.VESTS, v.kind) ? { kind: v.kind, left: num(v.left, 0, 999) ?? 0 } : null; } function helm(h) { return typeof h === 'string' && hasOwn(R.HELMETS, h) ? h : ''; }
+  let computer = xyz(m.computer);
   const list = [...actors.values()], own = actors.get(me), chests = info.chests.map((c, i) => ({ ...c, i, tier: clamp(m.chests?.[i]?.[0] ?? 0, 0, 2), open: !!m.chests?.[i]?.[1] })).slice(0, m.chests?.length ?? 0), crates = (m.crates ?? []).map((c) => ({ ...c })), panel = { open: !!m.open };
   function private_(q) { own.hp = num(q.hp, 0, 100) ?? own.hp; own.boost = num(q.boost, 0, 999) ?? 0; own.left = num(q.left, 0, 999) ?? 0; own.full = num(q.full, 0, 99) ?? 0; own.vest = gear(q.vest); own.helmet = helm(q.helmet); own.device = int(q.device, 20) ?? 0; }
   private_(m.me ?? {}); own.state = STATES.includes(m.me?.state) ? m.me.state : own.state;
@@ -153,11 +154,11 @@ export function createMirror({ m, info, me, place, send, emit }) {
     dead(e) { const p = actors.get(e.id); if (!p) return false; p.state = e.back ? 'wait' : 'out'; p.left = 4; p.hp = 0; p.vest = null; p.helmet = ''; p.device = 0; p.boost = 0; p.helper = null; if (!e.back) p.lived = time; },
     back(e) { const p = actors.get(e.id); if (!p) return false; p.state = 'air'; p.hp = 100; },
     panel(e) { if (e.ok) panel.open = true; }, heal(e) { const p = actors.get(e.id); if (!p) return false; p.hp = e.hp; p.boost = e.boost; }, gear(e) { const p = actors.get(e.id); if (p) p.device = e.device; },
-    takeoff() { phase = 'play'; warm = 0; }, nuke() {}, ping() {},
+    takeoff() { phase = 'play'; warm = 0; }, nuke() {}, ping() {}, computer(e) { computer = xyz(e); if (!computer) return false; },
     end(e) { phase = 'end'; for (const r of e.table) { const p = actors.get(r.id); if (p) { p.place = r.place; p.kills = r.kills; p.assists = r.assists; p.damage = r.damage; p.lived = r.lived; } } },
   };
   return {
-    actors, list, items, chests, crates, panel, zone, last, plane: { ...m.plane, t: time }, code: String(m.code ?? '').slice(0, 4), secret: int(m.secret, 20) ?? -1, computer: m.computer ?? null, mode, mirror: true, add,
+    actors, list, items, chests, crates, panel, zone, last, plane: { ...m.plane, t: time }, code: String(m.code ?? '').slice(0, 4), secret: int(m.secret, 20) ?? -1, get computer() { return computer; }, mode, mirror: true, add,
     get time() { return time; }, get phase() { return phase; }, get warm() { return warm; }, get free() { return time < R.FREE_TIME; },
     get alive() { let n = 0; for (const p of list) if (p.state !== 'out') n++; return n; }, get teamsAlive() { return new Set(list.filter((p) => p.state !== 'out').map((p) => p.team)).size; },
     handle(id, q) {

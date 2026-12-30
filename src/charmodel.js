@@ -839,7 +839,7 @@ export class Rig {
   reset(drive) {
     this.clean(); this.legYaw = this.course = this.heading = 0; this.backing = false;
     for (const s of [this.crouch, this.dip, this.fx, this.fz, this.fy, this.hx, this.hz, this.lean, this.turn, this.acc, this.ready, this.blind]) { s.x = 0; s.v = 0; }
-    this.slope = 0; this.speed = 0; this.phase = 0; this.air = this.sky = this.hang = this.skyT = this.low = this.crawl = 0; this.lie = 0.25; this.gx = this.gz = 0; this.mark = this.grip = null; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
+    this.slope = 0; this.speed = 0; this.phase = 0; this.air = this.sky = this.hang = this.skyT = this.low = this.crawl = this.flat = 0; this.tail = { x: 0, y: 0, z: 0, nx: 0, nz: 0 }; this.lie = 0.25; this.gx = this.gz = 0; this.mark = this.grip = null; this.moving = false; this.dead = false; this.deadT = 0; this.fallTime = 0.72; this.swayT = 0; this.scale = 1; this.drop = 0; this.breath = Math.random() * 6;
     if (this.xray) this.xray.visible = this.seeThrough;
     this.hold.set(HOLD[this.kind].blend);
     this.wasGround = true; this.vy = 0; this.lastSpeed = 0; this.move = 0; this.fallSide = 0; this.fallDir.set(0, 0, 0);
@@ -920,7 +920,8 @@ export class Rig {
     const reel = Math.sin(this.swayT * 2.1) * bl;
     // mira da IA: rifle no ombro apontado para onde ela olha (pitch), tronco e cabeça acompanham; parado no treino é sempre 0
     spring(this.ready, live ? (drive.aim || 0) * (1 - bl) : 0, 11, dt);
-    const ar = clamp(this.ready.x, 0, 1), ap = live ? drive.pitch || 0 : 0, ahead = hs < 0.3 ? 1 : clamp(-(vel.x * sy + vel.z * cy) / hs, -0.4, 1);
+    this.flat += ((live && drive.prone ? 1 : 0) - this.flat) * k(9); const pr = this.flat < 0.004 ? (this.flat = 0) : this.flat; // deitado (Battle Royale)
+    const ar = Math.max(clamp(this.ready.x, 0, 1), pr * (1 - bl)), ap = live ? drive.pitch || 0 : 0, ahead = hs < 0.3 ? 1 : clamp(-(vel.x * sy + vel.z * cy) / hs, -0.4, 1);
 
     // ----- passos: pé apoiado fica travado no mundo, então nunca patina -----
     const wasMoving = this.moving;
@@ -1057,6 +1058,14 @@ export class Rig {
       const heave = Math.sin(this.breath * 1.6), wag = Math.sin(TAU * c) * Math.min(1, speed);
       Qb.copy(Qg).multiply(qe(q1, -1.5, 0, 0)); Qs.copy(Qb).multiply(qe(q1, 0, cs * (0.72 + 0.03 * heave + 0.07 * wag), 0.09 * wag)); Qp.slerp(Qs, low); P.lerp(tmp.set(0, this.lie, 0.2), low);
     }
+    // Deitado de bruços (drive.prone): a cabeça fica onde a câmera está, o corpo vai para trás acompanhando o chão, cotovelos apoiados; ao rastejar, uma perna puxa de cada vez.
+    if (pr) {
+      const t = this.tail, L = 1.15; t.x = pos.x + sy * L; t.z = pos.z + cy * L; this.probe(t, drive); const rise = clamp((t.y - pos.y) / L, -0.9, 0.9), nx = (cy * (this.feet[0].nx + t.nx) - sy * (this.feet[0].nz + t.nz)) / 2;
+      this.gx += (nx - this.gx) * k(10); this.gz += (-rise / Math.sqrt(1 + rise * rise) - this.gz) * k(10);
+      const go = Math.min(speed, 3) * (vel.x * sy + vel.z * cy > 0.2 ? -1 : 1); this.crawl = (this.crawl + dt * go / 1.05 + 1) % 1; const wag = Math.sin(TAU * this.crawl) * Math.min(1, speed * 1.5);
+      const gn = Math.hypot(this.gx, this.gz); if (gn > 1e-4) Qg.setFromAxisAngle(tmp.set(this.gz / gn, 0, -this.gx / gn), Math.asin(Math.min(0.8, gn))); else Qg.identity();
+      Qb.copy(Qg).multiply(qe(q1, -1.5, 0, 0)); Qs.copy(Qb).multiply(qe(q1, 0, 0.1 * wag, 0.1 * wag)); Qp.slerp(Qs, pr); const z = 0.5; P.lerp(tmp.set(0.02 * wag, this.lie - this.gz * z, z), pr);
+    }
     const floor = (x, z) => -(this.gx * x + this.gz * z) / Math.sqrt(Math.max(0.36, 1 - this.gx * this.gx - this.gz * this.gz));
     this.pelvis.copy(P);
 
@@ -1069,6 +1078,7 @@ export class Rig {
     if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
     if (sky) q1.slerp(qe(q2, 0.2 * (1 - hang), 0, 0), sky); // peito arqueado contra o vento
     if (low) q1.slerp(qe(q2, 0.2 + 0.03 * Math.sin(this.breath * 1.6), 0, cs * 0.06 * Math.sin(TAU * this.crawl)), low); // peito um pouco acima do chão, apoiado no braço
+    if (pr) q1.slerp(qe(q2, 0.42 + clamp(ap, -0.3, 0.6) * 0.4, 0, -0.08 * Math.sin(TAU * this.crawl) * Math.min(1, speed)), pr); // peito erguido nos cotovelos
     Qc.copy(Qp).multiply(q1);
     H.set(0, NECK, 0).applyQuaternion(Qc).add(C);
     qe(q1, -0.03 * run - 0.05 * cr - br * 0.008 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
@@ -1076,6 +1086,7 @@ export class Rig {
     Qh.copy(q1);
     if (sky) Qh.slerp(qe(q2, lerp(-0.5, -0.3, hang), 0, 0), sky);
     if (low) Qh.slerp(qe(q2, -0.4 + 0.1 * Math.sin(this.breath * 0.9), cs * 0.12, cs * -0.22).premultiply(Qg), low); // olha para a frente, com a cabeça pesada
+    if (pr) Qh.slerp(qe(q2, ap * 0.85, 0, -0.05), pr);
     if (limp > 0) { // cabeça mole acompanha o tronco
       const f = this.fallDir;
       qe(q2, 0.12 * f.z + 0.2 * Math.max(0, -f.z), 0.45 * (this.fallSide || 1) * Math.abs(f.z), -0.12 * f.x);
@@ -1136,6 +1147,7 @@ export class Rig {
       if (!i && bl > 0) { tmp.set(-1.1, 0.25, -0.75).applyQuaternion(Qc); pole.lerp(tmp, bl); } // cotovelo para fora: o antebraço cruza o rosto
       if (sky) pole.lerp(tmp.set(sd, lerp(-0.5, 0, hang), lerp(0.1, -0.3, hang)).applyQuaternion(Qc), sky);
       if (low) pole.lerp(tmp.set(sd, 0.35, 0.5), low);
+      if (pr) pole.lerp(tmp.set(sd * 0.7, -1, 0.1), pr);
       pole.y += 1.6 * w; // caído: cotovelo para cima do chão
       solveArm(M[3 + i * 2].matrix, M[4 + i * 2].matrix, A, T, pole);
     }
@@ -1167,6 +1179,10 @@ export class Rig {
         gripL.set(x, floor(x, z) + 0.085 + (push ? 0.05 * up : 0), z); T.lerp(gripL, low); const o = bad ? 1.25 : push ? 1.2 : 0.35;
         right.lerp(tmp.set(Math.cos(o), 0, sd * Math.sin(o)).applyQuaternion(Qb), low).normalize(); q1.copy(Qb).multiply(qe(q2, -1.25, -sd * (push || bad ? 0.7 : 0.3), 0)); Qf.slerp(q1, low);
       }
+      if (pr) {
+        const c = (this.crawl + i * 0.5) % 1, go = Math.min(1, speed * 1.4), pull = go * (c < 0.5 ? c * 2 : 2 - c * 2), z = P.z + 0.835 - 0.3 * pull, x = sd * (0.17 + 0.16 * pull), o = 0.4 + 0.75 * pull;
+        gripL.set(x, floor(x, z) + 0.085, z); T.lerp(gripL, pr); right.lerp(tmp.set(Math.cos(o), 0, sd * Math.sin(o)).applyQuaternion(Qb), pr).normalize(); q1.copy(Qb).multiply(qe(q2, -1.45, -sd * 0.5, 0)); Qf.slerp(q1, pr);
+      }
       solveLeg(M[7 + i * 3].matrix, M[8 + i * 3].matrix, hipP, T, right);
       M[9 + i * 3].matrix.compose(T, Qf, ONE);
     }
@@ -1176,6 +1192,10 @@ export class Rig {
       pole.set(ps, 0.9, 0.35); solveArm(M[3 + i * 2].matrix, M[4 + i * 2].matrix, A, T, pole);
       let under = 1; for (let b = 0; b < 2; b++) { const m = M[b].matrix.elements, p = shared.hit[b].support; for (let j = 0; j < p.length; j += 3) { const x = m[0] * p[j] + m[4] * p[j + 1] + m[8] * p[j + 2] + m[12], y = m[1] * p[j] + m[5] * p[j + 1] + m[9] * p[j + 2] + m[13], z = m[2] * p[j] + m[6] * p[j + 1] + m[10] * p[j + 2] + m[14]; under = Math.min(under, y - floor(x, z)); } }
       if (low > 0.6) this.lie = clamp(this.lie - under * k(14), 0.12, 0.45); // o tronco encosta no chão, sem entrar nele
+    }
+    if (pr > 0.6) { // o tronco encosta no chão, sem entrar nele
+      let under = 1; for (let b = 0; b < 2; b++) { const m = M[b].matrix.elements, p = shared.hit[b].support; for (let j = 0; j < p.length; j += 3) { const x = m[0] * p[j] + m[4] * p[j + 1] + m[8] * p[j + 2] + m[12], y = m[1] * p[j] + m[5] * p[j + 1] + m[9] * p[j + 2] + m[13], z = m[2] * p[j] + m[6] * p[j + 1] + m[10] * p[j + 2] + m[14]; under = Math.min(under, y - floor(x, z)); } }
+      this.lie = clamp(this.lie - under * k(14), 0.1, 0.4);
     }
     if (this.dead) { // nada do corpo entra no chão: sobe o que faltar
       let low = 0;

@@ -32,14 +32,14 @@ const near = (p) => I.regions.map((r) => [Math.hypot(r.x - p.x, r.z - p.z), r.na
 const floor = (x, z) => world.groundAt(x, z);
 /** Um ponto livre no chão aberto, a uns 14 m. */
 function outside(s) { for (let k = 0; k < 24; k++) { const a = k * 0.83, r = 13 + (k % 4) * 2, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, p = V(x, floor(x, z) + 0.02, z); if (p.y > 5 && world.canStand(p)) { const u = V(x, p.y + 30, z), h = {}; if (!world.raycast(u, V(0, -1, 0), 29, h) || h.point.y - p.y < 0.6) return p; } } return null; }
-const spots = [...I.loot.map((s) => ({ ...s })), ...I.chests.map((s) => ({ ...s, chest: true }))], badIn = [], badOut = []; const t0 = performance.now();
+const spots = [...I.loot.map((s) => ({ ...s })), ...I.chests.map((s) => ({ ...s, chest: true })), ...I.nooks], badIn = [], badOut = []; const t0 = performance.now();
 for (const s of spots) {
   const from = outside(s); if (!from) { badIn.push(`sem saída livre ${place(s)}`); continue; }
   const at = (p) => Math.hypot(p.x - s.x, p.z - s.z) < 1.7 && Math.abs(p.y - s.y) < 1.2, d = (p) => Math.hypot(p.x - s.x, p.z - s.z) + Math.abs(p.y - s.y) * 2;
   const got = search(from, d, at); if (!got) { badIn.push(place(s)); continue; }
   if (!search(got, (p) => Math.hypot(p.x - from.x, p.z - from.z), (p) => Math.hypot(p.x - from.x, p.z - from.z) < 2.5)) badOut.push(place(s));
 }
-check(`entra em todos os ${spots.length} lugares de loot`, !badIn.length, badIn.join('; ')); check('e sai de todos', !badOut.length, badOut.join('; '));
+check(`entra em todos os ${spots.length} lugares de loot e cantos do computador`, !badIn.length, badIn.join('; ')); check('e sai de todos', !badOut.length, badOut.join('; '));
 // Presilhas: larga o corpo por cima e ao lado de tudo e confere que ele sempre consegue ir embora
 import { buildIlha } from '../src/maps/ilha.js';
 const solids = buildIlha().solids, within = (p) => solids.some((s) => { if (p.x < s.x0 || p.x > s.x1 || p.z < s.z0 || p.z > s.z1 || p.y + 1 < s.y0) return false; const k = s.axis === 'x' ? (p.x - s.x0) / (s.x1 - s.x0) : (p.z - s.z0) / (s.z1 - s.z0); return p.y < (s.axis ? s.h0 + (s.h1 - s.h0) * k : s.y1) - 0.05; }); // largado dentro de um telhado: não vale, ninguém chega lá
@@ -66,5 +66,16 @@ check(`${tried} quedas e nenhuma presilha`, !stuck.length, `${stuck.length}: ${s
   check(`${shots} tiros em pedra e tronco, nenhum vara`, shots > 1000 && !leak, `${leak}`);
   const touch = data.bushes.filter((b) => data.solids.some((s) => !s.hard && s.y1 - s.y0 < 50 && b.x > s.x0 - b.s * 0.8 && b.x < s.x1 + b.s * 0.8 && b.z > s.z0 - b.s * 0.8 && b.z < s.z1 + b.s * 0.8));
   check(`${data.bushes.length} moitas (${data.bushes.filter((b) => b.s > 1.6).length} grandes), nenhuma encosta em construção`, !touch.length, `${touch.length}`);
+}
+{ // a terra fica sempre embaixo do piso das construções, a porta não vira degrau e nenhum item nasce enterrado
+  const { terrain: t, info } = buildIlha(), over = [], step = []; let worst = 0;
+  for (const [[x, z], w, d, deg] of info.foot) {
+    const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), y = t.height(x, z) + 0.06; let m = -9; const at = (u, v) => t.height(x + u * c + v * s, z - u * s + v * c);
+    for (let u = -w / 2; u <= w / 2; u += 0.2) for (let v = -d / 2; v <= d / 2; v += 0.2) m = Math.max(m, at(u, v) - y); worst = Math.max(worst, m + 0.06); if (m > -0.02) over.push([m, x, z].map((q) => q.toFixed(1)).join());
+    for (const v of [d / 2, d / 2 + 0.7, -d / 2, -d / 2 - 0.7]) for (const u of [-1, 0, 1]) if (Math.abs(y - at(u, v)) > 0.3) { step.push([x, z].map((q) => q.toFixed(1)).join()); break; }
+  }
+  const deep = [...info.loot, ...info.chests, ...info.nooks].filter((q) => q.y > 4 && [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([a, b]) => t.height(q.x + a, q.z + b) > q.y + 0.03)); // y abaixo de 4: salas subterrâneas
+  check('grama embaixo do piso em todas as construções', !over.length, `${info.foot.length} construções, a terra varia no máximo ${worst.toFixed(2)} m sob o piso ${over.slice(0, 5).join(' ')}`); check('sem degrau nas portas', !step.length, step.slice(0, 5).join(' '));
+  check('nenhum item enterrado', !deep.length, `${info.loot.length + info.chests.length + info.nooks.length} lugares ${deep.slice(0, 5).map((q) => [q.x, q.y, q.z].map((v) => v.toFixed(1)).join()).join(' ')}`);
 }
 console.log(`${((performance.now() - t0) / 1000).toFixed(0)} s`, fails ? `${fails} FALHA(S)` : 'TUDO OK'); process.exit(fails ? 1 : 0);

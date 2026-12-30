@@ -23,6 +23,15 @@ export function toLine(line, x, z) { // distância até uma linha quebrada
  */
 export function createTerrain(plan) {
   const S = N + 1, h = new Float32Array(S * S), cut = new Uint8Array(N * N);
+  // Construções: quem divide um ponto da malha com a vizinha fica na mesma altura dela, senão a terra de uma subiria no piso da outra.
+  const gap = (f, X, Z) => Math.hypot(Math.max(0, Math.abs(X * f.c - Z * f.s) - f.w), Math.max(0, Math.abs(X * f.s + Z * f.c) - f.d));
+  const flats = (plan.flats ?? []).map(([[x, z, at], w, d, deg]) => ({ x, z, at: Math.max(at, SEA + 1.4), w: w / 2, d: d / 2, c: Math.cos(deg * Math.PI / 180), s: Math.sin(deg * Math.PI / 180), pts: new Set() })), owner = new Map();
+  for (const f of flats) { // pontos da malha que formam o chão da casa e de meio metro em volta
+    const r = Math.hypot(f.w, f.d) + 1, lo = (v) => Math.floor((v - r + HALF) / T), hi = (v) => Math.floor((v + r + HALF) / T);
+    for (let k = lo(f.z); k <= hi(f.z); k++) for (let i = lo(f.x); i <= hi(f.x); i++) { let on = false; for (let u = 0; u <= T && !on; u += 0.5) for (let v = 0; v <= T && !on; v += 0.5) on = gap(f, i * T - HALF + u - f.x, k * T - HALF + v - f.z) < 0.75; if (on) for (const q of [k * S + i, k * S + i + 1, k * S + S + i, k * S + S + i + 1]) f.pts.add(q); }
+    const same = new Set(); for (const q of f.pts) if (owner.has(q)) same.add(owner.get(q)); const group = [f]; for (const g of same) group.push(...g); for (const g of group) for (const q of g.pts) owner.set(q, group); f.group = group;
+  }
+  for (const group of new Set(owner.values())) { const at = group.reduce((a, f) => a + f.at, 0) / group.length; for (const f of group) f.at = at; }
   function shape(x, z) {
     const shore = plan.shore(x, z);
     let y = 6.4 + noise(x * 0.028 + 9, z * 0.028 + 4) * 3 + noise(x * 0.09, z * 0.09) * 0.5;
@@ -31,12 +40,13 @@ export function createTerrain(plan) {
     y = mix(BED, y, soft((shore + 4) / 20));
     for (const line of plan.rivers) { const d = toLine(line, x, z); if (d < 13) y = Math.min(y, mix(BED, y, soft((d - 4) / 9))); }
     let mouth = 1; for (const o of plan.holes) mouth = Math.min(mouth, soft(Math.hypot(Math.max(0, o.x0 + 2 - x, x - o.x1), Math.max(0, o.z0 - z, z - o.z1)) / T)); // a saída da escada fica livre: casa vizinha não levanta terra na frente dela
-    for (const [[fx, fz, at], w, d, deg] of plan.flats ?? []) { // chão nivelado embaixo de cada construção, com folga de um quadrado da malha
-      const X = x - fx, Z = z - fz; if (Math.abs(X) > 32 || Math.abs(Z) > 32) continue; const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), k = 1 - soft((Math.hypot(Math.max(0, Math.abs(X * c - Z * s) - w / 2), Math.max(0, Math.abs(X * s + Z * c) - d / 2)) - 4.6) / 8); if (k > 0) y = mix(y, Math.max(at, SEA + 1.4), k * mouth);
-    }
+    let sum = 0, high = 0, near = 0; // chão nivelado embaixo de cada construção; perto de duas, vale mais a mais próxima
+    for (const f of flats) { const X = x - f.x, Z = z - f.z; if (Math.abs(X) > 36 || Math.abs(Z) > 36) continue; const k = (1 - soft((gap(f, X, Z) - 4.6) / 8)) * mouth; if (k <= 0) continue; const n = k / (1.0001 - k); sum += n; high += n * f.at; near = Math.max(near, k); }
+    if (near > 0) y = mix(y, high / sum, near);
     return y;
   }
   for (let k = 0; k < S; k++) for (let i = 0; i < S; i++) h[k * S + i] = shape(i * T - HALF, k * T - HALF);
+  for (const [q, group] of owner) h[q] = group[0].at;
   for (const o of plan.holes) for (let k = (o.z0 + HALF) / T; k < (o.z1 + HALF) / T; k++) for (let i = (o.x0 + HALF) / T; i < (o.x1 + HALF) / T; i++) cut[k * N + i] = 1;
 
   const cell = (v) => clamp(Math.floor((v + HALF) / T), 0, N - 1);
