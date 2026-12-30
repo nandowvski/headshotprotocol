@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="d635a843e4f5">
+<meta name="versao" content="d52d41bd3d2d">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -463,6 +463,15 @@ body[data-game=destruicao] #gearbar{bottom:164px}#c4{right:20px;bottom:122px;bor
 @media(max-height:760px){.shop{min-height:0;height:calc(94vh - 122px)}#shopSheet{overflow:hidden}.sheet{padding:7px 13px}.sheet dl{gap:2px;font-size:12.5px}.sheet h3{font-size:24px}#money{font-size:42px}#buy header{padding-block:6px;margin-bottom:9px}#buy .how{margin-top:5px;font-size:13px}.wares{gap:4px}.wares button{min-height:54px}.colShop{gap:9px}}
 /* Treino mostra os dois lados: sem o preço, que é sempre grátis, tudo cabe na tela */
 body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destruicao]) .wares button{min-height:52px}body:not([data-game=destruicao]) .wares small{grid-area:2/2}
+
+/* ---------- Nomes, pouca vida e resumo do dano (30/12) ---------- */
+#aimName{position:absolute;left:calc(50% + 20px);top:calc(50% + 9px);font:600 13px/1 var(--text);color:#ffb3aa;white-space:nowrap;opacity:0;text-shadow:0 0 2px #000,0 1px 2px #000}#aimName.on{opacity:.95}
+#allyNames{position:absolute;left:50%;top:50%}#allyNames span{position:absolute;left:0;top:0;white-space:nowrap;font:600 13px/1.1 var(--text);color:#bfe1ff;text-shadow:0 0 2px #000,0 1px 2px #000;will-change:transform}#allyNames .dim{opacity:.4}#allyNames [hidden]{display:none}
+#hud:is(.covered,.packed,.replay,.ended) :is(#aimName,#allyNames),body[data-mode=paused] :is(#aimName,#allyNames){visibility:hidden}
+#lowLife{position:absolute;inset:0;display:none;background:radial-gradient(ellipse 72% 72% at center,transparent 62%,rgb(205 24 14/.2) 82%,rgb(205 24 14/.5))}#lowLife.on{display:block}#hud:is(.dead,.replay) #lowLife{display:none}
+#dano{display:none;position:absolute;left:20px;top:calc(var(--map) + 34px);width:290px;padding:8px 12px 9px;background:linear-gradient(90deg,rgb(10 13 18/.6),rgb(10 13 18/.38));font:600 14px/1.35 var(--text);color:#d6dde5}body[data-map=direita] #dano{top:236px}body[data-game=destruicao] #dano.on{display:block}body[data-mode=paused] #dano,#hud.covered #dano{visibility:hidden}
+#dano h4{display:flex;justify-content:space-between;margin:0 0 2px;font:600 15px/1.2 var(--big);text-transform:uppercase;letter-spacing:.04em;color:#aeb8c3}#dano p+h4,#dano h4+h4{margin-top:7px}#dano h4 b{color:#fff}
+#dano p{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:8px;align-items:baseline;margin:0}#dano .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px;color:#ffb3aa}#dano .ally .n{color:#9fcfff}#dano small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:#b4bec9}#dano b{font-variant-numeric:tabular-nums;color:#fff}
 </style>
 <style>
 /* Battle Royale no visual de 30/12. Vem depois de tema.css e usa as variáveis dele. */
@@ -478,6 +487,9 @@ body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destr
 body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 @media (max-width:700px){#brEnd header{grid-template-columns:1fr;padding:14px 16px 12px}#brEnd header .row{width:auto;grid-template-columns:1fr 1fr}#brEnd dl{padding:10px 16px}#brEnd .list{padding:0 8px 10px}#brEnd dd{font-size:28px}}
 @media (max-height:520px){#brEnd header{padding:10px 20px}#brEnd dl{padding:6px 20px}#brEnd dd{font-size:24px}}
+
+/* ---------- Menu do Battle Royale: ninguém começa com arma, então o quadro das armas some e o painel usa a altura toda ---------- */
+[data-mode=menu][data-screen=royale] #menu .slots{display:none}#royaleMenu.board{bottom:28px;max-height:none;gap:12px}#royaleMenu .sizes span{padding-block:9px}#royaleMenu .brLevel b,.brOpts .brLevel b{font-size:22px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
@@ -491,6 +503,9 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
   <div id="lens"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="cross" class="cross"><i></i><i></i><i></i><i></i><b></b></div>
   <svg id="marker" viewBox="-20 -20 40 40"><path d="M-15-15-7-7M15-15 7-7M-15 15-7 7M15 15 7 7"/></svg>
+  <div id="lowLife"></div>
+  <div id="allyNames"></div>
+  <div id="aimName"></div>
   <div id="pops"></div>
   <div id="headshot"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b id="headshotText">Headshot</b></div>
   <div id="ace"><strong>ACE</strong><span>5 de 5 na rodada</span></div>
@@ -507,6 +522,7 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
   <div id="watch"><span id="watchWhy"></span><p><span class="who">Assistindo</span> <strong id="watchName"></strong> <span class="who"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span id="watchHp"></span></span></p><small class="who"><kbd data-key="fire"></kbd> próximo <kbd data-key="alt"></kbd> anterior <span class="swap"><kbd data-key="jump"></kbd> <span id="watchSwap"></span></span></small></div>
   <div id="c4"><svg viewBox="0 0 24 24"><use href="#bombShape"/></svg><span id="c4Who"></span></div>
   <canvas id="map"></canvas>
+  <div id="dano"></div>
   <div id="life"><span class="track"><i id="hpBar"></i></span><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong><span id="vestOn"><svg viewBox="0 0 24 24"><use href="#vestShape"/></svg><strong id="vest"></strong></span><svg id="helmetOn" viewBox="0 0 24 24"><use href="#helmetShape"/></svg><span id="kitOn">Kit</span></div>
   <div id="cash"><strong id="cashNow"></strong><span id="cashUp"></span><small id="shopTime"></small></div>
   <div id="wait"></div>
@@ -577,6 +593,10 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
     <label><input type="radio" name="crossStyle" value="cruz"><span>Cruz</span></label>
     <label><input type="radio" name="crossStyle" value="ambos"><span>Cruz e ponto</span></label>
     <label><input type="radio" name="crossStyle" value="ponto"><span>Só ponto</span></label>
+  </fieldset>
+  <fieldset><legend>Movimento da mira</legend>
+    <label><input type="radio" name="crossMove" value="abre"><span>Abre ao se mexer</span></label>
+    <label><input type="radio" name="crossMove" value="fixa"><span>Estática</span></label>
   </fieldset>
   <fieldset class="colors"><legend>Cor da mira</legend>
     <label title="Branco"><input type="radio" name="crossColor" value="#f4f4f0" aria-label="Branco"><span style="--c:#f4f4f0"></span></label>
@@ -652,8 +672,9 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
   <section id="royaleMenu" class="board" aria-label="Battle Royale: tamanho da partida">
     <div class="top"><h2>Battle Royale</h2><button type="button" data-back="modes">Voltar</button></div>
     <p>Versão de teste. Todos pulam do avião sem nada: armas, faca, colete e capacete você acha pela ilha. Nos primeiros 3 minutos quem morre volta; depois disso, é para valer.</p>
-    <fieldset class="sizes"><legend>Tamanho da partida</legend><label><input type="radio" name="brSize" value="big" checked><span><b>32 bots</b>Partida cheia, uns 7 minutos</span></label><label><input type="radio" name="brSize" value="mini"><span><b>9 bots</b>Partida curta, uns 5 minutos</span></label></fieldset>
+    <fieldset class="sizes"><legend>Tamanho da partida</legend><label><input type="radio" name="brSize" value="big" checked><span><b>32 bots</b>Partida cheia, uns 5 minutos</span></label><label><input type="radio" name="brSize" value="mini"><span><b>9 bots</b>Partida curta, uns 3 minutos e meio</span></label></fieldset>
     <fieldset class="sizes"><legend>Equipe</legend><label><input type="radio" name="brTeam" value="solo" checked><span><b>Solo</b>Cada um por si</span></label><label><input type="radio" name="brTeam" value="dupla"><span><b>Dupla</b>Você e 1 bot aliado</span></label><label><input type="radio" name="brTeam" value="esquadrao"><span><b>Esquadrão</b>Você e 3 bots aliados</span></label></fieldset>
+    <fieldset class="sizes brLevel"><legend>Dificuldade dos bots</legend><label><input type="radio" name="brLevel" value="facil"><span><b>Fácil</b></span></label><label><input type="radio" name="brLevel" value="medio"><span><b>Médio</b></span></label><label><input type="radio" name="brLevel" value="dificil"><span><b>Difícil</b></span></label><label><input type="radio" name="brLevel" value="tryhard"><span><b>Tryhard</b></span></label></fieldset>
     <div class="brWays"><button id="playRoyale" type="button" class="go">Jogar contra bots</button>
       <section id="brOnline" aria-labelledby="brOnlineName" hidden><h3 id="brOnlineName">Online com amigos</h3><p>Até 8 pessoas na sala. Bots completam as vagas.</p><div class="line"><button id="makeRoyale" type="button" class="go">Criar sala</button><form id="codeFormBR" novalidate><input id="codeTextBR" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234" aria-label="Código da sala" aria-describedby="royaleSay"><button type="submit">Entrar com código</button></form></div><p id="royaleSay" class="say" role="status"></p></section></div>
     <ul class="brKeys"><li><kbd data-key="inspect"></kbd> Pular do avião e abrir o paraquedas</li><li><kbd data-key="use"></kbd> Pegar item. O que você precisa entra sozinho ao passar por cima</li><li><kbd data-key="nade"></kbd> Granadas, de novo troca <kbd data-key="heal"></kbd> Bandagens <kbd data-key="boost"></kbd> Energético <kbd data-key="slot7"></kbd> Kit médico</li><li><kbd data-key="bag"></kbd> Mochila: arraste para pegar, equipar e soltar <kbd data-key="map"></kbd> Mapa grande <kbd data-key="score"></kbd> Placar</li><li><kbd data-key="free"></kbd> Olhar em volta sem virar o corpo</li><li><kbd data-key="ping"></kbd> Marcar um lugar, item ou inimigo para a equipe</li><li>Segure <kbd data-key="use"></kbd> por 10 segundos para levantar um aliado caído</li><li><kbd data-key="slot3"></kbd> Faca, ou os punhos se você não tiver uma</li></ul>
@@ -684,9 +705,10 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
     <div class="botOpts"><label class="check"><input id="roomBots" type="checkbox"> Completar com bots</label>
       <fieldset id="roomLevels" class="roomMap" hidden><legend>Dificuldade</legend><label><input type="radio" name="roomLevel" value="facil"><span>Fácil</span></label><label><input type="radio" name="roomLevel" value="medio"><span>Médio</span></label><label><input type="radio" name="roomLevel" value="dificil"><span>Difícil</span></label><label><input type="radio" name="roomLevel" value="tryhard"><span>Tryhard</span></label></fieldset></div>
     <div class="brOpts">
-      <fieldset class="sizes"><legend>Tamanho</legend><label><input type="radio" name="roomSize" value="big"><span><b>32 jogadores</b>Uns 7 minutos</span></label><label><input type="radio" name="roomSize" value="mini"><span><b>10 jogadores</b>Uns 5 minutos</span></label></fieldset>
+      <fieldset class="sizes"><legend>Tamanho</legend><label><input type="radio" name="roomSize" value="big"><span><b>32 jogadores</b>Uns 5 minutos</span></label><label><input type="radio" name="roomSize" value="mini"><span><b>10 jogadores</b>Uns 3 minutos e meio</span></label></fieldset>
       <fieldset class="sizes"><legend>Equipe</legend><label><input type="radio" name="roomTeam" value="solo"><span><b>Solo</b></span></label><label><input type="radio" name="roomTeam" value="dupla"><span><b>Dupla</b></span></label><label><input type="radio" name="roomTeam" value="esquadrao"><span><b>Esquadrão</b></span></label></fieldset>
       <fieldset class="sizes"><legend>Partidas</legend><label><input type="radio" name="roomGames" value="1"><span><b>1</b></span></label><label><input type="radio" name="roomGames" value="2"><span><b>2</b></span></label></fieldset>
+      <fieldset class="sizes brLevel" id="roomBrBots"><legend>Dificuldade dos bots</legend><label><input type="radio" name="roomBrLevel" value="facil"><span><b>Fácil</b></span></label><label><input type="radio" name="roomBrLevel" value="medio"><span><b>Médio</b></span></label><label><input type="radio" name="roomBrLevel" value="dificil"><span><b>Difícil</b></span></label><label><input type="radio" name="roomBrLevel" value="tryhard"><span><b>Tryhard</b></span></label></fieldset>
     </div>
     <div class="teamsUp">
       <section id="squads" aria-label="Equipes"></section>
@@ -744,7 +766,7 @@ var __export = (target, all) => {
 };
 
 // src/main.js
-import * as THREE40 from "three";
+import * as THREE41 from "three";
 
 // src/config.js
 var gun = (o) => ({ kind: "gun", inspect: 3, ballistics: "hitscan", pellets: 1, head: 100, ...o });
@@ -861,7 +883,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, ambient: 0.6, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, ambient: 0.6, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossMove: "abre", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
@@ -1426,14 +1448,14 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     if (!captured) return;
     eat(e);
     if (ui) return;
-    const d = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), now3 = performance.now();
-    if (now3 - wheelAt > 250 || d * wheel < 0) wheel = 0;
-    wheelAt = now3;
+    const d = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), now4 = performance.now();
+    if (now4 - wheelAt > 250 || d * wheel < 0) wheel = 0;
+    wheelAt = now4;
     wheel += d;
-    if (Math.abs(wheel) < 40 || now3 - pulseAt < 60) return;
+    if (Math.abs(wheel) < 40 || now4 - pulseAt < 60) return;
     edges.add(wheel < 0 ? "wheelUp" : "wheelDown");
     wheel = 0;
-    pulseAt = now3;
+    pulseAt = now4;
   });
   for (const n2 of ["click", "dblclick", "auxclick", "contextmenu", "dragstart", "selectstart"]) listen(win, n2, eat);
   doc.addEventListener("pointerlockchange", () => {
@@ -3908,6 +3930,8 @@ function build(flats) {
     P6.box(x - 8.4, x - 0.4, z + 6, z + 6.3, 0, 3.3, side3);
     P6.box(x - 0.4, x, z - 2, z - 0.4, 0, 3.3, side3);
     P6.box(x - 0.4, x, z + 4.4, z + 6, 0, 3.3, side3);
+    for (const k of [-1, 1]) P6.box(x - 6.7, x - 2.1, z + 2 + k * 2.85 - 0.45, z + 2 + k * 2.85 + 0.45, 0.06, 0.83, { ...side3, draw: false });
+    P6.box(x - 7.8, x - 6.9, z + 0.35, z + 3.65, 0.06, 0.83, { ...side3, draw: false });
     const plug = P6.box(x - 0.4, x - 0.02, z + 0.8, z + 3.2, 0, 2.4, { ...side3, draw: false, tag: `door${index}` });
     {
       const [a, b] = shift;
@@ -4440,7 +4464,7 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
     return m;
   }
   const leaf = leaves(false);
-  const M7 = new THREE2.Matrix4(), Q2 = new THREE2.Quaternion(), Y = new THREE2.Vector3(0, 1, 0), p = new THREE2.Vector3(), s = new THREE2.Vector3(), c = new THREE2.Color(), NEAR5 = { 1: 62, 2: 105 };
+  const M7 = new THREE2.Matrix4(), Q2 = new THREE2.Quaternion(), Y = new THREE2.Vector3(0, 1, 0), p = new THREE2.Vector3(), s = new THREE2.Vector3(), c = new THREE2.Color(), NEAR6 = { 1: 62, 2: 105 };
   const kinds = [["pine", pine], ["leaf", leafy], ["palm", palm], ["bush", () => bush(false)], ["moita", () => bush(true)]].map(([kind, shape]) => {
     const all = (kind === "bush" || kind === "moita" ? data.bushes.filter((b) => b.s > 1.6 === (kind === "moita")) : trees.filter((t) => t.kind === kind)).map((t) => {
       const k = 0.86 + t.turn * 7 % 1 * 0.26;
@@ -4467,7 +4491,7 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
   function sort(x, z) {
     lx = x;
     lz = z;
-    const R = detail ? NEAR5[detail] : -1;
+    const R = detail ? NEAR6[detail] : -1;
     for (const k of kinds) {
       let a = 0, b = 0;
       const reach = k.kind === "bush" ? R * 0.8 : k.kind === "moita" ? R * 0.7 : R;
@@ -4755,8 +4779,8 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
     const o = k * S2 + i, q = [h[o], h[o + 1], h[o + S2], h[o + S2 + 1]];
     if (Math.min(...q) < SEA + 0.02) quad(i * T3 - HALF, (i + 1) * T3 - HALF, k * T3 - HALF, (k + 1) * T3 - HALF, q.map((v) => SEA - v));
   }
-  const FAR4 = 1800, deep = [1.05, 1.05, 1.05, 1.05];
-  for (const [a, b, c, d] of [[-FAR4, FAR4, -FAR4, -HALF], [-FAR4, FAR4, HALF, FAR4], [-FAR4, -HALF, -HALF, HALF], [HALF, FAR4, -HALF, HALF]]) quad(a, b, c, d, deep);
+  const FAR5 = 1800, deep = [1.05, 1.05, 1.05, 1.05];
+  for (const [a, b, c, d] of [[-FAR5, FAR5, -FAR5, -HALF], [-FAR5, FAR5, HALF, FAR5], [-FAR5, -HALF, -HALF, HALF], [HALF, FAR5, -HALF, HALF]]) quad(a, b, c, d, deep);
   const wave = new THREE3.BufferGeometry();
   wave.setAttribute("position", new THREE3.Float32BufferAttribute(sea.p, 3));
   wave.setAttribute("aDeep", new THREE3.Float32BufferAttribute(sea.d, 1));
@@ -8609,12 +8633,12 @@ var Rig = class {
     }
     const e = this.bones[bone].matrixWorld.elements, i2 = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), x = tmp.x - e[12], y = tmp.y - e[13], z = tmp.z - e[14];
     this.mark = { bone, x: (e[0] * x + e[1] * y + e[2] * z) * i2, y: (e[4] * x + e[5] * y + e[6] * z) * i2, z: (e[8] * x + e[9] * y + e[10] * z) * i2 };
-    const wx = (e[0] * x + e[1] * y + e[2] * z) * i2 + REST_X[bone], wy = (e[4] * x + e[5] * y + e[6] * z) * i2 + REST_Y[bone], wz = (e[8] * x + e[9] * y + e[10] * z) * i2, now3 = performance.now();
+    const wx = (e[0] * x + e[1] * y + e[2] * z) * i2 + REST_X[bone], wy = (e[4] * x + e[5] * y + e[6] * z) * i2 + REST_Y[bone], wz = (e[8] * x + e[9] * y + e[10] * z) * i2, now4 = performance.now();
     for (let i = 0; i < this.hurt; i++) {
       const w2 = this.wounds[i];
       if (Math.hypot(w2.x - wx, w2.y - wy, w2.z - wz) < 0.05) {
         w2.r = Math.min(0.24, Math.hypot(w2.r, size));
-        this.bleed(now3);
+        this.bleed(now4);
         return;
       }
     }
@@ -8625,14 +8649,14 @@ var Rig = class {
     w.y = wy;
     w.z = wz;
     w.r = size;
-    w.born = now3;
-    this.bleed(now3);
+    w.born = now4;
+    this.bleed(now4);
   }
   /** Leva as feridas ao shader: abrem depressa e a mancha segue crescendo por uns segundos. */
-  bleed(now3 = performance.now()) {
+  bleed(now4 = performance.now()) {
     let young = false;
     for (let i = 0; i < WOUNDS; i++) {
-      const w = this.wounds[i], e = this.blood[i >> 2].matrixWorld.elements, o = (i & 3) * 4, on = i < this.hurt, age = Math.max(0, now3 - w.born) / 1e3;
+      const w = this.wounds[i], e = this.blood[i >> 2].matrixWorld.elements, o = (i & 3) * 4, on = i < this.hurt, age = Math.max(0, now4 - w.born) / 1e3;
       e[o] = w.x;
       e[o + 1] = w.y;
       e[o + 2] = w.z;
@@ -12084,9 +12108,9 @@ function createGearbar({ weapons: weapons2, drawIcon }) {
   }
   return {
     update() {
-      const own2 = state.owned, n2 = weapons2.counts(), now3 = `${own2.primary}|${own2.pistol}|${own2.knife}|${n2.he}|${n2.flash}|${n2.smoke}|${state.id}`;
-      if (now3 === seen) return;
-      seen = now3;
+      const own2 = state.owned, n2 = weapons2.counts(), now4 = `${own2.primary}|${own2.pistol}|${own2.knife}|${n2.he}|${n2.flash}|${n2.smoke}|${state.id}`;
+      if (now4 === seen) return;
+      seen = now4;
       for (const [slot] of GUNS) {
         const r = rows3[slot], id = own2[slot];
         r.e.hidden = !id;
@@ -20368,7 +20392,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   }
   const weaponOf = (id) => CONFIG.weapons[id];
   const known = (s) => bank.has(`impact.${s}`) ? s : "concrete";
-  const now3 = () => ctx ? ctx.currentTime : 0;
+  const now4 = () => ctx ? ctx.currentTime : 0;
   const mine2 = (by) => !by || by === "player";
   let ground = "concrete", lastEquip = null, shotAt = -1, shotOf = "", farHit = -1, knifeAt = -1, hitAt = -1, headAt = -1, killAt = -1, boomAt = -1;
   const on = (name, fn) => bus2.on(name, (e) => {
@@ -20456,7 +20480,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   });
   function impact(point2, surface2) {
     if (arena()) {
-      const e = camera2.matrixWorld.elements, t = now3();
+      const e = camera2.matrixWorld.elements, t = now4();
       if (Math.hypot(point2.x - e[12], point2.y - e[13], point2.z - e[14]) > 14) {
         if (t - farHit < 0.07) return;
         farHit = t;
@@ -20555,6 +20579,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     play2("buy", { group: "feedback", gain: 0.5, rate: 0.78, priority: PRIORITY.feedback, tag: "buy", wobble: 0.01 });
   });
   on("chat", ({ team }) => play2("chat", { group: "ui", gain: 0.5, rate: team ? 0.84 : 1, wobble: 0 }));
+  on("calar", ({ tag, time = 0.06 }) => fadeTag(tag, time));
   on("som", ({ name, position, ...o }) => position ? playAt(name, position, o) : play2(name, o));
   const loops = /* @__PURE__ */ new Map();
   on("loop", ({ id, name, gain = 1, rate = 1, cutoff = 2e4, position = null, near = 4 }) => {
@@ -20624,11 +20649,11 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   on("dropLand", ({ id, position }) => playAt(`fall.${FALL2[id] || "light"}`, position, { gain: 0.7, near: 5, rate: FALL_RATE[id] || 1, wobble: 0.05 }));
   let pickAt = -1, dealAt = -1, blastAt = -9, hurtAt2 = -1;
   on("pick", ({ id, position }) => {
-    pickAt = now3();
+    pickAt = now4();
     playAt("pick", position, { gain: 0.8, rate: id === "c4" ? 0.8 : FALL2[id] ? 0.95 : 1.12 });
   });
   on("bombPick", ({ who }) => {
-    if (now3() - pickAt > 0.05 && now3() - dealAt > 0.3) doer("pick", who, { gain: 0.8, rate: 0.8 });
+    if (now4() - pickAt > 0.05 && now4() - dealAt > 0.3) doer("pick", who, { gain: 0.8, rate: 0.8 });
   });
   on("plantStart", ({ who }) => {
     fadeTag("plant", 0.02);
@@ -20658,7 +20683,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   });
   on("bombExplode", ({ position }) => {
     if (!live() || !position) return;
-    blastAt = now3();
+    blastAt = now4();
     fadeTag("tick", 0.01);
     fadeTag("defuse", 0.01);
     for (const v of voices) if (v.group === "bots") fade(v, 0.08);
@@ -20671,7 +20696,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     deafen(0.7 * (1 - d / 22), 3.4, 1.1);
   });
   on("roundStart", () => {
-    dealAt = now3();
+    dealAt = now4();
     for (const tag of ["plant", "defuse", "tick", "verdict"]) fadeTag(tag, 0.05);
     fadeTag("c4", 0.3);
     play2("round.start", { group: "feedback", gain: 0.55, wobble: 0 });
@@ -20680,17 +20705,17 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   const verdict = (won, big) => {
     if (!live()) return;
     fadeTag("verdict", 0.02);
-    play2(won ? "win" : "lose", { group: "feedback", priority: PRIORITY.feedback, gain: big ? 0.95 : 0.7, rate: big ? 0.84 : 1, delay: Math.max(0.55, blastAt + 1.5 - now3()), tag: "verdict", wobble: 0 });
+    play2(won ? "win" : "lose", { group: "feedback", priority: PRIORITY.feedback, gain: big ? 0.95 : 0.7, rate: big ? 0.84 : 1, delay: Math.max(0.55, blastAt + 1.5 - now4()), tag: "verdict", wobble: 0 });
   };
   on("roundEnd", ({ won }) => {
     fadeTag("alert", 0.05);
-    alert("alert.end", 0.42, Math.max(0.02, blastAt + 1.2 - now3()));
+    alert("alert.end", 0.42, Math.max(0.02, blastAt + 1.2 - now4()));
     verdict(won, false);
   });
   on("matchEnd", ({ won }) => verdict(won, true));
   on("playerHurt", ({ amount = 20, part, direction, helmet: helmet2 }) => {
-    if (!live() || hurtAt2 >= 0 && now3() - hurtAt2 < 0.03) return;
-    hurtAt2 = now3();
+    if (!live() || hurtAt2 >= 0 && now4() - hurtAt2 < 0.03) return;
+    hurtAt2 = now4();
     const e = camera2.matrixWorld.elements, long2 = direction ? Math.hypot(direction.x, direction.y, direction.z) : 0;
     const side3 = long2 > 0 ? -(direction.x * e[0] + direction.y * e[1] + direction.z * e[2]) / long2 : 0, head2 = part === "head";
     play2(head2 ? helmet2 && has("hurt.capacete") ? "hurt.capacete" : "hurt.head" : "hurt", { group: "feedback", priority: PRIORITY.feedback, pan: side3 * 0.6 || 0, gain: head2 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
@@ -20912,10 +20937,10 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
     }
   }
   function tick() {
-    const now3 = performance.now(), dt = Math.min(0.2, (now3 - last2) / 1e3);
-    last2 = now3;
+    const now4 = performance.now(), dt = Math.min(0.2, (now4 - last2) / 1e3);
+    last2 = now4;
     target = audible() ? level : 0;
-    if (target > 0 && now3 >= wait2) {
+    if (target > 0 && now4 >= wait2) {
       if (!el8) load2();
       if (el8.paused) {
         const mine2 = el8;
@@ -21357,14 +21382,14 @@ function createFilm() {
       g.fill();
     }
   }
-  function loop(now3) {
+  function loop(now4) {
     raf = requestAnimationFrame(loop);
     if (canvas2.offsetParent === null) {
       t0 = 0;
       return;
     }
-    if (!t0) t0 = now3;
-    draw2((now3 - t0) / 1e3);
+    if (!t0) t0 = now4;
+    draw2((now4 - t0) / 1e3);
   }
   return {
     canvas: canvas2,
@@ -21464,16 +21489,16 @@ function createMapDemo(canvas2) {
       turning = turn2;
       next2 = 0;
     },
-    update(now3) {
-      if (now3 < next2 || !canvas2.offsetParent) return;
-      next2 = now3 + RATE3 * 900;
+    update(now4) {
+      if (now4 < next2 || !canvas2.offsetParent) return;
+      next2 = now4 + RATE3 * 900;
       if (!info) info = buildFabrica().info;
       if (dirty) {
         dirty = false;
         k = w / SPAN * zoom;
         at = paintPlan(plan, info, k, dpr);
       }
-      const yaw = Math.sin(now3 * 7e-4) * 0.9, turn2 = turning ? yaw : 0, low = w * (turning ? 0.58 : 0.5), room = info.sites.B;
+      const yaw = Math.sin(now4 * 7e-4) * 0.9, turn2 = turning ? yaw : 0, low = w * (turning ? 0.58 : 0.5), room = info.sites.B;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, w, w);
       g.translate(w / 2, low);
@@ -21632,11 +21657,98 @@ function createMinimap(canvas2) {
   };
 }
 
+// src/dano.js
+var PLACES2 = { head: "cabeça", torso: "tronco", arm: "braço", thigh: "coxa", leg: "perna" };
+var FULL3 = 100;
+function createLedger() {
+  const left = /* @__PURE__ */ new Map(), dealt = /* @__PURE__ */ new Map(), taken = /* @__PURE__ */ new Map();
+  const total = (m) => {
+    let n2 = 0;
+    for (const r of m.values()) n2 += r.amount;
+    return Math.round(n2);
+  };
+  function add2(m, who, name, ally, e, amount) {
+    let r = m.get(who);
+    if (!r) m.set(who, r = { name, ally, amount: 0, places: /* @__PURE__ */ new Map() });
+    const at = e.weapon === "c4" ? "" : e.blast ? "explosão" : PLACES2[e.part] ?? "tronco";
+    r.amount += amount;
+    if (at) r.places.set(at, (r.places.get(at) ?? 0) + 1);
+  }
+  return {
+    dealt,
+    taken,
+    get given() {
+      return total(dealt);
+    },
+    get got() {
+      return total(taken);
+    },
+    reset() {
+      left.clear();
+      dealt.clear();
+      taken.clear();
+    },
+    /** Devolve true se o golpe é assunto do jogador. */
+    hit(e) {
+      const life = left.get(e.victim) ?? FULL3, amount = Math.min(e.amount, life);
+      if (!(amount > 0)) return false;
+      left.set(e.victim, life - amount);
+      if (e.victim === "player") {
+        const by = e.by && e.by !== "player" ? e.by : null;
+        add2(taken, by ?? e.weapon ?? "", by?.name ?? (e.weapon === "c4" ? "C4" : "Outro"), by?.team === "ally", e, amount);
+        return true;
+      }
+      if (e.by !== "player") return false;
+      add2(dealt, e.victim, e.victim.name, e.victim.team === "ally", e, amount);
+      return true;
+    }
+  };
+}
+var placesText = (r) => [...r.places].map(([k, n2]) => n2 > 1 ? `${k} x${n2}` : k).join(", ");
+function createDamageReport(box4) {
+  const log = createLedger(), el8 = (tag, cls, text4) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text4 !== void 0) e.textContent = text4;
+    return e;
+  };
+  let open = false;
+  function part(title, sum, rows3) {
+    const head2 = el8("h4");
+    head2.append(el8("span", "", title), el8("b", "", sum));
+    return [head2, ...[...rows3.values()].sort((a, b) => b.amount - a.amount).slice(0, 5).map((r) => {
+      const p = el8("p", r.ally ? "ally" : "");
+      p.append(el8("span", "n", r.name), el8("small", "", placesText(r)), el8("b", "", Math.max(1, Math.round(r.amount))));
+      return p;
+    })];
+  }
+  function paint() {
+    box4.replaceChildren(...part("Dano causado", log.given, log.dealt), ...part("Dano recebido", log.got, log.taken));
+  }
+  return {
+    wound(e) {
+      if (log.hit(e) && open) paint();
+    },
+    // a C4 ainda pode pegar alguém depois do fim da rodada
+    show() {
+      open = true;
+      paint();
+      box4.classList.add("on");
+    },
+    reset() {
+      open = false;
+      log.reset();
+      box4.classList.remove("on");
+    }
+  };
+}
+
 // src/hud.js
 var $ = (id) => document.getElementById(id);
 var KEY2 = "headshot-protocol-settings";
 var PARTS2 = { head: "Cabeça", torso: "Tronco", thigh: "Coxa", arm: "Braço", leg: "Perna" };
 var LATER = { use: "KeyE", drop: "KeyG" };
+var LOW = 35;
 var SIDES = { tr: "TR", ct: "CT" };
 var mine = (h) => h.by === void 0 || h.by === "player";
 function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSettings }) {
@@ -21647,6 +21759,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   }
   if (!document.querySelector(`input[name=crossColor][value="${settings.crossColor}"]`)) settings.crossColor = CONFIG.settings.crossColor;
   if (!["cruz", "ambos", "ponto"].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
+  if (settings.crossMove !== "fixa") settings.crossMove = "abre";
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
   if (settings.crossSize) {
     const k = settings.crossSize;
@@ -21692,6 +21805,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       el8.dataset.style = settings.crossStyle;
     }
     document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
+    document.querySelector(`input[name=crossMove][value=${settings.crossMove}]`).checked = true;
     document.querySelector(`input[name=hand][value=${settings.hand}]`).checked = true;
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
     document.querySelector(`input[name=place][value=${settings.place}]`).checked = true;
@@ -21728,6 +21842,10 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   }));
   document.querySelectorAll("input[name=crossStyle]").forEach((r) => r.addEventListener("change", () => {
     settings.crossStyle = r.value;
+    changed();
+  }));
+  document.querySelectorAll("input[name=crossMove]").forEach((r) => r.addEventListener("change", () => {
+    settings.crossMove = r.value;
     changed();
   }));
   document.querySelectorAll("input[name=hand]").forEach((r) => r.addEventListener("change", () => {
@@ -21956,6 +22074,14 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     flag("kills", "any", false);
     text4("killCount", 0);
   }
+  bus2.on("killDenied", () => {
+    if (!kills) return;
+    kills--;
+    $("skulls").lastElementChild?.remove();
+    text4("killCount", kills);
+    if (!kills) flag("kills", "any", false);
+    $("headshot").classList.remove("go");
+  });
   function countKill(head2) {
     kills++;
     killAge = 0;
@@ -22013,6 +22139,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   const game2 = createMatchHud();
   function createMatchHud() {
     let match2 = null, characters2 = null, player2 = null, on = false;
+    const damage = createDamageReport($("dano"));
     const team = (who) => who === "player" || who?.team === "ally" ? "ally" : "enemy";
     const called = (who) => who === "player" ? "Você" : who?.name ?? "";
     const gunName = (id) => CONFIG.weapons[id]?.name ?? (id === "c4" ? "C4" : "");
@@ -22031,8 +22158,8 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       $("bannerSub").textContent = sub;
     }
     function orders() {
-      const s = match2.state, now3 = `${swapped2 ? "Troca de lado. Agora v" : "V"}ocê é ${SIDES[s.side]}: `;
-      banner("round", s.overtime ? `Desempate, rodada ${s.round}` : s.pistol ? `Rodada ${s.round}, só de pistola` : `Rodada ${s.round}`, now3 + (s.side === "tr" ? "plante a C4 no bomb A ou B." : "defenda os bombs A e B."), 4);
+      const s = match2.state, now4 = `${swapped2 ? "Troca de lado. Agora v" : "V"}ocê é ${SIDES[s.side]}: `;
+      banner("round", s.overtime ? `Desempate, rodada ${s.round}` : s.pistol ? `Rodada ${s.round}, só de pistola` : `Rodada ${s.round}`, now4 + (s.side === "tr" ? "plante a C4 no bomb A ou B." : "defenda os bombs A e B."), 4);
     }
     const when = (name, fn) => bus2.on(name, (e) => {
       if (match2?.active) fn(e);
@@ -22041,6 +22168,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       clearKills();
       blooded = firstNow = false;
       wipe();
+      damage.reset();
       orders();
       swapped2 = false;
     });
@@ -22053,12 +22181,20 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     });
     when("roundLive", (e) => banner("live", "Valendo!", e?.penalty ? `Você matou um aliado: ${e.penalty} segundos parado.` : match2.state.side === "tr" ? "A rodada começou. Leve a C4 até um bomb." : "A rodada começou. Vá para a sua posição.", 3));
     when("teamKill", (e) => banner("lose", "Você matou um aliado", `Na próxima rodada você começa ${e.time} segundos parado.`, 4));
-    when("planted", (e) => banner("plant", `C4 plantada no bomb ${e.site}`, match2.state.side === "tr" ? "Proteja a bomba até explodir." : "Desarme antes de explodir.", 3.5));
+    when("planted", () => banner(
+      "plant",
+      "C4 plantada",
+      // não diz em qual bomb (Nando, 30/12)
+      match2.state.side === "tr" ? "Proteja a bomba até explodir." : "Desarme antes de explodir.",
+      3.5
+    ));
     when("roundEnd", (e) => {
       const won = e.won ?? e.winner === match2.state.side;
       const why = { kills: won ? "O time inimigo caiu." : "Seu time caiu.", bomb: "A C4 explodiu.", defuse: "A C4 foi desarmada.", time: "O tempo acabou." }[e.reason] ?? "";
       banner(won ? "win" : "lose", won ? "Rodada vencida" : "Rodada perdida", why, 99);
+      damage.show();
     });
+    when("wound", (e) => damage.wound(e));
     const PLACE = { head: "head", arm: "arm", leg: "leg", thigh: "leg" };
     const feed = Array.from({ length: 5 }, () => {
       const li = document.createElement("li"), a = document.createElement("b"), gun2 = document.createElement("span"), pic = document.createElement("canvas"), b = document.createElement("b");
@@ -22203,6 +22339,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         minimap.set(m, w, c, p);
       },
       reset() {
+        damage.reset();
         for (const r of feed) {
           r.t = 0;
           r.li.hidden = true;
@@ -22236,7 +22373,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         }
         flag("match", "bomb", planted);
         flag("match", "soon", !over && (planted || s.phase === "live") && n2 <= 10);
-        const line2 = s.phase === "freeze" ? "Preparação" : planted ? bomb.site === "A" ? "C4 no bomb A" : "C4 no bomb B" : 0;
+        const line2 = s.phase === "freeze" ? "Preparação" : planted ? "C4 plantada" : 0;
         if (line2) text4("phase", line2);
         else if (shown.get("round") !== s.round || !String(shown.get("phase")).startsWith("Rodada")) {
           shown.set("round", s.round);
@@ -22351,6 +22488,10 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       for (const id in CONFIG.weapons) if (CONFIG.weapons[id].kind !== "none") draw2(id, c);
       icons = draw2;
     },
+    /** Tela branca da flash: nada de nome por cima dela. */
+    get blinded() {
+      return white > 0;
+    },
     setNotice(t) {
       document.querySelectorAll(".notice").forEach((n2) => {
         n2.textContent = t;
@@ -22409,6 +22550,12 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       text4("hp", Math.ceil(pl.health));
       bar2("hpBar", pl.health / 100);
       game2.update(dt, pl);
+      const faint = pl.alive !== false && pl.health > 0 && pl.health <= LOW ? Math.round((0.55 + 0.45 * (1 - pl.health / LOW)) * 20) / 20 : 0;
+      if (shown.get("lowLife") !== faint) {
+        shown.set("lowLife", faint);
+        $("lowLife").style.opacity = faint;
+        flag("lowLife", "on", faint > 0);
+      }
       const isGun = w.kind === "gun", counts = isGun || w.kind === "grenade";
       flag("ammo", "knife", !counts);
       flag("ammo", "none", w.kind === "none");
@@ -22426,7 +22573,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       flag("scope", "on", w.scoped && !w.light);
       flag("lens", "on", !!w.light);
       flag("cross", "off", w.scoped || isGun && w.ads > 0.7);
-      const px = isGun ? Math.tan(w.spread) / Math.tan(camera2.fov * Math.PI / 360) * (innerHeight / 2) : 5;
+      const px = isGun && settings.crossMove !== "fixa" ? Math.tan(w.spread) / Math.tan(camera2.fov * Math.PI / 360) * (innerHeight / 2) : 5;
       const g = Math.round(Math.min(Math.max(px, 3) * settings.crossGap, innerHeight * 0.3));
       if (g !== gap2) {
         gap2 = g;
@@ -22443,13 +22590,13 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       }
     },
     // Contador: quadros por segundo e quanto o jogo gasta por quadro (o navegador trava o FPS no Hz do monitor).
-    frame(now3, ms) {
-      mapDemo.update(now3);
+    frame(now4, ms) {
+      mapDemo.update(now4);
       frames++;
       busy += ms;
-      if (now3 - since < 500) return;
-      if (settings.fps) text4("fps", `${Math.round(frames * 1e3 / (now3 - since))} FPS · ${(busy / frames).toFixed(1).replace(".", ",")} ms`);
-      since = now3;
+      if (now4 - since < 500) return;
+      if (settings.fps) text4("fps", `${Math.round(frames * 1e3 / (now4 - since))} FPS · ${(busy / frames).toFixed(1).replace(".", ",")} ms`);
+      since = now4;
       frames = 0;
       busy = 0;
     }
@@ -22476,18 +22623,18 @@ function createProfiles(account2) {
       if (old.wait) old.wait.then(onChange);
       return old;
     }
-    const now3 = { at: performance.now(), card: old?.card ?? null, error: "", wait: null };
-    known.set(id, now3);
-    now3.wait = account2.call("player_card", { who: id }).then((c) => {
-      now3.card = c;
+    const now4 = { at: performance.now(), card: old?.card ?? null, error: "", wait: null };
+    known.set(id, now4);
+    now4.wait = account2.call("player_card", { who: id }).then((c) => {
+      now4.card = c;
     }, (e) => {
-      now3.error = e.message;
-      now3.at = -FRESH;
+      now4.error = e.message;
+      now4.at = -FRESH;
     }).then(() => {
-      now3.wait = null;
+      now4.wait = null;
     });
-    now3.wait.then(onChange);
-    return now3;
+    now4.wait.then(onChange);
+    return now4;
   }
   account2.on("user", () => known.clear());
   function panel2(box4) {
@@ -22867,8 +23014,8 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     }) : null;
     function write2() {
       const c = who?.card;
-      box4.replaceChildren(el4("b", "", c?.name ?? name), c ? `KD ${kd(c)}` : who && !who.error ? "Carregando..." : "Indisponível");
-      if (c) box4.append(el4("small", "", `${c.kills} kills, ${c.deaths} mortes`));
+      box4.replaceChildren(el4("b", "", c?.name ?? name), c ? `KD geral ${kd(c)}` : who && !who.error ? "Carregando..." : "Indisponível");
+      if (c) box4.append(el4("small", "", `${c.kills} kills e ${c.deaths} mortes em ${c.matches} ${c.matches === 1 ? "partida" : "partidas"}`));
       const w = box4.offsetWidth, h = box4.offsetHeight;
       box4.style.transform = `translate(${Math.min(pointer.x + 22, innerWidth - w - 8)}px,${Math.min(pointer.y + 14, innerHeight - h - 8)}px)`;
     }
@@ -23193,7 +23340,7 @@ var MAX2 = 28;
 var WALL2 = 0.16;
 var WAIT = 0.6;
 var HIGH = 2.2;
-var LOW = -0.8;
+var LOW2 = -0.8;
 function createDrops({ scene: scene2, world: world2, bus: bus2 }) {
   const ray = { distance: 0, point: new THREE27.Vector3(), normal: new THREE27.Vector3(), surface: "" };
   const dir = new THREE27.Vector3(), from2 = new THREE27.Vector3(), axisY = new THREE27.Vector3(0, 1, 0), tilt = new THREE27.Quaternion(), turn2 = new THREE27.Quaternion(), goal = new THREE27.Quaternion();
@@ -23294,7 +23441,7 @@ function createDrops({ scene: scene2, world: world2, bus: bus2 }) {
       const it = items[i];
       if (!it.live || it.planted || it.age < WAIT) continue;
       const x = it.position.x - position.x, y = it.position.y - position.y, z = it.position.z - position.z, d = x * x + z * z;
-      if (d > far3 || y > HIGH || y < LOW || test && !test(it) || !clear(position, it)) continue;
+      if (d > far3 || y > HIGH || y < LOW2 || test && !test(it) || !clear(position, it)) continue;
       far3 = d;
       best = it;
     }
@@ -23482,7 +23629,7 @@ function createSpectator({ bus: bus2, world: world2, player: player2, characters
     const list2 = characters2.list, n2 = list2.length, at = state.watching ? list2.indexOf(state.watching) : -1;
     for (let k = 1; k <= n2; k++) {
       const c = list2[((at + step2 * k) % n2 + n2) % n2];
-      if (c.alive && c.team === "ally") {
+      if (c.alive && (rules.canWatch ? rules.canWatch(c) : c.team === "ally")) {
         if (c !== state.watching) {
           state.watching = c;
           fresh = true;
@@ -24124,8 +24271,20 @@ function createMatch({ bus: bus2, world: world2, player: player2, weapons: weapo
     if (!m) dealt.set(victim, m = /* @__PURE__ */ new Map());
     m.set(by, (m.get(by) ?? 0) + amount);
   }
-  bus2.on("hit", (e) => note(e.character, e.by === void 0 ? "player" : e.by, e.damage));
-  bus2.on("playerHurt", (e) => note("player", e.by, e.amount));
+  const evWound = { victim: null, by: null, part: "", amount: 0, weapon: "", blast: false };
+  function wound(victim, by, e, amount) {
+    if (!active) return;
+    note(victim, by, amount);
+    evWound.victim = victim;
+    evWound.by = by;
+    evWound.part = e.part;
+    evWound.amount = amount;
+    evWound.weapon = e.weapon ?? "";
+    evWound.blast = !!e.blast;
+    bus2.emit("wound", evWound);
+  }
+  bus2.on("hit", (e) => wound(e.character, e.by === void 0 ? "player" : e.by, e, e.damage));
+  bus2.on("playerHurt", (e) => wound("player", e.by, e, e.amount));
   function credit(killer, victim, e) {
     const weapon2 = e.weapon, head2 = e.part === "head";
     if (killer && killer !== victim) {
@@ -26113,15 +26272,15 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
     return p;
   }
   function room(members) {
-    const now3 = /* @__PURE__ */ new Set();
+    const now4 = /* @__PURE__ */ new Set();
     for (const m of Array.isArray(members) ? members : []) {
       if (!isObject(m) || !str(m.id, 80) || m.side !== "tr" && m.side !== "ct") continue;
-      now3.add(m.id);
+      now4.add(m.id);
       const p = people2.get(m.id);
       if (p) p.member = true;
       else add2(m);
     }
-    for (const p of all()) if (!now3.has(p.id) && p.member && !p.bot) {
+    for (const p of all()) if (!now4.has(p.id) && p.member && !p.bot) {
       p.member = false;
       lost(p.id);
       p.since = -HOLD3;
@@ -26531,7 +26690,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
     };
     const v = str(m.v, 80) && people2.get(m.v), cfg = weapon(m.w), n2 = num(m.n, 1, 1e9), s = num(m.s, 0, 1e9), part = PARTS3.has(m.p) ? m.p : null;
     if (!v || v === p || !cfg || n2 === null || s === null || !part || (phase === "freeze" || phase === "end")) return no();
-    if (!p.in || !p.alive && clock2 - p.deadAt > GRACE || !v.in || !v.alive) return no();
+    if (!p.in || !p.alive || !v.in || !v.alive) return no();
     if (!Object.values(p.inv).includes(m.w) && !p.loose.has(m.w) && !p.loose.has(`shot:${m.w}`)) return no();
     const knife2 = cfg.kind === "knife";
     if (!knife2 && cfg.kind !== "gun") return no();
@@ -27547,7 +27706,9 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       if (!p) return;
       pending.delete(m.n);
       if (p.c.alive) p.c.health = Math.min(100, p.c.health + p.d);
+      if (p.dead && p.c.alive) bus2.emit("killDenied");
     },
+    // eu já tinha morrido: o aviso de kill não valeu
     left(m) {
       const c = chars.get(m.id);
       if (c) hide(c);
@@ -27662,6 +27823,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     const n2 = v1.set(...vec(m.dir, 1.01) ?? [0, 0, 0]).clone(), dead = m.x === 1, blast = num(m.bl, 0, 100) ?? 0, way = { part, how: num(m.h, 0, 7) ?? 0, blast: blast > 0 || gun2 === "c4", assist: who(m.as) };
     const p = by === "player" ? pending.get(m.n) : null;
     if (p) pending.delete(m.n);
+    bus2.emit("wound", { victim: v, by, part, amount: d, weapon: gun2, blast: way.blast });
     if (v === "player") {
       if (!player2.state.alive) return;
       state.vest = num(m.vs, 0, 100) ?? 0;
@@ -27884,12 +28046,12 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   function ask(dt) {
     askIn -= dt;
     const mine2 = state.action && action.who === "player", kind = state.phase === "planted" ? "defuse" : "plant";
-    const now3 = player2.state.alive && fighting() && (input2.isDown("use") || asked === kind) && (mine2 || !state.action && can(kind)) ? kind : "";
+    const now4 = player2.state.alive && fighting() && (input2.isDown("use") || asked === kind) && (mine2 || !state.action && can(kind)) ? kind : "";
     asked = "";
-    if ((wantIn -= dt) > 0 || now3 === want || now3 && askIn > 0) return;
-    want = now3;
+    if ((wantIn -= dt) > 0 || now4 === want || now4 && askIn > 0) return;
+    want = now4;
     askIn = 0.2;
-    up3({ k: "use", a: now3 });
+    up3({ k: "use", a: now4 });
   }
   let asked = "";
   function hold(w, kind) {
@@ -47882,7 +48044,7 @@ var GoTrueClient = class _GoTrueClient {
       try {
         await this._acquireLock(0, async () => {
           try {
-            const now3 = Date.now();
+            const now4 = Date.now();
             try {
               return await this._useSession(async (result) => {
                 const { data: { session: session2 } } = result;
@@ -47890,7 +48052,7 @@ var GoTrueClient = class _GoTrueClient {
                   this._debug("#_autoRefreshTokenTick()", "no session");
                   return;
                 }
-                const expiresInTicks = Math.floor((session2.expires_at * 1e3 - now3) / AUTO_REFRESH_TICK_DURATION_MS);
+                const expiresInTicks = Math.floor((session2.expires_at * 1e3 - now4) / AUTO_REFRESH_TICK_DURATION_MS);
                 this._debug("#_autoRefreshTokenTick()", `access token expires in ${expiresInTicks} ticks, a tick lasts ${AUTO_REFRESH_TICK_DURATION_MS}ms, refresh threshold is ${AUTO_REFRESH_TICK_THRESHOLD} ticks`);
                 if (expiresInTicks <= AUTO_REFRESH_TICK_THRESHOLD) {
                   await this._callRefreshToken(session2.refresh_token);
@@ -47917,7 +48079,7 @@ var GoTrueClient = class _GoTrueClient {
       return;
     }
     try {
-      const now3 = Date.now();
+      const now4 = Date.now();
       try {
         await this._useSession(async (result) => {
           const { data: { session: session2 } } = result;
@@ -47925,7 +48087,7 @@ var GoTrueClient = class _GoTrueClient {
             this._debug("#_autoRefreshTokenTick()", "no session");
             return;
           }
-          const expiresInTicks = Math.floor((session2.expires_at * 1e3 - now3) / AUTO_REFRESH_TICK_DURATION_MS);
+          const expiresInTicks = Math.floor((session2.expires_at * 1e3 - now4) / AUTO_REFRESH_TICK_DURATION_MS);
           this._debug("#_autoRefreshTokenTick()", `access token expires in ${expiresInTicks} ticks, a tick lasts ${AUTO_REFRESH_TICK_DURATION_MS}ms, refresh threshold is ${AUTO_REFRESH_TICK_THRESHOLD} ticks`);
           if (expiresInTicks <= AUTO_REFRESH_TICK_THRESHOLD) {
             await this._callRefreshToken(session2.refresh_token);
@@ -48598,9 +48760,9 @@ var GoTrueClient = class _GoTrueClient {
     if (jwk) {
       return jwk;
     }
-    const now3 = Date.now();
+    const now4 = Date.now();
     jwk = this.jwks.keys.find((key3) => key3.kid === kid);
-    if (jwk && this.jwks_cached_at + JWKS_TTL > now3) {
+    if (jwk && this.jwks_cached_at + JWKS_TTL > now4) {
       return jwk;
     }
     const { data, error } = await _request(this.fetch, "GET", `${this.url}/.well-known/jwks.json`, {
@@ -48613,7 +48775,7 @@ var GoTrueClient = class _GoTrueClient {
       return null;
     }
     this.jwks = data;
-    this.jwks_cached_at = now3;
+    this.jwks_cached_at = now4;
     jwk = data.keys.find((key3) => key3.kid === kid);
     if (!jwk) {
       return null;
@@ -50282,7 +50444,7 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
   const shots2 = Array.from({ length: 80 }, () => ({ t: -1, who: null, weapon: "", hit: null, surface: "", end: new THREE33.Vector3(), origin: new THREE33.Vector3(), normal: new THREE33.Vector3(), flat: false }));
   const mine2 = [];
   let cast = [], n2 = 0, shotN = 0, clock2 = 0, acc = 0, plan = null, on = false, t = 0;
-  const now3 = new Float32Array(SIZE3), spare = { ally: [], enemy: [] }, puppets = [];
+  const now4 = new Float32Array(SIZE3), spare = { ally: [], enemy: [] }, puppets = [];
   let killer = 0, eye = 1.66, boom = -9, scoped = false;
   function forget() {
     n2 = 0;
@@ -50346,9 +50508,9 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
     let k = n2 - 1;
     while (k > first && ring2[(k - 1) % FRAMES].t > at) k--;
     const b = ring2[k % FRAMES], a = k > first ? ring2[(k - 1) % FRAMES] : b, o = i * SIZE3, u = b.t > a.t ? Math.min(Math.max((at - a.t) / (b.t - a.t), 0), 1) : 1;
-    for (let j = X3; j < SIZE3; j++) now3[j] = a.a[o + j] + (b.a[o + j] - a.a[o + j]) * u;
-    now3[YAW] = a.a[o + YAW] + wrap(b.a[o + YAW] - a.a[o + YAW]) * u;
-    now3[FLAGS] = (u < 0.5 ? a : b).a[o + FLAGS];
+    for (let j = X3; j < SIZE3; j++) now4[j] = a.a[o + j] + (b.a[o + j] - a.a[o + j]) * u;
+    now4[YAW] = a.a[o + YAW] + wrap(b.a[o + YAW] - a.a[o + YAW]) * u;
+    now4[FLAGS] = (u < 0.5 ? a : b).a[o + FLAGS];
     return (u < 0.5 ? a : b).guns[i];
   }
   const oldest = () => ring2[Math.max(0, n2 - FRAMES + 1) % FRAMES].t;
@@ -50361,14 +50523,14 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
     bus2.emit("replay", ev);
   };
   function pose3(p, i, at, dt) {
-    const gun2 = read3(i, at), d = p.drive, alive = !!(now3[FLAGS] & ALIVE);
-    d.position.set(now3[X3], now3[X3 + 1], now3[X3 + 2]);
-    d.velocity.set(now3[VX], now3[VX + 1], now3[VX + 2]);
-    d.yaw = now3[YAW];
-    d.pitch = alive ? now3[PITCH] : 0;
-    d.aim = now3[AIM];
-    d.onGround = !!(now3[FLAGS] & GROUND2);
-    d.crouch = alive && !!(now3[FLAGS] & CROUCH2);
+    const gun2 = read3(i, at), d = p.drive, alive = !!(now4[FLAGS] & ALIVE);
+    d.position.set(now4[X3], now4[X3 + 1], now4[X3 + 2]);
+    d.velocity.set(now4[VX], now4[VX + 1], now4[VX + 2]);
+    d.yaw = now4[YAW];
+    d.pitch = alive ? now4[PITCH] : 0;
+    d.aim = now4[AIM];
+    d.onGround = !!(now4[FLAGS] & GROUND2);
+    d.crouch = alive && !!(now4[FLAGS] & CROUCH2);
     if (gun2) p.rig.setWeapon(gun2);
     if (alive && !p.alive) {
       p.alive = true;
@@ -50415,7 +50577,7 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
       const from2 = Math.max(t - WARM, oldest()), gun2 = read3(i, from2);
       p.alive = false;
       rig.setWeapon(gun2 ?? null);
-      if (now3[FLAGS] & ALIVE) for (let q = from2; q < t; q += 0.05) pose3(p, i, q, 0.05);
+      if (now4[FLAGS] & ALIVE) for (let q = from2; q < t; q += 0.05) pose3(p, i, q, 0.05);
       else {
         p.alive = true;
         pose3(p, i, from2, 0);
@@ -50429,7 +50591,7 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
     scoped = false;
     act.id = "";
     read3(killer, t);
-    eye = now3[FLAGS] & CROUCH2 ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
+    eye = now4[FLAGS] & CROUCH2 ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
     me.stride = 0;
     ev.name = by.name;
     ev.weapon = weapon2;
@@ -50454,19 +50616,19 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
   function show(dt) {
     const from2 = t;
     t += dt;
-    const id = read3(killer, t) || "none", cfg = CONFIG.weapons[id], low = !!(now3[FLAGS] & CROUCH2), fast = Math.hypot(now3[VX], now3[VX + 2]);
+    const id = read3(killer, t) || "none", cfg = CONFIG.weapons[id], low = !!(now4[FLAGS] & CROUCH2), fast = Math.hypot(now4[VX], now4[VX + 2]);
     eye += ((low ? CONFIG.player.crouchHeight : CONFIG.player.standHeight) - eye) * (1 - Math.exp(-14 * dt));
-    camera2.position.set(now3[X3], now3[X3 + 1] + eye - CONFIG.player.eyeOffset, now3[X3 + 2]);
-    camera2.rotation.set(now3[PITCH], now3[YAW], 0);
-    me.yaw = now3[YAW];
-    me.pitch = now3[PITCH];
-    me.velocity.set(now3[VX], now3[VX + 1], now3[VX + 2]);
+    camera2.position.set(now4[X3], now4[X3 + 1] + eye - CONFIG.player.eyeOffset, now4[X3 + 2]);
+    camera2.rotation.set(now4[PITCH], now4[YAW], 0);
+    me.yaw = now4[YAW];
+    me.pitch = now4[PITCH];
+    me.velocity.set(now4[VX], now4[VX + 1], now4[VX + 2]);
     me.speed = fast;
-    me.onGround = !!(now3[FLAGS] & GROUND2);
+    me.onGround = !!(now4[FLAGS] & GROUND2);
     me.running = fast > 3.6;
     me.crouch = low ? 1 : 0;
     if (me.onGround) me.stride += fast * dt * 0.55;
-    const aims = now3[AIM] > 0.5;
+    const aims = now4[AIM] > 0.5;
     act.id = id;
     act.kind = cfg?.kind ?? "none";
     act.shotAge = t - boom;
@@ -50547,6 +50709,91 @@ function createKillcam({ scene: scene2, camera: camera2, characters: characters2
   }, get killer() {
     return on ? plan.by : null;
   } };
+}
+
+// src/nomes.js
+import * as THREE34 from "three";
+var EVERY = 0.07;
+var FAR3 = 300;
+var STAY = 0.12;
+var NEAR2 = 70;
+function createNames({ camera: camera2, world: world2, characters: characters2, player: player2, smoke: smoke3, match: match2, hidden }) {
+  const aim2 = document.getElementById("aimName"), box4 = document.getElementById("allyNames");
+  const dir = new THREE34.Vector3(), at = new THREE34.Vector3(), hit = { character: null, part: "", distance: 0, point: new THREE34.Vector3(), normal: new THREE34.Vector3() }, wall = { distance: 0, point: new THREE34.Vector3(), normal: new THREE34.Vector3(), surface: "" };
+  const tags = [];
+  let wait2 = 0, stay = 0, target = null, shown = "";
+  function bushed(o, l) {
+    const list2 = world2.info?.bushes;
+    if (!list2 || l < 3) return false;
+    for (const b of list2) {
+      const t = Math.min(l, (b.x - o.x) * dir.x + (b.z - o.z) * dir.z);
+      if (t > 1.2 && Math.hypot(o.x + dir.x * t - b.x, o.z + dir.z * t - b.z) < b.s * 0.72 && o.y + dir.y * t < b.y + b.s * 0.68) return true;
+    }
+    return false;
+  }
+  function look() {
+    const o = camera2.position;
+    camera2.getWorldDirection(dir);
+    if (!characters2.raycast(o, dir, FAR3, hit, match2.state?.eyes?.on ? match2.state.watching : void 0) || hit.character.team === "ally") return null;
+    const l = hit.distance;
+    at.copy(o).addScaledVector(dir, l);
+    return world2.raycast(o, dir, l, wall, true) || bushed(o, l) || smoke3.blocks(o, at) ? null : hit.character;
+  }
+  function tag(i) {
+    if (!tags[i]) {
+      const el8 = document.createElement("span");
+      box4.append(el8);
+      tags[i] = { el: el8, name: "", on: false, dim: false, at: "" };
+    }
+    return tags[i];
+  }
+  function allies(off) {
+    let n2 = 0;
+    if (!off && !match2.royale) for (const c of characters2.list) {
+      if (!c.alive || c.team !== "ally" || match2.active && match2.state.eyes?.on && c === match2.state.watching) continue;
+      at.set(c.position.x, c.position.y + c.body.height + 0.32, c.position.z).project(camera2);
+      if (at.z > 1 || Math.abs(at.x) > 1.05 || Math.abs(at.y) > 1.05) continue;
+      const t = tag(n2++), x = at.x * innerWidth / 2, y = -at.y * innerHeight / 2, dim = Math.hypot(x, y) < NEAR2, to = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+      if (t.name !== c.name) t.el.textContent = t.name = c.name;
+      if (t.at !== to) t.el.style.transform = t.at = to;
+      if (t.dim !== dim) t.el.classList.toggle("dim", t.dim = dim);
+      if (!t.on) {
+        t.on = true;
+        t.el.hidden = false;
+      }
+    }
+    for (; n2 < tags.length; n2++) if (tags[n2].on) {
+      tags[n2].on = false;
+      tags[n2].el.hidden = true;
+    }
+  }
+  return {
+    update(dt, playing2) {
+      const off = !playing2 || hidden(), eyes = match2.active && match2.state.eyes?.on;
+      allies(off);
+      if (off || player2.state.alive === false && !eyes) {
+        target = null;
+        stay = wait2 = 0;
+      } else {
+        if (target && (stay -= dt) <= 0) target = null;
+        if ((wait2 -= dt) <= 0) {
+          wait2 = EVERY;
+          const c = look();
+          if (c) {
+            target = c;
+            stay = EVERY + STAY;
+          }
+        }
+        if (target && !target.alive) target = null;
+      }
+      const name = target?.name ?? "";
+      if (name !== shown) {
+        shown = name;
+        if (name) aim2.textContent = name;
+        aim2.classList.toggle("on", !!name);
+      }
+    }
+  };
 }
 
 // src/update.js
@@ -51150,6 +51397,7 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
     set("startWhy", !lobby2 ? "A partida está acontecendo agora." : !owner ? `${ok} de ${room.members.length} prontos. Quem começa é ${room.members.find((m) => m.id === room.owner)?.name ?? "o dono da sala"}.` : br ? `${ok} de ${room.members.length} prontos. Bots completam as vagas que faltarem.` : none ? `Para começar, falta pelo menos 1 jogador no ${none}. Ou marque Completar com bots.` : bots3 ? `${ok} de ${room.members.length} prontos. Bots no nível ${LEVEL2[bots3]} completam os dois times até 5.` : `${ok} de ${room.members.length} prontos. Você pode começar quando quiser.`);
   }
   function paintRoyale(mine2, lobby2, owner) {
+    $3("roomBrBots").hidden = !owner;
     const o = optsOf(room), cap2 = SQUAD[o.team];
     for (const [name, v] of [["roomSize", o.size], ["roomTeam", o.team], ["roomGames", String(o.games)]]) for (const el8 of document.querySelectorAll(`input[name=${name}]`)) {
       el8.checked = el8.value === v;
@@ -51316,7 +51564,7 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
 }
 
 // src/br/partida.js
-import * as THREE39 from "three";
+import * as THREE40 from "three";
 
 // src/br/regras.js
 var RARE = 0;
@@ -51372,7 +51620,7 @@ var VESTS = {
   lendario: { name: "Colete lendário", tier: LEGEND, hold: [0.35, 0.42, 0.5], wear: 190 },
   souvenir: { name: "Colete souvenir", tier: LEGEND, hold: [0.4, 0.5, 0.6], wear: 240 }
 };
-var HELMETS = { epico: { name: "Capacete épico", tier: EPIC, head: [45, 60] }, lendario: { name: "Capacete lendário", tier: LEGEND, head: [35, 50] } };
+var HELMETS = { epico: { name: "Capacete épico", tier: EPIC, head: [45, 60] }, lendario: { name: "Capacete lendário", tier: LEGEND, head: [35, 50] }, souvenir: { name: "Capacete souvenir", tier: LEGEND, head: [28, 42] } };
 var BARE_HEAD = [80, 100];
 var VEST_HEAD = [65, 80];
 var TORSO = { awp: 85, scout: 70, ak47: 34, aug: 32, deagle: 48, python: 55 };
@@ -51417,8 +51665,8 @@ var PC_TIME = 120;
 var POINTS = [10, 7, 5, 3, 2];
 var pointsFor = (place3) => POINTS[place3 - 1] ?? 1;
 var MODES = {
-  big: { name: "Você e 32 bots", players: 33, zone: { wait: 60, close: 420 }, drops: [90, 170, 250, 330] },
-  mini: { name: "Mínimo, 5 a 10 jogadores", players: 10, zone: { wait: 45, close: 300 }, drops: [90, 180] }
+  big: { name: "Você e 32 bots", players: 33, zone: { wait: 45, close: 300 }, drops: [70, 130, 190, 245] },
+  mini: { name: "Mínimo, 5 a 10 jogadores", players: 10, zone: { wait: 30, close: 215 }, drops: [60, 130] }
 };
 var DEVICES = 10;
 var TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
@@ -51467,7 +51715,15 @@ function chestLoot(tier, rnd2) {
   return out;
 }
 var dropLoot = (parts3 = PARTS4) => [...parts3.devices ? [{ kind: "device", what: "device" }] : [], ...withAmmo("awp", 5), ...withAmmo("ak47", 2), { kind: "vest", what: "lendario" }, { kind: "helmet", what: "lendario" }, { kind: "med", what: "kit" }, { kind: "nade", what: "he" }, { kind: "nade", what: "smoke" }];
-var HOUSE = { pistol: 6, smg: 5, rifle: 3, scout: 1, awp: 0.2, vest: 4.5, c556: 5, c762: 3, c50: 1, helmet: 2.5, knife: 1, bandagem: 4.5, energetico: 1.5, avancada: 2, kit: 1, he: 1.2, flash: 0.9, smoke: 0.9 };
+var vaults = (pits) => Math.floor(pits / 2);
+var VAULT_GUNS = [["ak47", "awp"], ["aug", "ak47"], ["awp", "aug"]];
+function vaultLoot(squad, rnd2) {
+  const wear = [];
+  for (let i = 0; i < squad; i++) wear.push({ kind: "vest", what: "souvenir" }, { kind: "helmet", what: "souvenir" });
+  const two = pick2(VAULT_GUNS, rnd2);
+  return { wear, guns: two.map((id) => withAmmo(id, 2)) };
+}
+var HOUSE = { pistol: 6, smg: 5, rifle: 3, scout: 1, awp: 0.2, vest: 4.5, c556: 5, c762: 3, c50: 1, helmet: 2.5, knife: 9.5, bandagem: 4.5, energetico: 1.5, avancada: 2, kit: 1, he: 1.2, flash: 0.9, smoke: 0.9 };
 function spread(homes, size, rnd2) {
   const near = homes.map((h) => new Set(homes.map((o, i) => [Math.hypot(o.x - h.x, o.z - h.z), i]).sort((a, b) => a[0] - b[0]).slice(0, size).map((q) => q[1]))), out = [];
   while (near.length) {
@@ -51550,7 +51806,11 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
     last2.z *= 0.85;
   }
   const zone = { x: 0, z: 0, r: 999 }, code = nuclearCode(rnd2);
-  const secret = parts3.secret ? Math.floor(rnd2() * info.pits.length) : -1;
+  const panels = info.pits.map(() => null);
+  if (parts3.secret) {
+    const free2 = info.pits.map((_, i) => i);
+    for (let n2 = vaults(free2.length); n2 > 0; n2--) panels[free2.splice(Math.floor(rnd2() * free2.length), 1)[0]] = { tries: 0, lock: 0, open: false };
+  }
   let computer = null;
   const angle = rnd2() * 6.283, side3 = (rnd2() - 0.5) * 144, plane = { x: Math.cos(angle) * -468 - Math.sin(angle) * side3, z: Math.sin(angle) * -468 + Math.cos(angle) * side3, dx: Math.cos(angle), dz: Math.sin(angle), speed: 25, y: 128, long: 936 };
   function put3(it, x, y, z, spread2 = 0) {
@@ -51613,8 +51873,6 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
     }
   }
   const crates = [];
-  const panel2 = { tries: 0, lock: 0, open: false };
-  let souvenir = null;
   const mates = (p) => list2.filter((q) => q !== p && q.team === p.team);
   const free = () => time < FREE_TIME;
   const standing = (q) => q.state === "play" || q.state === "air";
@@ -51775,7 +52033,6 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
         return;
       }
       if (it.kind === "device") p.device++;
-      if (it.what === "souvenir") souvenir = null;
       items.delete(it.id);
       say2("taken", { item: it.id, by: p.id, it, vest: p.vest ? { ...p.vest } : null, helmet: p.helmet, device: p.device });
     },
@@ -51838,19 +52095,29 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
       say2("ping", { id: p.id, team: p.team, kind: m.kind, x: m.x, y: m.y, z: m.z, name: m.name });
     },
     panel(p, m) {
-      const at = info.pits[secret];
-      if (!at || panel2.open || time < panel2.lock || p.bot || p.pos.y > at.y - 2 || flat2(p.pos, at.door) > 5) return;
+      const at = info.pits[m.pit], panel2 = panels[m.pit];
+      if (!panel2 || panel2.open || time < panel2.lock || p.bot || p.pos.y > at.y - 2 || flat2(p.pos, at.door) > 5) return;
       if (String(m.code) !== "420") {
         if (++panel2.tries % 3 === 0) {
           panel2.lock = time + 8;
         }
-        say2("panel", { ok: false, by: p.id, lock: Math.max(0, panel2.lock - time) });
+        say2("panel", { ok: false, by: p.id, pit: m.pit, lock: Math.max(0, panel2.lock - time) });
         return;
       }
       panel2.open = true;
-      souvenir = put3({ kind: "vest", what: "souvenir" }, at.room.x, at.room.y + 0.26, at.room.z);
-      say2("panel", { ok: true, by: p.id, pit: secret });
-      say2("items", { list: [souvenir] });
+      say2("panel", { ok: true, by: p.id, pit: m.pit });
+      const { wear, guns: guns2 } = vaultLoot(Math.max(1, list2.length ? Math.max(...teams.map((t) => list2.filter((q) => q.team === t).length)) : 1), rnd2), o = at.room, list22 = [];
+      wear.forEach((it, i) => {
+        const side4 = i % 2 ? 1 : -1, k = i >> 1, n2 = wear.length / 2;
+        list22.push(put3(it, o.x + (k - (n2 - 1) / 2) * 0.95, o.y + 0.78, o.z + side4 * 2.85));
+      });
+      guns2.forEach((l, i) => {
+        const z = o.z + (i ? 0.95 : -0.95);
+        l.forEach((it, k) => {
+          list22.push(put3(it, o.x - 2.95 + (k ? 0.75 : 0), o.y + (k ? 0 : 0.78), z + (k ? (k - 1.5) * 0.4 : 0)));
+        });
+      });
+      say2("items", { list: list22 });
     },
     nuke(p, m) {
       if (!computer || p.bot || phase !== "play" || p.state !== "play" || !near(p, computer, 4)) return;
@@ -51942,12 +52209,11 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
     items,
     chests,
     crates,
-    panel: panel2,
+    panels,
     zone,
     last: last2,
     plane,
     code,
-    secret,
     get computer() {
       return computer;
     },
@@ -52000,16 +52266,16 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
 }
 
 // src/br/bots.js
-import * as THREE35 from "three";
+import * as THREE36 from "three";
 
 // src/br/caminho.js
-import * as THREE34 from "three";
+import * as THREE35 from "three";
 var CELL5 = 0.5;
-var DOWN = new THREE34.Vector3(0, -1, 0);
+var DOWN = new THREE35.Vector3(0, -1, 0);
 var MAX3 = 5200;
 var SIDES3 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
 function createPathfinder(world2) {
-  const p = new THREE34.Vector3(), ray = { distance: 0, point: new THREE34.Vector3(), normal: new THREE34.Vector3(), surface: "" };
+  const p = new THREE35.Vector3(), ray = { distance: 0, point: new THREE35.Vector3(), normal: new THREE35.Vector3(), surface: "" };
   return function find(a, b) {
     const ox = a.x, oz = a.z, gx = (b.x - ox) / CELL5, gz = (b.z - oz) / CELL5, seen = /* @__PURE__ */ new Map(), heap = [];
     const guess = (x, z) => Math.hypot(x - gx, z - gz), push = (n2) => {
@@ -52070,16 +52336,47 @@ function createPathfinder(world2) {
   };
 }
 
+// src/br/nivel.js
+var KEY4 = "headshot-protocol-br-bots";
+var LEVELS2 = {
+  facil: { aim: 1, far: 130, react: 1, head: 0.06, sight: 62 },
+  medio: { aim: 1.3, far: 165, react: 0.74, head: 0.09, sight: 74 },
+  dificil: { aim: 1.65, far: 210, react: 0.5, head: 0.13, sight: 88 },
+  tryhard: { aim: 2.05, far: 280, react: 0.3, head: 0.19, sight: 102 }
+};
+var now3 = "facil";
+try {
+  const v = localStorage.getItem(KEY4);
+  if (Object.hasOwn(LEVELS2, v)) now3 = v;
+} catch {
+}
+var botLevel = () => LEVELS2[now3];
+function wireLevel() {
+  const all = [...document.querySelectorAll("input[name=brLevel],input[name=roomBrLevel]")], show = () => {
+    for (const e of all) e.checked = e.value === now3;
+  };
+  for (const e of all) e.addEventListener("change", () => {
+    if (!e.checked || !Object.hasOwn(LEVELS2, e.value)) return;
+    now3 = e.value;
+    try {
+      localStorage.setItem(KEY4, now3);
+    } catch {
+    }
+    show();
+  });
+  show();
+}
+
 // src/br/bots.js
-var SIGHT = 62;
-var NEAR2 = 120;
-var FAR3 = 140;
+var NEAR3 = 120;
+var FAR4 = 140;
 var FEEL = [0, 0.6, -0.6, 1.15, -1.15, 1.8, -1.8];
 var wrap3 = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-function createBots2({ world: world2, characters: characters2, player: player2, server, bus: bus2, info, smoke: smoke3 = null, random: random2 = Math.random, report = null }) {
-  const ray = { distance: 0, point: new THREE35.Vector3(), normal: new THREE35.Vector3(), surface: "" };
-  const from2 = new THREE35.Vector3(), dir = new THREE35.Vector3(), end = new THREE35.Vector3(), to = new THREE35.Vector3();
-  const evShot = { character: null, weapon: "", origin: new THREE35.Vector3(), end, hit: null, surface: "", normal: ray.normal };
+function createBots2({ world: world2, characters: characters2, player: player2, server, bus: bus2, info, smoke: smoke3 = null, random: random2 = Math.random, report = null, level = LEVELS2.facil }) {
+  const SIGHT = level.sight;
+  const ray = { distance: 0, point: new THREE36.Vector3(), normal: new THREE36.Vector3(), surface: "" };
+  const from2 = new THREE36.Vector3(), dir = new THREE36.Vector3(), end = new THREE36.Vector3(), to = new THREE36.Vector3();
+  const evShot = { character: null, weapon: "", origin: new THREE36.Vector3(), end, hit: null, surface: "", normal: ray.normal };
   const route = createPathfinder(world2);
   const open = info.posts, minds = [];
   const between = (a, b) => a + random2() * (b - a);
@@ -52217,13 +52514,13 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
     return best;
   }
   function rescue(m, dt) {
-    const { a, c } = m, p = a.pos, q = m.save, mv = c.move, x = q.pos.x - p.x, z = q.pos.z - p.z, d = Math.hypot(x, z), level = Math.abs(q.pos.y - p.y) < 1.4;
+    const { a, c } = m, p = a.pos, q = m.save, mv = c.move, x = q.pos.x - p.x, z = q.pos.z - p.z, d = Math.hypot(x, z), level2 = Math.abs(q.pos.y - p.y) < 1.4;
     m.foe = null;
     m.idle = 0;
     m.goal = null;
     mv.pitch = 0;
     mv.aim = 0;
-    if (d < (a.helping === q.id ? 2 : 1.5) && level) {
+    if (d < (a.helping === q.id ? 2 : 1.5) && level2) {
       mv.x = mv.z = 0;
       mv.gait = "crouch";
       mv.yaw = Math.atan2(-x, -z);
@@ -52293,7 +52590,7 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
     if (foe !== m.foe) {
       m.foe = foe;
       m.seenFor = 0;
-      m.cool = between(0.7, 1.4);
+      m.cool = between(0.7, 1.4) * (foe?.bot ? 1 : level.react);
       m.grim = random2() < 0.25;
       m.strafe = random2() < 0.5 ? 1 : -1;
     }
@@ -52381,7 +52678,7 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
   }
   function shoot(m, dt, seen, here) {
     const { a, c } = m, q = m.foe;
-    if (!q || a.state !== "play" || m.seenFor < 0.35) return;
+    if (!q || a.state !== "play" || m.seenFor < (q?.bot ? 0.35 : 0.35 * level.react)) return;
     m.cool -= dt;
     if (m.cool > 0) return;
     const d = Math.hypot(q.pos.x - a.pos.x, q.pos.y - a.pos.y, q.pos.z - a.pos.z), w = CONFIG.weapons[a.gun];
@@ -52406,10 +52703,10 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
     }
     m.mag--;
     m.burst++;
-    const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.max(0.05, 0.42 - d / 130) * run * (q.prone ? 0.62 : q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random2() < chance;
+    const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.min(0.9, Math.max(0.05, 0.42 - d / (q.bot ? 130 : level.far)) * (q.bot ? 1 : level.aim)) * run * (q.prone ? 0.62 : q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random2() < chance;
     const long2 = w.auto ? 3 + Math.floor(random2() * 4) : 1 + Math.floor(random2() * 2);
-    m.cool = m.burst >= long2 ? (m.burst = 0, between(0.7, 1.5)) : w.boltTime ? w.boltTime + between(0.4, 1.2) : Math.max(60 / w.rpm, w.auto ? 0.09 : 0.28);
-    const r = random2(), part = r < 0.06 ? "head" : r < 0.7 ? "torso" : "leg", tall = q.state === "down" ? 0.5 : part === "head" ? 1.6 : part === "torso" ? 1.15 : 0.5;
+    m.cool = m.burst >= long2 ? (m.burst = 0, between(0.7, 1.5) * (q.bot ? 1 : level.react)) : w.boltTime ? w.boltTime + between(0.4, 1.2) : Math.max(60 / w.rpm, w.auto ? 0.09 : 0.28);
+    const r = random2(), part = r < (q.bot ? 0.06 : level.head) ? "head" : r < 0.7 ? "torso" : "leg", tall = q.state === "down" ? 0.5 : part === "head" ? 1.6 : part === "torso" ? 1.15 : 0.5;
     end.set(q.pos.x, q.pos.y + tall, q.pos.z);
     if (!hit) {
       const s = 0.5 + d * 0.03;
@@ -52452,11 +52749,11 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
         const d0 = Math.hypot(a.pos.x - eyes.x, a.pos.z - eyes.z);
         let d = d0;
         for (const p of people2) d = Math.min(d, Math.hypot(a.pos.x - p.x, a.pos.z - p.z));
-        if (c.puppet ? d < NEAR2 && world2.canStand(a.pos, 0.36, 1.8) : false) {
+        if (c.puppet ? d < NEAR3 && world2.canStand(a.pos, 0.36, 1.8) : false) {
           c.puppet = false;
           c.onGround = true;
           c.velocity.y = 0;
-        } else if (!c.puppet && d > FAR3 && c.onGround) c.puppet = true;
+        } else if (!c.puppet && d > FAR4 && c.onGround) c.puppet = true;
         if (a.gun ? c.weapon !== (a.state === "down" ? "none" : a.gun) : c.weapon !== "none") c.weapon = a.state === "down" ? "none" : a.gun || "none";
         const pace = c.puppet ? 0.35 : 0.18;
         m.wait -= dt;
@@ -52519,80 +52816,91 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
 }
 
 // src/br/visual.js
-import * as THREE37 from "three";
+import * as THREE38 from "three";
 
 // src/br/segredos.js
-import * as THREE36 from "three";
-var UP2 = new THREE36.Vector3(0, 1, 0);
+import * as THREE37 from "three";
+var UP2 = new THREE37.Vector3(0, 1, 0);
 var FALL_TIME = 3.6;
 function createSecrets({ root, info, blocks: blocks2 }) {
-  const solid = matte(16777215, { vertexColors: true }), g = new THREE36.Group();
+  const solid = matte(16777215, { vertexColors: true }), g = new THREE37.Group();
   root.add(g);
   const mesh2 = (geometry2, material2 = solid, to2 = g) => {
-    const m = new THREE36.Mesh(geometry2, material2);
+    const m = new THREE37.Mesh(geometry2, material2);
     m.raycast = () => {
     };
     to2.add(m);
     return m;
   };
-  const glow = (c, a) => new THREE36.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false, blending: THREE36.AdditiveBlending });
+  const glow = (c, a) => new THREE37.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false, blending: THREE37.AdditiveBlending });
   const slab4 = ({ plug: b }) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, 10328721];
-  let walls = null, slide = 0, opened = false;
-  const door = new THREE36.Group();
-  g.add(door);
-  const leaf = new THREE36.Group();
-  door.add(leaf);
-  mesh2(blocks2([
-    [0.2, 2.36, 2.36, -0.2, 1.18, 0, 4870231],
-    ...[-0.8, 0, 0.8].map((z) => [0.05, 2.2, 0.1, -0.09, 1.18, z, 3422784]),
-    [0.05, 0.12, 2.3, -0.09, 0.3, 0, 3422784],
-    [0.05, 0.12, 2.3, -0.09, 2.1, 0, 3422784],
-    [0.09, 0.46, 0.34, -0.06, 1.3, 0.42, 1777186],
-    ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((k) => [0.03, 0.06, 0.06, -0.01, 1.36 - r * 0.085, 0.34 + k * 0.08, 11449528]))
-  ]), solid, leaf);
-  const screen = mesh2(new THREE36.BoxGeometry(0.02, 0.06, 0.24).translate(-0.01, 1.46, 0.42), new THREE36.MeshBasicMaterial({ color: 16758062, toneMapped: false }), leaf);
-  const crack = mesh2(new THREE36.PlaneGeometry(0.5, 2.3).rotateX(-Math.PI / 2).translate(0.27, 0.02, 0), glow(16758062, 0.35), door);
-  const room = new THREE36.Group();
-  g.add(room);
-  mesh2(blocks2([[0.9, 0.5, 0.9, 0, 0, 0, 2764081], [1.1, 0.08, 1.1, 0, 0.04, 0, 16761415], ...[-1, 1].flatMap((k) => [[7.4, 0.06, 0.1, 0, 2.5, k * 3.85, 16770992], [7.4, 1.6, 0.05, 0, 1.2, k * 3.92, 5909024]])]), new THREE36.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), room);
-  mesh2(new THREE36.CylinderGeometry(0.42, 0.75, 2.8, 16, 1, true).translate(0, 1.45, 0), glow(16761415, 0.16), room);
+  let walls = null;
+  const S2 = {
+    leaf: blocks2([
+      [0.2, 2.36, 2.36, -0.2, 1.18, 0, 4870231],
+      ...[-0.8, 0, 0.8].map((z) => [0.05, 2.2, 0.1, -0.09, 1.18, z, 3422784]),
+      [0.05, 0.12, 2.3, -0.09, 0.3, 0, 3422784],
+      [0.05, 0.12, 2.3, -0.09, 2.1, 0, 3422784],
+      [0.09, 0.46, 0.34, -0.06, 1.3, 0.42, 1777186],
+      ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((k) => [0.03, 0.06, 0.06, -0.01, 1.36 - r * 0.085, 0.34 + k * 0.08, 11449528]))
+    ]),
+    screen: new THREE37.BoxGeometry(0.02, 0.06, 0.24).translate(-0.01, 1.46, 0.42),
+    crack: new THREE37.PlaneGeometry(0.5, 2.3).rotateX(-Math.PI / 2).translate(0.27, 0.02, 0),
+    // Bancadas de aço nas duas laterais e um expositor no fundo, onde ficam as armas.
+    room: blocks2([...[-1, 1].flatMap((k) => [[4.6, 0.1, 0.9, 0, 0.72, k * 2.85, 3817542], [4.6, 0.03, 0.06, 0, 0.785, k * 2.42, 16761415], ...[-2.1, 0, 2.1].map((x) => [0.12, 0.68, 0.7, x, 0.34, k * 2.85, 2764081]), [4.6, 1.25, 0.06, 0, 1.55, k * 3.86, 4860450]]), [0.9, 0.1, 3.3, -2.95, 0.72, 0, 3817542], [0.06, 0.03, 3.3, -2.52, 0.785, 0, 16761415], ...[-1.4, 1.4].map((z) => [0.7, 0.68, 0.12, -2.95, 0.34, z, 2764081]), [0.06, 1.3, 3.3, -3.92, 1.55, 0, 4860450]]),
+    lamps: blocks2([-1, 1].flatMap((k) => [[7.4, 0.06, 0.1, 0, 2.62, k * 3.8, 16770992], [1.6, 0.05, 0.12, 0, 2.86, k * 1.2, 16774104]]))
+  };
+  const lit = new THREE37.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), warm = matte(16777215, { vertexColors: true }), gleam = glow(16758062, 0.35);
+  warm.emissive.setHex(3812376);
+  const doors = info.pits.map((p) => {
+    const g2 = new THREE37.Group(), leaf = new THREE37.Group(), room = new THREE37.Group(), led = new THREE37.MeshBasicMaterial({ color: 16758062, toneMapped: false });
+    g.add(g2, room);
+    g2.add(leaf);
+    g2.position.set(p.door.x, 0.06, p.door.z);
+    room.position.set(p.room.x, 0.06, p.room.z);
+    mesh2(S2.leaf, solid, leaf);
+    mesh2(S2.screen, led, leaf);
+    const crack = mesh2(S2.crack, gleam, g2);
+    mesh2(S2.room, warm, room);
+    mesh2(S2.lamps, lit, room);
+    return { p, on: false, open: false, slide: 0, door: g2, leaf, room, led, crack };
+  });
   const pc = mesh2(blocks2([[0.34, 0.28, 0.3, 0, 0.27, -0.04, 10262148], [0.27, 0.19, 0.02, 0, 0.285, 0.115, 1318938], [0.4, 0.1, 0.36, 0, 0.07, -0.04, 9077876], [0.1, 0.015, 0.01, 0.1, 0.075, 0.143, 3815990], [0.36, 0.03, 0.13, 0, 0.02, 0.25, 11051664], ...[0, 1, 2].map((r) => [0.32, 0.012, 0.025, 0, 0.038, 0.215 + r * 0.033, 7235932])]));
-  const rocket = new THREE36.Group();
+  const rocket = new THREE37.Group();
   root.add(rocket);
   rocket.visible = false;
-  mesh2(new THREE36.CylinderGeometry(1.3, 1.3, 12, 14), matte(14277852), rocket);
-  mesh2(new THREE36.ConeGeometry(1.3, 3.6, 14).translate(0, 7.8, 0), matte(12071466), rocket);
-  for (let i = 0; i < 4; i++) mesh2(new THREE36.BoxGeometry(2.6, 2.4, 0.2).translate(1.6, -5, 0).rotateY(i * Math.PI / 2), matte(12071466), rocket);
-  mesh2(new THREE36.ConeGeometry(1.1, 16, 12).rotateX(Math.PI).translate(0, -14, 0), glow(16752688, 0.7), rocket);
-  const cloud = new THREE36.Group();
+  mesh2(new THREE37.CylinderGeometry(1.3, 1.3, 12, 14), matte(14277852), rocket);
+  mesh2(new THREE37.ConeGeometry(1.3, 3.6, 14).translate(0, 7.8, 0), matte(12071466), rocket);
+  for (let i = 0; i < 4; i++) mesh2(new THREE37.BoxGeometry(2.6, 2.4, 0.2).translate(1.6, -5, 0).rotateY(i * Math.PI / 2), matte(12071466), rocket);
+  mesh2(new THREE37.ConeGeometry(1.1, 16, 12).rotateX(Math.PI).translate(0, -14, 0), glow(16752688, 0.7), rocket);
+  const cloud = new THREE37.Group();
   root.add(cloud);
   cloud.visible = false;
-  const smoke3 = new THREE36.MeshLambertMaterial({ color: 7035472, emissive: 16738848, emissiveIntensity: 1 });
-  const cap2 = mesh2(new THREE36.TorusGeometry(26, 17, 12, 24).rotateX(Math.PI / 2).translate(0, 96, 0), smoke3, cloud);
-  mesh2(new THREE36.SphereGeometry(30, 18, 12).scale(1, 0.75, 1).translate(0, 104, 0), smoke3, cloud);
-  mesh2(new THREE36.CylinderGeometry(11, 24, 96, 18, 1, true).translate(0, 46, 0), smoke3, cloud);
-  const ring2 = mesh2(new THREE36.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE36.MeshBasicMaterial({ color: 16769200, transparent: true, depthWrite: false, side: THREE36.DoubleSide }), cloud);
-  const from2 = new THREE36.Vector3(), to = new THREE36.Vector3(), dir = new THREE36.Vector3();
+  const smoke3 = new THREE37.MeshLambertMaterial({ color: 7035472, emissive: 16738848, emissiveIntensity: 1 });
+  const cap2 = mesh2(new THREE37.TorusGeometry(26, 17, 12, 24).rotateX(Math.PI / 2).translate(0, 96, 0), smoke3, cloud);
+  mesh2(new THREE37.SphereGeometry(30, 18, 12).scale(1, 0.75, 1).translate(0, 104, 0), smoke3, cloud);
+  mesh2(new THREE37.CylinderGeometry(11, 24, 96, 18, 1, true).translate(0, 46, 0), smoke3, cloud);
+  const ring2 = mesh2(new THREE37.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE37.MeshBasicMaterial({ color: 16769200, transparent: true, depthWrite: false, side: THREE37.DoubleSide }), cloud);
+  const from2 = new THREE37.Vector3(), to = new THREE37.Vector3(), dir = new THREE37.Vector3();
   return {
-    /** Começo da partida: qual porta existe. */
-    set(secret) {
+    /** Começo da partida: quais portas existem. */
+    set(panels) {
       if (walls) {
         g.remove(walls);
         walls.geometry.dispose();
       }
-      const list2 = info.pits.filter((_, i) => i !== secret).map(slab4);
+      const list2 = info.pits.filter((_, i) => !panels[i]).map(slab4);
       walls = list2.length ? mesh2(blocks2(list2)) : null;
-      const p = info.pits[secret];
-      door.visible = room.visible = !!p;
-      if (p) {
-        door.position.set(p.door.x, 0.06, p.door.z);
-        room.position.set(p.room.x, 0.06, p.room.z);
-      }
+      doors.forEach((d, i) => {
+        d.on = !!panels[i];
+        d.open = !!panels[i]?.open;
+        d.slide = d.open ? 2.32 : 0;
+        d.leaf.position.y = d.slide;
+        d.crack.visible = !d.open;
+        d.led.color.setHex(d.open ? 3800986 : 16758062);
+        d.door.visible = d.room.visible = false;
+      });
       rocket.visible = cloud.visible = false;
-      leaf.position.y = slide = 0;
-      opened = false;
-      crack.visible = true;
-      screen.material.color.setHex(16758062);
     },
     /** Onde está o computador, ou null (yaw: para onde a tela olha). */
     computer(computer, yaw) {
@@ -52602,9 +52910,12 @@ function createSecrets({ root, info, blocks: blocks2 }) {
         pc.quaternion.setFromAxisAngle(UP2, yaw + Math.PI);
       }
     },
-    open() {
-      opened = true;
-      screen.material.color.setHex(3800986);
+    open(i) {
+      const d = doors[i];
+      if (d) {
+        d.open = true;
+        d.led.color.setHex(3800986);
+      }
     },
     /** t: segundos desde o código certo. */
     nuke(t, at) {
@@ -52627,28 +52938,34 @@ function createSecrets({ root, info, blocks: blocks2 }) {
         ring2.material.opacity = Math.max(0, 0.8 - u * 0.25);
       }
     },
-    update(dt, time) {
-      if (opened && slide < 2.32) {
-        slide = Math.min(2.32, slide + dt * 1.1);
-        leaf.position.y = slide;
-        if (slide > 2) crack.visible = false;
+    update(dt, time, eye) {
+      for (const d of doors) {
+        if (!d.on) continue;
+        const near = eye.y < 14 && Math.hypot(eye.x - d.p.door.x, eye.z - d.p.door.z) < 40;
+        d.door.visible = near;
+        d.room.visible = near && d.slide > 0;
+        if (d.open && d.slide < 2.32) {
+          d.slide = Math.min(2.32, d.slide + dt * 1.1);
+          d.leaf.position.y = d.slide;
+          if (d.slide > 2) d.crack.visible = false;
+        }
       }
-      crack.material.opacity = 0.26 + 0.12 * Math.sin(time * 1.7);
+      gleam.opacity = 0.26 + 0.12 * Math.sin(time * 1.7);
     }
   };
 }
 
 // src/br/visual.js
-var NEAR3 = 38;
+var NEAR4 = 38;
 var MAX4 = 2400;
 var CHUTE = 0.7;
-var up2 = new THREE37.Vector3(0, 1, 0);
+var up2 = new THREE38.Vector3(0, 1, 0);
 function bevel(w, h, d, b = Math.min(w, h, d) * 0.18) {
-  const x = w / 2 - b, y = h / 2 - b, r = new THREE37.Shape([new THREE37.Vector2(-x, -y), new THREE37.Vector2(x, -y), new THREE37.Vector2(x, y), new THREE37.Vector2(-x, y)]);
-  return new THREE37.ExtrudeGeometry(r, { depth: d - b * 2, steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }).translate(0, 0, b - d / 2);
+  const x = w / 2 - b, y = h / 2 - b, r = new THREE38.Shape([new THREE38.Vector2(-x, -y), new THREE38.Vector2(x, -y), new THREE38.Vector2(x, y), new THREE38.Vector2(-x, y)]);
+  return new THREE38.ExtrudeGeometry(r, { depth: d - b * 2, steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }).translate(0, 0, b - d / 2);
 }
 function blocks(list2, soft5 = false) {
-  const pos = [], nor = [], col2 = [], c = new THREE37.Color();
+  const pos = [], nor = [], col2 = [], c = new THREE38.Color();
   for (const o of list2) {
     let g2;
     if (o.g) {
@@ -52658,7 +52975,7 @@ function blocks(list2, soft5 = false) {
       c.setHex(o.c);
     } else {
       const [w, h, d, x, y, z, color, rz = 0] = o;
-      g2 = (soft5 ? bevel(w, h, d) : new THREE37.BoxGeometry(w, h, d)).rotateZ(rz).translate(x, y, z);
+      g2 = (soft5 ? bevel(w, h, d) : new THREE38.BoxGeometry(w, h, d)).rotateZ(rz).translate(x, y, z);
       c.setHex(color);
     }
     if (g2.index) g2 = g2.toNonIndexed();
@@ -52666,14 +52983,14 @@ function blocks(list2, soft5 = false) {
     nor.push(...g2.attributes.normal.array);
     for (let i = 0; i < g2.attributes.position.count; i++) col2.push(c.r, c.g, c.b);
   }
-  const g = new THREE37.BufferGeometry();
-  g.setAttribute("position", new THREE37.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE37.Float32BufferAttribute(nor, 3));
-  g.setAttribute("color", new THREE37.Float32BufferAttribute(col2, 3));
+  const g = new THREE38.BufferGeometry();
+  g.setAttribute("position", new THREE38.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE38.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE38.Float32BufferAttribute(col2, 3));
   return g;
 }
-var tube4 = (r, h, at, c, turn2, r22 = r, n2 = 12) => ({ g: new THREE37.CylinderGeometry(r22, r, h, n2), at, c, turn: turn2 });
-var ball = (r, k, at, c, low = Math.PI / 2, turn2) => ({ g: new THREE37.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn: turn2 });
+var tube4 = (r, h, at, c, turn2, r22 = r, n2 = 12) => ({ g: new THREE38.CylinderGeometry(r22, r, h, n2), at, c, turn: turn2 });
+var ball = (r, k, at, c, low = Math.PI / 2, turn2) => ({ g: new THREE38.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn: turn2 });
 var ammo = (c, big = 1) => {
   const nx = big > 1.4 ? 4 : 6, nz = big > 1.4 ? 2 : 3, r = 0.0105 * big, long2 = 0.05 * big, l = [[0.25, 0.1, 0.15, 0, 0.05, 0, 9072458], [0.2515, 0.045, 0.1515, 0, 0.045, 0, c], [0.232, 8e-3, 0.132, 0, 0.1, 0, 2826520], [0.25, 6e-3, 0.075, 0, 0.108, 0.108, 10716506], [0.1, 0.02, 0.153, 0, 0.045, 0, 15788763]];
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
@@ -52687,8 +53004,8 @@ var ammo = (c, big = 1) => {
   return l;
 };
 var slab3 = (points, h, y, c, b = 0.018) => {
-  const sh = new THREE37.Shape(points.map(([x, z]) => new THREE37.Vector2(x, -z)));
-  return { g: new THREE37.ExtrudeGeometry(sh, { depth: Math.max(1e-3, h - b * 2), steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }).rotateX(-Math.PI / 2), at: [0, y + b, 0], c };
+  const sh = new THREE38.Shape(points.map(([x, z]) => new THREE38.Vector2(x, -z)));
+  return { g: new THREE38.ExtrudeGeometry(sh, { depth: Math.max(1e-3, h - b * 2), steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }).rotateX(-Math.PI / 2), at: [0, y + b, 0], c };
 };
 var mirror2 = (p) => [...p, ...p.slice().reverse().map(([x, z]) => [-x, z])];
 var vest = (c, dark, trim2) => [
@@ -52713,6 +53030,7 @@ var SHAPES = {
   vest_souvenir: vest(14723370, 8006172, 16773296),
   helmet_epico: helmet(5720700, 2893632, 10513376),
   helmet_lendario: helmet(8020006, 3352858, 16758062),
+  helmet_souvenir: helmet(14723370, 8006172, 16773296),
   bandagem: [tube4(0.085, 0.13, [0, 0.085, 0], 15526109, [0, 0, Math.PI / 2], 0.085, 16), tube4(0.03, 0.134, [0, 0.085, 0], 12170406, [0, 0, Math.PI / 2]), [0.13, 0.012, 0.16, 0, 8e-3, 0.1, 14933970], tube4(0.0862, 0.035, [0, 0.085, 0], 13777706, [0, 0, Math.PI / 2], 0.0862, 16)],
   avancada: [[0.3, 0.1, 0.21, 0, 0.05, 0, 3108792], [0.302, 0.02, 0.212, 0, 0.05, 0, 1919616], [0.13, 0.012, 0.13, 0, 0.1, 0, 15921902], ...cross(3112406, 0.1, 0.11), [0.06, 0.025, 0.03, 0, 0.055, -0.108, 13225683]],
   kit: [[0.44, 0.2, 0.3, 0, 0.1, 0, 12857375], [0.444, 0.02, 0.304, 0, 0.12, 0, 8264722], tube4(0.09, 0.012, [0, 0.203, 0], 16777215, void 0, 0.09, 20), ...cross(12857375, 0.12, 0.212), [0.05, 0.05, 0.03, -0.12, 0.12, -0.155, 14212319], [0.05, 0.05, 0.03, 0.12, 0.12, -0.155, 14212319], [0.16, 0.025, 0.03, 0, 0.27, 0, 2764081], [0.025, 0.07, 0.03, -0.08, 0.235, 0, 2764081], [0.025, 0.07, 0.03, 0.08, 0.235, 0, 2764081]],
@@ -52723,36 +53041,36 @@ var SCALE4 = { mm9: 0.72, c556: 0.76, c762: 0.8, c50: 0.86, bandagem: 0.62, avan
 var sizeOf3 = (k) => SCALE4[k] ?? (k[0] === "v" ? 0.86 : 0.82);
 var keyOf = (it) => it.kind === "gun" || it.kind === "knife" ? it.what : it.kind === "vest" || it.kind === "helmet" ? `${it.kind}_${it.what}` : it.what;
 function createVisual({ scene: scene2, camera: camera2, info }) {
-  const root = new THREE37.Group();
+  const root = new THREE38.Group();
   root.name = "battle-royale";
   scene2.add(root);
-  const m4 = new THREE37.Matrix4(), q = new THREE37.Quaternion(), p = new THREE37.Vector3(), s = new THREE37.Vector3(1, 1, 1), color = new THREE37.Color();
+  const m4 = new THREE38.Matrix4(), q = new THREE38.Quaternion(), p = new THREE38.Vector3(), s = new THREE38.Vector3(1, 1, 1), color = new THREE38.Color();
   const solid = matte(16777215, { vertexColors: true });
   const inst = (geometry2, material2, n2) => {
-    const m = new THREE37.InstancedMesh(geometry2, material2, n2);
+    const m = new THREE38.InstancedMesh(geometry2, material2, n2);
     m.count = 0;
     m.frustumCulled = false;
     m.raycast = () => {
     };
-    m.instanceMatrix.setUsage(THREE37.DynamicDrawUsage);
+    m.instanceMatrix.setUsage(THREE38.DynamicDrawUsage);
     root.add(m);
     return m;
   };
-  const kinds = {}, tint = TIERS.map((t) => new THREE37.Color(t.color));
+  const kinds = {}, tint = TIERS.map((t) => new THREE38.Color(t.color));
   const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 5e-3, size: sizeOf3(k) } : (() => {
     const w = worldItem(k);
     return { mesh: inst(w.geometry, w.material, 32), lift: NADES3[k] ? 0.09 : w.half + 0.01, size: NADES3[k] ? 1.9 : 1 };
   })();
-  const far3 = inst(new THREE37.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(16777215), MAX4);
+  const far3 = inst(new THREE38.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(16777215), MAX4);
   far3.setColorAt(0, tint[0]);
-  const beamGeo = new THREE37.BufferGeometry();
-  beamGeo.setAttribute("position", new THREE37.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
-  beamGeo.setAttribute("part", new THREE37.Float32BufferAttribute([0, 0, 0, 0, 1, 1, 1, 1], 1));
+  const beamGeo = new THREE38.BufferGeometry();
+  beamGeo.setAttribute("position", new THREE38.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
+  beamGeo.setAttribute("part", new THREE38.Float32BufferAttribute([0, 0, 0, 0, 1, 1, 1, 1], 1));
   beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]);
-  const beam2 = inst(beamGeo, new THREE37.ShaderMaterial({
+  const beam2 = inst(beamGeo, new THREE38.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE37.DoubleSide,
+    side: THREE38.DoubleSide,
     toneMapped: false,
     vertexShader: `attribute float part; varying vec2 vAt; varying vec3 vTint; varying float vPart, vFar;
       void main() { vec3 at = instanceMatrix[3].xyz; float d = distance(at, cameraPosition), wide = 0.12 * max(1.0, d / 14.0), tall = 1.0 + min(2.0, d / 16.0); vec2 side = normalize(vec2(cameraPosition.z - at.z, at.x - cameraPosition.x) + 1e-5);
@@ -52773,7 +53091,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     let f = 0, b = 0;
     const e = camera2.position;
     for (const it of map.values()) {
-      const d = Math.hypot(it.x - e.x, it.y - e.y, it.z - e.z), close = d < NEAR3, k = close ? kind(keyOf(it)) : null;
+      const d = Math.hypot(it.x - e.x, it.y - e.y, it.z - e.z), close = d < NEAR4, k = close ? kind(keyOf(it)) : null;
       q.setFromAxisAngle(up2, it.yaw);
       s.setScalar(k ? k.size : 1);
       p.set(it.x, it.y + (k ? k.lift : 0), it.z);
@@ -52800,7 +53118,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
       m.visible = m.count > 0;
     }
   }
-  const WOOD = 8016432, PLANK = 6176034, IN = 1840144, half = (r, w, c, x = 0) => ({ g: new THREE37.CylinderGeometry(r, r, w, 14, 1, false, 0, Math.PI), at: [x, 0, -0.34], turn: [0, 0, Math.PI / 2], c });
+  const WOOD = 8016432, PLANK = 6176034, IN = 1840144, half = (r, w, c, x = 0) => ({ g: new THREE38.CylinderGeometry(r, r, w, 14, 1, false, 0, Math.PI), at: [x, 0, -0.34], turn: [0, 0, Math.PI / 2], c });
   const chestBody = blocks([[1.1, 0.06, 0.68, 0, 0.05, 0, PLANK], [1.1, 0.44, 0.07, 0, 0.27, -0.305, WOOD], [1.1, 0.44, 0.07, 0, 0.27, 0.305, WOOD], [0.07, 0.44, 0.68, -0.515, 0.27, 0, WOOD], [0.07, 0.44, 0.68, 0.515, 0.27, 0, WOOD], [1, 0.03, 0.58, 0, 0.1, 0, IN], ...[0.17, 0.32].map((y) => [1.102, 0.015, 0.684, 0, y, 0, PLANK]).map((b) => [b[0], b[1], 0.01, 0, b[4], -0.342, PLANK])], true);
   const chestMetal = blocks([...[-0.4, 0.4].flatMap((x) => [[0.09, 0.5, 0.03, x, 0.25, -0.345, 16777215], [0.09, 0.5, 0.03, x, 0.25, 0.345, 16777215]]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [0.07, 0.5, 0.07, x * 0.53, 0.25, z * 0.32, 14211288])), [1.12, 0.05, 0.03, 0, 0.47, -0.345, 16777215], [0.17, 0.15, 0.04, 0, 0.4, -0.355, 16777215], tube4(0.025, 0.05, [0, 0.4, -0.375], 1382170, [Math.PI / 2, 0, 0])], true);
   const lidWood = blocks([half(0.34, 1.08, WOOD), [1, 0.02, 0.6, 0, 5e-3, -0.34, IN]]), lidMetal = blocks([half(0.355, 0.09, 16777215, -0.4), half(0.355, 0.09, 16777215, 0.4), half(0.35, 0.05, 15263976, -0.53), half(0.35, 0.05, 15263976, 0.53), [0.12, 0.13, 0.04, 0, 0, -0.7, 16777215]]);
@@ -52813,8 +53131,8 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
       m4.compose(p, q, s);
       for (const m of boxes) m.setMatrixAt(i, m4);
       boxes[1].setColorAt(i, color.setHex(chestTint[c.tier]));
-      const back2 = new THREE37.Vector3(0, 0.49, 0.34).applyQuaternion(q);
-      if (c.open) q.multiply(new THREE37.Quaternion().setFromAxisAngle(new THREE37.Vector3(1, 0, 0), 1.75));
+      const back2 = new THREE38.Vector3(0, 0.49, 0.34).applyQuaternion(q);
+      if (c.open) q.multiply(new THREE38.Quaternion().setFromAxisAngle(new THREE38.Vector3(1, 0, 0), 1.75));
       m4.compose(p.add(back2), q, s);
       for (const m of lids) m.setMatrixAt(i, m4);
       lids[1].setColorAt(i, color);
@@ -52828,13 +53146,13 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     }
   }
   const dropBox = blocks([[1.5, 1.1, 1.1, 0, 0.55, 0, 12071466], [1.54, 0.12, 1.14, 0, 0.3, 0, 15131868], [1.54, 0.12, 1.14, 0, 0.85, 0, 15131868], [0.14, 1.14, 1.14, -0.45, 0.56, 0, 2764081], [0.14, 1.14, 1.14, 0.45, 0.56, 0, 2764081]]), drops3 = [];
-  const PUFFS2 = 56, smokeGeo = new THREE37.InstancedBufferGeometry();
-  smokeGeo.setAttribute("position", new THREE37.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  const PUFFS2 = 56, smokeGeo = new THREE38.InstancedBufferGeometry();
+  smokeGeo.setAttribute("position", new THREE38.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   smokeGeo.setIndex([0, 1, 2, 0, 2, 3]);
   smokeGeo.instanceCount = PUFFS2;
-  smokeGeo.setAttribute("seat", new THREE37.InstancedBufferAttribute(Float32Array.from({ length: PUFFS2 * 2 }, (_, i) => i % 2 ? (i >> 1) * 0.618 % 1 : (PUFFS2 - 1 - (i >> 1)) / PUFFS2), 2));
+  smokeGeo.setAttribute("seat", new THREE38.InstancedBufferAttribute(Float32Array.from({ length: PUFFS2 * 2 }, (_, i) => i % 2 ? (i >> 1) * 0.618 % 1 : (PUFFS2 - 1 - (i >> 1)) / PUFFS2), 2));
   const smokeOf = () => {
-    const m = new THREE37.Mesh(smokeGeo, new THREE37.ShaderMaterial({
+    const m = new THREE38.Mesh(smokeGeo, new THREE38.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: { t: { value: 0 }, on: { value: 0 } },
@@ -52865,8 +53183,8 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     ;
     list2.forEach((c, i) => {
       if (!drops3[i]) {
-        const g2 = drops3[i] = new THREE37.Group();
-        g2.add(new THREE37.Mesh(dropBox, solid), smokeOf());
+        const g2 = drops3[i] = new THREE38.Group();
+        g2.add(new THREE38.Mesh(dropBox, solid), smokeOf());
         g2.traverse((o) => {
           o.raycast = () => {
           };
@@ -52887,7 +53205,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     });
   }
   const secrets = createSecrets({ root, info, blocks });
-  const G6 = 6253144, D = 4146748, plane = new THREE37.Mesh(blocks([
+  const G6 = 6253144, D = 4146748, plane = new THREE38.Mesh(blocks([
     [3, 3, 17, 0, 0, 0, G6],
     [2.4, 2.4, 3, 0, -0.1, -9.6, G6],
     [2.5, 0.9, 0.6, 0, 0.7, -10.6, 10470360],
@@ -52897,20 +53215,20 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     [1.8, 1.2, 0.3, 0, -0.6, 8.7, 2237738],
     ...[-9, -4.5, 4.5, 9].flatMap((x) => [[1.1, 1.1, 3, x, 1.2, -2.4, G6], [0.3, 0.3, 0.6, x, 1.2, -4.1, 2237738]])
   ]), solid), props = [-9, -4.5, 4.5, 9].map((x) => {
-    const m = new THREE37.Mesh(new THREE37.BoxGeometry(3.6, 0.22, 0.08), matte(2237738));
+    const m = new THREE38.Mesh(new THREE38.BoxGeometry(3.6, 0.22, 0.08), matte(2237738));
     m.position.set(x, 1.2, -4.4);
     plane.add(m);
     return m;
   });
   plane.visible = false;
   root.add(plane);
-  const dome2 = new THREE37.SphereGeometry(2.7, 14, 5, 0, Math.PI * 2, 0, 1.15).scale(1, 0.62, 0.8).translate(0, 3.6, 0), dc = [];
+  const dome2 = new THREE38.SphereGeometry(2.7, 14, 5, 0, Math.PI * 2, 0, 1.15).scale(1, 0.62, 0.8).translate(0, 3.6, 0), dc = [];
   for (let i = 0, a = dome2.attributes.position; i < a.count; i++) {
     const k = Math.floor((Math.atan2(a.getZ(i), a.getX(i)) + Math.PI) / (Math.PI / 5)) % 2 ? 0.72 : 1;
     dc.push(k, k, k);
   }
-  dome2.setAttribute("color", new THREE37.Float32BufferAttribute(dc, 3));
-  const silk = new THREE37.MeshLambertMaterial({ vertexColors: true, side: THREE37.DoubleSide, transparent: true, depthWrite: false });
+  dome2.setAttribute("color", new THREE38.Float32BufferAttribute(dc, 3));
+  const silk = new THREE38.MeshLambertMaterial({ vertexColors: true, side: THREE38.DoubleSide, transparent: true, depthWrite: false });
   silk.onBeforeCompile = (h) => {
     h.fragmentShader = h.fragmentShader.replace("#include <opaque_fragment>", "diffuseColor.a = mix(0.3, 0.72, smoothstep(9.0, 24.0, length(vViewPosition)));\n#include <opaque_fragment>");
   };
@@ -52920,10 +53238,10 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
   chutes.setColorAt(0, color);
   const ropes = inst(blocks([-1, 1].flatMap((x) => [-0.28, 0.28].map((z) => [0.016, 3.5, 0.016, x * 0.95, 2.7, z, 2764081, -x * 0.5]))).scale(CHUTE, CHUTE, CHUTE).translate(0, 0.35, 0), solid, 40);
   let hung = 0;
-  const wall = new THREE37.Mesh(new THREE37.CylinderGeometry(1, 1, 170, 96, 1, true), new THREE37.ShaderMaterial({
+  const wall = new THREE38.Mesh(new THREE38.CylinderGeometry(1, 1, 170, 96, 1, true), new THREE38.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE37.DoubleSide,
+    side: THREE38.DoubleSide,
     toneMapped: false,
     uniforms: { t: { value: 0 }, r: { value: 1 } },
     vertexShader: "varying vec2 vUv; varying float h, far; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); h = w.y; far = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }",
@@ -52972,7 +53290,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
       }
     },
     update(dt, map) {
-      secrets.update(dt, wall.material.uniforms.t.value);
+      secrets.update(dt, wall.material.uniforms.t.value, camera2.position);
       wall.material.uniforms.t.value += dt;
       if (plane.visible) for (const m of props) m.rotation.z += dt * 30;
       if ((wait2 -= dt) <= 0) {
@@ -53282,7 +53600,7 @@ var clock = (t) => {
   return `${Math.floor(n2 / 60)}:${String(n2 % 60).padStart(2, "0")}`;
 };
 var SPAN2 = 170;
-function createRoyaleHud({ settings, onAgain, onExit }) {
+function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
   const root = el6("div");
   root.id = "royale";
   root.hidden = true;
@@ -53320,9 +53638,10 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
   end.id = "brEnd";
   end.hidden = true;
   end.setAttribute("aria-label", "Fim da partida");
-  end.innerHTML = '<header><div><h2></h2><p class="sub"></p></div><div class="row"><button type="button" class="go">Jogar de novo</button><button type="button">Sair para a tela inicial</button></div><p class="wait"></p></header><dl></dl><div class="list" tabindex="-1"><table><thead><tr></tr></thead><tbody></tbody></table></div>';
+  end.innerHTML = '<header><div><h2></h2><p class="sub"></p></div><div class="row"><button type="button" class="go">Jogar de novo</button><button type="button">Sair para a tela inicial</button><button type="button" class="see">Continuar assistindo</button></div><p class="wait"></p></header><dl></dl><div class="list" tabindex="-1"><table><thead><tr></tr></thead><tbody></tbody></table></div>';
   document.body.append(end);
-  const [again, leave] = end.querySelectorAll("button");
+  const [again, leave, see] = end.querySelectorAll("button");
+  see.addEventListener("click", onWatch);
   again.addEventListener("click", onAgain);
   leave.addEventListener("click", onExit);
   const T5 = Object.fromEntries([...root.querySelectorAll("[data-t]")].map((e) => [e.dataset.t, e])), old = /* @__PURE__ */ new Map();
@@ -53364,7 +53683,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
     bag.append(e);
     rows3.device = { e, k, n: n2 };
   }
-  const TIPS = [() => ["Ache suas armas", `Você cai sem nada. As casas têm armas, munição, colete e cura. ${key3("use")} pega, ${key3("bag")} abre a mochila. Azul é raro, roxo é épico, dourado é lendário.`], () => ["Fuja da zona", `O círculo azul do mapa (${key3("map")}) fecha devagar até o fim. Ficar fora dele tira muita vida.`], () => ["Drops e baús", "Drops caem com fumaça vermelha e trazem as melhores coisas. Baús fazem barulho: quanto mais raro, mais baixinho."], () => ["Três minutos de treino", `Até os 3 minutos quem morre volta. Aliado caído: segure ${key3("use")} ao lado dele por 10 segundos.`], () => ["A ilha tem segredos", "Existe uma sala trancada por código. Aos 2 minutos, um computador surge dentro de alguma casa, e o código dele só aparece no avião."]];
+  const TIPS = [() => ["Ache suas armas", `Você cai sem nada. As casas têm armas, munição, colete e cura. ${key3("use")} pega, ${key3("bag")} abre a mochila. Azul é raro, roxo é épico, dourado é lendário.`], () => ["Fuja da zona", `O círculo azul do mapa (${key3("map")}) fecha sem parar até o fim. Ficar fora dele tira muita vida.`], () => ["Drops e baús", "Drops caem com fumaça vermelha e trazem as melhores coisas. Baús fazem barulho: quanto mais raro, mais baixinho."], () => ["Três minutos de treino", `Até os 3 minutos quem morre volta. Aliado caído: segure ${key3("use")} ao lado dele por 10 segundos.`], () => ["A ilha tem segredos", "Cinco bunkers têm porta com código e guardam coletes, capacetes e armas lendárias. Aos 2 minutos, um computador surge dentro de alguma casa, e o código dele só aparece no avião."]];
   let tipT = -1;
   function tip(dt) {
     if (tipT < 0) return;
@@ -53460,7 +53779,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
     g.lineTo(w / 2 + 5 * d, 40 * d);
     g.fill();
   }
-  function draw2(c, s, k, ox, oz, turn2, names) {
+  function draw2(c, s, k, ox, oz, turn2, names2) {
     const g = c.getContext("2d"), w = c.width, mid = w / 2;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = "#3a6f88";
@@ -53489,7 +53808,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
       g.stroke();
     }
     for (const c2 of s.crates) {
-      const e = (names ? 3.4 : 6) * u;
+      const e = (names2 ? 3.4 : 6) * u;
       g.fillStyle = c2.open ? "#8a8d90" : "#ff4a34";
       g.strokeStyle = "#fff";
       g.lineWidth = 1.2 * u;
@@ -53518,7 +53837,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.lineJoin = "round";
-    if (names) for (const r of s.regions) {
+    if (names2) for (const r of s.regions) {
       const [x2, y2] = at(r.x, r.z);
       g.font = `800 ${w / 42}px 'Saira Condensed',Impact,sans-serif`;
       g.lineWidth = w / 190;
@@ -53533,7 +53852,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
       x2 = Math.min(Math.max(x2, e), w - e);
       y2 = Math.min(Math.max(y2, e), w - e);
       g.beginPath();
-      g.arc(x2, y2, (names ? 2 : 5) * u, 0, 7);
+      g.arc(x2, y2, (names2 ? 2 : 5) * u, 0, 7);
       g.fillStyle = `rgb(255 70 50/${Math.min(1, b.t * 2)})`;
       g.fill();
       g.lineWidth = 1.5 * u;
@@ -53546,7 +53865,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
       x2 = Math.min(Math.max(x2, e), w - e);
       y2 = Math.min(Math.max(y2, e), w - e);
       g.beginPath();
-      g.arc(x2, y2, (names ? 2.6 : 6) * u, 0, 7);
+      g.arc(x2, y2, (names2 ? 2.6 : 6) * u, 0, 7);
       g.fillStyle = m.state === "down" ? "#ff5a48" : "#5cb6ff";
       g.fill();
       g.lineWidth = 1.5 * u;
@@ -53555,7 +53874,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
     }
     for (const q of s.pings) {
       let [x2, y2] = at(q.x, q.z);
-      const e = 9 * u, r = (names ? 3 : 7) * u;
+      const e = 9 * u, r = (names2 ? 3 : 7) * u;
       x2 = Math.min(Math.max(x2, e), w - e);
       y2 = Math.min(Math.max(y2, e), w - e);
       g.save();
@@ -53569,7 +53888,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
       g.restore();
     }
     const [x, y] = at(s.me.x, s.me.z);
-    arrow2(g, x, y, turn2 - s.yaw, (names ? 4 : 9) * u, "#ffe935");
+    arrow2(g, x, y, turn2 - s.yaw, (names2 ? 4 : 9) * u, "#ffe935");
   }
   function paintTable(list2, me) {
     table2.querySelector("tbody").replaceChildren(...list2.map((p) => {
@@ -53704,7 +54023,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
         fallen.querySelector("i").style.transform = `scaleX(${Math.max(0, s.down.left / (s.down.full || 30))})`;
       }
       on(eye, !!s.watching);
-      if (s.watching) set(eye, `Assistindo ${s.watching}${s.swap ? `. ${key3("jump")}: ${s.third ? "primeira" : "terceira"} pessoa` : ""}${s.others ? ". Clique: próximo aliado" : ""}`);
+      if (s.watching) set(eye, `Assistindo ${s.watching}${s.swap ? `. ${key3("jump")}: ${s.third ? "primeira" : "terceira"} pessoa` : ""}${s.others ? `. Clique: próximo ${s.spy ? "jogador" : "aliado"}` : ""}. ${key3("use")}: resultado e sair`);
       on(rows3.device.e, s.device > 0);
       set(rows3.device.n, s.device);
       set(rows3.device.k, key3("inspect"));
@@ -53779,6 +54098,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
         head2(["Pos.", "Jogador", "Abates", "Assist.", "Dano", "Sobreviveu", "Pontos"]);
         end.querySelector("tbody").replaceChildren(...[...r.table].sort((a, b) => a.place - b.place || b.kills - a.kills).map((p) => row([`${p.place}º`, p.name, p.kills, p.assists, p.damage, clock(p.lived), p.points], p.id === r.id)));
       }
+      see.hidden = !r.live;
       const wait2 = end.querySelector(".wait");
       again.hidden = !!net && !(net.boss && net.over);
       again.textContent = z && !last2 ? "Começar a 2ª partida" : "Jogar de novo";
@@ -53808,7 +54128,7 @@ var CHORDS = [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60,
 var LEAD = [[0, 69, 6], [6, 72, 2], [8, 74, 8], [16, 74, 6], [22, 72, 2], [24, 70, 8], [32, 69, 6], [38, 72, 2], [40, 77, 8], [48, 76, 6], [54, 74, 2], [56, 72, 8]];
 var MOODS = { sala: { pad: 0.5, pluck: 0.5, drum: 0, bass: 0.3, lead: 0, hat: 0, bright: 700 }, voo: { pad: 0.7, pluck: 0.25, drum: 0.55, bass: 0.7, lead: 0, hat: 0.3, bright: 1e3 }, queda: { pad: 0.7, pluck: 0.5, drum: 1, bass: 0.9, lead: 0.8, hat: 0.6, bright: 2200 }, fim: { pad: 0.9, pluck: 0.6, drum: 0.3, bass: 0.6, lead: 0.5, hat: 0, bright: 1500 } };
 function createScore({ deck }) {
-  let mood = "", now3 = null, step2 = 0, next2 = 0, level = 0.5, out = null, tone2 = null, ctx = null, noise3 = null;
+  let mood = "", now4 = null, step2 = 0, next2 = 0, level = 0.5, out = null, tone2 = null, ctx = null, noise3 = null;
   function setup(d) {
     ctx = d.ctx;
     out = ctx.createGain();
@@ -53904,12 +54224,12 @@ function createScore({ deck }) {
       }
       const t = ctx.currentTime, m = d.playing && level > 0 ? MOODS[mood] : null;
       if (m) {
-        if (now3 !== mood) {
-          if (!now3) {
+        if (now4 !== mood) {
+          if (!now4) {
             step2 = 0;
             next2 = t + 0.08;
           }
-          now3 = mood;
+          now4 = mood;
           tone2.frequency.setTargetAtTime(m.bright, t, 0.6);
         }
         out.gain.setTargetAtTime(level * 0.8, t, 0.35);
@@ -53918,8 +54238,8 @@ function createScore({ deck }) {
           beat(m, step2++, next2);
           next2 += S16;
         }
-      } else if (now3) {
-        now3 = null;
+      } else if (now4) {
+        now4 = null;
         out.gain.cancelScheduledValues(t);
         out.gain.setTargetAtTime(0, t, 0.7);
       }
@@ -54026,13 +54346,13 @@ function createKeypad({ bus: bus2, input: input2 }) {
 }
 
 // src/br/acha-pc.js
-import * as THREE38 from "three";
+import * as THREE39 from "three";
 function createFinder({ root, camera: camera2, blocked }) {
-  const mat = new THREE38.MeshBasicMaterial({ color: 16727536, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false, fog: false }), g = new THREE38.Group();
+  const mat = new THREE39.MeshBasicMaterial({ color: 16727536, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false, fog: false }), g = new THREE39.Group();
   root.add(g);
   g.visible = false;
   for (const [w, h, d, y, z] of [[0.36, 0.3, 0.32, 0.27, -0.04], [0.42, 0.1, 0.4, 0.07, 0]]) {
-    const m = new THREE38.Mesh(new THREE38.BoxGeometry(w, h, d).translate(0, y, z), mat);
+    const m = new THREE39.Mesh(new THREE39.BoxGeometry(w, h, d).translate(0, y, z), mat);
     m.raycast = () => {
     };
     m.renderOrder = 999;
@@ -54044,7 +54364,7 @@ function createFinder({ root, camera: camera2, blocked }) {
   tag.style.cssText = 'position:fixed;left:0;top:0;z-index:30;display:none;pointer-events:none;padding:4px 10px;border-radius:4px;background:rgba(20,8,24,.82);border:1px solid #ff3df0;color:#fff;font:600 15px/1.25 "Saira Condensed",sans-serif;text-align:center;white-space:pre';
   document.body.append(tag);
   let on = false, allowed2 = false;
-  const p = new THREE38.Vector3();
+  const p = new THREE39.Vector3();
   addEventListener("keydown", (e) => {
     if (e.code === "KeyV" && !e.repeat && allowed2 && !blocked() && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? "")) on = !on;
   }, true);
@@ -54097,14 +54417,14 @@ Código ${code}`);
 var FL = { crouch: 1, ground: 2, aim: 4, alive: 8, down: 16, sky: 32, chute: 64, hide: 128 };
 var RATE4 = 20;
 var STATE_RATE = 4;
-var NEAR4 = 140;
+var NEAR5 = 140;
 var HOLD5 = 120;
 var STATES = ["air", "play", "down", "wait", "out"];
 var SPOT2 = 64;
 var TAU7 = Math.PI * 2;
 var HEAD2 = 15;
 var MAX_ACTS2 = 6;
-var FULL3 = 1e3;
+var FULL4 = 1e3;
 var gunAt2 = new Map(GUNS3.map((id, i) => [id, i]));
 var clamp10 = (v, a, b) => Math.min(Math.max(v, a), b);
 var far2 = (v) => clamp10(Math.round(v * SPOT2), -32768, 32767);
@@ -54210,7 +54530,7 @@ var ASK = {
     const q = xyz(m);
     return q && { ...q, kind: ["lugar", "inimigo", "item"].includes(m.kind) ? m.kind : "lugar", name: clean(m.name, 40) };
   },
-  panel: (m) => ({ code: str(m.code, 4) ?? "" }),
+  panel: (m) => ({ pit: int(m.pit, 40) ?? -1, code: str(m.code, 4) ?? "" }),
   nuke: (m) => ({ code: str(m.code, 4) ?? "" })
 };
 function cleanAsk(m, p) {
@@ -54255,7 +54575,7 @@ function createHost({ transport, self: self2, server, slots: slots2, serial, met
     const p = server.actors.get(g.id), mate = (id) => server.actors.get(id)?.team === p.team;
     if (e.type === "hurt") {
       const v = server.actors.get(e.id);
-      return e.by === g.id || mate(e.id) || flat3(v.pos, p.pos) < 120;
+      return e.by === g.id || mate(e.id) || flat3(v.pos, p.state === "out" && server.actors.get(g.eye)?.pos || p.pos) < 120;
     }
     if (e.type === "ping") return e.team === p.team;
     if (e.type === "heal" || e.type === "gear") return mate(e.id);
@@ -54275,10 +54595,9 @@ function createHost({ transport, self: self2, server, slots: slots2, serial, met
       phase: server.phase,
       last: server.last,
       plane: { x: f.x, z: f.z, dx: f.dx, dz: f.dz, speed: f.speed, y: f.y, long: f.long },
-      secret: server.secret,
+      vaults: server.panels.map((v) => v ? v.open ? 2 : 1 : 0),
       computer: server.computer,
       code: server.code,
-      open: server.panel.open,
       chests: server.chests.map((c) => [c.tier, c.open ? 1 : 0]),
       crates: server.crates,
       me: { ...mine2(p), state: p.state, sky: !!(g.last && g.last.flags & FL.sky), pos: g.last ? { x: g.last.x, y: g.last.y, z: g.last.z, yaw: g.last.yaw } : null, save: g.save }
@@ -54294,21 +54613,21 @@ function createHost({ transport, self: self2, server, slots: slots2, serial, met
   const mine2 = (p) => ({ hp: Math.round(p.hp), boost: r2(p.boost), left: r2(p.left), full: p.full ?? 0, vest: vests(p.vest), helmet: p.helmet, device: p.device, helped: r2(p.helped) });
   function poses() {
     beat++;
-    const now3 = performance.now(), all = slots2.map((id, slot) => ({ slot, id, pose: poseOf(id, now3), p: server.actors.get(id) }));
+    const now4 = performance.now(), all = slots2.map((id, slot) => ({ slot, id, pose: poseOf(id, now4), p: server.actors.get(id) }));
     each((g) => {
-      const p = server.actors.get(g.id), eyes = p.state === "out" ? server.list.filter((q) => q.team === p.team && q.state !== "out").map((q) => q.pos) : [p.pos];
+      const p = server.actors.get(g.id), eye = p.state === "out" ? server.actors.get(g.eye) : null, eyes = p.state === "out" ? [...server.list.filter((q) => q.team === p.team && q.state !== "out").map((q) => q.pos), ...eye ? [eye.pos] : []] : [p.pos];
       let list2 = [], size = 3;
       for (const e of all) {
         if (e.id === g.id || !e.pose || e.p.state === "out" || e.p.state === "wait") continue;
         const o = guests.get(e.id);
         if (o && g.sent.get(e.id) === o.seen) continue;
-        const close = eyes.some((q) => flat3(q, e.pose) < NEAR4);
+        const close = eyes.some((q) => flat3(q, e.pose) < NEAR5);
         if (!close && (beat + e.slot) % 5) continue;
         if (o) g.sent.set(e.id, o.seen);
         const acts = close ? g.acts.get(e.slot) : null;
         g.acts.delete(e.slot);
         size += HEAD2 + (acts?.length ?? 0) * 8;
-        if (size > FULL3) {
+        if (size > FULL4) {
           transport.send(g.id, packPoses(4, serial, list2), true);
           list2 = [];
           size = 3 + HEAD2 + (acts?.length ?? 0) * 8;
@@ -54429,7 +54748,7 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
     return typeof h === "string" && hasOwn(HELMETS, h) ? h : "";
   }
   let computer = xyz(m.computer);
-  const list2 = [...actors.values()], own2 = actors.get(me), chests = info.chests.map((c, i) => ({ ...c, i, tier: clamp10(m.chests?.[i]?.[0] ?? 0, 0, 2), open: !!m.chests?.[i]?.[1] })).slice(0, m.chests?.length ?? 0), crates = (m.crates ?? []).map((c) => ({ ...c })), panel2 = { open: !!m.open };
+  const list2 = [...actors.values()], own2 = actors.get(me), chests = info.chests.map((c, i) => ({ ...c, i, tier: clamp10(m.chests?.[i]?.[0] ?? 0, 0, 2), open: !!m.chests?.[i]?.[1] })).slice(0, m.chests?.length ?? 0), crates = (m.crates ?? []).map((c) => ({ ...c })), panels = info.pits.map((_, i) => m.vaults?.[i] ? { open: m.vaults[i] === 2 } : null);
   function private_(q) {
     own2.hp = num(q.hp, 0, 100) ?? own2.hp;
     own2.boost = num(q.boost, 0, 999) ?? 0;
@@ -54533,7 +54852,9 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
       p.hp = 100;
     },
     panel(e) {
-      if (e.ok) panel2.open = true;
+      const v = panels[e.pit];
+      if (!v) return false;
+      if (e.ok) v.open = true;
     },
     heal(e) {
       const p = actors.get(e.id);
@@ -54577,12 +54898,11 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
     items,
     chests,
     crates,
-    panel: panel2,
+    panels,
     zone,
     last: last2,
     plane: { ...m.plane, t: time },
     code: String(m.code ?? "").slice(0, 4),
-    secret: int(m.secret, 20) ?? -1,
     get computer() {
       return computer;
     },
@@ -54668,7 +54988,7 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
 }
 
 // src/br/partida.js
-var HAZE = new THREE39.Fog(12834528, 90, 1100);
+var HAZE = new THREE40.Fog(12834528, 90, 1100);
 var YARD2 = { x: -40, z: -160, r: 11, shown: 11 };
 var WARM2 = 14;
 var WARM_NET = 25;
@@ -54679,11 +54999,14 @@ var GLIDE = 7.5;
 var OPEN2 = 62;
 var NAMES4 = ["Sagui", "Tatu", "Onça", "Jacaré", "Carcará", "Sucuri", "Lobo-guará", "Tucano", "Capivara", "Piranha", "Gavião", "Arara", "Jaguatirica", "Quati", "Harpia", "Boto", "Tamanduá", "Caipora", "Saci", "Curupira", "Boitatá", "Cangaceiro", "Vaqueiro", "Pescador", "Garimpeiro", "Seringueiro", "Jangadeiro", "Tropeiro", "Bandeirante", "Sabiá", "Marimbondo", "Cascavel"];
 var ME = "eu";
-var v3 = (x = 0, y = 0, z = 0) => new THREE39.Vector3(x, y, z);
+var v3 = (x = 0, y = 0, z = 0) => new THREE40.Vector3(x, y, z);
 function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, input: input2, camera: camera2, scene: scene2, view: view3, grenades: grenades2 = null, smoke: smoke3 = null, settings, drawIcon, audio: audio2, onAgain, onExit, onNeedClick = () => {
 } }) {
-  const state = { eyes: { on: false, scoped: false }, watching: null, phase: "end", falling: false }, hud2 = createRoyaleHud({ settings, onAgain, onExit });
-  const watcher = createSpectator({ bus: bus2, world: world2, player: player2, characters: characters2, input: input2, camera: camera2, view: view3, state, rules: { watchThird: true, deathCam: 1.2 } });
+  const state = { eyes: { on: false, scoped: false }, watching: null, phase: "end", falling: false }, hud2 = createRoyaleHud({ settings, onAgain, onExit, onWatch: async () => {
+    await input2.capture();
+    hud2.closeEnd();
+  } });
+  const watcher = createSpectator({ bus: bus2, world: world2, player: player2, characters: characters2, input: input2, camera: camera2, view: view3, state, rules: { watchThird: true, deathCam: 1.2, canWatch: (c) => c.team === "ally" || !teamLeft() } });
   const pad = createKeypad({ bus: bus2, input: input2 });
   let nuke = null;
   const finder = createFinder({ root: scene2, camera: camera2, blocked: () => pad.open });
@@ -54691,7 +55014,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   let on = false, server = null, bots3 = null, visual = null, size = "big", me = null, lens = null;
   const pool = {}, bag = {}, by = /* @__PURE__ */ new Map(), fliers = [];
   let squad = 1, watching = null, pings = [], callT = 0, eyeLow = 0;
-  let mapOn = false, want = null, warming = false, net = null, slots2 = [], names = null;
+  let mapOn = false, want = null, warming = false, net = null, slots2 = [], names2 = null;
   const pend = /* @__PURE__ */ new Set(), asks = /* @__PURE__ */ new Map(), acts = [];
   let hitN = 0, poseIn = 0, helloIn = 0, saveIn = 0, savedAs = "";
   let mine2 = null, work = null, aimed = null, look = 0, endIn = 0, result = null, warned = "", nextZone = {}, self2 = null, prompt = null;
@@ -54713,12 +55036,13 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   };
   const keyOf2 = (a2) => keyName(settings.keysBR[a2]), nameOf = (id) => id === ME ? "Você" : by.get(id)?.name ?? "";
   const GUN2 = (id) => id === "zona" ? "a zona" : id === "none" ? "soco" : CONFIG.weapons[id]?.name ?? "";
+  wireLevel();
   function start2(kind = "big") {
     const [k0, k1] = String(kind).split(":");
     size = MODES[k0] ? k0 : "big";
     squad = TEAMS[k1] ?? 1;
     ME = "eu";
-    names = null;
+    names2 = null;
     lead([{ id: ME, name: "Você", squad: 0 }], MODES[size].players - MODES[size].players % squad, firstTime() ? 32 : WARM2);
   }
   const firstTime = () => {
@@ -54729,7 +55053,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
   };
   function lead(humans, total, warm) {
-    names ??= [...NAMES4].sort(() => Math.random() - 0.5);
+    names2 ??= [...NAMES4].sort(() => Math.random() - 0.5);
     const people2 = [], groups = /* @__PURE__ */ new Map();
     let team = 0;
     for (const h of humans) {
@@ -54740,7 +55064,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       people2.push({ id: h.id, name: h.name, team: g.team, bot: false });
     }
     let n2 = 0;
-    const bot = (t) => people2.push({ id: `bot${n2}`, name: names[n2++ % names.length], team: t, bot: true });
+    const bot = (t) => people2.push({ id: `bot${n2}`, name: names2[n2++ % names2.length], team: t, bot: true });
     for (const g of groups.values()) while (g.n++ < squad) bot(g.team);
     while (people2.length + squad <= total) {
       for (let i2 = 0; i2 < squad; i2++) bot(team);
@@ -54753,7 +55077,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     server.plane.y = 185;
     server.plane.speed = 26;
     server.plane.t = 0;
-    bots3 = createBots2({ world: world2, characters: characters2, server, bus: bus2, smoke: smoke3, info: world2.info, report: (id, kind, gun2, at) => net?.host?.act(id, { kind, gun: gun2, x: at.x, y: at.y, z: at.z }) });
+    bots3 = createBots2({ level: botLevel(), world: world2, characters: characters2, server, bus: bus2, smoke: smoke3, info: world2.info, report: (id, kind, gun2, at) => net?.host?.act(id, { kind, gun: gun2, x: at.x, y: at.y, z: at.z }) });
     for (const c of characters2.list) if (!c.net) bots3.add(c, server.actors.get(c.id));
     dress();
     let i = 0;
@@ -54924,8 +55248,12 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     audio2?.fetch("voz.nuclear", "sons/vitoria-nuclear.mp3");
     audio2?.fetch("voo.turbina", "sons/turbina.mp3");
     for (const [k, v] of [["sirene", "fecha"], ["aviso", "aviso"], ["fora", "fora"], ["campo", "parede"]]) audio2?.fetch(`zona.${k}`, `sons/zona-${v}.mp3`);
+    for (const k of ["bandagem", "avancada", "kit", "lata"]) audio2?.fetch(`uso.${k}`, `sons/cura-${k}.mp3`);
     for (let i = 0; i < world2.info.pits.length; i++) world2.toggle(`door${i}`, true);
-    visual.secrets.set(server.secret);
+    visual.secrets.set(server.panels);
+    server.panels.forEach((v, i) => {
+      if (v?.open) world2.toggle(`door${i}`, false);
+    });
     setComputer();
   }
   function setComputer() {
@@ -55012,7 +55340,13 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   }
   const edge = v3();
   let pulseT = 0, outT = 0, calm = true;
-  const parts3 = PARTS4, door = () => server.panel;
+  const parts3 = PARTS4, vaultAt = (p, r) => {
+    for (let i = 0; i < server.panels.length; i++) if (server.panels[i] && !server.panels[i].open) {
+      const d = world2.info.pits[i].door;
+      if (Math.hypot(d.x - p.x, d.z - p.z) < r) return i;
+    }
+    return -1;
+  };
   function noises(dt) {
     const f = visual.plane, loop = (id, name, o) => bus2.emit("loop", { id, name, ...o });
     if (f.visible) {
@@ -55025,8 +55359,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       loop("vento", "voo.vento", { gain: chute ? 0.16 + v * 8e-3 : Math.min(0.75, 0.12 + v * 0.017), rate: 0.72 + Math.min(0.6, v * 0.014), cutoff: chute ? 1500 : 1800 + v * 170 });
       if (chute) loop("vela", "voo.vela", { gain: 0.34 * mine2.open });
     }
-    if (parts3.secret && !door().open) {
-      const q3 = world2.info.pits[server.secret].door, d2 = Math.hypot(q3.x - camera2.position.x, (1.2 - camera2.position.y) * 1.3, q3.z - camera2.position.z);
+    const near = parts3.secret ? vaultAt(camera2.position, 3.6) : -1;
+    if (near >= 0) {
+      const q3 = world2.info.pits[near].door, d2 = Math.hypot(q3.x - camera2.position.x, (1.2 - camera2.position.y) * 1.3, q3.z - camera2.position.z);
       if (d2 < 3.6) loop("sala", "sala.zumbido", { gain: 0.5 * Math.min(1, (3.6 - d2) / 2.2), position: { x: q3.x, y: 1.2, z: q3.z }, near: 30 });
     }
     const z = server.zone, x = camera2.position.x - z.x, w = camera2.position.z - z.z, d = Math.hypot(x, w) || 1, off = d - z.r;
@@ -55323,11 +55658,13 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       if (e.back) hud2.note("Você caiu", `${why} Nos primeiros ${FREE_TIME / 60} minutos você volta de paraquedas.`, 4.5);
       else {
         result = why;
-        if (mates().some((q) => q.state !== "out")) {
-          watching = null;
-          watcher.fell();
-          hud2.note("Você está fora", "Agora você acompanha a sua equipe.", 5);
-        } else endIn = 2.6;
+        watching = null;
+        watcher.fell();
+        if (teamLeft()) hud2.note("Você está fora", "Agora você acompanha a sua equipe.", 5);
+        else {
+          if (k?.alive) state.watching = k;
+          hud2.note("Você está fora", `${why} Agora você assiste aos outros jogadores.`.trim(), 5);
+        }
       }
     },
     back(e) {
@@ -55359,12 +55696,12 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     },
     panel(e) {
       if (e.by === ME) pad.answer(e.ok, e.ok ? "" : "Código errado", e.lock ?? 0);
-      const p = world2.info.pits[server.secret].door;
+      const p = world2.info.pits[e.pit].door;
       bus2.emit("som", { name: e.ok ? "painel.abre" : "painel.erro", position: { x: p.x, y: 1.3, z: p.z }, gain: 0.9, near: 5 });
       if (e.ok) {
-        world2.toggle(`door${server.secret}`, false);
-        visual.secrets.open();
-        if (e.by === ME) hud2.note("Sala secreta aberta", "Só existe um Colete Souvenir por partida.", 5);
+        world2.toggle(`door${e.pit}`, false);
+        visual.secrets.open(e.pit);
+        if (e.by === ME) hud2.note("Bunker aberto", squad > 1 ? "Tem colete e capacete Souvenir para a equipe inteira." : "Tem colete e capacete Souvenir e armas lendárias.", 5);
       }
     },
     computer() {
@@ -55407,7 +55744,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   const close = (c) => Math.hypot(c.position.x - camera2.position.x, c.position.z - camera2.position.z) < 90;
   function show() {
     const place4 = me.place || 1;
-    hud2.finish({ id: ME, place: place4, kills: me.kills, damage: me.damage, lived: me.lived || server.time, sub: result ?? "", table: server.phase === "end" ? heard.table : null, series: server.phase === "end" ? heard.series : null, online: net && { boss: hosting(), owner: nameOf(net.owner), over: server.phase === "end" } });
+    hud2.finish({ id: ME, live: server.phase === "play" && me.state === "out", place: place4, kills: me.kills, damage: me.damage, lived: me.lived || server.time, sub: result ?? "", table: server.phase === "end" ? heard.table : null, series: server.phase === "end" ? heard.series : null, online: net && { boss: hosting(), owner: nameOf(net.owner), over: server.phase === "end" } });
   }
   function strike(c, amount, info) {
     const m = { type: "hit", to: c.id, weapon: info.weapon, part: info.part, amount, distance: info.distance, point: info.point, direction: info.direction, how: info.how, walls: info.walls };
@@ -55662,9 +55999,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
         best = { chest: c };
       }
     }
-    if (parts3.secret && !server.panel.open) {
-      const d = world2.info.pits[server.secret].door;
-      if (p.y < 1.5 && Math.hypot(d.x - p.x, d.z - p.z) < 2.6) return { panel: true };
+    if (parts3.secret && p.y < 1.5) {
+      const pit2 = vaultAt(p, 2.6);
+      if (pit2 >= 0) return { panel: true, pit: pit2 };
     }
     if (parts3.nuke && server.computer) {
       const c = server.computer;
@@ -55695,6 +56032,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
   }
   function cancel() {
+    if (work && work.k < 0.97) bus2.emit("calar", { tag: "cura" });
     work = null;
     weapons2.setRules({ locked: false });
   }
@@ -55715,6 +56053,11 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   }
   function use(dt) {
     if (work) {
+      const kind = work.what === "energetico" ? "lata" : work.what;
+      if (soundT === 0 && audio2?.ready?.(`uso.${kind}`)) {
+        soundT = 99;
+        bus2.emit("som", { name: `uso.${kind}`, gain: 0.9, tag: "cura", wobble: 0 });
+      }
       if ((soundT -= dt) <= 0) {
         soundT = work.what === "energetico" ? 9 : 1.15;
         bus2.emit("som", { name: work.what === "energetico" ? "cura.lata" : "cura.pano", gain: 0.7, tag: "cura" });
@@ -55755,7 +56098,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
   }
   const mates = () => server ? server.list.filter((q) => q !== me && q.team === me.team) : [];
-  const v4 = new THREE39.Vector3(), mark = [];
+  const v4 = new THREE40.Vector3(), mark = [];
   function marks() {
     mark.length = 0;
     const put3 = (x, y, z, o) => {
@@ -55808,8 +56151,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   }
   function rescue() {
     const q = mates().find((m) => m.state === "down" && Math.hypot(m.pos.x - me.pos.x, m.pos.z - me.pos.z) < 2.2 && Math.abs(m.pos.y - me.pos.y) < 1.5), hold = input2.isDown("use") && player2.state.speed < 0.6 && !work;
-    const now3 = me.helping ? server.actors.get(me.helping) : null;
-    if (now3 && (!hold || now3 !== q)) server.handle(ME, { type: "help", to: now3.id, on: false });
+    const now4 = me.helping ? server.actors.get(me.helping) : null;
+    if (now4 && (!hold || now4 !== q)) server.handle(ME, { type: "help", to: now4.id, on: false });
     if (!q) return false;
     if (me.device && input2.pressed("inspect")) {
       server.handle(ME, { type: "device", to: q.id });
@@ -55819,14 +56162,21 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     prompt = { key: "use", text: q.helper === me ? `Levantando ${q.name}` : `Segure para levantar ${q.name}${me.device ? `, ou ${keyOf2("inspect")} para usar o aparelho` : ""}` };
     return true;
   }
+  const teamLeft = () => !!me && mates().some((q) => q.state !== "out");
+  let seenId = "";
   function follow2(dt) {
-    if (!mates().some((q) => q.state !== "out")) {
-      watching = state.watching = null;
-      if (endIn <= 0 && !hud2.ended) endIn = 1.5;
-      return;
-    }
+    if (hud2.ended) return;
+    if (state.watching?.team === "enemy" && teamLeft()) state.watching = null;
     watcher.update(dt);
     watching = state.watching ? server.actors.get(state.watching.id) : null;
+    if (net && !hosting() && watching?.id !== seenId) {
+      seenId = watching?.id ?? "";
+      net.transport.send(net.owner, { k: "olho", id: seenId });
+    }
+    if (input2.pressed("use")) {
+      input2.release();
+      show();
+    }
   }
   function witness() {
     const z = nuke.at;
@@ -55975,7 +56325,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       aimed = busy || work || pack.open ? null : aim2();
       if (aimed?.panel) {
         prompt = { key: "use", text: "Digitar o código da porta" };
-        if (input2.pressed("use")) pad.show({ kind: "porta", title: "Código da porta", size: 3, send: (code) => server.handle(ME, { type: "panel", code }) });
+        const { pit: pit2 } = aimed;
+        if (input2.pressed("use")) pad.show({ kind: "porta", title: "Código da porta", size: 3, send: (code) => server.handle(ME, { type: "panel", pit: pit2, code }) });
       } else if (aimed?.pc) {
         prompt = { key: "use", text: "Usar o computador" };
         if (input2.pressed("use")) pad.show({ kind: "pc", title: "Lançamento", size: 3, letters: true, send: (code) => server.handle(ME, { type: "nuke", code }) });
@@ -56041,10 +56392,10 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
   }
   const hosting = () => !!net && net.owner === net.self.id;
-  const crowd = () => server.list.filter((p) => !p.bot && p !== me && p.state !== "out").map((p) => p.pos);
+  const crowd = () => server.list.filter((p) => !p.bot && p !== me).map((p) => p.state === "out" ? server.actors.get(net.host?.guests.get(p.id)?.eye)?.pos : p.pos).filter(Boolean);
   function join2({ transport, self: who, members, owner, opts }) {
     closeNet();
-    names = null;
+    names2 = null;
     net = { transport, self: who, members, owner, opts, serial: 0, game: 1, sums: /* @__PURE__ */ new Map(), inbox: [], host: null, held: 0, down: false, said: 0, bad: 0 };
     net.off = [transport.on("message", (from2, m) => {
       if (net && net.inbox.length < 6e3 && (hosting() ? from2 !== who.id : from2 === net.owner)) net.inbox.push([from2, m]);
@@ -56103,17 +56454,17 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
     return { game: net.game, games, rows: [...net.sums.values()].sort((x, y) => y.points - x.points || y.kills - x.kills) };
   }
-  function poseOf(id, now3) {
-    if (id === ME) return myPose(now3);
+  function poseOf(id, now4) {
+    if (id === ME) return myPose(now4);
     const c = by.get(id), g = net.host?.guests.get(id);
     if (g) return g.last;
     const f = fliers.find((q3) => q3.c === c), q = server.actors.get(id);
     if (!c) return null;
-    return { time: Math.round(now3) & 65535, x: c.position.x, y: c.position.y, z: c.position.z, yaw: c.yaw, pitch: c.move.pitch, gun: c.weapon, flags: (c.crouching ? FL.crouch : 0) | (c.onGround ? FL.ground : 0) | (c.drive.aim ? FL.aim : 0) | (c.alive ? FL.alive : 0) | (q.state === "down" ? FL.down : 0) | (f && f.stage !== "plane" ? FL.sky : 0) | (f?.stage === "chute" ? FL.chute : 0) | (!c.rig.root.visible || f?.stage === "plane" ? FL.hide : 0) };
+    return { time: Math.round(now4) & 65535, x: c.position.x, y: c.position.y, z: c.position.z, yaw: c.yaw, pitch: c.move.pitch, gun: c.weapon, flags: (c.crouching ? FL.crouch : 0) | (c.onGround ? FL.ground : 0) | (c.drive.aim ? FL.aim : 0) | (c.alive ? FL.alive : 0) | (q.state === "down" ? FL.down : 0) | (f && f.stage !== "plane" ? FL.sky : 0) | (f?.stage === "chute" ? FL.chute : 0) | (!c.rig.root.visible || f?.stage === "plane" ? FL.hide : 0) };
   }
-  function myPose(now3) {
+  function myPose(now4) {
     const s = player2.state, p = me.pos;
-    return { time: Math.round(now3) & 65535, x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, gun: weapons2.state.id ?? "none", flags: (s.crouch > 0.5 ? FL.crouch : 0) | (s.onGround ? FL.ground : 0) | (weapons2.state.ads > 0.3 ? FL.aim : 0) | (s.alive ? FL.alive : 0) | (me.state === "down" ? FL.down : 0) | (mine2 && mine2.stage !== "plane" ? FL.sky : 0) | (mine2?.stage === "chute" || !mine2 && s.prone > 0.5 ? FL.chute : 0) | (mine2?.stage === "plane" ? FL.hide : 0) };
+    return { time: Math.round(now4) & 65535, x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, gun: weapons2.state.id ?? "none", flags: (s.crouch > 0.5 ? FL.crouch : 0) | (s.onGround ? FL.ground : 0) | (weapons2.state.ads > 0.3 ? FL.aim : 0) | (s.alive ? FL.alive : 0) | (me.state === "down" ? FL.down : 0) | (mine2 && mine2.stage !== "plane" ? FL.sky : 0) | (mine2?.stage === "chute" || !mine2 && s.prone > 0.5 ? FL.chute : 0) | (mine2?.stage === "plane" ? FL.hide : 0) };
   }
   const act = (kind, gun2, at) => {
     if (!on || !net || !server) return;
@@ -56236,9 +56587,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     {
       const g2 = h.guests.get(from2);
       if (g2 && !g2.live && !g2.gone && m?.k !== "hi") {
-        const now3 = performance.now();
-        if (now3 - (g2.askedAt ?? -9999) > 1e3) {
-          g2.askedAt = now3;
+        const now4 = performance.now();
+        if (now4 - (g2.askedAt ?? -9999) > 1e3) {
+          g2.askedAt = now4;
           net.transport.send(from2, { k: "oi" });
         }
         return;
@@ -56269,12 +56620,16 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
     if (!g?.live) return;
     const p = server.actors.get(from2);
+    if (m.k === "olho") {
+      g.eye = typeof m.id === "string" && server.actors.has(m.id) ? m.id : "";
+      return;
+    }
     if (m.k === "nade") {
-      const now3 = performance.now();
-      if (p.state !== "play" || now3 - (g.lobAt ?? -999) < 400) return;
+      const now4 = performance.now();
+      if (p.state !== "play" || now4 - (g.lobAt ?? -999) < 400) return;
       const o = lobbed(from2, m, p.pos);
       if (o) {
-        g.lobAt = now3;
+        g.lobAt = now4;
         h.all(o);
       }
       return;
@@ -56358,10 +56713,6 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     me = server.actors.get(ME);
     bots3 = null;
     dress();
-    if (server.panel.open) {
-      world2.toggle(`door${server.secret}`, false);
-      visual.secrets.open();
-    }
     for (const c of characters2.list) {
       const q = server.actors.get(c.id);
       if (q.state === "out" || q.state === "wait") {
@@ -56386,7 +56737,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       state.falling = true;
       player2.state.alive = false;
       result = "";
-      if (server.phase === "end" || !mates().some((x) => x.state !== "out")) endIn = 1;
+      seenId = "";
+      if (server.phase === "end") endIn = 1;
       return;
     }
     if (me.state === "play" || me.state === "down") {
@@ -56438,6 +56790,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       warned = "real";
       hud2.note("Agora é para valer", "Quem morrer está fora da partida.", 5);
     }
+    const seen = me.state === "out" && watching ? watching : null;
     hud2.update(dt, {
       id: ME,
       warm: warming,
@@ -56447,13 +56800,13 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       clock: warming ? server.warm : free ? FREE_TIME - t : Math.max(0, w.close - t),
       part: warming ? server.warm / WARM_NET : free ? 1 - t / FREE_TIME : (w.close - t) / (w.close - FREE_TIME),
       phase: warming ? "Decolagem em" : free ? "Quem morre volta" : "Zona fecha",
-      hp: me.state === "out" || me.state === "wait" ? 0 : me.hp,
+      hp: seen ? seen.hp : me.state === "out" || me.state === "wait" ? 0 : me.hp,
       air: !!mine2,
       boostOf: BOOST.time,
       bag,
       nades: nades(),
-      vest: me.vest,
-      helmet: me.helmet,
+      vest: (seen ?? me).vest,
+      helmet: (seen ?? me).helmet,
       weapon: weapons2.state.id,
       boost: me.boost,
       prompt,
@@ -56466,7 +56819,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       watching: me.state === "out" ? watching?.name : "",
       third: watcher.third,
       swap: !!state.watching && !state.watching.drive.down && !state.watching.drive.sky,
-      others: me.state === "out" && mates().filter((q) => q.state === "play" || q.state === "air" || q.state === "down").length > 1,
+      spy: !!seen && seen.team !== me.team,
+      others: !!seen && server.list.filter((q) => q !== me && (q.team === me.team || !teamLeft()) && (q.state === "play" || q.state === "air" || q.state === "down")).length > 1,
       pings,
       outside: away > 0 && me.state === "play",
       away,
@@ -56474,8 +56828,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       next: step2 ? null : zoneAt(Math.min(t + 60, w.close), server.mode, server.last, nextZone),
       flight: warming || mine2?.stage === "plane" ? server.plane : null,
       regions: world2.info.regions,
-      me: me.pos,
-      yaw: player2.state.yaw,
+      me: seen ? seen.pos : me.pos,
+      yaw: seen ? camera2.rotation.y : player2.state.yaw,
       map: mapOn && !pack.open,
       crates: server.crates,
       table: input2.isDown("score"),
@@ -56567,18 +56921,18 @@ var savedQuality = () => {
   }
 };
 var smoothEdges = savedQuality() !== "baixo";
-var renderer = new THREE40.WebGLRenderer({ canvas, antialias: smoothEdges, powerPreference: "high-performance", stencil: false });
-renderer.shadowMap.type = THREE40.PCFShadowMap;
+var renderer = new THREE41.WebGLRenderer({ canvas, antialias: smoothEdges, powerPreference: "high-performance", stencil: false });
+renderer.shadowMap.type = THREE41.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
-renderer.toneMapping = THREE40.ACESFilmicToneMapping;
+renderer.toneMapping = THREE41.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 renderer.autoClear = false;
 renderer.info.autoReset = false;
-var scene = new THREE40.Scene();
-var camera = new THREE40.PerspectiveCamera(60, 1, 0.05, 260);
+var scene = new THREE41.Scene();
+var camera = new THREE41.PerspectiveCamera(60, 1, 0.05, 260);
 camera.rotation.order = "YXZ";
-var viewScene = new THREE40.Scene();
-var viewCamera = new THREE40.PerspectiveCamera(50, 1, 0.01, 6);
+var viewScene = new THREE41.Scene();
+var viewCamera = new THREE41.PerspectiveCamera(50, 1, 0.01, 6);
 var bus = createBus();
 var input = createInput({ canvas, bus });
 var world = createWorld({ scene, renderer, bus });
@@ -56671,6 +57025,7 @@ var mode = "menu";
 var menuTime = 0;
 var entering = false;
 var killcam = createKillcam({ scene, camera, characters, player, weapons, view: view2, input, bus });
+var names = createNames({ camera, world, characters, player, smoke: smoke2, match, hidden: () => hud.blinded || killcam.on });
 var game = "treino";
 var side2 = "tr";
 var place2;
@@ -56936,8 +57291,8 @@ function keepAwake(on) {
     const url = URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),33)"], { type: "text/javascript" }));
     awake = new Worker(url);
     awake.onmessage = () => {
-      const now3 = performance.now();
-      if (now3 - last > 90 || document.hidden) advance(now3);
+      const now4 = performance.now();
+      if (now4 - last > 90 || document.hidden) advance(now4);
     };
     URL.revokeObjectURL(url);
   } catch {
@@ -57008,6 +57363,7 @@ function step(dt) {
     characters.update(dt);
   }
   camera.updateMatrixWorld();
+  names.update(dt, mode === "playing");
   audio.update(dt);
   hud.update(dt, weapons.state, player.state);
   if (running()) gearbar.update();
@@ -57051,18 +57407,18 @@ document.addEventListener("screen", ({ detail }) => {
 });
 var testing = new URLSearchParams(location.search).has("test");
 var last = performance.now();
-function frame(now3) {
+function frame(now4) {
   requestAnimationFrame(frame);
   const t0 = performance.now();
   if (mode !== "paused" || running()) {
-    advance(now3);
+    advance(now4);
     render();
-  } else last = now3;
-  hud.frame(now3, performance.now() - t0);
+  } else last = now4;
+  hud.frame(now4, performance.now() - t0);
 }
-function advance(now3) {
-  let left = Math.min(Math.max(now3 - last, 0) / 1e3, current === online || royale.online ? 1 : 0.05);
-  last = now3;
+function advance(now4) {
+  let left = Math.min(Math.max(now4 - last, 0) / 1e3, current === online || royale.online ? 1 : 0.05);
+  last = now4;
   do {
     const dt = Math.min(left, 0.05);
     step(dt);
@@ -57075,7 +57431,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE: THREE40, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, netBots, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { music, THREE: THREE41, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, netBots, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);

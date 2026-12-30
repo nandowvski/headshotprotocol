@@ -23,6 +23,9 @@
   <div id="lens"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="cross" class="cross"><i></i><i></i><i></i><i></i><b></b></div>
   <svg id="marker" viewBox="-20 -20 40 40"><path d="M-15-15-7-7M15-15 7-7M-15 15-7 7M15 15 7 7"/></svg>
+  <div id="lowLife"></div>
+  <div id="allyNames"></div>
+  <div id="aimName"></div>
   <div id="pops"></div>
   <div id="headshot"><svg viewBox="0 0 24 24"><use href="#skullShape"/></svg><b id="headshotText">Headshot</b></div>
   <div id="ace"><strong>ACE</strong><span>5 de 5 na rodada</span></div>
@@ -39,6 +42,7 @@
   <div id="watch"><span id="watchWhy"></span><p><span class="who">Assistindo</span> <strong id="watchName"></strong> <span class="who"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span id="watchHp"></span></span></p><small class="who"><kbd data-key="fire"></kbd> próximo <kbd data-key="alt"></kbd> anterior <span class="swap"><kbd data-key="jump"></kbd> <span id="watchSwap"></span></span></small></div>
   <div id="c4"><svg viewBox="0 0 24 24"><use href="#bombShape"/></svg><span id="c4Who"></span></div>
   <canvas id="map"></canvas>
+  <div id="dano"></div>
   <div id="life"><span class="track"><i id="hpBar"></i></span><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong><span id="vestOn"><svg viewBox="0 0 24 24"><use href="#vestShape"/></svg><strong id="vest"></strong></span><svg id="helmetOn" viewBox="0 0 24 24"><use href="#helmetShape"/></svg><span id="kitOn">Kit</span></div>
   <div id="cash"><strong id="cashNow"></strong><span id="cashUp"></span><small id="shopTime"></small></div>
   <div id="wait"></div>
@@ -109,6 +113,10 @@
     <label><input type="radio" name="crossStyle" value="cruz"><span>Cruz</span></label>
     <label><input type="radio" name="crossStyle" value="ambos"><span>Cruz e ponto</span></label>
     <label><input type="radio" name="crossStyle" value="ponto"><span>Só ponto</span></label>
+  </fieldset>
+  <fieldset><legend>Movimento da mira</legend>
+    <label><input type="radio" name="crossMove" value="abre"><span>Abre ao se mexer</span></label>
+    <label><input type="radio" name="crossMove" value="fixa"><span>Estática</span></label>
   </fieldset>
   <fieldset class="colors"><legend>Cor da mira</legend>
     <label title="Branco"><input type="radio" name="crossColor" value="#f4f4f0" aria-label="Branco"><span style="--c:#f4f4f0"></span></label>

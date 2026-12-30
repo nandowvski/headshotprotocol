@@ -5,12 +5,14 @@ import { createKeymap } from './keymap.js';
 import { cash } from './info.js';
 import { createMapDemo, createMinimap } from './minimap.js';
 import { HOW } from './ballistics.js';
+import { createDamageReport } from './dano.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'headshot-protocol-settings';
 const PARTS = { head: 'Cabeça', torso: 'Tronco', thigh: 'Coxa', arm: 'Braço', leg: 'Perna' };
 
 const LATER = { use: 'KeyE', drop: 'KeyG' }; // valem se keys.js ainda não tiver a ação
+const LOW = 35; // vida em que os cantos da tela começam a ficar vermelhos
 const SIDES = { tr: 'TR', ct: 'CT' };
 const mine = (h) => h.by === undefined || h.by === 'player'; // null: a C4
 
@@ -19,6 +21,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* sem armazenamento */ }
   if (!document.querySelector(`input[name=crossColor][value="${settings.crossColor}"]`)) settings.crossColor = CONFIG.settings.crossColor;
   if (!['cruz', 'ambos', 'ponto'].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
+  if (settings.crossMove !== 'fixa') settings.crossMove = 'abre';
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
 
   if (settings.crossSize) { // versão antiga: um tamanho só para tudo
@@ -45,6 +48,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     for (const r of document.querySelectorAll('input[name=crossColor]')) r.checked = r.value === settings.crossColor;
     for (const el of document.querySelectorAll('.cross')) { const t = settings.crossThick; el.style.setProperty('--w', `${settings.crossW}px`); el.style.setProperty('--h', `${settings.crossH}px`); el.style.setProperty('--t', `${t}px`); el.style.setProperty('--o', `${-Math.floor(t / 2)}px`); el.style.setProperty('--odd', `${t % 2}px`); el.style.setProperty('--gap', `${Math.round(5 * settings.crossGap)}px`); el.dataset.w = settings.crossW; el.dataset.h = settings.crossH; el.classList.toggle('plain', !settings.crossEdge); el.style.setProperty('--color', settings.crossColor); el.dataset.style = settings.crossStyle; }
     document.querySelector(`input[name=crossStyle][value=${settings.crossStyle}]`).checked = true;
+    document.querySelector(`input[name=crossMove][value=${settings.crossMove}]`).checked = true;
     document.querySelector(`input[name=hand][value=${settings.hand}]`).checked = true;
     document.querySelector(`input[name=side][value=${settings.side}]`).checked = true;
     document.querySelector(`input[name=place][value=${settings.place}]`).checked = true;
@@ -65,6 +69,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   document.querySelectorAll('input[name=quality]').forEach((r) => r.addEventListener('change', () => { settings.quality = r.value; changed(); }));
   document.querySelectorAll('input[name=crossColor]').forEach((r) => r.addEventListener('change', () => { settings.crossColor = r.value; changed(); }));
   document.querySelectorAll('input[name=crossStyle]').forEach((r) => r.addEventListener('change', () => { settings.crossStyle = r.value; changed(); }));
+  document.querySelectorAll('input[name=crossMove]').forEach((r) => r.addEventListener('change', () => { settings.crossMove = r.value; changed(); }));
   document.querySelectorAll('input[name=hand]').forEach((r) => r.addEventListener('change', () => { settings.hand = r.value; changed(); }));
   for (const k in checks) checks[k].addEventListener('change', () => { settings[k] = checks[k].checked; changed(); });
   // ---------- Troca de teclas ----------
@@ -169,6 +174,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   let kills = 0, killAge = 99;
   function replay(el) { el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
   function clearKills() { kills = 0; $('skulls').replaceChildren(); flag('kills', 'any', false); text('killCount', 0); }
+  bus.on('killDenied', () => { if (!kills) return; kills--; $('skulls').lastElementChild?.remove(); text('killCount', kills); if (!kills) flag('kills', 'any', false); $('headshot').classList.remove('go'); });
   function countKill(head) {
     kills++; killAge = 0;
     const s = $('skull').content.firstElementChild.cloneNode(true);
@@ -200,7 +206,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
 
   // ---------- Partida (Destruição) ----------
   function createMatchHud() {
-    let match = null, characters = null, player = null, on = false;
+    let match = null, characters = null, player = null, on = false; const damage = createDamageReport($('dano'));
     const team = (who) => (who === 'player' || who?.team === 'ally' ? 'ally' : 'enemy');
     const called = (who) => (who === 'player' ? 'Você' : who?.name ?? '');
     const gunName = (id) => CONFIG.weapons[id]?.name ?? (id === 'c4' ? 'C4' : '');
@@ -216,16 +222,18 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       banner('round', s.overtime ? `Desempate, rodada ${s.round}` : s.pistol ? `Rodada ${s.round}, só de pistola` : `Rodada ${s.round}`, now + (s.side === 'tr' ? 'plante a C4 no bomb A ou B.' : 'defenda os bombs A e B.'), 4);
     }
     const when = (name, fn) => bus.on(name, (e) => { if (match?.active) fn(e); });
-    when('roundStart', () => { clearKills(); blooded = firstNow = false; wipe(); orders(); swapped = false; });
+    when('roundStart', () => { clearKills(); blooded = firstNow = false; wipe(); damage.reset(); orders(); swapped = false; });
     when('sideSwap', () => { if (bannerIs === 'round' && bannerT > 0) { swapped = true; orders(); swapped = false; } else swapped = true; });
     when('roundLive', (e) => banner('live', 'Valendo!', e?.penalty ? `Você matou um aliado: ${e.penalty} segundos parado.` : match.state.side === 'tr' ? 'A rodada começou. Leve a C4 até um bomb.' : 'A rodada começou. Vá para a sua posição.', 3));
     when('teamKill', (e) => banner('lose', 'Você matou um aliado', `Na próxima rodada você começa ${e.time} segundos parado.`, 4));
-    when('planted', (e) => banner('plant', `C4 plantada no bomb ${e.site}`, match.state.side === 'tr' ? 'Proteja a bomba até explodir.' : 'Desarme antes de explodir.', 3.5));
+    when('planted', () => banner('plant', 'C4 plantada', // não diz em qual bomb (Nando, 30/12)
+      match.state.side === 'tr' ? 'Proteja a bomba até explodir.' : 'Desarme antes de explodir.', 3.5));
     when('roundEnd', (e) => {
       const won = e.won ?? e.winner === match.state.side;
       const why = { kills: won ? 'O time inimigo caiu.' : 'Seu time caiu.', bomb: 'A C4 explodiu.', defuse: 'A C4 foi desarmada.', time: 'O tempo acabou.' }[e.reason] ?? '';
-      banner(won ? 'win' : 'lose', won ? 'Rodada vencida' : 'Rodada perdida', why, 99);
+      banner(won ? 'win' : 'lose', won ? 'Rodada vencida' : 'Rodada perdida', why, 99); damage.show();
     });
+    when('wound', (e) => damage.wound(e));
 
     // Lista de mortes: cinco linhas fixas, a mais velha dá lugar à nova.
     const PLACE = { head: 'head', arm: 'arm', leg: 'leg', thigh: 'leg' };
@@ -293,7 +301,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       get side() { return on ? match.state.side : ''; },
       get online() { return !!match?.active && !!match.state.online; },
       set(m, w, c, p) { match = m; characters = c; player = p; minimap.set(m, w, c, p); },
-      reset() { for (const r of feed) { r.t = 0; r.li.hidden = true; } wipe(); clockAt = NaN; bannerT = 0; bannerIs = ''; swapped = false; $('banner').className = ''; purse = -1; $('cashUp').classList.remove('go'); },
+      reset() { damage.reset(); for (const r of feed) { r.t = 0; r.li.hidden = true; } wipe(); clockAt = NaN; bannerT = 0; bannerIs = ''; swapped = false; $('banner').className = ''; purse = -1; $('cashUp').classList.remove('go'); },
       update(dt, pl) {
         const active = !!match?.active;
         if (active !== on) { on = active; document.body.dataset.game = on ? 'destruicao' : match?.royale ? 'royale' : 'treino'; if (!on) { flag('hud', 'dead', false); flag('life', 'low', false); } }
@@ -305,7 +313,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
         const t = planted ? bomb.left : s.time, n = over ? -1 : Math.ceil(t - 1e-3);
         if (n !== clockAt) { clockAt = n; text('clock', over ? 'Fim' : clock(t)); }
         flag('match', 'bomb', planted); flag('match', 'soon', !over && (planted || s.phase === 'live') && n <= 10);
-        const line = s.phase === 'freeze' ? 'Preparação' : planted ? (bomb.site === 'A' ? 'C4 no bomb A' : 'C4 no bomb B') : 0;
+        const line = s.phase === 'freeze' ? 'Preparação' : planted ? 'C4 plantada' : 0;
         if (line) text('phase', line); else if (shown.get('round') !== s.round || !String(shown.get('phase')).startsWith('Rodada')) { shown.set('round', s.round); text('phase', `Rodada ${s.round}`); }
         text('usScore', tr ? s.score.tr : s.score.ct); text('themScore', tr ? s.score.ct : s.score.tr);
         text('usSide', tr ? 'TR' : 'CT'); text('themSide', tr ? 'CT' : 'TR');
@@ -371,6 +379,8 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       for (const id in CONFIG.weapons) if (CONFIG.weapons[id].kind !== 'none') draw(id, c);
       icons = draw;
     },
+    /** Tela branca da flash: nada de nome por cima dela. */
+    get blinded() { return white > 0; },
     setNotice(t) { document.querySelectorAll('.notice').forEach((n) => { n.textContent = t; n.hidden = !t; }); },
     setMode(mode) {
       document.body.dataset.mode = mode;
@@ -397,6 +407,9 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       flag('marker', 'on', markT > 0);
       text('hp', Math.ceil(pl.health)); bar('hpBar', pl.health / 100);
       game.update(dt, pl);
+      // Pouca vida: os cantos ficam vermelhos, mais fortes quanto menos vida.
+      const faint = pl.alive !== false && pl.health > 0 && pl.health <= LOW ? Math.round((0.55 + 0.45 * (1 - pl.health / LOW)) * 20) / 20 : 0;
+      if (shown.get('lowLife') !== faint) { shown.set('lowLife', faint); $('lowLife').style.opacity = faint; flag('lowLife', 'on', faint > 0); }
       const isGun = w.kind === 'gun', counts = isGun || w.kind === 'grenade';
       flag('ammo', 'knife', !counts); flag('ammo', 'none', w.kind === 'none'); flag('ammo', 'single', w.kind === 'grenade');
       if (counts) { text('mag', w.infinite && w.kind === 'grenade' ? '∞' : w.mag); text('reserve', w.infinite ? '∞' : w.reserve); }
@@ -408,7 +421,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       else if (empty) text('hint', w.reserve > 0 ? `Pressione ${label('reload')} para recarregar` : 'Sem munição');
       flag('scope', 'on', w.scoped && !w.light); flag('lens', 'on', !!w.light);
       flag('cross', 'off', w.scoped || (isGun && w.ads > 0.7));
-      const px = isGun ? Math.tan(w.spread) / Math.tan((camera.fov * Math.PI) / 360) * (innerHeight / 2) : 5;
+      const px = isGun && settings.crossMove !== 'fixa' ? Math.tan(w.spread) / Math.tan((camera.fov * Math.PI) / 360) * (innerHeight / 2) : 5;
       const g = Math.round(Math.min(Math.max(px, 3) * settings.crossGap, innerHeight * 0.3)); // pixel inteiro: linha sempre nítida
       if (g !== gap) { gap = g; $('cross').style.setProperty('--gap', `${g}px`); }
       for (const p of pops) {

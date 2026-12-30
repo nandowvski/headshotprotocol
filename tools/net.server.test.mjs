@@ -107,10 +107,11 @@ test('morte, prêmio, assistência e fim por eliminação', () => {
   assert.equal(g.s.phase, 'live'); g.kill('t1', 'c1'); assert.equal(g.s.phase, 'over'); assert.equal(g.s.state.sc.tr, 1);
   assert.equal(g.P('t1').money, m0 + 2 * killReward('glock') + M.money.winKills); assert.equal(g.P('c0').money, 800 + M.money.loss[0]);
 });
-test('troca de tiros: quem já morreu ainda acerta o que viu, por pouco tempo', () => {
+test('troca de tiros: quem morreu primeiro não acerta mais ninguém', () => {
   const g = game(1, 1); g.live(); g.pose('t0', 0, 0); g.pose('c0', 5, 0);
-  g.hit('t0', 'c0', 'glock', 100, 'head'); g.run(0.2); g.hit('c0', 't0', 'usp', 22); assert.equal(g.P('t0').hp, 78);
-  g.run(0.5); g.hit('c0', 't0', 'usp', 22); assert.equal(g.P('t0').hp, 78);
+  g.hit('t0', 'c0', 'glock', 100, 'head'); assert.equal(g.P('c0').alive, false);
+  g.hit('c0', 't0', 'usp', 100, 'head'); assert.equal(g.P('t0').hp, 100); assert.equal(g.P('t0').alive, true); assert.equal(g.P('c0').kills, 0); // no mesmo instante
+  g.run(0.2); g.hit('c0', 't0', 'usp', 22); assert.equal(g.P('t0').hp, 100);
 });
 test('guarda o que tem quem sobrevive; quem morre volta com a pistola do lado', () => {
   const g = game(1, 1); g.live(); g.pose('t0', 0, 0); g.pose('c0', 5, 0); g.kill('t0', 'c0'); g.next();
