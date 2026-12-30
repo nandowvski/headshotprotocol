@@ -108,6 +108,9 @@ export function buildParaiso() {
     [128, 134, 84, 88, AP, AP + 2.4], [116, 124, 84, 88, AP + 0.9, AP + 2.3], // Apartamentos -> Bomb B
   ].map(([a, b, c, d, y0, y1]) => ({ x0: X(a), x1: X(b), z0: Z(c), z1: Z(d), y0, y1 }));
 
+  // Vidro da janela do meio, no miolo da parede: quebra inteiro no primeiro tiro (world.js).
+  box(X(179) - 0.02, X(179) + 0.02, Z(187) + 0.01, Z(200) - 0.01, MA + 0.955, MA + 2.49, { pane: true, draw: false, surface: 'glass', kind: KIND.glass });
+
   // ---------- Paredes ----------
   const inPoly = (poly, x, z) => { let odd = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[i], [bx, bz] = poly[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd; } return odd; };
   const covers = (x, z, but) => areas.filter((b) => b !== but && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inPoly(b.poly, x, z));
@@ -219,6 +222,8 @@ export function buildParaiso() {
       map[j * W + i] = 2; for (let b = -4; b <= 4; b++) for (let k = -4; k <= 4; k++) { const q = (j + b) * W + i + k; if (j + b >= 0 && j + b < H && i + k >= 0 && i + k < W && !map[q]) map[q] = 1; }
     }
     for (let q = 0; q < map.length; q++) if (map[q] === 2) map[q] = 0;
+    // Nos vãos não há telhado: o bloco só desenha a tampa, e dentro da janela do meio segurava o tiro sem ninguém ver.
+    for (const c of CUTS) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = X(x0 + i * G), z = Z(y0 + j * G); if (x < c.x1 - 1e-6 && x + G * K > c.x0 + 1e-6 && z < c.z1 - 1e-6 && z + G * K > c.z0 + 1e-6) map[j * W + i] = 0; }
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { // junta em retângulos
       if (!map[j * W + i]) continue;
       let w = 1; while (i + w < W && map[j * W + i + w]) w++;
