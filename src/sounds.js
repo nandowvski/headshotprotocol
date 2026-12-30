@@ -768,6 +768,7 @@ function hiss(t, g, lo, hi, rate = 0.8, depth = 0.4) {
 }
 /** Notas contínuas: [Hz, volume, balanço Hz]. */
 function drone(t, notes) { for (const [c, out] of t.ch.entries()) for (const [f, g, beat = 0.3] of notes) { const w = TAU * f * (1 + c * 0.0012) / RATE, v = TAU * beat / RATE, ph = t.rnd() * 6.28; for (let i = 0; i < t.n; i++) out[i] += Math.sin(w * i + ph) * g * (0.75 + 0.25 * Math.sin(v * i + ph)); } }
+add('br.deita', 0.7, 2, function* (t) { t.cloth(0, 0.3, 0.45); yield; t.thud(0.2, 0.3, 70, 220, 0.05); t.cloth(0.26, 0.28, 0.3); return t.finish(0.4, 0.05); });
 add('voo.motor', 5, 1, function* (t) { drone(t, [[58, 0.5, 1.7], [59.3, 0.4, 0.9], [116, 0.34, 2.3], [174, 0.2, 1.3], [233, 0.12, 3.1], [349, 0.06, 2.2]]); yield; hiss(t, 0.5, 60, 420, 3, 0.35); yield; hiss(t, 0.12, 900, 3800, 2, 0.4); yield; t.drive(1.3, 0.05); round(t); return t.finish(0.6, 0); }, 2);
 add('voo.vento', 6, 1, function* (t) { hiss(t, 1.1, 90, 520, 1.6, 0.55); yield; hiss(t, 0.5, 500, 2600, 2.4, 0.6); yield; hiss(t, 0.16, 2600, 9000, 4, 0.7); yield; round(t); return t.finish(0.7, 0); }, 2);
 add('voo.vela', 5, 1, function* (t) { hiss(t, 0.5, 80, 420, 1.2, 0.5); yield; for (let at = 0.05; at < 4.7; at += 0.1 + t.rnd() * 0.24) { t.noise({ at, a: 0.012, d: 0.028, g: 0.12 + t.rnd() * 0.3, type: 'bp', f0: 260 + t.rnd() * 420, q: 0.7, ch: t.rnd() < 0.5 ? 0 : 1 }); } yield; hiss(t, 0.1, 1400, 5000, 6, 0.9); round(t); return t.finish(0.55, 0); }, 2);

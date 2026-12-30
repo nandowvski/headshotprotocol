@@ -49,7 +49,7 @@ const MAX_FOV = 125;      // teto horizontal com todos os efeitos somados
 
 export function createPlayer({ camera, world, input, bus }) {
   const state = {
-    position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, crouch: 0, running: false,
+    position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, crouch: 0, prone: 0, running: false,
     speed: 0, stride: 0.5, landing: 0, health: P.health, alive: true, category: 'rifle',
   };
   const weight = { ...CONFIG.weight[state.category] };
@@ -77,7 +77,7 @@ export function createPlayer({ camera, world, input, bus }) {
 
   // Só o Battle Royale mexe nestes: quem dirige o corpo no lugar do jogador (avião, paraquedas), o freio e a câmera livre.
   let driver = null;
-  const limit = { speed: 1, low: false, leap: 0 }, free = { on: false, yaw: 0, pitch: 0 };
+  const limit = { speed: 1, low: false, leap: 0, prone: false }, free = { on: false, yaw: 0, pitch: 0 };
   function lookAround() {
     const l = input.consumeLook(), k = Math.exp(zoom.x);
     let up = -l.y * k, left = -l.x * k;
@@ -94,11 +94,22 @@ export function createPlayer({ camera, world, input, bus }) {
     follow(kickP, goalP.x, 48, dt); follow(kickY, goalY.x, 48, dt);
   }
 
+  // Deitado (só no Battle Royale): a câmera desce e o corpo ocupa 1,3 m para trás e 0,5 m para a frente. Se há parede ali, ele escorrega para onde cabe.
+  let proneT = 0, tight = 0; const LONG = { back: 1.3, front: 0.5 }, LOW_EYE = 0.44, flat = new THREE.Vector3(), low3 = new THREE.Vector3(), lowHit = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
+  function roomTo(sx, sz, need, up) { low3.copy(state.position); low3.y += up; flat.set(sx, 0, sz); return world.raycast(low3, flat, need, lowHit) && lowHit.normal.y < 0.6 ? lowHit.distance : need; }
+  function stretch(dt) {
+    proneT = clamp(proneT + (limit.prone ? dt : -dt) / 0.42, 0, 1); state.prone = smooth(proneT); if (!proneT) { tight = 0; return; }
+    const s = Math.sin(state.yaw), c = Math.cos(state.yaw); let back = LONG.back, front = LONG.front;
+    for (const up of [0.3, 0.7]) { back = Math.min(back, roomTo(s, c, LONG.back, up)); front = Math.min(front, roomTo(-s, -c, LONG.front, up)); }
+    const push = (LONG.back - back) - (LONG.front - front); // metros que faltam atrás, menos os que faltam na frente
+    if (Math.abs(push) > 0.02) { const v = clamp(push * 9, -3, 3); move.x -= s * v; move.z -= c * v; }
+    tight = back + front < 1.25 ? tight + dt : 0; if (tight > 0.25) { limit.prone = false; tight = 0; bus.emit('proneTight', state); }
+  }
   function updateCrouch(dt) {
-    const want = input.isDown('crouch') || limit.low || (crouchT > 0 && !world.canStand(state.position, P.radius, P.standHeight));
+    const want = input.isDown('crouch') || limit.low || limit.prone || proneT > 0.35 || (crouchT > 0 && !world.canStand(state.position, P.radius, P.standHeight));
     crouchT = clamp(crouchT + (want ? dt : -dt) / P.crouchTime, 0, 1);
     state.crouch = smooth(crouchT);
-    body.height = lerp(P.standHeight, P.crouchHeight, state.crouch);
+    body.height = lerp(P.standHeight, P.crouchHeight, state.crouch) - 0.2 * state.prone;
   }
 
   /** Velocidade no chão. Deixa em move.x/z a média do quadro e em velocity o valor final. */
@@ -166,17 +177,17 @@ export function createPlayer({ camera, world, input, bus }) {
     for (const key in weight) weight[key] += (to[key] - weight[key]) * k;
 
     const moving = m.x !== 0 || m.y !== 0;
-    state.running = moving && !input.isDown('walk') && crouchT < 0.5 && ads < 0.3;
+    state.running = moving && !input.isDown('walk') && crouchT < 0.5 && ads < 0.3 && !proneT;
     let target = 0;
     if (moving) {
       target = state.running ? weight.run : weight.walk;
       target = lerp(target, weight.walk * (scoped ? P.scopeFactor : P.adsFactor), ads);
-      target *= lerp(1, P.crouchFactor, state.crouch) * limit.speed;
+      target *= lerp(1, P.crouchFactor, state.crouch) * lerp(1, 0.55, state.prone) * limit.speed;
     }
     const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const tx = (m.x * cos - m.y * sin) * target, tz = (-m.x * sin - m.y * cos) * target;
 
-    buffer = !frozen && !limit.low && input.pressed('jump') ? P.jumpBuffer : Math.max(0, buffer - dt);
+    buffer = !frozen && !limit.low && !proneT && input.pressed('jump') ? P.jumpBuffer : Math.max(0, buffer - dt);
     const wasOnGround = state.onGround;
     sinceGround = wasOnGround ? 0 : sinceGround + dt;
     let leaping = false;
@@ -191,7 +202,7 @@ export function createPlayer({ camera, world, input, bus }) {
 
     const grounded = state.onGround;
     if (grounded) groundMove(dt, tx, tz, target); else airMove(dt, tx, tz, target);
-    touchBodies(dt);
+    touchBodies(dt); stretch(dt);
     move.y = grounded ? STAND_PRESS : v.y - (P.gravity * dt) / 2;
 
     const mx = move.x, my = move.y, mz = move.z, y0 = p.y, x0 = p.x, z0 = p.z, fall = v.y;
@@ -264,7 +275,7 @@ export function createPlayer({ camera, world, input, bus }) {
   function place() {
     const p = state.position, phase = state.stride * Math.PI, sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const bx = Math.sin(phase) * 0.012 * bob.x, by = -Math.cos(phase * 2) * 0.02 * bob.x;
-    const eye = Math.max(body.height - P.eyeOffset + by + dip.x + stepOffset - fallen * 1.3, 0.3);
+    const eye = Math.max(body.height - P.eyeOffset + by + dip.x + stepOffset - fallen * 1.3 - state.prone * (P.crouchHeight - 0.2 - P.eyeOffset - LOW_EYE), 0.3);
     camera.position.set(p.x + cos * bx, p.y + eye, p.z - sin * bx);
     camera.rotation.set(clamp(state.pitch + kickP.x + free.pitch, -P.maxPitch, P.maxPitch), state.yaw + kickY.x + free.yaw, roll.x, 'YXZ');
     const h = Math.min(baseFov.x + runFov.x, MAX_FOV) * DEG;
@@ -277,14 +288,14 @@ export function createPlayer({ camera, world, input, bus }) {
     state.position.set(at.x, at.y, at.z);
     state.velocity.set(0, 0, 0);
     state.yaw = (home ?? world.spawn).yaw; state.pitch = 0;
-    state.onGround = true; state.running = false; state.speed = 0; state.stride = 0.5; state.landing = 0; state.crouch = crouchT = 0;
+    state.onGround = true; state.running = false; state.speed = 0; state.stride = 0.5; state.landing = 0; state.crouch = crouchT = 0; state.prone = proneT = 0; limit.prone = false;
     body.height = P.standHeight;
     turn = sinceGround = buffer = stepOffset = recoilHold = 0; jumped = false;
     for (const s of [dip, roll, bob, goalP, goalY, kickP, kickY]) snap(s, 0);
     input.consumeLook();
   }
 
-  function reset() { home = driver = null; frozen = false; limit.speed = 1; limit.low = false; limit.leap = 0; free.on = false; free.yaw = free.pitch = 0; revive(); }
+  function reset() { home = driver = null; frozen = false; limit.speed = 1; limit.low = false; limit.leap = 0; limit.prone = false; free.on = false; free.yaw = free.pitch = 0; revive(); }
   function revive() {
     respawn();
     state.health = P.health; state.alive = true; fallen = 0;

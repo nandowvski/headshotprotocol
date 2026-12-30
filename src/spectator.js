@@ -45,13 +45,13 @@ export function createSpectator({ bus, world, player, characters, input, camera,
     if (!state.watching?.alive || next || back) pick(back && !next ? -1 : 1);
     const c = state.watching;
     if (c) {
-      const first = !third && !!view && !c.drive?.down && !c.drive?.sky, look = c.drive?.pitch ?? 0, tall = c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
+      const first = !third && !!view && !c.drive?.down && !c.drive?.sky, look = c.drive?.pitch ?? 0, tall = c.drive?.prone ? 0.58 : c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
       if (fresh) { fresh = false; yaw = c.yaw; pitch = look; height = tall; gun = ''; reload = 9; steady = 0; act.shotAge = 9; me.stride = 0; }
       const k = 1 - Math.exp(-dt * (first ? 30 : 12)); yaw += wrap(c.yaw - yaw) * k; pitch += ((first ? look : look * 0.7 - 0.08) - pitch) * k; height += (tall - height) * (1 - Math.exp(-14 * dt));
       rot.set(pitch, yaw, 0);
       if (first) pos.set(c.position.x, c.position.y + height - CONFIG.player.eyeOffset, c.position.z);
       else {
-        aim.set(c.position.x, c.position.y + (c.drive?.down ? 0.9 : c.crouching ? 1.25 : 1.75), c.position.z); dir.set(0.42, 0.18, 1.9).applyEuler(rot);
+        aim.set(c.position.x, c.position.y + (c.drive?.down || c.drive?.prone ? 0.9 : c.crouching ? 1.25 : 1.75), c.position.z); dir.set(0.42, 0.18, 1.9).applyEuler(rot);
         const l = dir.length(); dir.multiplyScalar(1 / l);
         pos.copy(aim).addScaledVector(dir, world.raycast(aim, dir, l + 0.2, ray) ? Math.max(ray.distance - 0.2, 0.05) : l);
       }

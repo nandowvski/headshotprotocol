@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="4ad47ac02e95">
+<meta name="versao" content="51631e7a7147">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -729,7 +729,7 @@ var __export = (target, all) => {
 };
 
 // src/main.js
-import * as THREE39 from "three";
+import * as THREE40 from "three";
 
 // src/config.js
 var gun = (o) => ({ kind: "gun", inspect: 3, ballistics: "hitscan", pellets: 1, head: 100, ...o });
@@ -971,6 +971,7 @@ var ACTIONS_BR = {
   use: ["Pegar, abrir, levantar aliado", "KeyE"],
   bag: ["Mochila", "Tab"],
   map: ["Mapa grande", "KeyM"],
+  prone: ["Deitar e levantar", "KeyZ"],
   inspect: ["Pular, paraquedas, aparelho de ressurreição", "KeyF"],
   free: ["Olhar em volta", "AltLeft"],
   slot1: ["Arma 1", "Digit1", "Numpad1"],
@@ -3351,6 +3352,26 @@ function toLine(line2, x, z) {
 }
 function createTerrain(plan) {
   const S2 = N + 1, h = new Float32Array(S2 * S2), cut = new Uint8Array(N * N);
+  const gap2 = (f, X4, Z3) => Math.hypot(Math.max(0, Math.abs(X4 * f.c - Z3 * f.s) - f.w), Math.max(0, Math.abs(X4 * f.s + Z3 * f.c) - f.d));
+  const flats = (plan.flats ?? []).map(([[x, z, at], w, d, deg]) => ({ x, z, at: Math.max(at, SEA + 1.4), w: w / 2, d: d / 2, c: Math.cos(deg * Math.PI / 180), s: Math.sin(deg * Math.PI / 180), pts: /* @__PURE__ */ new Set() })), owner = /* @__PURE__ */ new Map();
+  for (const f of flats) {
+    const r = Math.hypot(f.w, f.d) + 1, lo = (v) => Math.floor((v - r + HALF) / T3), hi = (v) => Math.floor((v + r + HALF) / T3);
+    for (let k = lo(f.z); k <= hi(f.z); k++) for (let i = lo(f.x); i <= hi(f.x); i++) {
+      let on = false;
+      for (let u = 0; u <= T3 && !on; u += 0.5) for (let v = 0; v <= T3 && !on; v += 0.5) on = gap2(f, i * T3 - HALF + u - f.x, k * T3 - HALF + v - f.z) < 0.75;
+      if (on) for (const q of [k * S2 + i, k * S2 + i + 1, k * S2 + S2 + i, k * S2 + S2 + i + 1]) f.pts.add(q);
+    }
+    const same2 = /* @__PURE__ */ new Set();
+    for (const q of f.pts) if (owner.has(q)) same2.add(owner.get(q));
+    const group = [f];
+    for (const g of same2) group.push(...g);
+    for (const g of group) for (const q of g.pts) owner.set(q, group);
+    f.group = group;
+  }
+  for (const group of new Set(owner.values())) {
+    const at = group.reduce((a, f) => a + f.at, 0) / group.length;
+    for (const f of group) f.at = at;
+  }
   function shape(x, z) {
     const shore2 = plan.shore(x, z);
     let y = 6.4 + noise(x * 0.028 + 9, z * 0.028 + 4) * 3 + noise(x * 0.09, z * 0.09) * 0.5;
@@ -3369,15 +3390,22 @@ function createTerrain(plan) {
     }
     let mouth = 1;
     for (const o of plan.holes) mouth = Math.min(mouth, soft(Math.hypot(Math.max(0, o.x0 + 2 - x, x - o.x1), Math.max(0, o.z0 - z, z - o.z1)) / T3));
-    for (const [[fx, fz, at], w, d, deg] of plan.flats ?? []) {
-      const X4 = x - fx, Z3 = z - fz;
-      if (Math.abs(X4) > 32 || Math.abs(Z3) > 32) continue;
-      const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), k = 1 - soft((Math.hypot(Math.max(0, Math.abs(X4 * c - Z3 * s) - w / 2), Math.max(0, Math.abs(X4 * s + Z3 * c) - d / 2)) - 4.6) / 8);
-      if (k > 0) y = mix(y, Math.max(at, SEA + 1.4), k * mouth);
+    let sum = 0, high = 0, near = 0;
+    for (const f of flats) {
+      const X4 = x - f.x, Z3 = z - f.z;
+      if (Math.abs(X4) > 36 || Math.abs(Z3) > 36) continue;
+      const k = (1 - soft((gap2(f, X4, Z3) - 4.6) / 8)) * mouth;
+      if (k <= 0) continue;
+      const n2 = k / (1.0001 - k);
+      sum += n2;
+      high += n2 * f.at;
+      near = Math.max(near, k);
     }
+    if (near > 0) y = mix(y, high / sum, near);
     return y;
   }
   for (let k = 0; k < S2; k++) for (let i = 0; i < S2; i++) h[k * S2 + i] = shape(i * T3 - HALF, k * T3 - HALF);
+  for (const [q, group] of owner) h[q] = group[0].at;
   for (const o of plan.holes) for (let k = (o.z0 + HALF) / T3; k < (o.z1 + HALF) / T3; k++) for (let i = (o.x0 + HALF) / T3; i < (o.x1 + HALF) / T3; i++) cut[k * N + i] = 1;
   const cell = (v) => clamp(Math.floor((v + HALF) / T3), 0, N - 1);
   function height(x, z) {
@@ -6935,6 +6963,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     pitch: 0,
     onGround: true,
     crouch: 0,
+    prone: 0,
     running: false,
     speed: 0,
     stride: 0.5,
@@ -6963,7 +6992,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
   let turn2 = 0;
   let recoilHold = 0, recoilW = 12;
   let driver = null;
-  const limit = { speed: 1, low: false, leap: 0 }, free = { on: false, yaw: 0, pitch: 0 };
+  const limit = { speed: 1, low: false, leap: 0, prone: false }, free = { on: false, yaw: 0, pitch: 0 };
   function lookAround() {
     const l = input2.consumeLook(), k = Math.exp(zoom.x);
     let up3 = -l.y * k, left = -l.x * k;
@@ -6989,11 +7018,45 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     follow(kickP, goalP.x, 48, dt);
     follow(kickY, goalY.x, 48, dt);
   }
+  let proneT = 0, tight = 0;
+  const LONG = { back: 1.3, front: 0.5 }, LOW_EYE = 0.44, flat4 = new THREE5.Vector3(), low3 = new THREE5.Vector3(), lowHit = { distance: 0, point: new THREE5.Vector3(), normal: new THREE5.Vector3(), surface: "" };
+  function roomTo(sx, sz, need, up3) {
+    low3.copy(state.position);
+    low3.y += up3;
+    flat4.set(sx, 0, sz);
+    return world2.raycast(low3, flat4, need, lowHit) && lowHit.normal.y < 0.6 ? lowHit.distance : need;
+  }
+  function stretch(dt) {
+    proneT = clamp4(proneT + (limit.prone ? dt : -dt) / 0.42, 0, 1);
+    state.prone = smooth2(proneT);
+    if (!proneT) {
+      tight = 0;
+      return;
+    }
+    const s = Math.sin(state.yaw), c = Math.cos(state.yaw);
+    let back2 = LONG.back, front = LONG.front;
+    for (const up3 of [0.3, 0.7]) {
+      back2 = Math.min(back2, roomTo(s, c, LONG.back, up3));
+      front = Math.min(front, roomTo(-s, -c, LONG.front, up3));
+    }
+    const push = LONG.back - back2 - (LONG.front - front);
+    if (Math.abs(push) > 0.02) {
+      const v = clamp4(push * 9, -3, 3);
+      move.x -= s * v;
+      move.z -= c * v;
+    }
+    tight = back2 + front < 1.25 ? tight + dt : 0;
+    if (tight > 0.25) {
+      limit.prone = false;
+      tight = 0;
+      bus2.emit("proneTight", state);
+    }
+  }
   function updateCrouch(dt) {
-    const want = input2.isDown("crouch") || limit.low || crouchT > 0 && !world2.canStand(state.position, P3.radius, P3.standHeight);
+    const want = input2.isDown("crouch") || limit.low || limit.prone || proneT > 0.35 || crouchT > 0 && !world2.canStand(state.position, P3.radius, P3.standHeight);
     crouchT = clamp4(crouchT + (want ? dt : -dt) / P3.crouchTime, 0, 1);
     state.crouch = smooth2(crouchT);
-    body3.height = lerp(P3.standHeight, P3.crouchHeight, state.crouch);
+    body3.height = lerp(P3.standHeight, P3.crouchHeight, state.crouch) - 0.2 * state.prone;
   }
   function groundMove(dt, tx, tz, target) {
     const v = state.velocity;
@@ -7081,16 +7144,16 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     const k = 1 - Math.exp(-3 * dt / P3.blend), to = CONFIG.weight[state.category];
     for (const key3 in weight) weight[key3] += (to[key3] - weight[key3]) * k;
     const moving = m.x !== 0 || m.y !== 0;
-    state.running = moving && !input2.isDown("walk") && crouchT < 0.5 && ads < 0.3;
+    state.running = moving && !input2.isDown("walk") && crouchT < 0.5 && ads < 0.3 && !proneT;
     let target = 0;
     if (moving) {
       target = state.running ? weight.run : weight.walk;
       target = lerp(target, weight.walk * (scoped ? P3.scopeFactor : P3.adsFactor), ads);
-      target *= lerp(1, P3.crouchFactor, state.crouch) * limit.speed;
+      target *= lerp(1, P3.crouchFactor, state.crouch) * lerp(1, 0.55, state.prone) * limit.speed;
     }
     const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const tx = (m.x * cos - m.y * sin) * target, tz = (-m.x * sin - m.y * cos) * target;
-    buffer = !frozen && !limit.low && input2.pressed("jump") ? P3.jumpBuffer : Math.max(0, buffer - dt);
+    buffer = !frozen && !limit.low && !proneT && input2.pressed("jump") ? P3.jumpBuffer : Math.max(0, buffer - dt);
     const wasOnGround = state.onGround;
     sinceGround = wasOnGround ? 0 : sinceGround + dt;
     let leaping = false;
@@ -7111,6 +7174,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     if (grounded) groundMove(dt, tx, tz, target);
     else airMove(dt, tx, tz, target);
     touchBodies(dt);
+    stretch(dt);
     move.y = grounded ? STAND_PRESS : v.y - P3.gravity * dt / 2;
     const mx = move.x, my = move.y, mz = move.z, y0 = p.y, x0 = p.x, z0 = p.z, fall = v.y;
     body3.stepHeight = grounded ? P3.stepHeight : AIR_STEP2;
@@ -7178,7 +7242,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
   function place3() {
     const p = state.position, phase = state.stride * Math.PI, sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const bx = Math.sin(phase) * 0.012 * bob.x, by = -Math.cos(phase * 2) * 0.02 * bob.x;
-    const eye = Math.max(body3.height - P3.eyeOffset + by + dip.x + stepOffset - fallen * 1.3, 0.3);
+    const eye = Math.max(body3.height - P3.eyeOffset + by + dip.x + stepOffset - fallen * 1.3 - state.prone * (P3.crouchHeight - 0.2 - P3.eyeOffset - LOW_EYE), 0.3);
     camera2.position.set(p.x + cos * bx, p.y + eye, p.z - sin * bx);
     camera2.rotation.set(clamp4(state.pitch + kickP.x + free.pitch, -P3.maxPitch, P3.maxPitch), state.yaw + kickY.x + free.yaw, roll2.x, "YXZ");
     const h = Math.min(baseFov.x + runFov.x, MAX_FOV) * DEG;
@@ -7200,6 +7264,8 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     state.stride = 0.5;
     state.landing = 0;
     state.crouch = crouchT = 0;
+    state.prone = proneT = 0;
+    limit.prone = false;
     body3.height = P3.standHeight;
     turn2 = sinceGround = buffer = stepOffset = recoilHold = 0;
     jumped = false;
@@ -7212,6 +7278,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     limit.speed = 1;
     limit.low = false;
     limit.leap = 0;
+    limit.prone = false;
     free.on = false;
     free.yaw = free.pitch = 0;
     revive();
@@ -8525,7 +8592,8 @@ var Rig = class {
     this.slope = 0;
     this.speed = 0;
     this.phase = 0;
-    this.air = this.sky = this.hang = this.skyT = this.low = this.crawl = 0;
+    this.air = this.sky = this.hang = this.skyT = this.low = this.crawl = this.flat = 0;
+    this.tail = { x: 0, y: 0, z: 0, nx: 0, nz: 0 };
     this.lie = 0.25;
     this.gx = this.gz = 0;
     this.mark = this.grip = null;
@@ -8649,7 +8717,9 @@ var Rig = class {
     this.swayT += dt * bl;
     const reel = Math.sin(this.swayT * 2.1) * bl;
     spring2(this.ready, live ? (drive.aim || 0) * (1 - bl) : 0, 11, dt);
-    const ar = clamp5(this.ready.x, 0, 1), ap = live ? drive.pitch || 0 : 0, ahead = hs < 0.3 ? 1 : clamp5(-(vel.x * sy + vel.z * cy) / hs, -0.4, 1);
+    this.flat += ((live && drive.prone ? 1 : 0) - this.flat) * k(9);
+    const pr = this.flat < 4e-3 ? this.flat = 0 : this.flat;
+    const ar = Math.max(clamp5(this.ready.x, 0, 1), pr * (1 - bl)), ap = live ? drive.pitch || 0 : 0, ahead = hs < 0.3 ? 1 : clamp5(-(vel.x * sy + vel.z * cy) / hs, -0.4, 1);
     const wasMoving = this.moving;
     this.moving = live && grounded && hs > (wasMoving ? 0.22 : 0.4);
     this.slope += (Math.min(0.4, Math.max(Math.hypot(this.feet[0].nx, this.feet[0].nz), Math.hypot(this.feet[1].nx, this.feet[1].nz))) - this.slope) * k(8);
@@ -8842,6 +8912,26 @@ var Rig = class {
       Qp.slerp(Qs, low);
       P4.lerp(tmp.set(0, this.lie, 0.2), low);
     }
+    if (pr) {
+      const t = this.tail, L5 = 1.15;
+      t.x = pos.x + sy * L5;
+      t.z = pos.z + cy * L5;
+      this.probe(t, drive);
+      const rise = clamp5((t.y - pos.y) / L5, -0.9, 0.9), nx = (cy * (this.feet[0].nx + t.nx) - sy * (this.feet[0].nz + t.nz)) / 2;
+      this.gx += (nx - this.gx) * k(10);
+      this.gz += (-rise / Math.sqrt(1 + rise * rise) - this.gz) * k(10);
+      const go2 = Math.min(speed, 3) * (vel.x * sy + vel.z * cy > 0.2 ? -1 : 1);
+      this.crawl = (this.crawl + dt * go2 / 1.05 + 1) % 1;
+      const wag = Math.sin(TAU2 * this.crawl) * Math.min(1, speed * 1.5);
+      const gn = Math.hypot(this.gx, this.gz);
+      if (gn > 1e-4) Qg.setFromAxisAngle(tmp.set(this.gz / gn, 0, -this.gx / gn), Math.asin(Math.min(0.8, gn)));
+      else Qg.identity();
+      Qb.copy(Qg).multiply(qe(q1, -1.5, 0, 0));
+      Qs.copy(Qb).multiply(qe(q1, 0, 0.1 * wag, 0.1 * wag));
+      Qp.slerp(Qs, pr);
+      const z = 0.5;
+      P4.lerp(tmp.set(0.02 * wag, this.lie - this.gz * z, z), pr);
+    }
     const floor = (x, z) => -(this.gx * x + this.gz * z) / Math.sqrt(Math.max(0.36, 1 - this.gx * this.gx - this.gz * this.gz));
     this.pelvis.copy(P4);
     C3.set(0, WAIST, 0).applyQuaternion(Qp).add(P4);
@@ -8860,6 +8950,7 @@ var Rig = class {
     if (hips) q1.premultiply(qe(q2, 0, -hips * alive, 0));
     if (sky) q1.slerp(qe(q2, 0.2 * (1 - hang), 0, 0), sky);
     if (low) q1.slerp(qe(q2, 0.2 + 0.03 * Math.sin(this.breath * 1.6), 0, cs * 0.06 * Math.sin(TAU2 * this.crawl)), low);
+    if (pr) q1.slerp(qe(q2, 0.42 + clamp5(ap, -0.3, 0.6) * 0.4, 0, -0.08 * Math.sin(TAU2 * this.crawl) * Math.min(1, speed)), pr);
     Qc.copy(Qp).multiply(q1);
     H2.set(0, NECK, 0).applyQuaternion(Qc).add(C3);
     qe(q1, -0.03 * run - 0.05 * cr - br * 8e-3 + this.hx.x * 0.9 + this.fx.x * 0.4 - bl * 0.3, clamp5(this.turn.x * 0.05, -0.28, 0.28) - bl * 0.2 + reel * 0.1 - c1 * 0.015 * gait, this.lean.x * 0.35 + this.hz.x * 0.9 + this.fz.x * 0.4);
@@ -8870,6 +8961,7 @@ var Rig = class {
     Qh.copy(q1);
     if (sky) Qh.slerp(qe(q2, lerp2(-0.5, -0.3, hang), 0, 0), sky);
     if (low) Qh.slerp(qe(q2, -0.4 + 0.1 * Math.sin(this.breath * 0.9), cs * 0.12, cs * -0.22).premultiply(Qg), low);
+    if (pr) Qh.slerp(qe(q2, ap * 0.85, 0, -0.05), pr);
     if (limp > 0) {
       const f = this.fallDir;
       qe(q2, 0.12 * f.z + 0.2 * Math.max(0, -f.z), 0.45 * (this.fallSide || 1) * Math.abs(f.z), -0.12 * f.x);
@@ -8961,6 +9053,7 @@ var Rig = class {
       }
       if (sky) pole.lerp(tmp.set(sd, lerp2(-0.5, 0, hang), lerp2(0.1, -0.3, hang)).applyQuaternion(Qc), sky);
       if (low) pole.lerp(tmp.set(sd, 0.35, 0.5), low);
+      if (pr) pole.lerp(tmp.set(sd * 0.7, -1, 0.1), pr);
       pole.y += 1.6 * w;
       solveArm(M7[3 + i * 2].matrix, M7[4 + i * 2].matrix, A2, T4, pole);
     }
@@ -9001,6 +9094,14 @@ var Rig = class {
         q1.copy(Qb).multiply(qe(q2, -1.25, -sd * (push || bad ? 0.7 : 0.3), 0));
         Qf.slerp(q1, low);
       }
+      if (pr) {
+        const c = (this.crawl + i * 0.5) % 1, go2 = Math.min(1, speed * 1.4), pull4 = go2 * (c < 0.5 ? c * 2 : 2 - c * 2), z = P4.z + 0.835 - 0.3 * pull4, x = sd * (0.17 + 0.16 * pull4), o = 0.4 + 0.75 * pull4;
+        gripL.set(x, floor(x, z) + 0.085, z);
+        T4.lerp(gripL, pr);
+        right.lerp(tmp.set(Math.cos(o), 0, sd * Math.sin(o)).applyQuaternion(Qb), pr).normalize();
+        q1.copy(Qb).multiply(qe(q2, -1.45, -sd * 0.5, 0));
+        Qf.slerp(q1, pr);
+      }
       solveLeg(M7[7 + i * 3].matrix, M7[8 + i * 3].matrix, hipP, T4, right);
       M7[9 + i * 3].matrix.compose(T4, Qf, ONE);
     }
@@ -9022,6 +9123,17 @@ var Rig = class {
         }
       }
       if (low > 0.6) this.lie = clamp5(this.lie - under * k(14), 0.12, 0.45);
+    }
+    if (pr > 0.6) {
+      let under = 1;
+      for (let b = 0; b < 2; b++) {
+        const m = M7[b].matrix.elements, p = shared.hit[b].support;
+        for (let j = 0; j < p.length; j += 3) {
+          const x = m[0] * p[j] + m[4] * p[j + 1] + m[8] * p[j + 2] + m[12], y = m[1] * p[j] + m[5] * p[j + 1] + m[9] * p[j + 2] + m[13], z = m[2] * p[j] + m[6] * p[j + 1] + m[10] * p[j + 2] + m[14];
+          under = Math.min(under, y - floor(x, z));
+        }
+      }
+      this.lie = clamp5(this.lie - under * k(14), 0.1, 0.4);
     }
     if (this.dead) {
       let low2 = 0;
@@ -9828,7 +9940,7 @@ function createCharacters({ scene: scene2, world: world2, player: player2, bus: 
     for (let i = 0; i < list2.length; i++) {
       const c = list2[i];
       if (!c.alive || c === ignore) continue;
-      const x = c.position.x - origin.x, y = c.position.y + 0.9 - origin.y, z = c.position.z - origin.z;
+      const x = c.position.x - origin.x, y = c.position.y + (c.drive.prone ? 0.3 : 0.9) - origin.y, z = c.position.z - origin.z;
       const t = Math.max(0, (x * direction.x + y * direction.y + z * direction.z) / dl), ex = x - direction.x * t, ey = y - direction.y * t, ez = z - direction.z * t;
       if (ex * ex + ey * ey + ez * ez > 1.7) continue;
       if (c.rig.raycast(origin.x, origin.y, origin.z, direction.x, direction.y, direction.z, best, probe)) {
@@ -19102,6 +19214,13 @@ function drone(t, notes) {
     for (let i = 0; i < t.n; i++) out[i] += Math.sin(w * i + ph) * g * (0.75 + 0.25 * Math.sin(v * i + ph));
   }
 }
+add("br.deita", 0.7, 2, function* (t) {
+  t.cloth(0, 0.3, 0.45);
+  yield;
+  t.thud(0.2, 0.3, 70, 220, 0.05);
+  t.cloth(0.26, 0.28, 0.3);
+  return t.finish(0.4, 0.05);
+});
 add("voo.motor", 5, 1, function* (t) {
   drone(t, [[58, 0.5, 1.7], [59.3, 0.4, 0.9], [116, 0.34, 2.3], [174, 0.2, 1.3], [233, 0.12, 3.1], [349, 0.06, 2.2]]);
   yield;
@@ -23253,7 +23372,7 @@ function createSpectator({ bus: bus2, world: world2, player: player2, characters
     if (!state.watching?.alive || next2 || back2) pick3(back2 && !next2 ? -1 : 1);
     const c = state.watching;
     if (c) {
-      const first = !third && !!view3 && !c.drive?.down && !c.drive?.sky, look = c.drive?.pitch ?? 0, tall = c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
+      const first = !third && !!view3 && !c.drive?.down && !c.drive?.sky, look = c.drive?.pitch ?? 0, tall = c.drive?.prone ? 0.58 : c.crouching ? CONFIG.player.crouchHeight : CONFIG.player.standHeight;
       if (fresh) {
         fresh = false;
         yaw = c.yaw;
@@ -23272,7 +23391,7 @@ function createSpectator({ bus: bus2, world: world2, player: player2, characters
       rot.set(pitch, yaw, 0);
       if (first) pos.set(c.position.x, c.position.y + height - CONFIG.player.eyeOffset, c.position.z);
       else {
-        aim2.set(c.position.x, c.position.y + (c.drive?.down ? 0.9 : c.crouching ? 1.25 : 1.75), c.position.z);
+        aim2.set(c.position.x, c.position.y + (c.drive?.down || c.drive?.prone ? 0.9 : c.crouching ? 1.25 : 1.75), c.position.z);
         dir.set(0.42, 0.18, 1.9).applyEuler(rot);
         const l = dir.length();
         dir.multiplyScalar(1 / l);
@@ -51068,7 +51187,7 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
 }
 
 // src/br/partida.js
-import * as THREE38 from "three";
+import * as THREE39 from "three";
 
 // src/br/regras.js
 var RARE = 0;
@@ -51165,7 +51284,7 @@ function settle(id, part, amount, who) {
   return Math.max(1, Math.round(amount));
 }
 var FREE_TIME = 180;
-var PC_TIME = 210;
+var PC_TIME = 120;
 var POINTS = [10, 7, 5, 3, 2];
 var pointsFor = (place3) => POINTS[place3 - 1] ?? 1;
 var MODES = {
@@ -51302,7 +51421,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
   }
   const zone = { x: 0, z: 0, r: 999 }, code = nuclearCode(rnd2);
   const secret = parts3.secret ? Math.floor(rnd2() * info.pits.length) : -1;
-  const computer = parts3.nuke && info.nooks.length ? info.nooks[Math.floor(rnd2() * info.nooks.length)] : null;
+  let computer = null;
   const angle = rnd2() * 6.283, side3 = (rnd2() - 0.5) * 144, plane = { x: Math.cos(angle) * -468 - Math.sin(angle) * side3, z: Math.sin(angle) * -468 + Math.cos(angle) * side3, dx: Math.cos(angle), dz: Math.sin(angle), speed: 25, y: 128, long: 936 };
   function put3(it, x, y, z, spread2 = 0) {
     const id = next2++;
@@ -51604,7 +51723,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
       say2("items", { list: [souvenir] });
     },
     nuke(p, m) {
-      if (!computer || p.bot || time < PC_TIME || phase !== "play" || p.state !== "play" || !near(p, computer, 4)) return;
+      if (!computer || p.bot || phase !== "play" || p.state !== "play" || !near(p, computer, 4)) return;
       if (String(m.code).toUpperCase() !== code) {
         say2("nuke", { ok: false, by: p.id });
         return;
@@ -51631,6 +51750,12 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
     if (phase !== "play") return;
     time += dt;
     zoneAt(time, mode2, last2, zone);
+    if (!computer && parts3.nuke && time >= PC_TIME && info.nooks.length) {
+      const z = zoneAt(time + 60, mode2, last2), room = info.nooks.filter((n3) => Math.hypot(n3.x - z.x, n3.z - z.z) < z.r - 6), l = room.length ? room : [info.nooks.reduce((m, n3) => Math.hypot(n3.x - z.x, n3.z - z.z) < Math.hypot(m.x - z.x, m.z - z.z) ? n3 : m)];
+      const n2 = l[Math.floor(rnd2() * l.length)];
+      computer = { x: n2.x, y: n2.y, z: n2.z };
+      say2("computer", { ...computer });
+    }
     const burn2 = zoneDamage(time, mode2);
     for (const p of list2) {
       if (p.shield > 0) p.shield -= dt;
@@ -51693,7 +51818,9 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
     plane,
     code,
     secret,
-    computer,
+    get computer() {
+      return computer;
+    },
     mode: mode2,
     modeId,
     seed,
@@ -51830,7 +51957,7 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
     c.pace = BOT_PACE;
     minds.push({ c, a, wait: random2() * 0.2, goal: null, until: 0, bend: 0, bendFor: 0, best: Infinity, stuck: 0, gunAt: 0, foe: null, seenFor: 0, cool: 0, burst: 0, mag: 20, rest: 0, heal: 0, loots: 0, idle: 0, air: null });
   }
-  const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === "down" ? 0.7 : a.low ? 1.05 : 1.5), a.pos.z);
+  const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === "down" ? 0.7 : a.prone ? 0.4 : a.low ? 1.05 : 1.5), a.pos.z);
   function sees(a, b) {
     eye(a, from2);
     eye(b, dir).sub(from2);
@@ -52149,7 +52276,7 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
     }
     m.mag--;
     m.burst++;
-    const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.max(0.05, 0.42 - d / 130) * run * (q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random2() < chance;
+    const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.max(0.05, 0.42 - d / 130) * run * (q.prone ? 0.62 : q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random2() < chance;
     const long2 = w.auto ? 3 + Math.floor(random2() * 4) : 1 + Math.floor(random2() * 2);
     m.cool = m.burst >= long2 ? (m.burst = 0, between(0.7, 1.5)) : w.boltTime ? w.boltTime + between(0.4, 1.2) : Math.max(60 / w.rpm, w.auto ? 0.09 : 0.28);
     const r = random2(), part = r < 0.06 ? "head" : r < 0.7 ? "torso" : "leg", tall = q.state === "down" ? 0.5 : part === "head" ? 1.6 : part === "torso" ? 1.15 : 0.5;
@@ -52317,8 +52444,8 @@ function createSecrets({ root, info, blocks: blocks2 }) {
   const ring2 = mesh2(new THREE36.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE36.MeshBasicMaterial({ color: 16769200, transparent: true, depthWrite: false, side: THREE36.DoubleSide }), cloud);
   const from2 = new THREE36.Vector3(), to = new THREE36.Vector3(), dir = new THREE36.Vector3();
   return {
-    /** Começo da partida: qual porta existe e onde está o computador (yaw: para onde a tela olha). */
-    set(secret, computer, yaw) {
+    /** Começo da partida: qual porta existe. */
+    set(secret) {
       if (walls) {
         g.remove(walls);
         walls.geometry.dispose();
@@ -52331,16 +52458,19 @@ function createSecrets({ root, info, blocks: blocks2 }) {
         door.position.set(p.door.x, 0.06, p.door.z);
         room.position.set(p.room.x, 0.06, p.room.z);
       }
+      rocket.visible = cloud.visible = false;
       leaf.position.y = slide = 0;
       opened = false;
       crack.visible = true;
       screen.material.color.setHex(16758062);
+    },
+    /** Onde está o computador, ou null (yaw: para onde a tela olha). */
+    computer(computer, yaw) {
       pc.visible = !!computer;
       if (computer) {
         pc.position.set(computer.x, computer.y, computer.z);
         pc.quaternion.setFromAxisAngle(UP2, yaw + Math.PI);
       }
-      rocket.visible = cloud.visible = false;
     },
     open() {
       opened = true;
@@ -53097,7 +53227,7 @@ function createRoyaleHud({ settings, onAgain, onExit }) {
     bag.append(e);
     rows3.device = { e, k, n: n2 };
   }
-  const TIPS = [() => ["Ache suas armas", `Você cai sem nada. As casas têm armas, munição, colete e cura. ${key3("use")} pega, ${key3("bag")} abre a mochila. Azul é raro, roxo é épico, dourado é lendário.`], () => ["Fuja da zona", `O círculo azul do mapa (${key3("map")}) fecha devagar até o fim. Ficar fora dele tira muita vida.`], () => ["Drops e baús", "Drops caem com fumaça vermelha e trazem as melhores coisas. Baús fazem barulho: quanto mais raro, mais baixinho."], () => ["Três minutos de treino", `Até os 3 minutos quem morre volta. Aliado caído: segure ${key3("use")} ao lado dele por 10 segundos.`], () => ["A ilha tem segredos", "Existe uma sala trancada por código e um computador escondido. Preste atenção no avião e escute perto das paredes."]];
+  const TIPS = [() => ["Ache suas armas", `Você cai sem nada. As casas têm armas, munição, colete e cura. ${key3("use")} pega, ${key3("bag")} abre a mochila. Azul é raro, roxo é épico, dourado é lendário.`], () => ["Fuja da zona", `O círculo azul do mapa (${key3("map")}) fecha devagar até o fim. Ficar fora dele tira muita vida.`], () => ["Drops e baús", "Drops caem com fumaça vermelha e trazem as melhores coisas. Baús fazem barulho: quanto mais raro, mais baixinho."], () => ["Três minutos de treino", `Até os 3 minutos quem morre volta. Aliado caído: segure ${key3("use")} ao lado dele por 10 segundos.`], () => ["A ilha tem segredos", "Existe uma sala trancada por código. Aos 2 minutos, um computador surge dentro de alguma casa, e o código dele só aparece no avião."]];
   let tipT = -1;
   function tip(dt) {
     if (tipT < 0) return;
@@ -53754,6 +53884,74 @@ function createKeypad({ bus: bus2, input: input2 }) {
   return api;
 }
 
+// src/br/acha-pc.js
+import * as THREE38 from "three";
+function createFinder({ root, camera: camera2, blocked }) {
+  const mat = new THREE38.MeshBasicMaterial({ color: 16727536, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false, fog: false }), g = new THREE38.Group();
+  root.add(g);
+  g.visible = false;
+  for (const [w, h, d, y, z] of [[0.36, 0.3, 0.32, 0.27, -0.04], [0.42, 0.1, 0.4, 0.07, 0]]) {
+    const m = new THREE38.Mesh(new THREE38.BoxGeometry(w, h, d).translate(0, y, z), mat);
+    m.raycast = () => {
+    };
+    m.renderOrder = 999;
+    m.frustumCulled = false;
+    g.add(m);
+  }
+  const tag = document.createElement("div");
+  tag.id = "acha-pc";
+  tag.style.cssText = 'position:fixed;left:0;top:0;z-index:30;display:none;pointer-events:none;padding:4px 10px;border-radius:4px;background:rgba(20,8,24,.82);border:1px solid #ff3df0;color:#fff;font:600 15px/1.25 "Saira Condensed",sans-serif;text-align:center;white-space:pre';
+  document.body.append(tag);
+  let on = false, allowed2 = false;
+  const p = new THREE38.Vector3();
+  addEventListener("keydown", (e) => {
+    if (e.code === "KeyV" && !e.repeat && allowed2 && !blocked() && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? "")) on = !on;
+  }, true);
+  let text4 = "";
+  const write2 = (t) => {
+    if (t !== text4) tag.textContent = text4 = t;
+  };
+  const hide = () => {
+    g.visible = false;
+    tag.style.display = "none";
+  };
+  return {
+    /** ok: a ajuda vale agora (não vale online, na sala de espera nem no fim). at: onde está o computador, ou null antes de ele surgir. */
+    update(ok, at, code, left) {
+      allowed2 = ok;
+      if (!ok || !on) {
+        hide();
+        return;
+      }
+      tag.style.display = "block";
+      if (!at) {
+        const n2 = Math.ceil(Math.max(0, left));
+        g.visible = false;
+        write2(`O computador ainda não apareceu
+Surge em ${Math.floor(n2 / 60)}:${String(n2 % 60).padStart(2, "0")}. Código ${code}`);
+        tag.style.transform = `translate(${innerWidth / 2}px,${(innerHeight * 0.24).toFixed(0)}px) translate(-50%,0)`;
+        return;
+      }
+      const far3 = Math.hypot(at.x - camera2.position.x, at.y + 0.3 - camera2.position.y, at.z - camera2.position.z), up3 = at.y + 1.6 - camera2.position.y;
+      g.visible = true;
+      g.position.set(at.x, at.y, at.z);
+      g.scale.setScalar(Math.max(1, far3 / 14));
+      p.set(at.x, at.y + 0.3, at.z).applyMatrix4(camera2.matrixWorldInverse);
+      const back2 = p.z > 0;
+      p.applyMatrix4(camera2.projectionMatrix);
+      let x = back2 ? -p.x : p.x, y = back2 ? -p.y : p.y;
+      const m = Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.62);
+      if (back2 || m > 1) {
+        x /= m || 1;
+        y /= m || 1;
+      }
+      tag.style.transform = `translate(${((x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - y) / 2 * innerHeight + 22).toFixed(0)}px) translate(-50%,0)`;
+      write2(`Computador: ${Math.round(far3)} m${far3 < 40 && Math.abs(up3) > 2 ? up3 > 0 ? ", andar de cima" : ", andar de baixo" : ""}
+Código ${code}`);
+    }
+  };
+}
+
 // src/br/rede.js
 var FL = { crouch: 1, ground: 2, aim: 4, alive: 8, down: 16, sky: 32, chute: 64, hide: 128 };
 var RATE4 = 20;
@@ -54089,6 +54287,7 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
   function helm(h) {
     return typeof h === "string" && hasOwn(HELMETS, h) ? h : "";
   }
+  let computer = xyz(m.computer);
   const list2 = [...actors.values()], own2 = actors.get(me), chests = info.chests.map((c, i) => ({ ...c, i, tier: clamp10(m.chests?.[i]?.[0] ?? 0, 0, 2), open: !!m.chests?.[i]?.[1] })).slice(0, m.chests?.length ?? 0), crates = (m.crates ?? []).map((c) => ({ ...c })), panel2 = { open: !!m.open };
   function private_(q) {
     own2.hp = num(q.hp, 0, 100) ?? own2.hp;
@@ -54213,6 +54412,10 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
     },
     ping() {
     },
+    computer(e) {
+      computer = xyz(e);
+      if (!computer) return false;
+    },
     end(e) {
       phase = "end";
       for (const r of e.table) {
@@ -54239,7 +54442,9 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
     plane: { ...m.plane, t: time },
     code: String(m.code ?? "").slice(0, 4),
     secret: int(m.secret, 20) ?? -1,
-    computer: m.computer ?? null,
+    get computer() {
+      return computer;
+    },
     mode: mode2,
     mirror: true,
     add: add2,
@@ -54322,7 +54527,7 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
 }
 
 // src/br/partida.js
-var HAZE = new THREE38.Fog(12834528, 90, 1100);
+var HAZE = new THREE39.Fog(12834528, 90, 1100);
 var YARD2 = { x: -40, z: -160, r: 11, shown: 11 };
 var WARM2 = 14;
 var WARM_NET = 25;
@@ -54333,13 +54538,14 @@ var GLIDE = 7.5;
 var OPEN2 = 62;
 var NAMES4 = ["Sagui", "Tatu", "Onça", "Jacaré", "Carcará", "Sucuri", "Lobo-guará", "Tucano", "Capivara", "Piranha", "Gavião", "Arara", "Jaguatirica", "Quati", "Harpia", "Boto", "Tamanduá", "Caipora", "Saci", "Curupira", "Boitatá", "Cangaceiro", "Vaqueiro", "Pescador", "Garimpeiro", "Seringueiro", "Jangadeiro", "Tropeiro", "Bandeirante", "Sabiá", "Marimbondo", "Cascavel"];
 var ME = "eu";
-var v3 = (x = 0, y = 0, z = 0) => new THREE38.Vector3(x, y, z);
+var v3 = (x = 0, y = 0, z = 0) => new THREE39.Vector3(x, y, z);
 function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, input: input2, camera: camera2, scene: scene2, view: view3, grenades: grenades2 = null, smoke: smoke3 = null, settings, drawIcon, audio: audio2, onAgain, onExit, onNeedClick = () => {
 } }) {
   const state = { eyes: { on: false, scoped: false }, watching: null, phase: "end", falling: false }, hud2 = createRoyaleHud({ settings, onAgain, onExit });
   const watcher = createSpectator({ bus: bus2, world: world2, player: player2, characters: characters2, input: input2, camera: camera2, view: view3, state, rules: { watchThird: true, deathCam: 1.2 } });
   const pad = createKeypad({ bus: bus2, input: input2 });
   let nuke = null;
+  const finder = createFinder({ root: scene2, camera: camera2, blocked: () => pad.open });
   const score = createScore({ deck: () => audio2?.deck ?? null });
   let on = false, server = null, bots3 = null, visual = null, size = "big", me = null, lens = null;
   const pool = {}, bag = {}, by = /* @__PURE__ */ new Map(), fliers = [];
@@ -54578,6 +54784,10 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     audio2?.fetch("voo.turbina", "sons/turbina.mp3");
     for (const [k, v] of [["sirene", "fecha"], ["aviso", "aviso"], ["fora", "fora"], ["campo", "parede"]]) audio2?.fetch(`zona.${k}`, `sons/zona-${v}.mp3`);
     for (let i = 0; i < world2.info.pits.length; i++) world2.toggle(`door${i}`, true);
+    visual.secrets.set(server.secret);
+    setComputer();
+  }
+  function setComputer() {
     const c = server.computer;
     let yaw = 0, far3 = 0;
     if (c) for (let k = 0; k < 4; k++) {
@@ -54590,10 +54800,11 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
         yaw = y;
       }
     }
-    visual.secrets.set(server.secret, c, yaw);
+    visual.secrets.computer(c, yaw);
   }
   function stop() {
     if (!on) return;
+    finder.update(false);
     bus2.emit("trails", { on: false });
     grenades2?.setMode(null);
     grenades2?.reset();
@@ -54810,8 +55021,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       const k = c.bits;
       c.rig.root.visible = !(k & FL.hide);
       c.drive.sky = k & FL.sky ? 1 : 0;
-      c.drive.hang = k & FL.chute ? 1 : 0;
-      if (k & FL.chute && !(k & FL.hide)) visual.chute(c.position, c.yaw, 1, 1 + c.index);
+      c.drive.hang = k & FL.sky && k & FL.chute ? 1 : 0;
+      c.drive.prone = lying(k) && !(k & FL.down);
+      if (k & FL.sky && k & FL.chute && !(k & FL.hide)) visual.chute(c.position, c.yaw, 1, 1 + c.index);
     }
     visual.crates(server.crates, server.time);
     visual.end();
@@ -55013,6 +55225,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
         visual.secrets.open();
         if (e.by === ME) hud2.note("Sala secreta aberta", "Só existe um Colete Souvenir por partida.", 5);
       }
+    },
+    computer() {
+      setComputer();
     },
     nuke(e) {
       if (!e.ok) {
@@ -55399,7 +55614,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
   }
   const mates = () => server ? server.list.filter((q) => q !== me && q.team === me.team) : [];
-  const v4 = new THREE38.Vector3(), mark = [];
+  const v4 = new THREE39.Vector3(), mark = [];
   function marks() {
     mark.length = 0;
     const put3 = (x, y, z, o) => {
@@ -55506,6 +55721,23 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
     if (hit(FALL_TIME + 2)) document.body.classList.remove("nuke");
   }
+  const lying = (k) => (k & (FL.sky | FL.chute)) === FL.chute;
+  let layT = 0;
+  function lay(alive) {
+    const l = player2.limit, wet = me.pos.y < SEA - 0.3;
+    if (l.prone && (!alive || wet || mine2)) l.prone = false;
+    if (!alive || mine2) return;
+    if (layT > 0) return;
+    const was = l.prone;
+    if (l.prone ? input2.pressed("prone") || input2.pressed("jump") || input2.pressed("crouch") : input2.pressed("prone") && player2.state.onGround && !wet) l.prone = !l.prone;
+    if (l.prone !== was) {
+      layT = 0.35;
+      bus2.emit("som", { name: "br.deita", gain: 0.35, group: "self" });
+    }
+  }
+  bus2.on("proneTight", () => {
+    if (on) hud2.note("Sem espaço para deitar", "Chegue mais para longe da parede.", 2);
+  });
   let sunk = 0;
   const good = v3();
   function haul(dt) {
@@ -55550,6 +55782,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     cull();
     for (const c of characters2.list) if (!c.alive && c.gone > 0 && (c.gone -= dt) <= 0) c.rig.root.visible = false;
     const s = player2.state, alive = s.alive && me.state === "play";
+    layT = Math.max(0, layT - dt);
     haul(dt);
     if (mine2 && s.alive) eyes();
     const down2 = me.state === "down";
@@ -55584,6 +55817,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     stock();
     me.speed = s.speed;
     me.low = s.crouch > 0.5;
+    me.prone = s.prone > 0.5;
+    lay(alive);
     if (alive && input2.pressed("bag")) pack.toggle(!pack.open);
     if (pack.open && !alive) pack.toggle(false);
     pack.update(dt, work && { name: SUPPLIES[work.what].name, left: (1 - work.k) * SUPPLIES[work.what].time, k: work.k });
@@ -55601,8 +55836,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
         prompt = { key: "use", text: "Digitar o código da porta" };
         if (input2.pressed("use")) pad.show({ kind: "porta", title: "Código da porta", size: 3, send: (code) => server.handle(ME, { type: "panel", code }) });
       } else if (aimed?.pc) {
-        prompt = { key: "use", text: server.time < PC_TIME ? "Computador sem energia" : "Usar o computador" };
-        if (input2.pressed("use") && server.time >= PC_TIME) pad.show({ kind: "pc", title: "Lançamento", size: 3, letters: true, send: (code) => server.handle(ME, { type: "nuke", code }) });
+        prompt = { key: "use", text: "Usar o computador" };
+        if (input2.pressed("use")) pad.show({ kind: "pc", title: "Lançamento", size: 3, letters: true, send: (code) => server.handle(ME, { type: "nuke", code }) });
       } else if (aimed) {
         const no = aimed.it ? refusal2(aimed.it) : "";
         prompt = { key: "use", text: aimed.crate ? "Abrir o drop" : aimed.chest ? `Abrir o baú (${TIERS[aimed.chest.tier].name})` : no ? `${itemName2(aimed.it)}: ${no.toLowerCase()}` : `Pegar ${itemName2(aimed.it)} (${TIERS[aimed.it.tier].name})`, tier: (aimed.it ?? aimed.chest ?? aimed.crate).tier };
@@ -55619,6 +55854,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     pad.update(dt);
     if (pad.open && !alive) pad.close();
     if (nuke) blast(dt);
+    finder.update(!net && !nuke && server.phase === "play", server.computer, server.code, PC_TIME - server.time);
     noises(dt);
     visual.zone(server.zone);
     visual.update(dt, server.items);
@@ -55736,7 +55972,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   }
   function myPose(now3) {
     const s = player2.state, p = me.pos;
-    return { time: Math.round(now3) & 65535, x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, gun: weapons2.state.id ?? "none", flags: (s.crouch > 0.5 ? FL.crouch : 0) | (s.onGround ? FL.ground : 0) | (weapons2.state.ads > 0.3 ? FL.aim : 0) | (s.alive ? FL.alive : 0) | (me.state === "down" ? FL.down : 0) | (mine2 && mine2.stage !== "plane" ? FL.sky : 0) | (mine2?.stage === "chute" ? FL.chute : 0) | (mine2?.stage === "plane" ? FL.hide : 0) };
+    return { time: Math.round(now3) & 65535, x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, gun: weapons2.state.id ?? "none", flags: (s.crouch > 0.5 ? FL.crouch : 0) | (s.onGround ? FL.ground : 0) | (weapons2.state.ads > 0.3 ? FL.aim : 0) | (s.alive ? FL.alive : 0) | (me.state === "down" ? FL.down : 0) | (mine2 && mine2.stage !== "plane" ? FL.sky : 0) | (mine2?.stage === "chute" || !mine2 && s.prone > 0.5 ? FL.chute : 0) | (mine2?.stage === "plane" ? FL.hide : 0) };
   }
   const act = (kind, gun2, at) => {
     if (!on || !net || !server) return;
@@ -55861,6 +56097,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       if (!r || !c || p2.state === "out" || p2.state === "wait") return;
       p2.pos.set(r.pose.x, r.pose.y, r.pose.z);
       p2.low = !!(r.pose.flags & FL.crouch);
+      p2.prone = lying(r.pose.flags);
       p2.speed = c.velocity.length();
       moved(c, r.pose, r.acts);
       for (const a2 of r.acts) h.act(from2, a2);
@@ -56160,18 +56397,18 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
 
 // src/main.js
 var canvas = document.getElementById("game");
-var renderer = new THREE39.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
-renderer.shadowMap.type = THREE39.PCFShadowMap;
+var renderer = new THREE40.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
+renderer.shadowMap.type = THREE40.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
-renderer.toneMapping = THREE39.ACESFilmicToneMapping;
+renderer.toneMapping = THREE40.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 renderer.autoClear = false;
 renderer.info.autoReset = false;
-var scene = new THREE39.Scene();
-var camera = new THREE39.PerspectiveCamera(60, 1, 0.05, 260);
+var scene = new THREE40.Scene();
+var camera = new THREE40.PerspectiveCamera(60, 1, 0.05, 260);
 camera.rotation.order = "YXZ";
-var viewScene = new THREE39.Scene();
-var viewCamera = new THREE39.PerspectiveCamera(50, 1, 0.01, 6);
+var viewScene = new THREE40.Scene();
+var viewCamera = new THREE40.PerspectiveCamera(50, 1, 0.01, 6);
 var bus = createBus();
 var input = createInput({ canvas, bus });
 var world = createWorld({ scene, renderer, bus });
@@ -56657,7 +56894,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE: THREE39, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, netBots, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { music, THREE: THREE40, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, netBots, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);

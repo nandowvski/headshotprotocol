@@ -23,7 +23,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   for (let i = 0; i < 30 && ground(last.x, last.z) < 5.4; i++) { last.x *= 0.85; last.z *= 0.85; }
   const zone = { x: 0, z: 0, r: 999 }, code = R.nuclearCode(rnd);
   const secret = parts.secret ? Math.floor(rnd() * info.pits.length) : -1; // a única sala que existe de verdade nesta partida
-  const computer = parts.nuke && info.nooks.length ? info.nooks[Math.floor(rnd() * info.nooks.length)] : null;
+  let computer = null; // surge aos PC_TIME
   const angle = rnd() * 6.283, side = (rnd() - 0.5) * 144, plane = { x: Math.cos(angle) * -468 - Math.sin(angle) * side, z: Math.sin(angle) * -468 + Math.cos(angle) * side, dx: Math.cos(angle), dz: Math.sin(angle), speed: 25, y: 128, long: 936 };
 
   // ---------- Itens ----------
@@ -142,7 +142,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       panel.open = true; souvenir = put({ kind: 'vest', what: 'souvenir' }, at.room.x, at.room.y + 0.26, at.room.z); say('panel', { ok: true, by: p.id, pit: secret }); say('items', { list: [souvenir] });
     },
     nuke(p, m) {
-      if (!computer || p.bot || time < R.PC_TIME || phase !== 'play' || p.state !== 'play' || !near(p, computer, 4)) return;
+      if (!computer || p.bot || phase !== 'play' || p.state !== 'play' || !near(p, computer, 4)) return;
       if (String(m.code).toUpperCase() !== code) { say('nuke', { ok: false, by: p.id }); return; }
       say('nuke', { ok: true, by: p.id }); for (const q of list) if (q.team !== p.team && q.state !== 'out') { q.state = 'out'; q.hp = 0; q.lived = time; say('dead', { id: q.id, back: false, by: null, weapon: 'nuke' }); }
       finish(p.team, 'nuke', p.id);
@@ -153,6 +153,10 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   function update(dt) {
     if (phase === 'warm') { if ((warm -= dt) <= 0) { warm = 0; phase = 'play'; say('takeoff'); } return; }
     if (phase !== 'play') return; time += dt; R.zoneAt(time, mode, last, zone);
+    if (!computer && parts.nuke && time >= R.PC_TIME && info.nooks.length) { // uma casa em que a zona só chega daqui a pelo menos um minuto
+      const z = R.zoneAt(time + 60, mode, last), room = info.nooks.filter((n) => Math.hypot(n.x - z.x, n.z - z.z) < z.r - 6), l = room.length ? room : [info.nooks.reduce((m, n) => (Math.hypot(n.x - z.x, n.z - z.z) < Math.hypot(m.x - z.x, m.z - z.z) ? n : m))];
+      const n = l[Math.floor(rnd() * l.length)]; computer = { x: n.x, y: n.y, z: n.z }; say('computer', { ...computer });
+    }
     const burn = R.zoneDamage(time, mode);
     for (const p of list) {
       if (p.shield > 0) p.shield -= dt; if (p.boost > 0) p.boost = Math.max(0, p.boost - dt);
@@ -172,7 +176,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
 
   return {
-    actors, list, items, chests, crates, panel, zone, last, plane, code, secret, computer, mode, modeId, seed, update, hurt,
+    actors, list, items, chests, crates, panel, zone, last, plane, code, secret, get computer() { return computer; }, mode, modeId, seed, update, hurt,
     get warm() { return warm; }, set warm(v) { if (phase === 'warm') warm = v; },
     /** Foi embora de vez. */
     quit(id) { const p = actors.get(id); if (p && p.state !== 'out' && phase !== 'end') { p.hp = 0; fall(p, null, '', { final: true }); } },

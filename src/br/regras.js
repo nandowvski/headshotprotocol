@@ -75,7 +75,7 @@ export function settle(id, part, amount, who) {
 }
 
 export const FREE_TIME = 180; // s em que quem morre volta (Nando, 29/12: eram 5 minutos)
-export const PC_TIME = 210; // s até o computador nuclear ligar: 30 s depois que a volta acaba
+export const PC_TIME = 120; // s até o computador nuclear surgir, já ligado, numa casa sorteada (Nando, 30/12)
 export const POINTS = [10, 7, 5, 3, 2]; export const pointsFor = (place) => POINTS[place - 1] ?? 1;
 /** big: até 32; mini: 5 a 10. Tempos em segundos desde que o avião decola. */
 export const MODES = {

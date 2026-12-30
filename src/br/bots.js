@@ -19,7 +19,7 @@ export function createBots({ world, characters, player, server, bus, info, smoke
 
   /** c: o personagem; a: o ator no servidor. */
   function add(c, a) { c.pace = BOT_PACE; minds.push({ c, a, wait: random() * 0.2, goal: null, until: 0, bend: 0, bendFor: 0, best: Infinity, stuck: 0, gunAt: 0, foe: null, seenFor: 0, cool: 0, burst: 0, mag: 20, rest: 0, heal: 0, loots: 0, idle: 0, air: null }); }
-  const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === 'down' ? 0.7 : a.low ? 1.05 : 1.5), a.pos.z);
+  const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === 'down' ? 0.7 : a.prone ? 0.4 : a.low ? 1.05 : 1.5), a.pos.z);
 
   function sees(a, b) {
     eye(a, from); eye(b, dir).sub(from); const l = dir.length(); if (l > SIGHT || l < 0.01) return l < 1;
@@ -138,7 +138,7 @@ export function createBots({ world, characters, player, server, bus, info, smoke
     if (!a.gun) { if (d < 1.7) { m.cool = 1; c.rig.jab = 1; server.hurt(q, a, 'none', 'torso', 20); report?.(a.id, 4, 'none', a.pos); if (here) bus.emit('knifeHit', { weapon: 'none', heavy: false, target: 'character', point: end.set(q.pos.x, q.pos.y + 1.2, q.pos.z), normal: ray.normal.set(0, 1, 0), surface: null, fist: true }); } return; }
     if (Math.abs(wrap(c.yaw - c.move.yaw)) > 0.3) return;
     if (m.mag <= 0) { m.mag = w.mag; m.cool = w.reload + 0.6; m.burst = 0; if (seen) report?.(a.id, 3, a.gun, a.pos); if (here) bus.emit('botReload', { character: c, weapon: a.gun }); return; }
-    m.mag--; m.burst++; const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.max(0.05, 0.42 - d / 130) * run * (q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random() < chance;
+    m.mag--; m.burst++; const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.max(0.05, 0.42 - d / 130) * run * (q.prone ? 0.62 : q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random() < chance;
     const long = w.auto ? 3 + Math.floor(random() * 4) : 1 + Math.floor(random() * 2);
     m.cool = m.burst >= long ? (m.burst = 0, between(0.7, 1.5)) : w.boltTime ? w.boltTime + between(0.4, 1.2) : Math.max(60 / w.rpm, w.auto ? 0.09 : 0.28);
     const r = random(), part = r < 0.06 ? 'head' : r < 0.7 ? 'torso' : 'leg', tall = q.state === 'down' ? 0.5 : part === 'head' ? 1.6 : part === 'torso' ? 1.15 : 0.5;
