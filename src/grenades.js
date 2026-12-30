@@ -47,6 +47,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
     if (mode?.thrown && by === 'player') { origin = round(from.copy(origin)); direction = round(way.copy(direction)); mode.thrown(id, origin, direction, kind, round(push)); }
     const cfg = CONFIG.weapons[id], t = mode && kind === 'long' ? mode : cfg[kind];
     // Sai um pouco à frente da mão; encostado na parede, sai antes dela.
+    world.smashLine?.(origin, direction, 0.6 + RADIUS); // encostado na janela
     const room = world.raycast(origin, direction, 0.6 + RADIUS, ray) ? Math.max(ray.distance - RADIUS * 2, 0) : 0.6;
     g.pos.copy(origin).addScaledVector(direction, room);
     if (kind === 'short' && !world.raycast(g.pos, dir.set(0, -1, 0), 0.4 + RADIUS, ray)) g.pos.y -= 0.35;
@@ -78,6 +79,7 @@ export function createGrenades({ scene, camera, world, characters, player, effec
       const into = -g.vel.dot(ray.normal), slope = into / speed; // de raspão, a borda encosta bem antes do centro
       const free = slope > 1e-3 ? ray.distance - RADIUS / slope : reach;
       if (free >= reach) { g.pos.addScaledVector(g.vel, time); return; }
+      if (ray.pane >= 0 && world.smash(ray, dir)) { i--; continue; } // vidro de janela: quebra e segue no mesmo embalo, para voar igual em todas as telas
       if (free > 0) g.pos.addScaledVector(dir, free);
       const gap = to.copy(g.pos).sub(ray.point).dot(ray.normal);
       if (gap < RADIUS) g.pos.addScaledVector(ray.normal, RADIUS - gap);

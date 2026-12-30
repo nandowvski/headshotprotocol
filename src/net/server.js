@@ -30,6 +30,7 @@ export function createServer({ world, send, random = Math.random, bots = false }
   const bomb = { state: 'carried', carrier: null, pos: new THREE.Vector3(), yaw: 0, site: null, left: 0, item: 0 };
   let phase = 'end', time = 0, round = 0, need = M.need, overtime = false, pistol = false, flipped = false, winner = null, reason = null;
   let buyLeft = 0, tail = 0, clock = 0, vacant = 0, vacantSide = null, lastUid = 0, planter = null;
+  const glass = new Set(); // vidros quebrados nesta rodada
   let action = null; // { p, kind, spent, time, from }
   let dirty = false, statsIn = 0, syncIn = SYNC, started = false, saved = null;
   const eye = new THREE.Vector3(), dir = new THREE.Vector3(), spot = new THREE.Vector3(), ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
@@ -151,7 +152,7 @@ export function createServer({ world, send, random = Math.random, bots = false }
   const full = (list = null) => ({
     ph: phase, tm: r3(time), bl: r3(buyLeft), rd: round, sc: { ...score }, nd: need, ot: overtime, ps: pistol, w: winner, r: reason, wait: vacantSide && phase !== 'end' ? Math.ceil(limit() - vacant) : 0,
     b: { st: bomb.state, c: bomb.carrier?.id ?? null, s: bomb.site, l: r3(bomb.left), p: [r3(bomb.pos.x), r3(bomb.pos.y), r3(bomb.pos.z)], y: r3(bomb.yaw), u: bomb.item, by: planter },
-    all: !list, a: action ? { id: action.p.id, a: action.kind, t: action.time, s: r3(action.spent) } : null, pl: list ?? all().map(row),
+    gl: [...glass], all: !list, a: action ? { id: action.p.id, a: action.kind, t: action.time, s: r3(action.spent) } : null, pl: list ?? all().map(row),
   });
   const bag = (p) => ({ k: 'bag', inv: { ...p.inv }, n: { ...p.left }, given: { ...p.given }, m: p.money, v: p.vest, h: p.helmet, kt: p.kit });
   const sync = () => { dirty = false; statsIn = STATS; if (syncIn <= 0) { syncIn = SYNC; told.clear(); } const whole = !told.size, list = news(); shout({ k: 's', ...full(whole ? null : list) }); };
@@ -175,7 +176,7 @@ export function createServer({ world, send, random = Math.random, bots = false }
   }
   function open(swap) {
     fill();
-    action = null; planter = null; items.clear(); tail = 0; winner = reason = null;
+    glass.clear(); action = null; planter = null; items.clear(); tail = 0; winner = reason = null;
     bomb.state = 'carried'; bomb.carrier = null; bomb.site = null; bomb.left = 0; bomb.item = 0;
     phase = 'freeze'; time = freezeTime(round, score, need); buyLeft = M.buy;
     const at = { tr: round - 1, ct: round - 1 };
@@ -502,6 +503,10 @@ export function createServer({ world, send, random = Math.random, bots = false }
   }
   const HANDLE = {
     hit: onHit, buy: onBuy, sell: onSell, drop: onDrop, pick: onPick, nade: onNade, boom: onBoom,
+    glass: (p, m) => { // vidro quebrado: o primeiro aviso vale e todos ficam sabendo
+      if (m.r !== round || phase === 'end' || !Number.isInteger(m.i) || !world.panes?.[m.i] || glass.has(m.i)) return;
+      glass.add(m.i); shout({ k: 'glass', r: round, i: m.i, by: p.id, p: vec(m.p), d: vec(m.d, 1.01) });
+    },
     use: (p, m) => { p.want = m.a === 'plant' || m.a === 'defuse' ? m.a : ''; },
     chat: (p, m) => {
       const x = typeof m.x === 'string' ? clean(m.x.slice(0, 400), 120) : ''; if (!x || clock - p.chatAt < 0.4) return;

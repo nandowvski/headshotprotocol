@@ -99,6 +99,7 @@ function build(flats) {
     let s = a0;
     for (const [c, w, g0, g1] of [...gaps].sort((p, q) => p[0] - q[0])) { const l = c - w / 2, r = c + w / 2; put(s, l, y0, y1); put(l, r, y0, y0 + g0); put(l, r, y0 + g1, y1); s = r; }
     put(s, a1, y0, y1);
+    if (o.trim) for (const [c, w, g0, g1] of gaps) if (g0 > 0.1) { const l = c - w / 2, r = c + w / 2, lo = y0 + g0, hi = Math.min(y0 + g1, y1), d = { pane: true, draw: false, surface: 'glass', kind: K.glass }; if (along === 'u') part(l, r, at - 0.015, at + 0.015, lo, hi, d); else part(at - 0.015, at + 0.015, l, r, lo, hi, d); } // vidro de janela, que quebra inteiro
     if (!o.trim) return; const T = t / 2 + 0.045, b = 0.1, d = { color: o.trim, kind: K.paint, ...DECOR }, slat = (s0, s1, b0, b1, e = T) => (along === 'u' ? part(s0, s1, at - e, at + e, b0, b1, d) : part(at - e, at + e, s0, s1, b0, b1, d));
     for (const [c, w, g0, g1] of gaps) { const l = c - w / 2, r = c + w / 2, lo = y0 + g0, hi = Math.min(y0 + g1, y1); slat(l - b, l, lo, hi + b); slat(r, r + b, lo, hi + b); slat(l, r, hi, hi + b); if (g0 > 0.1) slat(l - b - 0.05, r + b + 0.05, lo - 0.07, lo, T + 0.06); } // batente e peitoril, sempre fora do vão
   }

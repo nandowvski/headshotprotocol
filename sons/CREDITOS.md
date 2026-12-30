@@ -82,3 +82,7 @@ Montados por `tools/sons/cura.py`, só com gravações CC0 do OpenGameArt (cópi
 - Trovões: o de Emulius, acima, e "Misc SFX pack", https://opengameart.org/content/misc-sfx-pack
 - Fogo: https://opengameart.org/content/fire-crackling
 - Bomba: "100 CC0 SFX", de rubberduck, https://opengameart.org/content/100-cc0-sfx, e as explosões de Kostrava, acima. O assobio é síntese
+
+## Vidro quebrando
+
+Montado por `tools/sons/vidro.py` só com batidas de vidro CC0 dos pacotes Impact Sounds e Interface Sounds, de Kenney (https://kenney.nl), pela cópia do pacote npm game-sound-effects.

@@ -142,6 +142,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
       state.side = me.side; Object.assign(state.me, { kills: me.kills, deaths: me.deaths, assists: me.assists, teamKills: me.teamKills });
       if (!buying) { state.money = me.money; if (me.alive) { state.vest = me.vest; state.helmet = me.helmet; state.kit = me.kit; } }
     }
+    if (Array.isArray(m.gl)) for (const i of m.gl.slice(0, 200)) world.breakPane?.(i, { quiet: true, remote: true }); // entrou no meio, ou o aviso se perdeu
     for (const [id, c] of chars) { const r = rows.get(id); if (r) { Object.assign(c, { kills: r.kills, deaths: r.deaths, assists: r.assists, money: r.money, ping: r.ping, side: r.side, helmet: r.helmet, kit: r.kit }); if (!waitingFor(c)) c.vest = r.vest; } }
     const b = m.b; if (isObject(b) && BOMB.includes(b.st)) {
       bomb.state = b.st; bomb.carrier = b.st === 'carried' ? who(b.c) : null; bomb.site = b.s === 'A' || b.s === 'B' ? b.s : null;
@@ -210,14 +211,14 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
       const same = playing && player.state.alive && num(m.rd) === state.round && m.where?.some?.((w) => w?.id === self.id && w.alive);
       const ended = state.phase === 'end'; welcomed = true; state.waiting = '';
       if (same) { apply(m); weapons.setRules({ locked: !fighting() }); player.setFrozen(state.phase === 'freeze'); openIf(); return; }
-      clear(); roster = ''; apply(m); const w = cast(m.where); spawn(w); apply(m); // de novo: agora os personagens existem
+      world.mendGlass?.(); clear(); roster = ''; apply(m); const w = cast(m.where); spawn(w); apply(m); // de novo: agora os personagens existem
       if (Array.isArray(m.items)) for (const it of m.items.slice(0, 30)) lay(it);
       if (isObject(m.a)) ON.act({ ...m.a, spent: m.a.s });
       if (state.phase === 'freeze') bus.emit('roundStart', { round: state.round });
       if (state.phase === 'end') { if (!ended) ON.end(m); else { player.setFrozen(true); weapons.setRules({ locked: true }); } }
     },
     round(m) {
-      const side = state.side; state.watching = null; clear(); apply(m); const w = cast(m.where); apply(m); spawn(w); shop(0);
+      world.mendGlass?.(); const side = state.side; state.watching = null; clear(); apply(m); const w = cast(m.where); apply(m); spawn(w); shop(0);
       if (m.swap === true && side !== state.side) bus.emit('sideSwap', { side: state.side });
       bus.emit('roundStart', { round: state.round });
     },
@@ -283,6 +284,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
       grenades?.throwOne(id, eye.set(...m.o), dir.set(...m.d), m.l === 1 ? 'long' : 'short', w, v1.set(...m.v));
       w.net.shot = 0.4;
     },
+    glass(m) { if (m.r === state.round) world.breakPane?.(m.i, { point: vec(m.p) ? eye.set(...m.p) : null, direction: vec(m.d, 1.01) ? dir.set(...m.d) : null, remote: true }); },
     act(m) {
       const w = who(m.id); if (!w || (m.a !== 'plant' && m.a !== 'defuse') || !num(m.t, 0.5, 30)) return;
       action.who = w; action.kind = m.a; action.time = m.t; action.progress = Math.min((num(m.spent, 0, 30) ?? 0) / m.t, 1); state.action = action;
@@ -381,6 +383,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   const act = (kind, gun, at) => { if (active && playing && acts.length < 6) acts.push({ kind, gun, x: at.x, y: at.y, z: at.z }); };
   bus.on('shot', (e) => { if (!active) return; shotN++; act(e.hit === 'world' ? ACT.world : e.hit ? ACT.body : ACT.miss, e.weapon, e.end); });
   bus.on('swing', (e) => { if (!active) return; shotN++; act(e.heavy ? ACT.heavy : ACT.quick, e.weapon, player.state.position); });
+  bus.on('glassBreak', (e) => { if (active && welcomed && !e.remote) up({ k: 'glass', r: state.round, i: e.id, p: pack3(e.point), d: pack3(e.direction) }); });
   bus.on('reload', (e) => { if (active && e.phase === 'start') act(ACT.reload, e.weapon, player.state.position); });
   bus.on('chat', (e) => { if (active && typeof e.text === 'string') chat(e.text, e.team); });
   const chat = (text, team) => up({ k: 'chat', x: clean(text, 120), t: team ? 1 : 0 });

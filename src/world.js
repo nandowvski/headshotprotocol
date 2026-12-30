@@ -20,7 +20,7 @@ const AIR_STEP = 0.1;    // folga para o pé que raspa na borda da caixa durante
 const MAX_MOVE = 0.1;    // deslocamento máximo por subpasso
 const LEDGE_RISE = 4;    // m/s ao completar a subida numa borda
 
-export function createWorld({ scene, renderer }) {
+export function createWorld({ scene, renderer, bus = null }) {
   // ---------- Colisores ----------
   let G0X = 0, G0Z = 0, GN = 0, HALF = 44, BOUNDS = null, floors = null, moveCells = null, rayCells = null, rayList = null, terrain = null; // do mapa em uso; terrain: relevo, só na ilha
   const cellOf = (v, o) => { const c = Math.floor((v - o) / CELL); return c < 0 ? 0 : c >= GN ? GN - 1 : c; };
@@ -28,12 +28,13 @@ export function createWorld({ scene, renderer }) {
   function buildSolids(data) {
     const G0 = -data.half, N = Math.ceil(data.half * 2 / CELL), moves = [], rays = [];
     const at = (v) => { const c = Math.floor((v - G0) / CELL); return c < 0 ? 0 : c >= N ? N - 1 : c; };
+    let panes = 0; // vidros que quebram: o número é a ordem no mapa, igual em todos os computadores
     const list = data.solids.map((s, id) => ({
       id, x0: s.x0, x1: s.x1, y0: s.y0, z0: s.z0, z1: s.z1,
       y1: s.y1, my1: s.cap ? data.capTop : s.y1, // my1: topo para o movimento (paredes altas seguem até o céu)
       axis: s.axis === 'x' ? 1 : s.axis === 'z' ? 2 : 0, h0: s.h0, h1: s.h1,
       slope: s.axis ? (s.h1 - s.h0) / (s.axis === 'x' ? s.x1 - s.x0 : s.z1 - s.z0) : 0,
-      surface: s.surface, move: s.move, ray: s.ray, tag: s.tag, hard: !!s.hard, // hard: nenhuma bala vara
+      surface: s.surface, move: s.move, ray: s.ray, tag: s.tag, pane: s.pane ? panes++ : -1, hard: !!s.hard, // hard: nenhuma bala vara
       stamp: 0, E: s.poly ? edgesOf(s.poly) : null,
     }));
     for (let i = 0; i < N * N; i++) { moves.push([]); rays.push([]); }
@@ -45,7 +46,7 @@ export function createWorld({ scene, renderer }) {
       }
     }
     return {
-      G0, GN: N, moves, rays, tagged: list.filter((b) => b.tag), rayList: list.filter((b) => b.ray),
+      G0, GN: N, moves, rays, tagged: list.filter((b) => b.tag), panes: list.filter((b) => b.pane >= 0), rayList: list.filter((b) => b.ray),
       colliders: list.filter((b) => b.move && !b.axis).map((b) => ({ min: new THREE.Vector3(b.x0, b.y0, b.z0), max: new THREE.Vector3(b.x1, b.my1, b.z1), surface: b.surface })),
     };
   }
@@ -369,6 +370,7 @@ export function createWorld({ scene, renderer }) {
       out.distance = Q.tBest;
       (out.point ??= new THREE.Vector3()).set(rx + dx * Q.tBest, ry + dy * Q.tBest, rz + dz * Q.tBest);
       (out.normal ??= new THREE.Vector3()).set(Q.nX, Q.nY, Q.nZ);
+      out.pane = hitB ? hitB.pane : -1;
       out.surface = hitB ? hitB.surface : floorSurface(out.point.x, out.point.z);
     }
     return true;
@@ -462,6 +464,8 @@ export function createWorld({ scene, renderer }) {
     rec.depth = rec.pieces.map((m) => { const p = new THREE.Mesh(m.geometry, DEPTH_ONLY); p.name = 'fundo'; p.renderOrder = -10; p.matrixAutoUpdate = false; p.visible = false; m.add(p); return p; });
     rec.glass = buildGlass(data);
     if (rec.glass) rec.glass.matrixAutoUpdate = false;
+    rec.windows = buildPanes(rec.solids.panes);
+    if (rec.windows) rec.mesh.add(rec.windows);
     return rec;
   }
   /** Liga colisão, tiro e limites de um mapa já montado. */
@@ -567,7 +571,48 @@ export function createWorld({ scene, renderer }) {
   });
   setQuality({ shadows: true, shadowSize: 1024 });
 
+  // ---------- Vidros que quebram ----------
+  // Quebrar é só daqui em diante: volta inteiro na rodada nova, na partida nova ou na troca de mapa.
+  const broken = new Set(), evGlass = { id: 0, pane: null, point: new THREE.Vector3(), direction: new THREE.Vector3(), quiet: false, remote: false }, eyeG = new THREE.Vector3(), dirG = new THREE.Vector3(), hitG = {};
+  const lift = (b, on) => { b.home ??= [b.x0, b.x1]; [b.x0, b.x1] = on ? b.home : [1e6, 1e6]; }; // para o lado, e não para baixo: um colisor embaixo do piso puxaria o corpo
+  /** Quebra o vidro `id`. quiet: já estava quebrado quando cheguei, sem cacos nem som; remote: veio da rede, não precisa contar a ninguém. false se já estava quebrado. */
+  function breakPane(id, { point = null, direction = null, quiet = false, remote = false } = {}) {
+    const b = cur.solids.panes[id]; if (!b || broken.has(id)) return false;
+    broken.add(id); evGlass.id = id; evGlass.pane = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1 }; evGlass.quiet = quiet; evGlass.remote = remote;
+    if (point) evGlass.point.set(clamp(point.x, b.x0, b.x1), clamp(point.y, b.y0, b.y1), clamp(point.z, b.z0, b.z1)); else evGlass.point.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
+    if (direction) evGlass.direction.copy(direction); else evGlass.direction.set(0, 0, 0);
+    lift(b, false); cur.windows.userData.show(id, false);
+    bus?.emit('glassBreak', evGlass);
+    return true;
+  }
+  /** Resultado de um raycast: se acertou um vidro inteiro, quebra e devolve true; quem chamou lança o raio de novo e ele passa. */
+  const smash = (hit, direction) => hit.pane >= 0 && breakPane(hit.pane, { point: hit.point, direction });
+  /** Quebra os vidros entre a origem e `length` metros adiante, até a primeira parede. */
+  function smashLine(origin, direction, length) { while (raycast(origin, direction, length, hitG) && smash(hitG, direction)); }
+  /** Quebra todo vidro inteiro a até `radius` metros do ponto, menos o que está atrás de parede. Serve para explosão e fogo, e vai sozinho pela rede. Devolve quantos quebraram. */
+  function breakGlass(point, radius) {
+    let n = 0;
+    for (const b of cur.solids.panes) {
+      if (broken.has(b.pane)) continue;
+      const x = clamp(point.x, b.x0, b.x1), y = clamp(point.y, b.y0, b.y1), z = clamp(point.z, b.z0, b.z1), d = Math.hypot(x - point.x, y - point.y, z - point.z); if (d > radius) continue;
+      eyeG.copy(point); eyeG.y += 0.1; // sai do chão
+      const open = (u, v, w) => { dirG.set(u, v, w).sub(eyeG); const l = dirG.length(); return l < 0.1 || !raycast(eyeG, dirG.multiplyScalar(1 / l), l - 0.06, hitG, true); };
+      if (!open((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2) && !open(x, y, z)) continue;
+      dirG.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2).sub(point).normalize();
+      if (breakPane(b.pane, { point: eyeG.set(x, y, z), direction: dirG })) n++;
+    }
+    return n;
+  }
+  /** Todos os vidros inteiros de novo. */
+  function mendGlass() {
+    for (const id of broken) { lift(cur.solids.panes[id], true); cur.windows.userData.show(id, true); }
+    broken.clear(); bus?.emit('glassMend');
+  }
+  bus?.on('roundStart', mendGlass);
+  bus?.on('explode', (e) => breakGlass(e.position, 6)); bus?.on('bombExplode', (e) => breakGlass(e.position, 22)); bus?.on('bombaCaiu', (e) => breakGlass(e.position, 7));
+
   const world = {
+    smash, smashLine, breakPane, breakGlass, mendGlass, get panes() { return cur.solids.panes; }, get broken() { return broken; },
     moveBody, canStand, raycast, exit, nearEdge, setQuality, sun, group, load, siteAt, toggle, groundAt: (x, z) => groundAt(x, z), buried: (p) => buried(p), get scenery() { return cur.scenery ?? null; },
     name: '', colliders: null, bounds: null, spawn: null, bots: null, menuCamera: null, info: null,
   };
@@ -580,6 +625,7 @@ export function createWorld({ scene, renderer }) {
   }
   /** Troca o mapa: 'treino' ou 'fabrica'. O primeiro uso monta a malha; depois ela fica guardada fora da cena. */
   function load(name) {
+    mendGlass();
     if (name === cur.name) return;
     if (!MAPS[name]) throw new Error(`mapa desconhecido: ${name}`);
     const next = cache[name] ??= build(name);
@@ -743,7 +789,7 @@ function buildGeometry({ solids: MAP, floors, decals, meshes, cull = true, dirt 
 
 /** Vidros do mapa: malha à parte, transparente, com reflexos em diagonal e a borda esverdeada. Não faz sombra. */
 function buildGlass({ solids: MAP }) {
-  const parts = MAP.filter((s) => s.draw && s.kind === KIND.glass), pos = [], uv = [];
+  const parts = MAP.filter((s) => s.draw && !s.pane && s.kind === KIND.glass), pos = [], uv = [];
   if (!parts.length) return null;
   for (const s of parts) {
     const g = new THREE.BoxGeometry(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0).translate((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, (s.z0 + s.z1) / 2).toNonIndexed();
@@ -751,6 +797,26 @@ function buildGlass({ solids: MAP }) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const m = new THREE.Mesh(g, glassMaterial());
+  m.name = 'vidro'; m.renderOrder = -1;
+  return m;
+}
+/** Vidros que quebram, todos numa malha só: o quebrado some juntando os cantos num ponto. Vidro largo é desenhado em folhas de mais ou menos 1,3 m. */
+function buildPanes(list) {
+  if (!list.length) return null;
+  const pos = [], uv = [], at = [];
+  for (const b of list) {
+    const alongX = b.x1 - b.x0 > b.z1 - b.z0, a = alongX ? b.x0 : b.z0, l = (alongX ? b.x1 - b.x0 : b.z1 - b.z0), n = Math.max(1, Math.round(l / 1.3)), c = alongX ? (b.z0 + b.z1) / 2 : (b.x0 + b.x1) / 2; at.push([pos.length, n * 18]);
+    for (let i = 0; i < n; i++) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const s = a + l * (i + u) / n, y = b.y0 + (b.y1 - b.y0) * v; pos.push(...(alongX ? [s, y, c] : [c, y, s])); uv.push(u, v); }
+  }
+  const g = new THREE.BufferGeometry(), p = new THREE.Float32BufferAttribute(pos, 3), whole = p.array.slice();
+  g.setAttribute('position', p); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeBoundingSphere();
+  const mat = glassMaterial(); mat.side = THREE.DoubleSide;
+  const m = new THREE.Mesh(g, mat); m.name = 'janelas'; m.renderOrder = -1; m.matrixAutoUpdate = false; m.raycast = () => {};
+  m.userData.show = (id, on) => { const [o, n] = at[id]; if (on) p.array.set(whole.subarray(o, o + n), o); else p.array.fill(0, o, o + n); p.needsUpdate = true; };
+  return m;
+}
+function glassMaterial() {
   const N = 64, data = new Uint8Array(N * N * 4), tint = [196, 226, 226];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const u = (i + 0.5) / N, v = (j + 0.5) / N, d = u + v * 0.6, o = (j * N + i) * 4, band = (c, w) => Math.max(0, 1 - Math.abs(d - c) / w) ** 0.6;
@@ -760,9 +826,7 @@ function buildGlass({ solids: MAP }) {
   }
   const t = new THREE.DataTexture(data, N, N);
   t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
-  m.name = 'vidro'; m.renderOrder = -1;
-  return m;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false });
 }
 
 // ---------- Tom da imagem ----------
