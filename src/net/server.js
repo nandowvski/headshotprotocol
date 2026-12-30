@@ -12,7 +12,7 @@ export const SLOTS = Object.keys(CONFIG.slots);
 const PARTS = new Set(['head', 'torso', 'thigh', 'arm', 'leg']);
 const HEIGHTS = [1.05, 1.6, 0.4]; // pontos do corpo que a explosão precisa enxergar
 const SITE_HIGH = 1.7, EPS = 1e-9;
-const GRACE = 0.35; // s: granada que saiu da mão antes de saber que morreu ainda voa. Tiro e facada, não: dois jogadores não se matam ao mesmo tempo (Nando, 30/12)
+const GRACE = 0.35; // s: granada que saiu da mão antes de saber que morreu ainda voa e estoura, mas não machuca. Morto não mata: nem tiro, nem facada, nem granada (Nando, 30/12)
 const LATE_BUY = 0.4; // s: compra que saiu a tempo e chegou atrasada
 const EMPTY = 30, FIRST = 60; // s esperando um lado vazio; FIRST: ninguém desse lado chegou a entrar
 const TEAM = 5, HOLD = 60; // completar com bots: vagas por lado; s que a vaga de quem ainda não entrou, ou caiu, espera por ele
@@ -250,7 +250,7 @@ export function createServer({ world, send, random = Math.random, bots = false }
     if (v.hp === 0) { if (by && by !== v && by.side === v.side && !by.bot) betray(by); count(); }
   }
   function die(v, by, gun) {
-    v.alive = false; v.deaths++; v.deadAt = clock; v.want = ''; v.goneIn = v.bot ? 0.05 : 1.5; v.shed = false; // o jogo dele larga as armas; se não largar, sai daqui
+    v.alive = false; v.deaths++; v.deadAt = clock; v.nades.clear(); v.want = ''; v.goneIn = v.bot ? 0.05 : 1.5; v.shed = false; // o jogo dele larga as armas; se não largar, sai daqui
     v.vest = 0; v.helmet = v.kit = false;
     if (action?.p === v) cancel();
     if (!by || by === v) return null;
@@ -381,7 +381,7 @@ export function createServer({ world, send, random = Math.random, bots = false }
     const id = carryMax(m.id) ? m.id : null, o = vec(m.o), d = vec(m.d, 1.01), v = vec(m.v, 25), g = num(m.g, 1, 1e9);
     if (!id || !o || !d || !v || !g || !p.in || (!p.alive && clock - p.deadAt > GRACE) || phase === 'end' || phase === 'freeze' || p.inv[id] !== id) return;
     if (Math.hypot(o[0] - p.pos.x, o[2] - p.pos.z) > 5) return;
-    hand(p, id, -1); if (id === 'he') p.nades.set(g, { at: clock, o });
+    hand(p, id, -1); if (id === 'he' && p.alive) p.nades.set(g, { at: clock, o });
     shout({ k: 'nade', by: p.id, g, id, o, d, v, l: m.l === 1 ? 1 : 0 });
   }
   function onBoom(p, m) {

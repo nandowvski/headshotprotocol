@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="abaab6554443">
+<meta name="versao" content="19cdced79541">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -475,6 +475,7 @@ body:not([data-map=direita]) #brTop{top:34px}body:not([data-map=direita]) #brFee
 #dano{display:none;position:absolute;left:20px;top:calc(var(--map) + 34px);width:290px;padding:8px 12px 9px;background:linear-gradient(90deg,rgb(10 13 18/.6),rgb(10 13 18/.38));font:600 14px/1.35 var(--text);color:#d6dde5}body[data-map=direita] #dano{top:236px}body[data-game=destruicao] #dano.on{display:block}body[data-mode=paused] #dano,#hud.covered #dano{visibility:hidden}
 #dano h4{display:flex;justify-content:space-between;margin:0 0 2px;font:600 15px/1.2 var(--big);text-transform:uppercase;letter-spacing:.04em;color:#aeb8c3}#dano p+h4,#dano h4+h4{margin-top:7px}#dano h4 b{color:#fff}
 #dano p{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:8px;align-items:baseline;margin:0}#dano .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px;color:#ffb3aa}#dano .ally .n{color:#9fcfff}#dano small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:#b4bec9}#dano b{font-variant-numeric:tabular-nums;color:#fff}
+#version{position:fixed;right:10px;bottom:5px;font:500 11px/1 var(--text);letter-spacing:.04em;color:rgb(255 255 255/.5);text-shadow:0 1px 2px #000;pointer-events:none;font-variant-numeric:tabular-nums} /* número da versão, no canto do menu */
 </style>
 <style>
 /* Battle Royale no visual de 30/12. Vem depois de tema.css e usa as variáveis dele. */
@@ -639,6 +640,7 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 
 <main id="menu">
   <div id="news" role="status" hidden><p id="newsText"></p><button id="newsYes" type="button" class="go"></button><button id="newsNo" type="button"></button></div>
+  <small id="version">v0.030</small>
   <header class="brand"><h1>Headshot<br>Protocol</h1><span>beta</span></header>
   <nav class="home" aria-label="Menu">
     <button id="toModes" class="main" type="button">Jogar</button>
@@ -14148,6 +14150,7 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
     g.wait = !!mode2 && kind === "long";
     g.touched = false;
     g.air = 0;
+    g.dud = false;
     g.axis.set(-direction.z, 0.25, direction.x).normalize();
     g.spin = kind === "long" ? -11 : -5;
     g.fuse = mode2?.fuse[id] ?? cfg.fuse;
@@ -14159,6 +14162,7 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
     g.mesh.quaternion.identity();
   }
   function move(g) {
+    if (!g.dud && (g.by === "player" ? player2.state.alive === false : g.by.alive === false)) g.dud = true;
     g.prev.copy(g.pos);
     g.fuse -= STEP;
     g.air += STEP;
@@ -14235,6 +14239,7 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
       if (g.by === "player") net.boom(g.tag, g.pos);
       return;
     }
+    if (g.dud) return;
     if (mode2?.mine && g.by !== "player") return;
     for (const c of characters2.list) {
       if (!c.alive) continue;
@@ -21326,7 +21331,7 @@ function createFilm() {
   canvas2.width = W3 * 2;
   canvas2.height = H4 * 2;
   const g = canvas2.getContext("2d"), CX = W3 / 2, CY = 136, still = matchMedia("(prefers-reduced-motion: reduce)");
-  const LAND = 0.75, BOOM = 1.35, END2 = 3.6;
+  const LAND2 = 0.75, BOOM = 1.35, END2 = 3.6;
   const HE2 = [0, 2.5, 4.5, 6.5, 8], FLASH2 = [1, -1];
   let id = "", t0 = 0, raf = 0;
   const oval2 = (x, y, r, k = 0.4) => {
@@ -21376,7 +21381,7 @@ function createFilm() {
   }
   function grenade2(t) {
     if (t >= BOOM) return;
-    const fall = Math.min(t / LAND, 1), hop = t > LAND ? Math.abs(Math.sin((t - LAND) / (BOOM - LAND) * Math.PI * 2)) * 12 * (1 - (t - LAND) / (BOOM - LAND)) : 0;
+    const fall = Math.min(t / LAND2, 1), hop = t > LAND2 ? Math.abs(Math.sin((t - LAND2) / (BOOM - LAND2) * Math.PI * 2)) * 12 * (1 - (t - LAND2) / (BOOM - LAND2)) : 0;
     const x = CX - 95 * (1 - fall), y = CY - (1 - fall * fall) * 120 - hop;
     g.fillStyle = "rgb(0 0 0/.35)";
     oval2(x, CY, 4 + 3 * fall);
@@ -21609,7 +21614,7 @@ function createMapDemo(canvas2) {
 function createMinimap(canvas2) {
   const g = canvas2.getContext("2d"), plan = document.createElement("canvas");
   let match2 = null, world2 = null, characters2 = null, player2 = null;
-  let zoom = 1, turning = true, size = 0, dpr = 1, k = 1, wait2 = 0, dirty = true, drawn2 = null;
+  let zoom = 1, turning = true, size = 0, dpr = 1, k = 1, wait2 = 0, dirty = true, drawn2 = null, clock2 = 0;
   let left = 0, top2 = 0;
   let ox = 0, oz = 0, cos = 1, sin = 0, px = 0, py = 0, mid = 0, low = 0;
   function resize2() {
@@ -21647,6 +21652,17 @@ function createMinimap(canvas2) {
     g.stroke();
     g.fillStyle = color;
     g.fill();
+  }
+  function pulse() {
+    const t = clock2 % 1;
+    g.beginPath();
+    g.arc(px, py, (4 + 9 * t) * dpr, 0, TAU4);
+    g.lineWidth = 2 * dpr;
+    g.strokeStyle = ENEMY;
+    g.globalAlpha = 1 - t;
+    g.stroke();
+    g.globalAlpha = 1;
+    dot3(4 + 1.2 * Math.cos(t * TAU4), ENEMY);
   }
   function word(s, px1, color) {
     g.font = `800 ${px1 * dpr}px 'Saira Condensed',Impact,sans-serif`;
@@ -21724,8 +21740,8 @@ function createMinimap(canvas2) {
     }
     if (bomb.position && (bomb.state === "planted" || bomb.state === "dropped" && s.side === "tr")) {
       place3(bomb.position.x, bomb.position.z, true);
-      dot3(bomb.state === "planted" ? 7 : 5.5, bomb.state === "planted" ? ENEMY : C42);
-      if (bomb.state === "planted") word("C4", 11, "#fff");
+      if (bomb.state === "planted") pulse();
+      else dot3(5.5, C42);
     }
     arrow(g, dpr, mid, low, turn2 - yaw, 9 * dpr, who ? ALLY : "#fff");
   }
@@ -21746,6 +21762,7 @@ function createMinimap(canvas2) {
     },
     /** Redesenha no máximo 30 vezes por segundo. */
     update(dt) {
+      clock2 += dt;
       if ((wait2 -= dt) > 0) return;
       wait2 = Math.max(wait2 + RATE3, 0);
       if (dirty || drawn2 !== world2.info) build5();
@@ -26746,6 +26763,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
     v.alive = false;
     v.deaths++;
     v.deadAt = clock2;
+    v.nades.clear();
     v.want = "";
     v.goneIn = v.bot ? 0.05 : 1.5;
     v.shed = false;
@@ -26944,7 +26962,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
     if (!id || !o || !d || !v || !g || !p.in || !p.alive && clock2 - p.deadAt > GRACE || phase === "end" || phase === "freeze" || p.inv[id] !== id) return;
     if (Math.hypot(o[0] - p.pos.x, o[2] - p.pos.z) > 5) return;
     hand(p, id, -1);
-    if (id === "he") p.nades.set(g, { at: clock2, o });
+    if (id === "he" && p.alive) p.nades.set(g, { at: clock2, o });
     shout({ k: "nade", by: p.id, g, id, o, d, v, l: m.l === 1 ? 1 : 0 });
   }
   function onBoom(p, m) {
@@ -51787,12 +51805,27 @@ function zoneAt(t, mode2, last2, out = {}) {
   out.z = last2.z * m;
   return out;
 }
-function redAt(t, mode2, seed, out = {}) {
-  const a = seed % 6283 / 1e3, b = (seed >>> 8) % 6283 / 1e3, u = t * (seed & 1 ? 1 : -1);
-  out.on = t >= mode2.red.start;
-  out.r = mode2.red.r;
-  out.x = 200 * Math.sin(a + u * 0.043) + 45 * Math.sin(b + u * 0.017);
-  out.z = 185 * Math.sin(b + u * 0.031) + 40 * Math.cos(a + u * 0.021);
+var LAND = [234, 198, 194, 206, 206, 206, 216, 200, 200, 216, 214, 228, 242, 236, 240, 226, 210, 196, 156, 156, 158, 186, 192, 204];
+var safe = {};
+function redAt(t, mode2, seed, last2, out = {}) {
+  const a = seed % 6283 / 1e3, b = (seed >>> 8) % 6283 / 1e3, u = t * 1.35 * (seed & 1 ? 1 : -1), z = zoneAt(t, mode2, last2, safe);
+  out.on = t >= mode2.red.start && z.r > 80;
+  out.r = Math.min(mode2.red.r, z.r * 0.4);
+  let x = 0.85 * Math.sin(a + u * 0.021) + 0.2 * Math.sin(b + u * 0.011), y = 0.85 * Math.sin(b + u * 0.017) + 0.2 * Math.cos(a + u * 0.012);
+  const n2 = Math.hypot(x, y), room = Math.min(z.r, 300) - out.r;
+  if (n2 > 1) {
+    x /= n2;
+    y /= n2;
+  }
+  x = z.x + x * room;
+  y = z.z + y * room;
+  const m = Math.hypot(x, y), w = (Math.atan2(y, x) / 6.28319 + 1) % 1 * 24, i = Math.floor(w) % 24, far3 = LAND[i] + (LAND[(i + 1) % 24] - LAND[i]) * (w % 1);
+  if (m > far3) {
+    x *= far3 / m;
+    y *= far3 / m;
+  }
+  out.x = x;
+  out.z = y;
   return out;
 }
 var BOMB3 = { kill: 4.2, reach: 11, hurt: 90, fall: 2.2, speed: 48 };
@@ -51980,10 +52013,10 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
   let bombIn = 0;
   const inRed = (p) => red.on && Math.hypot(p.x - red.x, p.z - red.z) < red.r + 6;
   function raid(dt) {
-    redAt(time, mode2, seed, red);
+    redAt(time, mode2, seed, last2, red);
     if (red.on && (bombIn -= dt) <= 0) {
       bombIn += mode2.red.every * (0.6 + rnd2() * 0.8);
-      const w = redAt(time + BOMB3.fall, mode2, seed), q = rnd2() * 6.283, r = w.r * Math.sqrt(rnd2()), x = w.x + Math.cos(q) * r, z = w.z + Math.sin(q) * r, low = ground(x, z), y = Math.max(low, ground.top?.(x, z) ?? low);
+      const w = redAt(time + BOMB3.fall, mode2, seed, last2), q = rnd2() * 6.283, r = w.r * Math.sqrt(rnd2()), x = w.x + Math.cos(q) * r, z = w.z + Math.sin(q) * r, low = ground(x, z), y = Math.max(low, ground.top?.(x, z) ?? low);
       const b = { x, y, z, t: time + BOMB3.fall, roof: y > low + 0.8 || low < 4.2 };
       bombs.push(b);
       say2("bomb", { ...b });
@@ -55704,7 +55737,7 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
       if (phase !== "play") return;
       time += dt;
       zoneAt(time, mode2, last2, zone);
-      redAt(time, mode2, seed, red);
+      redAt(time, mode2, seed, last2, red);
       if (own2.boost > 0) own2.boost = Math.max(0, own2.boost - dt);
       for (const p of list2) if (p.state === "down") {
         if (p.helper) p.helped = Math.min(RAISE, p.helped + dt);

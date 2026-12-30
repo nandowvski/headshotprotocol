@@ -150,6 +150,11 @@ test('granada: dano do servidor, uma por compra, aliado leva metade', () => {
   g.run(1); g.s.receive('t0', { k: 'boom', g: 1, p: [0, 0.06, 0] }); g.s.receive('t0', { k: 'boom', g: 1, p: [0, 0.06, 0] });
   assert.ok(g.P('c0').hp < 30 && g.P('c0').hp >= 0); assert.ok(g.P('t1').hp >= 50 && g.P('t1').hp < 100); assert.equal(g.P('t0').hp, 100); assert.equal(g.log.filter((l) => l[1].k === 'hurt').length, 2);
 });
+test('granada de quem já morreu estoura, mas não machuca', () => {
+  const g = game(2, 1); assert.equal(g.buy('t0', 'he'), ''); g.live(); g.pose('t0', 0, 10); g.pose('t1', 30, 30); g.pose('c0', 0, 1.5);
+  g.s.receive('t0', { k: 'nade', id: 'he', g: 1, o: [0, 1.6, 10], d: [0, 0, -1], v: [0, 0, 0] }); g.run(0.5); g.kill('c0', 't0'); assert.equal(g.P('t0').alive, false); g.run(0.5);
+  g.s.receive('t0', { k: 'boom', g: 1, p: [0, 0.06, 0] }); assert.equal(g.P('c0').hp, 100);
+});
 test('matar aliados: castigo de 5, 10 e 15 s e expulsão no quarto', () => {
   const g = game(5, 1); g.live(); const m0 = g.P('t0').money;
   for (let i = 1; i <= 4; i++) { g.pose('t0', 0, 0); g.pose(`t${i}`, 2, 0); for (let k = 0; k < 6 && g.P(`t${i}`).alive; k++) { g.hit('t0', `t${i}`, 'glock', 50, 'head'); g.run(0.4); } if (i === 1) assert.equal(g.P('t0').money, m0 - 300); }
