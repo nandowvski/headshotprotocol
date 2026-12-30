@@ -103,15 +103,30 @@ export function createVisual({ scene, camera, info }) {
     });
     for (const m of [...boxes, ...lids]) { m.count = list.length; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); }
   }
-  // Drops: caixa grande que desce de paraquedas, com fumaça vermelha para achar de longe.
+  // Drops: caixa grande que desce de paraquedas, com fumaça vermelha para achar de longe: baforadas que nascem na caixa, sobem, crescem e vão com o vento. Tudo na placa de vídeo, um desenho por caixa.
   const dropBox = blocks([[1.5, 1.1, 1.1, 0, 0.55, 0, 0xb8322a], [1.54, 0.12, 1.14, 0, 0.3, 0, 0xe6e4dc], [1.54, 0.12, 1.14, 0, 0.85, 0, 0xe6e4dc], [0.14, 1.14, 1.14, -0.45, 0.56, 0, 0x2a2d31], [0.14, 1.14, 1.14, 0.45, 0.56, 0, 0x2a2d31]]), drops = [];
-  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xff4a34, transparent: true, opacity: 0.3, depthWrite: false }), smokeGeo = new THREE.CylinderGeometry(1.6, 0.35, 34, 10, 1, true).translate(0, 18, 0);
+  const PUFFS = 56, smokeGeo = new THREE.InstancedBufferGeometry(); smokeGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); smokeGeo.setIndex([0, 1, 2, 0, 2, 3]); smokeGeo.instanceCount = PUFFS;
+  smokeGeo.setAttribute('seat', new THREE.InstancedBufferAttribute(Float32Array.from({ length: PUFFS * 2 }, (_, i) => (i % 2 ? ((i >> 1) * 0.618) % 1 : (PUFFS - 1 - (i >> 1)) / PUFFS)), 2)); // vez e sorte de cada baforada
+  const smokeOf = () => { const m = new THREE.Mesh(smokeGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, on: { value: 0 } },
+    vertexShader: `attribute vec2 seat; uniform float t, on; varying vec2 vAt; varying float vA, vAge, vLuck;
+      void main() { float life = 15.0, age = fract(t / life + seat.x), luck = seat.y, a = age * life; vLuck = luck; vAge = age; vAt = position.xy;
+        float high = 58.0 * pow(age, 1.15), swing = sin(a * 0.7 + luck * 6.28) * (0.15 + age * 1.6), size = 0.55 + 9.0 * pow(age, 0.8);
+        vec3 at = (modelMatrix * vec4(0.0, 1.1, 0.0, 1.0)).xyz + vec3(high * 0.32 * age + swing + (luck - 0.5) * age * 3.0, high, high * 0.18 * age + cos(a * 0.6 + luck * 9.0) * (0.15 + age * 1.6));
+        float turn = luck * 6.28 + a * (luck - 0.5) * 0.5, c = cos(turn), s = sin(turn); vec4 v = viewMatrix * vec4(at, 1.0); v.xy += mat2(c, s, -s, c) * position.xy * size; vAt = mat2(c, s, -s, c) * position.xy;
+        vA = on * smoothstep(0.0, 0.04, age) * pow(1.0 - age, 1.2) * smoothstep(1.0, 5.0, -v.z); if (a > t) vA = 0.0; // ainda não nasceu
+         gl_Position = projectionMatrix * v; if (vA < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `varying vec2 vAt; varying float vA, vAge, vLuck;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() { vec2 q = vAt * 1.7 + vLuck * 40.0; float r = length(vAt), w = n(q * 1.3 + vAge * 2.0) * 0.62 + n(q * 3.1 - vAge * 3.0) * 0.38, body = smoothstep(1.0, 0.25, r + (0.5 - w) * 0.9); float a = body * vA * 0.62; if (a < 0.01) discard;
+        float sun = clamp(0.5 + vAt.y * 0.45 + (w - 0.5) * 0.9, 0.0, 1.0); vec3 c = mix(vec3(0.36, 0.05, 0.04), vec3(0.93, 0.30, 0.22), sun); c = mix(c, vec3(0.80, 0.52, 0.48), vAge * 0.55); gl_FragColor = vec4(c, a); #include <colorspace_fragment>
+      }`.replace('; #include', ';\n#include') })); m.frustumCulled = false; m.renderOrder = 3; return m; };
   /** Cada quadro, entre begin e end: onde está cada caixa (time: relógio da partida). */
   function crates(list, time) {
-    while (drops.length > list.length) root.remove(drops.pop());
+    while (drops.length > list.length) { const g = drops.pop(); g.children[1].material.dispose(); root.remove(g); };
     list.forEach((c, i) => {
-      if (!drops[i]) { const g = drops[i] = new THREE.Group(); g.add(new THREE.Mesh(dropBox, solid), new THREE.Mesh(smokeGeo, smokeMat)); g.traverse((o) => { o.raycast = () => {}; }); root.add(g); }
-      const up = Math.max(0, c.land - time) * 5.5, g = drops[i]; g.position.set(c.x, c.y + up, c.z); g.children[1].visible = !c.open && up <= 0; g.children[0].visible = true;
+      if (!drops[i]) { const g = drops[i] = new THREE.Group(); g.add(new THREE.Mesh(dropBox, solid), smokeOf()); g.traverse((o) => { o.raycast = () => {}; }); root.add(g); }
+      const up = Math.max(0, c.land - time) * 5.5, g = drops[i]; g.position.set(c.x, c.y + up, c.z); const f = g.children[1], u = f.material.uniforms, dt = Math.min(Math.max(time - (g.seen ?? time), 0), 0.1); g.seen = time; if (up <= 0) u.t.value = time - c.land; u.on.value = Math.min(1, Math.max(0, u.on.value + (up <= 0 && !c.open ? dt : -dt / 5))); f.visible = u.on.value > 0; // aberta a caixa, a fumaça se desfaz
       if (up > 0) { p.set(c.x, c.y + up - 0.3, c.z); api.chute(p, 0, 1, 3, 1.45); }
     });
   }

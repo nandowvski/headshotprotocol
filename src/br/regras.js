@@ -82,6 +82,7 @@ export const MODES = {
   big: { name: 'Você e 32 bots', players: 33, zone: { wait: 60, close: 420 }, drops: [90, 170, 250, 330] },
   mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, zone: { wait: 45, close: 300 }, drops: [90, 180] },
 };
+export const DEVICES = 10; // aparelhos de ressurreição espalhados, fora os dos drops
 export const TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
 export const RAISE = 10; // s segurando a tecla para levantar alguém
 const START = 330, END = 5;

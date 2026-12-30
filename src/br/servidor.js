@@ -41,7 +41,10 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     for (const spots of rooms.values()) { const at = Math.floor(rnd() * spots.length); piles[h++].forEach((goods, i) => { const s = spots[(at + i) % spots.length], turn = Math.floor(i / spots.length); spill(goods, s.x, s.y, s.z, turn * 2.5); }); }
   }
   const chests = !parts.chests ? [] : info.chests.map((c, i) => ({ ...c, i, tier: R.chestTier(tierAt(c.region), rnd), open: false }));
-  if (parts.devices) info.devices.forEach((d) => put({ kind: 'device', what: 'device' }, d.x, d.y, d.z));
+  if (parts.devices) { // sorteados pela ilha inteira, cada um numa casa diferente e longe do anterior (Nando, 30/12); os dos drops são à parte
+    const homes = new Map(); for (const s of info.loot) if (s.room) (homes.get(s.room) ?? homes.set(s.room, []).get(s.room)).push(s); const free = [...homes.values()], used = [];
+    while (used.length < R.DEVICES && free.length) { let best = 0, top = -1; for (let k = 0; k < 6; k++) { const i = Math.floor(rnd() * free.length), s = free[i][0], d = used.reduce((m, u) => Math.min(m, dist(u, s)), 999); if (d > top) { top = d; best = i; } } const [l] = free.splice(best, 1), s = l[Math.floor(rnd() * l.length)]; used.push(s); put({ kind: 'device', what: 'device' }, s.x, s.y, s.z, 5); }
+  }
   const crates = [];
   const panel = { tries: 0, lock: 0, open: false }; let souvenir = null;
 
