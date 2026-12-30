@@ -420,7 +420,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     }
     cases.material = caseMaterials[d];
     if (d) viewScene.environment = envs[d] ??= makeEnvironment(true);
-    viewScene.environmentIntensity = d === 2 ? 1.15 : 1;
+    viewScene.environmentIntensity = d === 2 ? 1.28 : 1;
     fill.visible = d === 0; rim.visible = d === 2;
     warm = true; // o próximo quadro compila e envia tudo deste nível de uma vez: nada engasga no primeiro tiro ou na recarga
   }

@@ -71,14 +71,14 @@ body:not([data-screen=gear]) #menu .slots button[aria-pressed=true]{border-color
 #hud{text-shadow:0 1px 2px rgb(0 0 0/.55)}
 .track{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgb(255 255 255/.16);overflow:hidden}.track i{display:block;height:100%;background:#fff;transform-origin:left;transition:transform .15s}
 #life,#ammo{bottom:22px;border-radius:0;padding:8px 18px 14px}
-#life{left:22px;min-width:216px;background:linear-gradient(90deg,rgb(10 13 18/.8),rgb(10 13 18/.5) 70%,rgb(10 13 18/.12))}#life>svg:first-of-type{fill:#fff}#life strong{font-size:50px;font-weight:700}
+#life{left:22px;min-width:216px;background:linear-gradient(90deg,rgb(10 13 18/.84),rgb(10 13 18/.66) 75%,rgb(10 13 18/.3))}#life>svg:first-of-type{fill:#fff}#life strong{font-size:50px;font-weight:700}
 #life .track i{background:linear-gradient(90deg,#fff,#dfe7ee)}#life.low{background:linear-gradient(90deg,rgb(150 24 16/.88),rgb(150 24 16/.35))}#life.low .track i{background:#ff5a48}
 #life #vestOn{padding-left:14px;margin-left:6px;border-left:1px solid rgb(255 255 255/.22)}#life #vestOn strong{font-size:32px}
-#ammo{right:22px;min-width:200px;background:linear-gradient(270deg,rgb(10 13 18/.8),rgb(10 13 18/.5) 70%,rgb(10 13 18/.12))}#ammo #wname{display:block;font:600 16px/1 var(--big);letter-spacing:.05em;text-transform:uppercase;color:#cdd5dd}
+#ammo{right:22px;min-width:200px;background:linear-gradient(270deg,rgb(10 13 18/.84),rgb(10 13 18/.66) 75%,rgb(10 13 18/.3))}#ammo #wname{display:block;font:600 16px/1 var(--big);letter-spacing:.05em;text-transform:uppercase;color:#cdd5dd}
 #ammo strong{font-size:56px;font-weight:700}#ammo p{font-size:26px;color:#b9c2cc}#ammo .track i{transform-origin:right}#ammo.low .track i{background:#ff5a48}#ammo:is(.knife,.single) .track{display:none}#ammo.knife{min-width:0;padding-bottom:10px}
-#cash{left:22px;bottom:104px;border-radius:0;padding:5px 18px 6px;background:linear-gradient(90deg,rgb(10 13 18/.8),rgb(10 13 18/.12))}#cash strong{font-size:36px;font-weight:700;color:var(--ouro)}#cash small{font-weight:600}
-#gearbar{right:22px;bottom:122px;gap:3px}#gearbar p{height:36px;border-radius:0;border:0;padding:0 8px 0 26px;background:linear-gradient(270deg,rgb(10 13 18/.6),transparent);opacity:.66;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
-#gearbar p.on{background:linear-gradient(270deg,rgb(10 13 18/.88),rgb(10 13 18/.35) 75%,transparent);box-shadow:inset -3px 0 0 var(--red)}#gearbar kbd{border:0;background:rgb(255 255 255/.14);font-size:12px}#gearbar p.on kbd{background:#fff;color:var(--ink);text-shadow:none}
+#cash{left:22px;bottom:104px;border-radius:0;padding:5px 18px 6px;background:linear-gradient(90deg,rgb(10 13 18/.84),rgb(10 13 18/.6) 75%,rgb(10 13 18/.25))}#cash strong{font-size:36px;font-weight:700;color:var(--ouro)}#cash small{font-weight:600}
+#gearbar{right:22px;bottom:122px;gap:3px}#gearbar p{height:36px;border-radius:0;border:0;padding:0 8px 0 40px;background:linear-gradient(270deg,rgb(10 13 18/.72),rgb(10 13 18/.55) 65%,transparent);color:#d3dae2;opacity:.85;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+#gearbar p.on{color:#fff;opacity:1;background:linear-gradient(270deg,rgb(10 13 18/.94),rgb(10 13 18/.8) 65%,transparent);box-shadow:inset -3px 0 0 var(--red)}#gearbar kbd{border:0;background:rgb(255 255 255/.14);font-size:12px}#gearbar p.on kbd{background:#fff;color:var(--ink);text-shadow:none}
 body[data-game=destruicao] #gearbar{bottom:164px}#c4{right:22px;bottom:122px;border-radius:0;background:linear-gradient(270deg,rgb(10 13 18/.8),rgb(10 13 18/.25));padding:6px 12px}#c4.me{background:var(--ouro);text-shadow:none}#c4 svg{fill:var(--ouro)}
 #map{left:22px;top:22px;background:rgb(10 13 18/.66);border-radius:6px;box-shadow:0 0 0 1px rgb(255 255 255/.22),0 8px 22px rgb(0 0 0/.35)}
 /* Alto: tempo e placar */

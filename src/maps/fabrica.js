@@ -407,7 +407,7 @@ export function buildFabrica() {
   return {
     solids, floors: [{ x0: -70, x1: 70, z0: -70, z1: 70, surface: 'concrete' }], decals, meshes, info, cull: false,
     BOUNDS: { minX: X(47) - 0.3, maxX: X(1227) + 0.3, minZ: Z(38) - 0.3, maxZ: Z(703) + 0.3 }, capTop: 40, half: 70, shadow: [54, 33, 112], shadowScale: 2,
-    concrete: 0xa09e97, dirt: 0x77736a, spawn: info.spawns.tr[0], bots: [],
+    concrete: 0xa09e97, dirt: 0x77736a, wet: 1, spawn: info.spawns.tr[0], bots: [],
     menuCamera: { position: [X(1200), 4.2, Z(300)], target: [X(1040), 0.5, Z(170)] },
   };
 }

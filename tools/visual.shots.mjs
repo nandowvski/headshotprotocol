@@ -1,5 +1,6 @@
 // Prints das telas: node tools/visual.shots.mjs <pasta> [qualidade] [nomes...]
 import { open } from './browser.mjs'; import fs from 'node:fs';
+// MAPA=paraiso troca o mapa da partida.
 const [dir = '/tmp/v', q = 'alto', ...only] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });
 const { page, errors, close } = await open({ width: +(process.env.W ?? 1600), height: +(process.env.H ?? 900) });
 const want = (n) => !only.length || only.includes(n);
