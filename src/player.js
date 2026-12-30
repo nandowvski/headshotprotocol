@@ -226,7 +226,7 @@ export function createPlayer({ camera, world, input, bus }) {
         if (impact > 0) {
           state.landing = Math.max(state.landing, impact);
           dip.v -= impact * 3;
-          evLand.surface = surface; evLand.impact = impact;
+          evLand.surface = surface; evLand.impact = impact; evLand.height = speed * speed / (2 * P.gravity); // m de queda livre
           bus.emit('land', evLand);
         }
       }

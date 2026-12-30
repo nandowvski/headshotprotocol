@@ -85,6 +85,9 @@ Montados por `tools/sons/cura.py`, só com gravações CC0 do OpenGameArt (cópi
 - Fogo: https://opengameart.org/content/fire-crackling
 - Bomba: "100 CC0 SFX", de rubberduck, https://opengameart.org/content/100-cc0-sfx, e as explosões de Kostrava, acima. O assobio é síntese
 
+## Aparelho de ressurreição e choque do raio
+
+Feitos só por síntese em `tools/sons/aparelho.py` (nenhuma gravação).
 ## Vidro quebrando
 
 Montado por `tools/sons/vidro.py` só com batidas de vidro CC0 dos pacotes Impact Sounds e Interface Sounds, de Kenney (https://kenney.nl), pela cópia do pacote npm game-sound-effects.
