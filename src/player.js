@@ -75,9 +75,11 @@ export function createPlayer({ camera, world, input, bus }) {
   let turn = 0; // giro do mouse neste quadro (rad)
   let recoilHold = 0, recoilW = 12;
 
-  // Só o Battle Royale mexe nestes: quem dirige o corpo no lugar do jogador (avião, paraquedas), o freio e a câmera livre.
+  // No jogo base, limit segue CONFIG.fast. Só o Battle Royale mexe nestes durante a partida: quem dirige o corpo no lugar do jogador (avião, paraquedas), o freio e a câmera livre.
   let driver = null;
-  const limit = { speed: 1, low: false, leap: 0, prone: false }, free = { on: false, yaw: 0, pitch: 0 };
+  const limit = { speed: 1, low: false, leap: 0, prone: false }; basePace();
+  const free = { on: false, yaw: 0, pitch: 0 };
+  function basePace() { const F = CONFIG.fast; limit.speed = F.on ? F.pace : 1; limit.leap = F.on ? F.leap : 0; }
   function lookAround() {
     const l = input.consumeLook(), k = Math.exp(zoom.x);
     let up = -l.y * k, left = -l.x * k;
@@ -295,7 +297,7 @@ export function createPlayer({ camera, world, input, bus }) {
     input.consumeLook();
   }
 
-  function reset() { home = driver = null; frozen = false; limit.speed = 1; limit.low = false; limit.leap = 0; limit.prone = false; free.on = false; free.yaw = free.pitch = 0; revive(); }
+  function reset() { home = driver = null; frozen = false; basePace(); limit.low = false; limit.prone = false; free.on = false; free.yaw = free.pitch = 0; revive(); }
   function revive() {
     respawn();
     state.health = P.health; state.alive = true; fallen = 0;
@@ -353,7 +355,7 @@ export function createPlayer({ camera, world, input, bus }) {
     spawnAt(spot) { home = { x: spot.x, y: spot.y ?? 0, z: spot.z, yaw: spot.yaw ?? 0 }; revive(); },
     /** Olha e troca de arma, mas não anda nem pula. */
     setFrozen(on) { frozen = !!on; },
-    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low, leap }; leap: velocidade no pulo em relação à corrida (0 = a do jogo base). */
+    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low, leap }; leap: velocidade no pulo em relação à corrida (0 = a velocidade de voo de CONFIG.weight). */
     setDriver(fn) { driver = fn; }, limit, free,
     setBodies(list) { bodies = list || []; },
     setCategory(cat) { if (CONFIG.weight[cat]) state.category = cat; },

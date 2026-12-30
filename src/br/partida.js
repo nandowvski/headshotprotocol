@@ -121,7 +121,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     visual.secrets.computer(c, yaw);
   }
   function stop() {
-    if (!on) return; finder.update(false); bus.emit('trails', { on: false }); grenades?.setMode(null); grenades?.reset(); smoke?.reset(); pad.close(); watcher.reset(); document.body.classList.remove('nuke'); pack.toggle(false); on = false; state.phase = 'end'; state.falling = false; hud.show(false); closeNet(); warming = false; hud.tips(false); server = bots = me = null; fliers.length = 0; player.setDriver(null); player.limit.speed = 1; player.limit.leap = 0; player.limit.low = false; // o jogo base volta à velocidade dele
+    if (!on) return; finder.update(false); bus.emit('trails', { on: false }); grenades?.setMode(null); grenades?.reset(); smoke?.reset(); pad.close(); watcher.reset(); document.body.classList.remove('nuke'); pack.toggle(false); on = false; state.phase = 'end'; state.falling = false; hud.show(false); closeNet(); warming = false; hud.tips(false); server = bots = me = null; fliers.length = 0; player.setDriver(null); player.limit.low = false; // player.reset(), logo abaixo, devolve a velocidade do jogo base
     
     visual?.weather.stop(); scene.fog = null; if (visual) visual.root.visible = false; if (self) self.rig.root.visible = false;
     weapons.reset(); weapons.setRules(); weapons.setInfinite(CONFIG.training.infinite); characters.setRemote(null); characters.setOutline(true);

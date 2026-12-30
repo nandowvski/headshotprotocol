@@ -571,7 +571,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     for (let i = 0; i < n; i++) {
       const c = list[i], v = c.velocity; if (c.brain) leaps(c, i, dt);
       if (!c.alive || !c.brain || !c.onGround) { strides[i] = 0.5; continue; }
-      const speed = Math.hypot(v.x, v.z), gait = c.crouching || speed < 3.7 ? 'soft' : 'run'; // soft: Shift ou Ctrl
+      const speed = Math.hypot(v.x, v.z), gait = c.crouching || speed < 3.7 * (CONFIG.fast.on && !isle() ? CONFIG.fast.pace : 1) ? 'soft' : 'run'; // soft: Shift ou Ctrl
       if (speed < 0.8) { strides[i] = 0.5; continue; }
       const before = strides[i], after = before + speed * dt / (0.75 + 0.2 * speed); strides[i] = after % 2;
       if (Math.floor(after) === Math.floor(before)) continue;
