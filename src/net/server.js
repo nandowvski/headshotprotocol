@@ -3,7 +3,7 @@
 // Quem atira decide se acertou; aqui se confere de leve e se aplica colete, vida, morte, dinheiro, C4, itens, tempo e placar.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { armored, carryMax, charge, clampMoney, freezeTime, killReward, refund, refusal, roundPay } from '../economy.js';
+import { armored, botShop, carryMax, charge, clampMoney, freezeTime, killReward, refund, refusal, roundPay } from '../economy.js';
 import { blastDamage } from '../ballistics.js';
 import { F, clean, isObject, newer, num, own, packDown, r2, r3, readUp, str, vec, weapon } from './wire.js';
 
@@ -15,12 +15,15 @@ const SITE_HIGH = 1.7, EPS = 1e-9;
 const GRACE = 0.35; // s: tiro dado antes de saber que morreu ainda vale (é o que a pessoa viu)
 const LATE_BUY = 0.4; // s: compra que saiu a tempo e chegou atrasada
 const EMPTY = 30, FIRST = 60; // s esperando um lado vazio; FIRST: ninguém desse lado chegou a entrar
+const TEAM = 5, HOLD = 60; // completar com bots: vagas por lado; s que a vaga de quem ainda não entrou, ou caiu, espera por ele
+const BOTS = ['Carcará', 'Jaguar', 'Sabiá', 'Tatu', 'Guará', 'Lobo', 'Víbora', 'Falcão', 'Urso', 'Escorpião'];
 const MAX_ITEMS = 26, STATS = 0.25, SYNC = 5; // s entre um aviso do que mudou e outro; s entre um estado inteiro e outro
 const other = (side) => (side === 'tr' ? 'ct' : 'tr');
 const slotOf = (id) => (id === 'c4' ? 'bomb' : SLOTS.find((s) => CONFIG.slots[s].includes(id)));
 const emptyBag = () => ({ primary: null, pistol: null, knife: null, he: null, flash: null, smoke: null, bomb: null });
 
-export function createServer({ world, send, random = Math.random }) {
+/** bots: completa cada lado até TEAM. Bot é uma pessoa daqui que nunca recebe mensagem: quem anda e atira por ele é o jogo do dono, com receive(id do bot, ...). */
+export function createServer({ world, send, random = Math.random, bots = false }) {
   const people = new Map();
   const items = new Map(); // itens no chão: número → { u, id, m, r, p, v, age }
   const score = { tr: 0, ct: 0 }, losses = { tr: 0, ct: 0 };
@@ -37,13 +40,13 @@ export function createServer({ world, send, random = Math.random }) {
   const living = (side) => { let n = 0; for (const p of people.values()) if (p.in && p.alive && p.side === side) n++; return n; };
   const present = (side) => { let n = 0; for (const p of people.values()) if (p.on && !p.kicked && p.side === side) n++; return n; };
   const touch = () => { dirty = true; };
-  const tell = (p, m) => { if (p.on) send(p.id, m, false); };
+  const tell = (p, m) => { if (p.on && !p.bot) send(p.id, m, false); };
   const shout = (m) => send(null, m, false);
 
   function add(m) {
     const used = new Set(all().map((p) => p.slot)); let slot = 0; while (used.has(slot)) slot++;
     const p = {
-      id: m.id, name: clean(m.name, 24) || 'Jogador', slot, side: flipped ? other(m.side) : m.side, member: true, on: false, seen: false, session: '',
+      id: m.id, name: clean(m.name, 24) || 'Jogador', slot, side: flipped ? other(m.side) : m.side, member: true, on: !!m.bot, seen: !!m.bot, session: '', bot: !!m.bot, since: clock,
       in: false, alive: false, hp: 0, pos: new THREE.Vector3(), yaw: 0, ground: true, spot: 0, deadAt: -9, goneIn: 0,
       money: M.money.start, vest: 0, helmet: false, kit: false, given: { he: 0, flash: 0, smoke: 0 }, inv: emptyBag(), left: { he: 0, flash: 0, smoke: 0 }, knife: CONFIG.slots.knife[0], loose: new Map(),
       kills: 0, deaths: 0, assists: 0, teamKills: 0, owed: 0, kicked: false, ping: null, want: '', from: new Map(), guns: new Map(), shot: -1, struck: new Set(), nades: new Map(), chatAt: -9, bought: {}, gifts: [], shed: false, pose: null, poseAt: -1, fresh: false,
@@ -59,16 +62,56 @@ export function createServer({ world, send, random = Math.random }) {
       now.add(m.id);
       const p = people.get(m.id); if (p) p.member = true; else add(m);
     }
-    for (const p of all()) if (!now.has(p.id) && p.member) { p.member = false; lost(p.id); }
+    for (const p of all()) if (!now.has(p.id) && p.member && !p.bot) { p.member = false; lost(p.id); p.since = -HOLD; }
     touch();
   }
   /** Caiu ou saiu. O corpo sai da rodada sem contar morte; dinheiro e placar esperam a volta. */
   function lost(id) {
     const p = people.get(id); if (!p?.on) return;
-    p.on = false; p.want = ''; p.ping = null;
+    p.on = false; p.want = ''; p.ping = null; p.since = clock;
     if (p.in && p.alive) { p.alive = false; if (action?.p === p) cancel(); shout({ k: 'left', id }); scatter(p); strip(p); count(); }
     p.in = false; touch();
   }
+  // ---------- Bots ----------
+  function addBot(side) {
+    let n = 1; while (people.has(`bot:${n}`)) n++;
+    const used = new Set(all().map((p) => p.name)), mates = all().filter((p) => p.side === side && !p.kicked);
+    const p = add({ id: `bot:${n}`, name: BOTS.find((x) => !used.has(x)) ?? `Bot ${n}`, side, bot: true }); p.side = side;
+    if (mates.length) p.money = clampMoney(mates.reduce((s, q) => s + q.money, 0) / mates.length); // entrou no meio: dinheiro parecido com o do time
+  }
+  function dropBot(p) {
+    if (bomb.carrier === p) bomb.carrier = null;
+    if (action?.p === p) cancel();
+    people.delete(p.id); told.delete(p.id); shout({ k: 'left', id: p.id }); syncIn = 0; touch();
+  }
+  /** Começo de rodada: bot sai para dar lugar a gente e entra na vaga que sobrou. */
+  function fill() {
+    if (!bots) return;
+    for (const side of ['tr', 'ct']) {
+      let humans = 0; const mine = [];
+      for (const p of people.values()) if (p.side === side) { if (p.bot) mine.push(p); else if (!p.kicked && (p.on || clock - p.since < HOLD)) humans++; }
+      while (mine.length && mine.length + humans > TEAM) dropBot(mine.pop());
+      for (let n = mine.length + humans; n < TEAM; n++) addBot(side);
+    }
+  }
+  /** Chegou gente na preparação e o lado já tem 5: um bot sai. */
+  function yieldTo(p) {
+    const mates = all().filter((q) => q !== p && q.in && q.side === p.side), b = mates.findLast((q) => q.bot);
+    if (b && mates.length >= TEAM) dropBot(b);
+  }
+  /** Compras dos bots, com as mesmas contas da partida sem internet. */
+  function supply() {
+    for (const side of ['tr', 'ct']) {
+      const team = all().filter((p) => p.bot && p.in && p.side === side).map((p) => Object.create(p, { guns: { value: p.inv }, self: { value: p } }));
+      botShop(team, { pistol, all: overtime || round === M.swapAfter || score[other(side)] === need - 1, random }, ({ self: p }, id) => {
+        const slot = slotOf(id);
+        if ((slot && p.inv[slot] === id) || refusal(id, p, pistol)) return false;
+        charge(p, id); if (slot) p.inv[slot] = id;
+        return true;
+      });
+    }
+  }
+
   function hello(id, m) {
     const p = people.get(id); if (!p?.member) return;
     const session = str(m.s, 40) ?? '', same = p.on && p.session === session && p.in;
@@ -76,7 +119,7 @@ export function createServer({ world, send, random = Math.random }) {
     if (p.kicked) { p.on = true; welcome(p); tell(p, { k: 'kick' }); return; }
     if (!same) { lost(id); p.poseAt = -1; }
     p.on = p.seen = true; p.session = session;
-    if (!p.in && phase === 'freeze') { place(p, freeSpot(p.side)); if (!bomb.carrier && !bomb.item && p.side === 'tr') carry(p); welcome(p); shout({ k: 'join', ...where(p) }); } else welcome(p);
+    if (!p.in && phase === 'freeze') { yieldTo(p); place(p, freeSpot(p.side)); if (!bomb.carrier && !bomb.item && p.side === 'tr') carry(p); welcome(p); shout({ k: 'join', ...where(p) }); } else welcome(p);
     touch();
   }
   function welcome(p) {
@@ -89,6 +132,7 @@ export function createServer({ world, send, random = Math.random }) {
   function place(p, at) {
     const s = world.info.spawns[p.side][at];
     p.in = p.alive = true; p.hp = CONFIG.player.health; p.spot = at; p.pos.set(s.x, s.y ?? 0, s.z); p.yaw = s.yaw; p.ground = true;
+    p.poseAt = -1; // quem passou mais de 32 s morto teria o relógio de 16 bits tomado por velho
     p.want = ''; p.from.clear(); p.nades.clear(); p.loose.clear(); p.fresh = false; p.pose = null; p.goneIn = 0; p.bought = {}; p.gifts.length = 0;
     p.inv.pistol ??= M.start[p.side];
     p.inv.knife = p.knife; p.inv.bomb = null;
@@ -100,7 +144,7 @@ export function createServer({ world, send, random = Math.random }) {
   function hand(p, id, by) { p.left[id] = Math.min(Math.max(p.left[id] + by, 0), 9); p.inv[id] = p.left[id] ? id : null; }
 
   // ---------- O que cada um precisa saber ----------
-  const row = (p) => ({ id: p.id, n: p.slot, nm: p.name, s: p.side, on: p.on, in: p.in, al: p.alive, hp: Math.ceil(p.hp), m: p.money, v: p.vest, h: p.helmet, kt: p.kit, K: p.kills, D: p.deaths, A: p.assists, T: p.teamKills, pg: p.ping });
+  const row = (p) => ({ id: p.id, n: p.slot, nm: p.name, s: p.side, on: p.on, in: p.in, al: p.alive, hp: Math.ceil(p.hp), m: p.money, v: p.vest, h: p.helmet, kt: p.kit, K: p.kills, D: p.deaths, A: p.assists, T: p.teamKills, pg: p.ping, ...(p.bot ? { bt: 1 } : {}) });
   /** Só as linhas que mudaram desde o último aviso: com 10 pessoas, o placar inteiro toda hora pesaria mais que as posições. */
   const told = new Map();
   function news() { const out = []; for (const p of people.values()) { const r = row(p), text = JSON.stringify(r); if (told.get(p.id) !== text) { told.set(p.id, text); out.push(r); } } return out; }
@@ -130,11 +174,13 @@ export function createServer({ world, send, random = Math.random }) {
     open(swap);
   }
   function open(swap) {
+    fill();
     action = null; planter = null; items.clear(); tail = 0; winner = reason = null;
     bomb.state = 'carried'; bomb.carrier = null; bomb.site = null; bomb.left = 0; bomb.item = 0;
     phase = 'freeze'; time = freezeTime(round, score, need); buyLeft = M.buy;
     const at = { tr: round - 1, ct: round - 1 };
     for (const p of people.values()) { p.in = p.alive = false; if (p.on && !p.kicked) place(p, at[p.side]++ % 5); }
+    supply();
     const tr = all().filter((p) => p.in && p.side === 'tr');
     if (tr.length) carry(tr[Math.min(Math.floor(random() * tr.length), tr.length - 1)]);
     saved = snapshot();
@@ -201,10 +247,10 @@ export function createServer({ world, send, random = Math.random }) {
     if (info.blast) m.bl = r2(info.blast);
     if (v.hp === 0) { m.x = 1; const q = die(v, by, gun); if (q) m.as = q.id; }
     shout(m); touch();
-    if (v.hp === 0) { if (by && by !== v && by.side === v.side) betray(by); count(); }
+    if (v.hp === 0) { if (by && by !== v && by.side === v.side && !by.bot) betray(by); count(); }
   }
   function die(v, by, gun) {
-    v.alive = false; v.deaths++; v.deadAt = clock; v.want = ''; v.goneIn = 1.5; v.shed = false; // o jogo dele larga as armas; se não largar, sai daqui
+    v.alive = false; v.deaths++; v.deadAt = clock; v.want = ''; v.goneIn = v.bot ? 0.05 : 1.5; v.shed = false; // o jogo dele larga as armas; se não largar, sai daqui
     v.vest = 0; v.helmet = v.kit = false;
     if (action?.p === v) cancel();
     if (!by || by === v) return null;
@@ -480,7 +526,7 @@ export function createServer({ world, send, random = Math.random }) {
   }
 
   // ---------- Guardar e retomar ----------
-  const KEEP = ['id', 'name', 'slot', 'side', 'money', 'vest', 'helmet', 'kit', 'knife', 'kills', 'deaths', 'assists', 'teamKills', 'owed', 'kicked'];
+  const KEEP = ['id', 'name', 'slot', 'side', 'money', 'vest', 'helmet', 'kit', 'knife', 'kills', 'deaths', 'assists', 'teamKills', 'owed', 'kicked', 'bot'];
   /** Estado no começo da rodada: quem assumir recomeça a rodada daqui. */
   function snapshot() { return { v: 1, done: phase === 'over', round, need, overtime, flipped, score: { ...score }, losses: { ...losses }, people: all().map((p) => ({ ...Object.fromEntries(KEEP.map((k) => [k, p[k]])), inv: { ...p.inv, bomb: null }, left: { ...p.left }, up: p.in && p.alive })) }; }
   /** Retoma numa partida nova (antes de start). Devolve false se o estado não presta. */
@@ -491,7 +537,7 @@ export function createServer({ world, send, random = Math.random }) {
     people.clear();
     for (const q of s.people.slice(0, 16)) {
       if (!isObject(q) || !str(q.id, 80) || (q.side !== 'tr' && q.side !== 'ct')) continue;
-      const p = add({ id: q.id, name: q.name, side: q.side }); p.side = q.side; p.member = false; p.seen = true;
+      const p = add({ id: q.id, name: q.name, side: q.side, bot: q.bot === true }); p.side = q.side; p.member = p.bot; p.seen = true;
       p.slot = num(q.slot, 0, 255) ?? p.slot; p.money = clampMoney(num(q.money, 0, 1e6) ?? M.money.start); p.vest = num(q.vest, 0, 100) ?? 0; p.helmet = q.helmet === true; p.kit = q.kit === true; p.kicked = q.kicked === true; p.owed = num(q.owed, 0, 60) ?? 0;
       for (const k of ['kills', 'deaths', 'assists', 'teamKills']) p[k] = num(q[k], 0, 9999) ?? 0;
       if (CONFIG.slots.knife.includes(q.knife)) p.knife = q.knife;

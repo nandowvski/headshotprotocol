@@ -5,6 +5,12 @@ const SIDES = { tr: 'TR', ct: 'CT' };
 const ROYALE = 'ilha', SQUAD = { solo: 1, dupla: 2, esquadrao: 4 };
 export const ROYALE_ROOMS = true; // salas do Battle Royale (rooms.opts, room_members.squad)
 const optsOf = (r) => ({ size: r.opts?.size === 'mini' ? 'mini' : 'big', team: SQUAD[r.opts?.team] ? r.opts.team : 'solo', games: r.opts?.games === 2 ? 2 : 1 });
+// Bots da Destruição online. O banco (set_opts) só guarda size, team e games, os campos do Battle Royale; numa sala de Destruição eles não têm
+// outro uso, então cada dificuldade é uma combinação deles, e sala sem opção nenhuma (big, solo) é sala sem bots.
+const BOTS = { facil: { size: 'mini', team: 'solo' }, medio: { size: 'big', team: 'dupla' }, dificil: { size: 'mini', team: 'dupla' }, tryhard: { size: 'big', team: 'esquadrao' } };
+const LEVEL = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil', tryhard: 'Tryhard' };
+/** Dificuldade dos bots que completam esta sala, ou '' sem bots. */
+export const botsOf = (r) => { if (r.map === ROYALE) return ''; const o = optsOf(r); return Object.keys(BOTS).find((k) => BOTS[k].size === o.size && BOTS[k].team === o.team) ?? ''; };
 const go = (screen) => document.dispatchEvent(new CustomEvent('goto', { detail: screen }));
 const screenNow = () => document.body.dataset.screen;
 const playing = () => document.body.dataset.mode === 'playing';
@@ -40,7 +46,7 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   const isOwner = () => !!room && room.owner === account.user?.id;
   function deliver(clicked) {
     called = room.matchNo;
-    onMatch({ code: room.code, matchNo: room.matchNo, map: room.map, self: self(), owner: room.owner, opts: room.map === ROYALE ? optsOf(room) : undefined, members: room.members.map(({ id, name, side, squad }) => ({ id, name, side, squad })), client: account.client, clicked });
+    onMatch({ code: room.code, matchNo: room.matchNo, map: room.map, self: self(), owner: room.owner, opts: room.map === ROYALE ? optsOf(room) : { bots: botsOf(room) }, members: room.members.map(({ id, name, side, squad }) => ({ id, name, side, squad })), client: account.client, clicked });
   }
   function apply(next) {
     const old = room; room = next;
@@ -157,6 +163,9 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   const checked = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
   on('makeRoyale', () => { if (logged('royale')) act($('makeRoyale'), 'royaleSay', () => enter(async () => { const c = await account.call('create_room', { is_private: true }); await account.call('set_map', { place: ROYALE }); await account.call('set_opts', { options: { size: checked('brSize'), team: checked('brTeam'), games: 1 } }); return c; })); });
   for (const name of ['roomSize', 'roomTeam', 'roomGames']) for (const el of document.querySelectorAll(`input[name=${name}]`)) el.addEventListener('change', () => act(el, 'roomSay', async () => { try { await account.call('set_opts', { options: { size: checked('roomSize'), team: checked('roomTeam'), games: Number(checked('roomGames')) } }); } finally { await reload(); } }));
+  const setBots = (el, level) => act(el, 'roomSay', async () => { try { await account.call('set_opts', { options: { ...(BOTS[level] ?? { size: 'big', team: 'solo' }), games: 1 } }); } finally { await reload(); } });
+  on('roomBots', () => setBots($('roomBots'), $('roomBots').checked ? checked('level') ?? 'medio' : ''), 'change'); // começa na dificuldade que a pessoa usa contra bots
+  for (const el of document.querySelectorAll('input[name=roomLevel]')) el.addEventListener('change', () => setBots(el, el.value));
   const pickSquad = (el, n) => act(el, 'roomSay', async () => { await account.call('set_squad', { to_squad: n }); await reload(); });
   on('copyCode', async () => {
     try { await navigator.clipboard.writeText(room.code); tell('roomSay', 'Código copiado. Mande para seus amigos.'); }
@@ -260,14 +269,16 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
     for (const m of room.members) count[m.side]++;
     const br = room.map === ROYALE; document.body.classList.toggle('brRoom', br);
     set('roomCode', room.code); if (br) paintRoyale(mine, lobby, owner);
+    const bots = botsOf(room); $('roomBots').checked = !!bots; $('roomBots').disabled = !owner || !lobby; $('roomLevels').hidden = !bots;
+    document.querySelectorAll('input[name=roomLevel]').forEach((el) => { el.checked = el.value === bots; el.disabled = !owner || !lobby; });
     for (const s in SIDES) {
       const b = document.querySelector(`[data-side=${s}]`), inIt = mine?.side === s, full = count[s] >= 5;
       b.setAttribute('aria-pressed', inIt); b.disabled = !lobby || (!inIt && full); b.parentElement.classList.toggle('mine', inIt);
       set(`${s}Go`, inIt ? `Seu lado, ${count[s]} de 5` : !lobby ? `${count[s]} de 5` : full ? 'Cheio' : `Ir para o ${SIDES[s]}, ${count[s]} de 5`);
       const list = room.members.filter((m) => m.side === s);
-      fill($(`${s}List`), [list, room.owner, mine?.id], () => Array.from({ length: 5 }, (_, i) => {
+      fill($(`${s}List`), [list, room.owner, mine?.id, bots], () => Array.from({ length: 5 }, (_, i) => {
         const m = list[i], li = make('li', undefined, m ? '' : 'free');
-        if (!m) { li.textContent = 'Vaga livre'; return li; }
+        if (!m) { li.textContent = bots ? 'Vaga livre, ou bot' : 'Vaga livre'; return li; }
         li.append(make('b', m.name));
         if (m.id === mine?.id) li.append(make('span', 'você'));
         if (m.id === room.owner) li.append(make('span', 'dono'));
@@ -281,12 +292,12 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
     document.querySelectorAll('input[name=roomPlace]').forEach((el) => { el.checked = el.value === room.map; el.disabled = !owner || !lobby; });
     set('privateRule', room.private ? 'Entra quem tem o código, um convite ou é amigo do dono.' : 'Amigos de qualquer um da sala também entram direto.');
     $('ready').hidden = !lobby; $('ready').setAttribute('aria-pressed', !!mine?.ready); set('ready', mine?.ready ? 'Pronto, clique para cancelar' : 'Estou pronto');
-    const none = !count.tr ? 'TR' : !count.ct ? 'CT' : '';
+    const none = bots ? '' : !count.tr ? 'TR' : !count.ct ? 'CT' : '';
     $('startRoom').hidden = !owner || !lobby; $('startRoom').disabled = !br && !!none;
     const ok = room.members.filter((m) => m.ready).length;
     set('startWhy', !lobby ? 'A partida está acontecendo agora.' : !owner ? `${ok} de ${room.members.length} prontos. Quem começa é ${room.members.find((m) => m.id === room.owner)?.name ?? 'o dono da sala'}.`
       : br ? `${ok} de ${room.members.length} prontos. Bots completam as vagas que faltarem.`
-      : none ? `Para começar, falta pelo menos 1 jogador no ${none}.` : `${ok} de ${room.members.length} prontos. Você pode começar quando quiser.`);
+      : none ? `Para começar, falta pelo menos 1 jogador no ${none}. Ou marque Completar com bots.` : bots ? `${ok} de ${room.members.length} prontos. Bots no nível ${LEVEL[bots]} completam os dois times até 5.` : `${ok} de ${room.members.length} prontos. Você pode começar quando quiser.`);
   }
   /** Sala do Battle Royale: opções do dono e equipes. */
   function paintRoyale(mine, lobby, owner) {

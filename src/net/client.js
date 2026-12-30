@@ -34,6 +34,8 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   const sent = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, gun: '' };
   const stats = { bad: 0 };
   const v1 = new THREE.Vector3(), dir = new THREE.Vector3(), eye = new THREE.Vector3();
+  let withBots = false, brains = null, crewIn = false, pickIn = 0; // completar com bots; cabeça deles (bots.js); os corpos acabaram de ser montados
+  const crew = []; // só no dono: { id, c, acts, shots, hits, want, sent, poseAt }
   const spectator = createSpectator({ bus, world, player, characters, input, camera, view, state, rules: M });
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position }, evKill = { killer: null, victim: null, weapon: '', head: false, part: '', how: 0, blast: false, assist: null };
@@ -48,7 +50,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   /** Ao servidor. O dono fala direto com ele. */
   function up(m, fast = false) { if (server) server.receive(self.id, m); else if (transport && owner) transport.send(owner, m, fast); }
   function openServer(from) {
-    server = createServer({ world, random, send(to, m, fast) {
+    server = createServer({ world, random, bots: withBots, send(to, m, fast) {
       if (to === null || to === self.id) inbox.push([self.id, m]);
       if (to !== self.id) transport.send(to, m, fast);
     } });
@@ -57,11 +59,12 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   }
   function hello() { helloIn = HELLO; up({ k: 'hi', s: session, knife: weapons.loadout?.knife ?? CONFIG.slots.knife[0] }); }
 
-  function join({ transport: t, self: who0, members: list, owner: boss, map }) {
+  function join({ transport: t, self: who0, members: list, owner: boss, map, opts }) {
     if (active) stop();
     active = true; transport = t; self = who0; members = list; owner = boss; saved = null; inbox = []; welcomed = down = playing = false; roster = ''; clock = 0;
     session = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
     rows.clear(); chars.clear(); slots.clear(); pending.clear(); acts.length = 0; buying = 0; hitN = shotN = nadeN = tagN = 0; poseIn = flushIn = pingIn = 0; want = '';
+    withBots = !!opts?.bots; crew.length = 0; crewIn = false; brains?.clear(); if (withBots) brains?.setLevel(opts.bots);
     const mine = list.find((m) => m.id === self.id);
     Object.assign(state, { side: sideOk(mine?.side) ? mine.side : 'tr', phase: 'freeze', time: 0, round: 0, need: M.need, winner: null, reason: null, overtime: false, pistol: true, expelled: false, penalty: 0, money: M.money.start, waiting: '', selfId: self.id, selfName: clean(self.name, 24), empty: 0 });
     state.score.tr = state.score.ct = 0; Object.assign(state.me, { kills: 0, deaths: 0, assists: 0, teamKills: 0, ping: null });
@@ -101,7 +104,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     if (!active) return;
     clear(); spectator.restart(); active = false;
     for (const f of off) f?.(); off = [];
-    transport?.close(); transport = server = null; inbox = []; chars.clear(); rows.clear(); slots.clear();
+    transport?.close(); transport = server = null; inbox = []; crew.length = 0; brains?.clear(); chars.clear(); rows.clear(); slots.clear();
     state.phase = 'end'; state.waiting = ''; state.money = 0; strip(); closeShop();
     weapons.setDrops(drops); weapons.setRules(); weapons.setInfinite(CONFIG.training.infinite);
     grenades?.setNet?.(null); grenades?.setMode?.(null); characters.setRemote?.(null); player.setFrozen(false); characters.setXray?.(false);
@@ -119,7 +122,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   function readRow(r) {
     if (!isObject(r) || !str(r.id, 80) || !ALLOWED.has(r.s) || num(r.n, 0, 255) === null) return null;
     const n = (k, top = 9999) => num(r[k], 0, top) ?? 0;
-    return { id: r.id, slot: r.n, name: clean(r.nm, 24) || 'Jogador', side: r.s, on: r.on === true, in: r.in === true, alive: r.al === true, hp: n('hp', 100), money: n('m', 1e5), vest: n('v', 100), helmet: r.h === true, kit: r.kt === true, kills: n('K'), deaths: n('D'), assists: n('A'), teamKills: n('T'), ping: num(r.pg, 0, 9999) };
+    return { id: r.id, slot: r.n, name: clean(r.nm, 24) || 'Jogador', side: r.s, on: r.on === true, in: r.in === true, alive: r.al === true, hp: n('hp', 100), money: n('m', 1e5), vest: n('v', 100), helmet: r.h === true, kit: r.kt === true, kills: n('K'), deaths: n('D'), assists: n('A'), teamKills: n('T'), ping: num(r.pg, 0, 9999), bot: r.bt === 1 };
   }
   const half = () => Math.min((transport?.rtt(owner) ?? 0) / 2000, 0.3); // o estado saiu de lá há meio ping
   /** Relógio, placar, C4 e linhas. Não troca de rodada nem mexe em corpos. */
@@ -175,14 +178,17 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     const list = [...rows.values()].filter((r) => r.id !== self.id), sign = list.map((r) => `${r.id}${r.side === state.side}`).join();
     if (sign !== roster || characters.list.length !== list.length) {
       roster = sign; chars.clear();
-      characters.load(list.map((r) => { const w = at.get(r.id), p = w?.p ?? [0, 0, 0]; return { id: r.id, net: true, brain: true, name: r.name, side: r.side, team: r.side === state.side ? 'ally' : 'enemy', position: v1.set(...p).clone(), yaw: num(w?.yaw) ?? 0, weapon: M.start[r.side] }; }));
+      characters.load(list.map((r) => { const w = at.get(r.id), p = w?.p ?? [0, 0, 0], here = !!server && r.bot; return { id: r.id, net: !here, held: here, brain: true, name: r.name, side: r.side, team: r.side === state.side ? 'ally' : 'enemy', position: v1.set(...p).clone(), yaw: num(w?.yaw) ?? 0, weapon: M.start[r.side] }; }));
       list.forEach((r, i) => { if (characters.list[i]) chars.set(r.id, characters.list[i]); });
+      crew.length = 0;
+      for (const r of list) { const c = chars.get(r.id); if (!c) continue; c.bot = r.bot; if (server && r.bot) crew.push(c.crew = { id: r.id, c, acts: [], shots: 0, hits: 0, want: '', sent: { x: NaN }, poseAt: -9 }); }
     }
     for (const r of list) {
       const c = chars.get(r.id), w = at.get(r.id); if (!c) continue;
       Object.assign(c, { side: r.side, name: r.name, kills: r.kills, deaths: r.deaths, assists: r.assists, money: r.money, ping: r.ping, vest: r.vest, helmet: r.helmet, kit: r.kit });
       if (w && w.alive !== false) { characters.revive(c, v1.set(...w.p), num(w.yaw) ?? 0); c.weapon = M.start[r.side]; c.health = r.hp || 100; } else hide(c);
     }
+    crewIn = crew.length > 0;
     return at.get(self.id);
   }
   function spawn(w) {
@@ -330,6 +336,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   // ---------- O que eu faço ----------
   /** Golpe local em outra pessoa: mostra agora, com o colete dele na conta, e pede ao servidor. Devolve se mataria. */
   function strike(c, amount, info) {
+    if (info.by?.crew) return botHit(info.by, c.id, amount, info);
     if (!playing || !welcomed || !fighting() && state.phase !== 'over') return false;
     const n = ++hitN, a = armored(info.weapon, info.part, amount, c), dead = c.health > 0.01 && c.health - a.damage <= 0;
     c.vest = a.vest; c.health = Math.max(0.01, c.health - a.damage); // 0.01: morrer, só com o servidor
@@ -338,6 +345,38 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     characters.announce(c, a.damage, info, dead);
     return dead;
   }
+  // ---------- Bots da sala: moram no jogo do dono e falam com o servidor como qualquer pessoa ----------
+  function botHit(c, victim, amount, info) {
+    const b = c.crew;
+    if (server && crew.includes(b)) server.receive(b.id, { k: 'hit', n: ++b.hits, s: b.shots, v: victim, w: info.weapon, a: Math.round(amount), p: info.part, d: r3(info.distance ?? 0), ...(info.how ? { h: info.how } : {}) });
+    return false;
+  }
+  const botAct = (c, kind, gun, at) => { if (active && c?.crew && c.crew.acts.length < 6) c.crew.acts.push({ kind, gun, x: at.x, y: at.y, z: at.z }); };
+  bus.on('botShot', (e) => { const b = active && e.character?.crew; if (!b) return; b.shots++; botAct(e.character, e.hit === 'world' ? ACT.world : e.hit ? ACT.body : ACT.miss, e.weapon, e.end); });
+  bus.on('botReload', (e) => botAct(e.character, ACT.reload, e.weapon, e.character?.position));
+  /** Pedidos dos bots neste quadro: plantar, desarmar e pegar a C4 do chão. */
+  function driveBots(dt) {
+    if (crewIn) { // corpos novos ou rodada nova: a arma que cada um comprou, e a cabeça recomeça
+      crewIn = false; for (const b of crew) { const inv = server.person(b.id)?.inv; if (inv) b.c.weapon = inv.primary ?? inv.pistol ?? b.c.weapon; b.want = ''; b.acts.length = 0; b.sent.x = NaN; }
+      brains?.reset();
+    }
+    const loose = bomb.state === 'dropped' && fighting() && drops.bomb.live && drops.bomb.uid && (pickIn -= dt) <= 0;
+    for (const b of crew) {
+      const p = server.person(b.id); if (!p) continue;
+      if (p.want !== b.want) server.receive(b.id, { k: 'use', a: b.want }); b.want = '';
+      if (loose && pickIn <= 0 && b.c.alive && b.c.side === 'tr' && Math.hypot(b.c.position.x - drops.bomb.position.x, b.c.position.z - drops.bomb.position.z) < 1 && Math.abs(b.c.position.y - drops.bomb.position.y) < 1.5) { pickIn = 0.3; server.receive(b.id, { k: 'pick', u: drops.bomb.uid }); }
+    }
+  }
+  function poseBots() {
+    for (const b of crew) {
+      const c = b.c, p = c.position, s = b.sent; if (!c.alive || crewIn) continue;
+      const flags = (c.crouching ? F.crouch : 0) | (c.onGround ? F.ground : 0) | (c.drive.aim > 0.5 ? F.aim : 0) | F.alive, pitch = c.move.pitch || 0;
+      if (!b.acts.length && clock - b.poseAt < 1 && flags === s.flags && Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < 0.004 && Math.abs(c.yaw - s.yaw) < 0.002 && Math.abs(pitch - s.pitch) < 0.01) continue;
+      b.poseAt = clock; Object.assign(s, { x: p.x, y: p.y, z: p.z, yaw: c.yaw, pitch, flags, gun: c.weapon });
+      server.receive(b.id, packUp(state.round & 255, { ...s, time: Math.round(clock * 1000) & 0xffff, acts: b.acts.length ? b.acts.splice(0) : null }));
+    }
+  }
+
   const act = (kind, gun, at) => { if (active && playing && acts.length < 6) acts.push({ kind, gun, x: at.x, y: at.y, z: at.z }); };
   bus.on('shot', (e) => { if (!active) return; shotN++; act(e.hit === 'world' ? ACT.world : e.hit ? ACT.body : ACT.miss, e.weapon, e.end); });
   bus.on('swing', (e) => { if (!active) return; shotN++; act(e.heavy ? ACT.heavy : ACT.quick, e.weapon, player.state.position); });
@@ -414,7 +453,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     want = now; askIn = 0.2; up({ k: 'use', a: now });
   }
   let asked = '';
-  function hold(w, kind) { if (!active || w !== 'player' || !fighting()) return false; asked = kind; return can(kind); }
+  function hold(w, kind) { if (active && w?.crew) { w.crew.want = kind; return true; } if (!active || w !== 'player' || !fighting()) return false; asked = kind; return can(kind); }
   function beep(dt) { tick -= dt; if (tick > 0) return; evTick.left = bomb.left; bus.emit('bombTick', evTick); tick = Math.max(tick, -0.05) + 0.1 + 0.9 * Math.min(1, bomb.left / M.bomb); }
 
   // ---------- Posições ----------
@@ -429,7 +468,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   function onPoses(b) {
     const m = readDown(b); if (!m || m.round !== (state.round & 255)) return;
     for (const { slot, pose } of m.list) {
-      const c = chars.get(slots.get(slot)); if (!c?.alive) continue;
+      const c = chars.get(slots.get(slot)); if (!c?.alive || !c.net) continue;
       characters.pose(c, pose); if (pose.gun !== 'none') c.weapon = pose.gun;
       if (pose.acts) for (const a of pose.acts) showAct(c, a);
     }
@@ -464,7 +503,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     if (!active) return;
     clock += dt;
     drain(); if (!active) return;
-    if (server) server.update(dt);
+    if (server) { driveBots(dt); server.update(dt); }
     drain(); if (!active) return;
     if (!welcomed && !down && (helloIn -= dt) <= 0) hello();
     if ((pingIn -= dt) <= 0) {
@@ -474,7 +513,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     for (const [n, p] of pending) if (clock - p.t > 2) { pending.delete(n); if (p.c.alive) p.c.health = Math.min(100, p.c.health + p.d); }
     if (welcomed && !down) advance(dt);
     if (playing && player.state.alive && welcomed && state.phase !== 'end' && (poseIn -= dt) <= 0) { poseIn = Math.max(poseIn + 1 / transport.rate, 0); sendPose(); }
-    if (server && (flushIn -= dt) <= 0) { flushIn = Math.max(flushIn + 1 / transport.rate, 0); server.flush(); }
+    if (server && (flushIn -= dt) <= 0) { flushIn = Math.max(flushIn + 1 / transport.rate, 0); poseBots(); server.flush(); }
     transport.tick?.(dt);
     const mine = state.action && action.who === 'player';
     state.hint = !fighting() || state.action ? null : can('plant') ? 'plant' : can('defuse') ? 'defuse' : null;
@@ -496,6 +535,8 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
 
   const defuseTime = (w) => ((w === 'player' ? state.kit : w?.kit) ? M.defuseKit : M.defuse);
   return {
+    /** Cabeça dos bots da sala, e o tiro deles em mim. */
+    setBrains(b) { brains = b; }, hurtMe(amount, info) { if (info.by?.crew) botHit(info.by, self.id, amount, info); }, get withBots() { return withBots; },
     state, start() {}, stop, update, watch: spectator.show, hold, buy, buyKit, defuseTime, join, room, chat, stats,
     /** O dono encerra; só ele tem o servidor. */
     get server() { return server; }, get hosting() { return hosting(); }, get transport() { return transport; }, get owner() { return owner; }, person: (id) => chars.get(id),
