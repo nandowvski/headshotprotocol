@@ -9,7 +9,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const clock = (t) => { const n = Math.max(0, Math.ceil(t)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const SPAN = 170; // metros de lado a lado no minimapa
 
-export function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
+export function createRoyaleHud({ settings, figures, onAgain, onExit, onWatch }) {
   const root = el('div'); root.id = 'royale'; root.hidden = true; document.getElementById('hud').append(root);
   const add = (id, html = '') => { const e = el('div'); e.id = id; e.innerHTML = html; root.append(e); return e; };
   // Em cima, a bússola; à direita, vivos e abates; embaixo do minimapa, o relógio da zona; no pé da tela, vida, proteção e remédios.
@@ -29,9 +29,9 @@ export function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
   const T = Object.fromEntries([...root.querySelectorAll('[data-t]')].map((e) => [e.dataset.t, e])), old = new Map();
   const set = (e, v) => { if (old.get(e) !== v) { old.set(e, v); e.textContent = v; } }, on = (e, v) => { v = !!v; if (e._on !== v) { e._on = v; e.classList.toggle('on', v); } };
   const key = (a) => keyName(settings.keysBR[a]);
-  const rows = {}; for (const id in SUPPLIES) { const e = el('p'), k = el('kbd'), n = el('b'); e.title = SUPPLIES[id].name; e.innerHTML = `<svg viewBox="0 0 40 40">${PICTURES[id]}</svg>`; e.append(n, k); bag.append(e); rows[id] = { e, k, n }; }
-  for (const id in NADES) { const e = el('p'), k = el('kbd'), n = el('b'); e.title = CONFIG.weapons[id].name; e.innerHTML = `<svg viewBox="0 0 40 40">${PICTURES[id]}</svg>`; e.append(n, k); bag.append(e); rows[id] = { e, k, n }; }
-  { const e = el('p'), n = el('b'), k = el('kbd'); e.title = 'Aparelho de ressurreição'; e.innerHTML = '<svg viewBox="0 0 40 40"><rect x="6" y="13" width="28" height="20" rx="3" fill="#4a5057"/><path d="M18 16h4v5h5v4h-5v5h-4v-5h-5v-4h5z" fill="#39ff9a"/><path d="M30 13V4" stroke="#c9ced3" stroke-width="2"/></svg>'; e.append(n, k); bag.append(e); rows.device = { e, k, n }; }
+  const rows = {}; for (const id in SUPPLIES) { const e = el('p'), k = el('kbd'), n = el('b'); e.title = SUPPLIES[id].name; e.append(figures.of(id), n, k); bag.append(e); rows[id] = { e, k, n }; }
+  for (const id in NADES) { const e = el('p'), k = el('kbd'), n = el('b'); e.title = CONFIG.weapons[id].name; e.append(figures.of(id), n, k); bag.append(e); rows[id] = { e, k, n }; }
+  { const e = el('p'), n = el('b'), k = el('kbd'); e.title = 'Aparelho de ressurreição'; e.append(figures.of('device'), n, k); bag.append(e); rows.device = { e, k, n }; }
   /** Tutorial da primeira vez: 5 dicas de 6 s. */
   const TIPS = [() => ['Ache suas armas', `Você cai sem nada. As casas têm armas, munição, colete e cura. ${key('use')} pega, ${key('bag')} abre a mochila. Azul é raro, roxo é épico, dourado é lendário.`], () => ['Fuja da zona', `O círculo azul do mapa (${key('map')}) fecha sem parar até o fim. Ficar fora dele tira muita vida.`], () => ['Zona vermelha', 'O círculo vermelho do mapa anda pela ilha com bombas caindo do céu. Dentro de casa você está protegido.'], () => ['Drops e baús', 'Drops caem com fumaça vermelha e trazem as melhores coisas. Baús fazem barulho: quanto mais raro, mais baixinho.'], () => ['Três minutos de treino', `Até os 3 minutos quem morre volta. Aliado caído: segure ${key('use')} ao lado dele por 10 segundos.`], () => ['A ilha tem segredos', 'Cinco bunkers têm porta com código e guardam coletes, capacetes e armas lendárias. Aos 2 minutos, um computador surge dentro de alguma casa, e o código dele só aparece no avião.']];
   let tipT = -1; function tip(dt) { if (tipT < 0) return; const was = Math.floor(tipT / 6), first = tipT === 0; tipT += dt; const n = Math.floor(tipT / 6); if (n >= TIPS.length) { tipT = -1; on(tips, false); try { localStorage.setItem('headshot-protocol-br-dicas', '1'); } catch { /* sem armazenamento */ } return; } if (first || n !== was) { const [h, t] = TIPS[n](); tips.children[0].textContent = `Dica ${n + 1} de ${TIPS.length}`; tips.children[1].textContent = h; tips.children[2].textContent = t; on(tips, true); } tips.querySelector('i').style.transform = `scaleX(${tipT / 6 - n})`; }

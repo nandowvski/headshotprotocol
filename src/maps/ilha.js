@@ -259,7 +259,7 @@ function build(flats) {
   chunk(4); pit(4); {
     shed(-16, 90, 90, { w: 18, d: 11, h: 6, color: C.red, top: C.dark }); shed(20, 108, 0, { w: 16, d: 10, h: 5.4, color: C.wood, top: C.roof }); house(-2, 112, 0, { w: 11, d: 8, floors: 2, color: C.white });
     P.at(-26, 104, 0, ground(-26, 104)).drum(0, 0, 2.4, 0, 9, { color: C.metal, kind: K.siding, surface: 'metal' }, 12);
-    for (let i = 0; i < 9; i++) { const x = 2 + (i % 3) * 6, z = 88 + Math.floor(i / 3) * 5; P.at(x, z, (i * 40) % 180, ground(x, z))(-0.9, 0.9, -0.6, 0.6, 0, 1.1, { color: C.hay, kind: K.wood, surface: 'wood' }); }
+    for (let i = 0; i < 9; i++) { const x = 2 + (i % 3) * 6, z = 88 + Math.floor(i / 3) * 5; P.at(x, z, (i * 40) % 180, ground(x, z))(-0.9, 0.9, -0.6, 0.6, 0, 1.1, { color: C.wood, kind: K.crate, surface: 'wood' }); }
     fence(-30, 122, 30, 122); fence(30, 98, 30, 122); fence(-30, 110, -30, 122); fence(6, 82, 28, 82);
     cottages(6, { colors: [C.white, C.plaster] });
   }
@@ -326,7 +326,7 @@ function build(flats) {
     const [x, z] = M(px, py); if (ground(x, z) < SEA + 1 || !clear(x, z, 5, 4)) continue; const turn = Math.floor(rnd() * 4) * 90, p = P.at(x, z, turn, ground(x, z)), brick = { color: C.brick, kind: K.wall }, bag = { color: C.sand, kind: K.wall, surface: 'sand' };
     if (kind === 0) { p(-4, 1.2, -0.15, 0.15, -1.4, 1.5, brick); p(-4, -2.2, -0.15, 0.15, 1.5, 2.5, brick); p(-4, -3.7, 0.15, 3.6, -1.4, 1.9, brick); p(2.6, 4, -0.15, 0.15, -1.4, 0.9, brick); }
     else if (kind === 1) { p(-2, 2, -0.4, 0.4, -0.8, 1.05, bag); p(-2.7, -2, -0.4, 1.4, -0.8, 1.05, bag); p(2, 2.7, -0.4, 1.4, -0.8, 1.05, bag); }
-    else if (kind === 2) for (const [u, v, h] of [[0, 0, 1.2], [2.1, 0.3, 1.2], [0.9, 1.7, 1.2]]) p(u - 0.95, u + 0.95, v - 0.65, v + 0.65, -0.8, h, { color: C.hay, kind: K.wood, surface: 'wood' });
+    else if (kind === 2) for (const [u, v, h] of [[0, 0, 1.2], [2.1, 0.3, 1.2], [0.9, 1.7, 1.2]]) p(u - 0.95, u + 0.95, v - 0.65, v + 0.65, -0.8, h, { color: C.wood, kind: K.crate, surface: 'wood' });
     else container(x, z, turn, undefined, null, true);
   }
   for (let i = 0; i < 165; i++) { const a = rnd() * 6.283, r = 40 + rnd() * 265, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ground(x, z) > SEA + 0.4 && clear(x, z, 3)) { rock(x, z, 0.6 + rnd() * 1.5); if (i % 4 === 0) spot(x + 2.2, ground(x + 2.2, z), z, false); } }

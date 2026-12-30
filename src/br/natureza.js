@@ -158,7 +158,7 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
     for (const d in lawns) { const L = lawns[d]; for (const u of [-r, r]) for (const v of [-r, r]) { const id = `${Math.floor((x + u) / L.tile)},${Math.floor((z + v) / L.tile)}`, s = L.home.indexOf(id); if (s >= 0) L.home[s] = ''; } }
   }
   return {
-    group, fell, grow, burn, /** Partida nova: o capim volta. */ heal() { for (const q of burnt) built[q] = 0; if (burnt.length) for (const d in lawns) lawns[d].home.fill(''); burnt.length = 0; },
+    group, fell, grow, burn, /** Cor pintada no chão deste ponto. */ tone(x, z, out) { const i = clamp(Math.floor((x + HALF) / cell), 0, PX - 1), k = clamp(Math.floor((z + HALF) / cell), 0, PX - 1), o = (k * PX + i) * 3; out[0] = paint[o]; out[1] = paint[o + 1]; out[2] = paint[o + 2]; return out; }, /** Partida nova: o capim volta. */ heal() { for (const q of burnt) built[q] = 0; if (burnt.length) for (const d in lawns) lawns[d].home.fill(''); burnt.length = 0; },
     setDetail(d) {
       detail = d; lx = 1e9;
       for (const k of kinds) { if (d) k.near.geometry = k.rich ??= k.shape(); k.far.geometry = simple(k.kind === 'moita' ? 'bush' : k.kind, d); k.near.material = leaf; k.far.material = plainMaterial(d); }

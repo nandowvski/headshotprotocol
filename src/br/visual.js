@@ -6,6 +6,7 @@ import { worldItem } from '../view/world.js';
 import { NADES, TIERS } from './regras.js';
 import { createWeather } from './clima.js';
 import { createBombs } from './bombas.js';
+import { createPlane } from './aviao.js';
 import { createSecrets } from './segredos.js';
 
 const NEAR = 38, MAX = 2400, CHUTE = 0.7;
@@ -53,7 +54,12 @@ const SHAPES = {
 };
 /** Tamanho no chão, perto do real. Quem mostra onde está o item é o brilho, não o tamanho. */
 const SCALE = { mm9: 0.72, c556: 0.76, c762: 0.8, c50: 0.86, bandagem: 0.62, avancada: 0.68, kit: 0.72, energetico: 0.78, device: 0.62 }, sizeOf = (k) => SCALE[k] ?? (k[0] === 'v' ? 0.86 : 0.82);
-const keyOf = (it) => (it.kind === 'gun' || it.kind === 'knife' ? it.what : it.kind === 'vest' || it.kind === 'helmet' ? `${it.kind}_${it.what}` : it.what);
+export const keyOf = (it) => (it.kind === 'gun' || it.kind === 'knife' ? it.what : it.kind === 'vest' || it.kind === 'helmet' ? `${it.kind}_${it.what}` : it.what);
+
+const made = {}, paint = () => matte(0xffffff, { vertexColors: true });
+/** Malha de um item, a mesma no chão e na figura da mochila. */
+export const shapeOf = (k) => made[k] ??= SHAPES[k] ? { geometry: blocks(SHAPES[k], true), material: paint() } : worldItem(k);
+export const FIGURES = [...Object.keys(SHAPES), ...Object.keys(NADES)];
 
 export function createVisual({ scene, camera, info, ground, nature }) {
   const root = new THREE.Group(); root.name = 'battle-royale'; scene.add(root);
@@ -63,7 +69,7 @@ export function createVisual({ scene, camera, info, ground, nature }) {
 
   // ---------- Itens ----------
   const kinds = {}, tint = TIERS.map((t) => new THREE.Color(t.color));
-  const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 0.005, size: sizeOf(k) } : (() => { const w = worldItem(k); return { mesh: inst(w.geometry, w.material, 32), lift: NADES[k] ? 0.09 : w.half + 0.01, size: NADES[k] ? 1.9 : 1 }; })();
+  const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(shapeOf(k).geometry, solid, 64), lift: 0.005, size: sizeOf(k) } : (() => { const w = shapeOf(k); return { mesh: inst(w.geometry, w.material, 32), lift: NADES[k] ? 0.09 : w.half + 0.01, size: NADES[k] ? 1.9 : 1 }; })();
   const far = inst(new THREE.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(0xffffff), MAX); far.setColorAt(0, tint[0]);
   // Brilho da raridade: um fio de luz macio, sempre de frente para a câmera, e uma auréola no chão. De perto quase some, para não cobrir o item; de longe alarga e continua visível.
   const beamGeo = new THREE.BufferGeometry();
@@ -135,8 +141,7 @@ export function createVisual({ scene, camera, info, ground, nature }) {
   const { solids } = info, secrets = createSecrets({ root, info, blocks }), bombs = createBombs({ root, blocks, ground, nature }), weather = createWeather({ root, scene, camera, info, solids, ground, blocks, nature });
 
   // ---------- Avião e paraquedas ----------
-  const G = 0x5f6a58, D = 0x3f463c, plane = new THREE.Mesh(blocks([[3, 3, 17, 0, 0, 0, G], [2.4, 2.4, 3, 0, -0.1, -9.6, G], [2.5, 0.9, 0.6, 0, 0.7, -10.6, 0x9fc3d8], [28, 0.4, 3.4, 0, 1.6, -1, D], [10, 0.3, 2, 0, 1.4, 8.6, D], [0.35, 4, 2.6, 0, 3, 8.6, G], [1.8, 1.2, 0.3, 0, -0.6, 8.7, 0x22252a],
-    ...[-9, -4.5, 4.5, 9].flatMap((x) => [[1.1, 1.1, 3, x, 1.2, -2.4, G], [0.3, 0.3, 0.6, x, 1.2, -4.1, 0x22252a]])]), solid), props = [-9, -4.5, 4.5, 9].map((x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 0.08), matte(0x22252a)); m.position.set(x, 1.2, -4.4); plane.add(m); return m; });
+  const plane = createPlane();
   plane.visible = false; root.add(plane);
   const dome = new THREE.SphereGeometry(2.7, 14, 5, 0, Math.PI * 2, 0, 1.15).scale(1, 0.62, 0.8).translate(0, 3.6, 0), dc = []; // gomos claros e escuros
   for (let i = 0, a = dome.attributes.position; i < a.count; i++) { const k = Math.floor((Math.atan2(a.getZ(i), a.getX(i)) + Math.PI) / (Math.PI / 5)) % 2 ? 0.72 : 1; dc.push(k, k, k); }
@@ -165,7 +170,7 @@ export function createVisual({ scene, camera, info, ground, nature }) {
     begin() { hung = 0; },
     chute(at, yaw, open, tone, size = 1) { if (hung >= 40) return; q.setFromAxisAngle(up, yaw); s.set(open, 0.4 + 0.6 * open, open).multiplyScalar(size); p.copy(at).setY(at.y + 0.9); m4.compose(p, q, s); chutes.setMatrixAt(hung, m4); chutes.setColorAt(hung, color.setHex(CLOTH[tone % CLOTH.length])); ropes.setMatrixAt(hung++, m4); },
     end() { chutes.count = ropes.count = hung; chutes.visible = ropes.visible = hung > 0; if (hung) { chutes.instanceMatrix.needsUpdate = ropes.instanceMatrix.needsUpdate = chutes.instanceColor.needsUpdate = true; } },
-    update(dt, map) { secrets.update(dt, wall.material.uniforms.t.value, camera.position); wall.material.uniforms.t.value += dt; if (plane.visible) for (const m of props) m.rotation.z += dt * 30; if ((wait -= dt) <= 0) { wait = 0.3; items(map); } },
+    update(dt, map) { secrets.update(dt, wall.material.uniforms.t.value, camera.position); wall.material.uniforms.t.value += dt; if (plane.visible) plane.userData.spin(dt); if ((wait -= dt) <= 0) { wait = 0.3; items(map); } },
     dispose() { scene.remove(root); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
   };
   return api;

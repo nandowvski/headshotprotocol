@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { PALETTE } from '../look.js';
 import { HALF, N, T, SEA, noise as rough } from './terreno.js';
+import { groundDetail } from './chao.js';
 import { createNature, seeThrough } from './natureza.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), soft = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const G = { grass: lin(0x6d8246), dry: lin(0x9a9450), wood: lin(0x4b6236), sand: lin(0xd6c08e), wet: lin(0x9c8a63), bed: lin(0x6f7d62), dirt: lin(0x927249), rock: lin(0x85817a), pad: lin(0x9a958a) };
+const G = { grass: lin(0x6d8246), dry: lin(0x8f9250), wood: lin(0x4b6236), sand: lin(0xd6c08e), wet: lin(0x9c8a63), bed: lin(0x6f7d62), dirt: lin(0x927249), rock: lin(0x85817a), pad: lin(0x9a958a) };
 const srgb = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 /** O mesmo tom de filme do three (ACES), para gravar no Baixo a cor já pronta. */
 function film(r, g, b, out) {
@@ -43,8 +44,8 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
       const x = (i + 0.5) * cell - HALF, z = (k + 0.5) * cell - HALF, y = terrain.height(x, z) || 5, n1 = rough(x * 0.05, z * 0.05), n2 = rough(x * 0.33 + 40, z * 0.33), n3 = rough(x * 1.3, z * 1.3 + 9);
       const a = clamp(Math.floor((x + HALF) / T), 0, N - 1), b = clamp(Math.floor((z + HALF) / T), 0, N - 1), o = b * S + a, sx = (h[o + 1] - h[o]) / T, sz = (h[o + S] - h[o]) / T, steep = Math.hypot(sx, sz);
       c[0] = G.grass[0]; c[1] = G.grass[1]; c[2] = G.grass[2];
-      mix(G.dry, soft(0.42, 0.72, n1 * 0.7 + n2 * 0.3) * 0.75); mix(G.wood, soft(woods.r + 34, woods.r + 6, Math.hypot(x - woods.x, z - woods.z)) * 0.7 * (0.6 + n2 * 0.4));
-      for (const r of hard) mix(G.pad, soft(r.r + 2, r.r - 6, Math.hypot(x - r.x, z - r.z) + (n2 - 0.5) * 9) * 0.78);
+      mix(G.dry, soft(0.42, 0.72, n1 * 0.7 + n2 * 0.3) * 0.62); mix(G.wood, soft(woods.r + 34, woods.r + 6, Math.hypot(x - woods.x, z - woods.z)) * 0.7 * (0.6 + n2 * 0.4));
+      for (const r of hard) mix(G.pad, soft(r.r + 2, r.r - 6, Math.hypot(x - r.x, z - r.z) + (n2 - 0.5) * 9) * 0.93);
       mix(G.rock, soft(0.62, 0.95, steep + (n2 - 0.5) * 0.3));
       if (roadNear[o] < 9) mix(G.dirt, soft(2.7, 1.5, terrain.road(x, z) + (n2 - 0.5) * 1.6) * 0.88);
       mix(G.sand, soft(6.0, 5.15, y + (n2 - 0.5) * 0.9)); mix(G.wet, soft(SEA + 0.45, SEA + 0.1, y)); mix(G.bed, soft(SEA - 0.1, SEA - 0.8, y));
@@ -78,7 +79,7 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
   const land = new THREE.BufferGeometry();
   land.setAttribute('position', new THREE.BufferAttribute(pos, 3)); land.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); land.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); land.setIndex(idx);
   const ground = new THREE.Mesh(land); ground.name = 'relevo'; ground.receiveShadow = true;
-  let day = null;
+  let day = null, grit = null;
   function landMaterial(d) {
     if (d === 0) return new THREE.ShaderMaterial({
       toneMapped: false, uniforms: { t: { value: bakedTexture() } },
@@ -87,23 +88,21 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
     });
     const m = new THREE.MeshLambertMaterial({ map: day ??= dayTexture() });
     m.onBeforeCompile = (s) => {
-      s.uniforms.tNoise = { value: noise };
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tNoise; varying vec3 vW; vec3 bump = vec3(0.0);')
+      s.uniforms.tNoise = { value: noise }; s.uniforms.tGrit = { value: grit ??= groundDetail(noise.anisotropy) };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vUpN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vUpN = normal;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tNoise, tGrit; varying vec3 vW, vUpN; ')
         .replace('#include <map_fragment>', `#include <map_fragment>
-        { // capim de perto, manchas de longe
-          vec4 fine = texture2D(tNoise, vW.xz * 0.42), wide = texture2D(tNoise, vW.zx * 0.037);
-          float green = smoothstep(0.0, 0.07, diffuseColor.g - diffuseColor.r * 0.86), near = 1.0 - smoothstep(25.0, 90.0, distance(vW, cameraPosition));
-          float blade = fine.a - 0.5 + (fine.r - 0.5) * 0.7;
-          diffuseColor.rgb *= 1.0 + (0.32 * (wide.g - 0.5) + 0.55 * blade * mix(0.55, 1.0, green) * near);
-          ${d === 2 ? `vec4 tiny = texture2D(tNoise, vW.xz * 1.7 + fine.rg * 0.05); float close = 1.0 - smoothstep(6.0, 26.0, distance(vW, cameraPosition));
-          diffuseColor.rgb *= 1.0 + close * (0.7 * (tiny.a - 0.5) + 0.35 * (tiny.r - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.06, 0.72), green * smoothstep(0.55, 0.8, wide.b) * 0.7);
-          bump = vec3(tiny.a - 0.5, 0.0, tiny.r - 0.5) * close * 0.5 + vec3(fine.a - 0.5, 0.0, fine.g - 0.5) * near * 0.35;` : ''}
-          diffuseColor.rgb = max(diffuseColor.rgb, 0.0);
-        }`)
-        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normal + mat3(viewMatrix) * bump);');
+        { // de perto: folhinhas de capim, terra com pedrinhas ou pedra rachada; de longe: manchas largas
+          float dist = distance(vW, cameraPosition), near = 1.0 - smoothstep(30.0, 95.0, dist); vec4 wide = texture2D(tNoise, vW.zx * 0.037); vec3 base = diffuseColor.rgb;
+          float green = smoothstep(0.0, 0.07, base.g - base.r * 0.86), steep = smoothstep(0.90, 0.80, normalize(vUpN).y) * (1.0 - green) * smoothstep(0.34, 0.2, 1.0 - min(base.r, min(base.g, base.b)) / max(base.r, 0.001));
+          vec4 g = texture2D(tGrit, vW.xz * 0.33); float mark = mix(mix(g.g, g.r, green), g.b, steep) - 0.5;
+          ${d === 2 ? `vec3 n = abs(vUpN); vec2 wall = (n.x > n.z ? vW.zy : vW.xy) * vec2(1.0, 1.15); // no Alto a pedra acompanha a encosta e o chão tem uma segunda escala, girada, para não se repetir
+          vec4 q = texture2D(tGrit, mat2(0.8, 0.6, -0.6, 0.8) * vW.xz * 0.121 + 0.37); if (steep > 0.01) mark = mix(mix(g.g, g.r, green) - 0.5, (texture2D(tGrit, wall * 0.16).b - 0.5) * 1.25 + (texture2D(tGrit, wall * 0.61).b - 0.5) * 0.45, steep);
+          mark += (mix(q.g, q.r, green) - 0.5) * 0.45 * (1.0 - steep); base = mix(base, base * vec3(1.13, 1.06, 0.74), green * smoothstep(0.5, 0.72, q.a) * 0.6); base = mix(base, base * vec3(0.72, 0.86, 0.74), green * smoothstep(0.5, 0.3, g.a * 0.5 + q.a * 0.5) * 0.55 * near);` : ''}
+          diffuseColor.rgb = max(base * (1.0 + 0.32 * (wide.g - 0.5) + mark * mix(mix(0.32, 1.15, smoothstep(0.62, 0.45, base.r)), 1.5, green) * near), 0.0);
+        }`);
     };
-    m.customProgramCacheKey = () => `hp-relevo-${d}`;
+    m.customProgramCacheKey = () => `hp-relevo2-${d}`;
     return m;
   }
 
