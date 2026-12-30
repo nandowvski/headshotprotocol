@@ -426,7 +426,14 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   }
   /** Desenha a arma de lado, sem as mãos, num canvas 2D (cartões do inventário). */
   const side = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10), box = new THREE.Box3(), part = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3(), clearColor = new THREE.Color();
-  function drawIcon(renderer, id, canvas, bare = false) { // bare: sem fundo
+  const icons = new Map(); // cada desenho é feito uma vez só; depois é cópia, sem parar o jogo
+  /** bare: silhueta clara. Sem ele, a arma colorida. Os dois com fundo transparente. */
+  function drawIcon(renderer, id, canvas, bare = false) {
+    const key = `${id}|${bare}|${canvas.width}x${canvas.height}`; let c = icons.get(key);
+    if (!c) { c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; paintIcon(renderer, id, c, bare); icons.set(key, c); }
+    const g = canvas.getContext('2d'); g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(c, 0, 0);
+  }
+  function paintIcon(renderer, id, canvas, bare) {
     const m = models[id], w = canvas.width, h = canvas.height, seen = viewScene.children.map((o) => o.visible), roots = Object.values(models).map((o) => o.root.visible);
     const homes = m.hands.map((x) => { const p = x.o.parent; p.remove(x.o); return p; });
     for (const o of viewScene.children) if (!o.isLight && !o.children.includes(holder) && o !== holder) o.visible = false;
@@ -443,11 +450,16 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     side.top = half; side.bottom = -half; side.right = half * w / h; side.left = -side.right; side.updateProjectionMatrix();
     side.position.set(mid.x - 3, mid.y, mid.z); side.lookAt(mid);
     const ratio = renderer.getPixelRatio(), alpha = renderer.getClearAlpha(), full = renderer.getSize(new THREE.Vector2());
-    renderer.getClearColor(clearColor); renderer.setClearColor(bare ? 0xff00ff : 0x2a2d31, 1);
+    renderer.getClearColor(clearColor);
     renderer.setViewport(0, 0, w / ratio, h / ratio);
-    renderer.clear(); renderer.render(viewScene, side);
-    canvas.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - h, w, h, 0, 0, w, h);
-    if (bare) mask(canvas);
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    const take = (back) => { renderer.setClearColor(back, 1); renderer.clear(); renderer.render(viewScene, side); g.drawImage(renderer.domElement, 0, renderer.domElement.height - h, w, h, 0, 0, w, h); return g.getImageData(0, 0, w, h); };
+    if (bare) { take(0xff00ff); mask(canvas); }
+    else { // o canvas principal não guarda transparência: o que muda entre o fundo preto e o branco é o vão
+      const dark = take(0x000000), light = take(0xffffff), d = dark.data, l = light.data;
+      for (let i = 0; i < d.length; i += 4) { const a = 255 - Math.max(0, l[i + 1] - d[i + 1]), k = a ? 255 / a : 0; for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, d[i + j] * k * 1.12 + 6); d[i + 3] = a; }
+      g.putImageData(dark, 0, 0);
+    }
     renderer.setViewport(0, 0, full.x, full.y); renderer.setClearColor(clearColor, alpha);
     m.hands.forEach((x, i) => homes[i].add(x.o));
     viewScene.children.forEach((o, i) => { o.visible = seen[i]; });

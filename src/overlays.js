@@ -10,10 +10,10 @@ const SLOTS = Object.keys(CONFIG.slots);
 const isNade = (id) => CONFIG.weapons[id]?.kind === 'grenade';
 const NAMES = { primary: 'Principal', pistol: 'Pistola', knife: 'Faca', he: 'Explosiva', flash: 'Flashbang', smoke: 'Fumaça' };
 const CHAT_TIME = 9, CHAT_MAX = 6;
-// Loja: tipos na ordem dos números do teclado, em três colunas.
+// Loja: tipos na ordem dos números do teclado, em quatro colunas.
 const kindOf = (id) => CONFIG.weapons[id].category, sold = Object.values(CONFIG.slots).flat();
 const TYPES = [['Submetralhadoras', 'smg'], ['Rifles', 'rifle'], ['Snipers', 'sniper'], ['Pistolas', 'pistol'], ['Facas', 'knife'], ['Granadas', 'grenade'], ['Equipamento', '']].map(([name, kind]) => ({ name, items: kind ? sold.filter((id) => kindOf(id) === kind) : EXTRAS }));
-const COLUMNS = [[0, 1], [2, 3], [4, 5, 6]];
+const COLUMNS = [[0, 1], [2, 3], [4], [5, 6]];
 const slotFor = (id) => SLOTS.find((s) => CONFIG.slots[s].includes(id));
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -74,7 +74,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   function createShop() {
     const root = $('shopCols'), info = createInfo($('shopSheet')), cards = {}, groups = [];
     for (const list of COLUMNS) {
-      const col = el('div', 'col3'); root.append(col);
+      const col = el('div', 'colShop'); root.append(col);
       for (const t of list) {
         const g = el('section'), items = el('div', 'wares'); g.append(el('h3', '', TYPES[t].name), items); g.firstChild.prepend(el('kbd', '', t + 1)); col.append(g);
         groups[t] = { g, ids: TYPES[t].items, now: [] };
@@ -261,7 +261,8 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     const ally = $('scoreAlly'), enemy = $('scoreEnemy'), foeSide = m?.side === 'tr' ? 'ct' : 'tr';
     $('allyHead').textContent = m ? `${m.side.toUpperCase()}, seu time` : 'Aliados'; $('enemyHead').textContent = m ? `${foeSide.toUpperCase()}, inimigos` : 'Inimigos';
     $('scoreTitle').textContent = m ? `Placar: ${m.score[m.side]} a ${m.score[foeSide]}` : 'Placar';
-    $('scoreTables').classList.toggle('train', !m);
+    $('scoreTables').classList.toggle('train', !m); $('scoreTop').hidden = !m;
+    if (m) for (const [id, v] of [['topUs', `${m.side.toUpperCase()} · seu time`], ['topThem', `${foeSide.toUpperCase()} · inimigos`], ['topUsScore', m.score[m.side]], ['topThemScore', m.score[foeSide]], ['topRound', `Rodada ${m.round}`]]) $(id).textContent = v;
     const done = m && (m.phase === 'over' || m.phase === 'end'); // no fim da rodada o dinheiro do inimigo aparece
     const cells = (name, k, money, ping) => [name, k.kills || 0, k.assists || 0, k.deaths || 0, money, ping];
     const mine = m?.selfName ? `${m.selfName} (você)` : 'Você', ms = (p) => (p == null ? '–' : `${Math.round(p)} ms`);

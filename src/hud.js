@@ -140,6 +140,8 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   const text = (id, v) => { if (shown.get(id) !== v) { shown.set(id, v); $(id).textContent = v; } };
   const flag = (id, cls, v) => { const k = `${id}.${cls}`; if (shown.get(k) !== v) { shown.set(k, v); $(id).classList.toggle(cls, v); } };
 
+  const bar = (id, v) => { const k = Math.round(Math.min(Math.max(v, 0), 1) * 100); if (shown.get(id) !== k) { shown.set(id, k); $(id).style.transform = `scaleX(${k / 100})`; } };
+
   // Números de dano: conjunto fixo de elementos reaproveitados.
   const pops = Array.from({ length: 14 }, () => { const el = document.createElement('span'); $('pops').append(el); return { el, t: 0, at: new THREE.Vector3() }; });
   const proj = new THREE.Vector3();
@@ -193,6 +195,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   bus.on('noGrenade', () => { warnT = 1.8; warn = ''; });
   bus.on('noBuy', (e) => { warnT = 1.8; warn = { pistol: 'Rodada só de pistola: arma principal e capacete na próxima.', money: 'Dinheiro insuficiente.', side: `Isso é só do ${game.side === 'tr' ? 'CT' : 'TR'}.`, have: 'Você já tem.', sell: 'Só dá para devolver o que você comprou agora.', used: 'Já foi usado: não dá para devolver.', free: 'Colete, capacete e kit só valem na partida.', dead: 'Você está fora desta rodada.' }[e?.reason] ?? 'A loja só abre no começo da rodada.'; });
 
+  let icons = null; // desenha a silhueta de uma arma num canvas
   const game = createMatchHud();
 
   // ---------- Partida (Destruição) ----------
@@ -227,14 +230,16 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     // Lista de mortes: cinco linhas fixas, a mais velha dá lugar à nova.
     const PLACE = { head: 'head', arm: 'arm', leg: 'leg', thigh: 'leg' };
     const feed = Array.from({ length: 5 }, () => {
-      const li = document.createElement('li'), a = document.createElement('b'), gun = document.createElement('span'), b = document.createElement('b');
-      li.hidden = true; li.append(a, gun, $('way').content.cloneNode(true), b); /* os ícones estão sempre lá: a classe da linha mostra os que valem */ $('feed').append(li); return { li, a, gun, b, t: 0 };
+      const li = document.createElement('li'), a = document.createElement('b'), gun = document.createElement('span'), pic = document.createElement('canvas'), b = document.createElement('b');
+      pic.width = 208; pic.height = 64;
+      li.hidden = true; li.append(a, pic, gun, $('way').content.cloneNode(true), b); /* os ícones estão sempre lá: a classe da linha mostra os que valem */ $('feed').append(li); return { li, a, gun, pic, b, t: 0 };
     });
     when('kill', (e) => {
       const r = feed.shift(); feed.push(r); r.t = 6;
       const solo = !e.killer || e.killer === e.victim;
       r.a.textContent = solo ? '' : called(e.killer); r.a.className = team(e.killer); r.b.textContent = called(e.victim); r.b.className = team(e.victim);
-      r.gun.textContent = gunName(e.weapon);
+      const drawn = !!icons && !!CONFIG.weapons[e.weapon] && CONFIG.weapons[e.weapon].kind !== 'none'; r.pic.hidden = !drawn; r.gun.hidden = drawn;
+      if (drawn) icons(e.weapon, r.pic); r.gun.textContent = gunName(e.weapon); r.pic.classList.toggle('small', CONFIG.weapons[e.weapon]?.kind !== 'gun' || CONFIG.weapons[e.weapon]?.category === 'pistol');
       const shot = !solo && !e.blast && !!CONFIG.weapons[e.weapon], how = shot ? e.how : 0;
       r.li.className = `${shot ? `${PLACE[e.part] ?? 'chest'} ${how & HOW.air ? 'air' : 'ground'}` : ''} ${how & HOW.wall ? 'wall' : ''} ${how & HOW.noscope ? 'noscope' : ''} ${e.killer === 'player' || e.victim === 'player' ? 'me' : ''}`;
       r.li.hidden = false; $('feed').append(r.li);
@@ -360,6 +365,12 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   return {
     settings, save, showScreen,
     start() { changed(); },
+    /** Silhuetas da lista de mortes: desenhadas todas de uma vez, no menu, para nenhuma kill travar o jogo. */
+    setIcons(draw) {
+      const c = document.createElement('canvas'); c.width = 208; c.height = 64;
+      for (const id in CONFIG.weapons) if (CONFIG.weapons[id].kind !== 'none') draw(id, c);
+      icons = draw;
+    },
     setNotice(t) { document.querySelectorAll('.notice').forEach((n) => { n.textContent = t; n.hidden = !t; }); },
     setMode(mode) {
       document.body.dataset.mode = mode;
@@ -384,11 +395,12 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       }
       flag('bigName', 'on', nameT > 0);
       flag('marker', 'on', markT > 0);
-      text('hp', Math.ceil(pl.health));
+      text('hp', Math.ceil(pl.health)); bar('hpBar', pl.health / 100);
       game.update(dt, pl);
       const isGun = w.kind === 'gun', counts = isGun || w.kind === 'grenade';
       flag('ammo', 'knife', !counts); flag('ammo', 'none', w.kind === 'none'); flag('ammo', 'single', w.kind === 'grenade');
       if (counts) { text('mag', w.infinite && w.kind === 'grenade' ? '∞' : w.mag); text('reserve', w.infinite ? '∞' : w.reserve); }
+      if (isGun) bar('magBar', w.mag / CONFIG.weapons[w.id].mag);
       flag('ammo', 'low', isGun && w.mag <= CONFIG.weapons[w.id].mag * 0.25);
       const empty = isGun && w.mag === 0 && w.action !== 'reload' && !(settings.autoReload && w.reserve > 0);
       flag('hint', 'on', empty || warnT > 0);

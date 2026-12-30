@@ -80,6 +80,7 @@ bus.on('soundBlocked', () => {
 });
 const hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
 const overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view.drawIcon(renderer, id, c), openGear: () => hud.showScreen('gear'), onRestart: restart, onExit: exit });
+hud.setIcons((id, c) => view.drawIcon(renderer, id, c, true));
 const gearbar = createGearbar({ weapons, drawIcon: (id, c) => view.drawIcon(renderer, id, c, true) });
 hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);
