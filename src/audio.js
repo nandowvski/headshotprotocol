@@ -27,7 +27,8 @@ const PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.6
 const SPINS = new Set(['python', 'deagle']); // giram no dedo ao sacar
 const STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48]; // embaixo da voz do narrador
 const VOICE_GAIN = 0.95;
-const AIR = 0.045; // vento do ambiente: quase imperceptível, só para o silêncio não ser digital
+const AIR = 0.26; // vento gravado do ambiente, com a barra em 100%: sempre bem abaixo de um passo a 5 m
+const AIR_SYNTH = 0.05; // o vento de reserva, feito na hora
 const SILENT = { unlock() {}, setVolume() {}, update() {}, stats: () => ({ state: 'none', ready: 0, voices: 0 }) };
 
 const RING = [[3950, 0.62], [3957, 0.38], [7912, 0.1]]; // zumbido: duas notas quase iguais (batimento lento) e um brilho
@@ -132,17 +133,20 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     master.echo.buffer = b;
   }
   // Ambiente: duas cópias do mesmo vento defasadas em meia volta (ver 'air' em sounds.js). Só existe enquanto se joga.
-  let airSources = null;
+  let airSources = null, airLevel = 0.6;
+  const airName = () => (world?.name === 'ilha' ? 'amb.ilha' : 'amb.vento'), airGain = (real) => (real ? AIR : AIR_SYNTH) * airLevel ** 1.3;
   function startAir() {
-    const buffer = bank.get('air').buffers[0];
+    const real = context ? null : bank.get(airName())?.buffers[0], buffer = real ?? bank.get('air').buffers[0];
+    if (!context && !real) api.fetch(airName(), `sons/${airName().slice(4)}.mp3`).then(() => { if (bank.get(airName())?.buffers[0]) { stopAir(); startAir(); } }); // baixa uma vez; enquanto isso, o vento feito na hora
     if (!ambience || !live() || !playing || !buffer || airSources) return;
     const t = ctx.currentTime, from = Math.random() * buffer.duration;
     airSources = [0, 0.5].map((half) => {
       const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.connect(master.air);
       s.start(t, (from + half * buffer.duration) % buffer.duration); return s;
     });
-    master.air.gain.cancelScheduledValues(t); master.air.gain.setTargetAtTime(AIR, t, 0.5);
+    master.air.gain.cancelScheduledValues(t); master.air.gain.setTargetAtTime(airGain(real), t, 1.2); airReal = !!real;
   }
+  let airReal = false;
   function stopAir() {
     if (!ctx || !airSources) return;
     const t = ctx.currentTime;
@@ -614,7 +618,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   on('button', ({ el, click }) => buttons?.touch(el, click)); // loja e fim de partida: o mouse está preso e o cursor é do jogo
   if (context) boot();
   let tick = -1;
-  return {
+  const api = {
     unlock() { // precisa ser chamado dentro de um clique
       boot();
       if (ctx && !context && ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -631,8 +635,11 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     /** Para a trilha do Battle Royale: o contexto e a saída que passa por fora do abafamento. */
     /** Som de arquivo próprio (a voz da vitória nuclear), baixado só quando o modo precisa. */
     async fetch(name, url) { if (!ctx || bank.has(name)) return; bank.set(name, { buffers: [], last: -1 }); try { bank.get(name).buffers.push(await ctx.decodeAudioData(await (await fetch(base + url)).arrayBuffer())); } catch { bank.delete(name); } },
+    ready: (name) => !!bank.get(name)?.buffers.length,
+    setAmbient(v) { v = Math.min(1, Math.max(0, Number(v) || 0)); if (v === airLevel) return; airLevel = v; if (airSources) master.air.gain.setTargetAtTime(airGain(airReal), ctx.currentTime, 0.1); },
     get deck() { return live() && !context ? { ctx, out: master.ui, playing } : null; },
     update(dt) { if (loops.size) tidy(false); if (characters && playing && live() && arena()) walkers(dt); },
     stats: () => ({ state: ctx ? ctx.state : 'locked', ready: [...bank.values()].filter((s) => s.buffers.length).length, total: bank.size, supply, heard, playing, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 }),
   };
+  return api;
 }

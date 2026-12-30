@@ -52,6 +52,22 @@ test('pacote de posições: ida e volta, e lixo vira nada', () => {
   for (let i = 0; i < 3000; i++) { const b = new Uint8Array(Math.floor(Math.random() * 60)); for (let k = 0; k < b.length; k++) b[k] = Math.random() * 256; b[0] = 1 + (i & 1); readUp(b); readDown(b); }
   assert.equal(readUp(packUp(1, p).subarray(0, 12)), null); assert.ok(newer(3, 65530) && !newer(65530, 3)); assert.equal(clean(' a\u202eb\n ', 9), 'ab');
 });
+test('completar com bots: enche até 5, compra, sai para dar lugar a gente e passa para o novo dono', () => {
+  const log = [], world = flat(), make = () => createServer({ world, random: Math.random, bots: true, send(to, m) { log.push([to, m]); } }), s = make(), run = (v, t) => { for (let i = 0; i < t * 20; i++) v.update(0.05); };
+  const team = (v, side) => Array.from({ length: 12 }, (_, i) => v.person(`bot:${i + 1}`)).filter((p) => p?.side === side && p.in).length;
+  s.room([{ id: 'a', name: 'A', side: 'tr' }, { id: 'b', name: 'B', side: 'tr' }]); s.start(); s.receive('a', { k: 'hi', s: 'x' }); s.receive('b', { k: 'hi', s: 'x' });
+  assert.deepEqual([team(s, 'tr'), team(s, 'ct')], [3, 5]); assert.ok(!log.some(([to]) => String(to).startsWith('bot:'))); assert.equal(new Set(s.state.pl.map((p) => p.nm)).size, 10);
+  s.room([{ id: 'a', side: 'tr' }, { id: 'b', side: 'tr' }, { id: 'c', name: 'C', side: 'ct' }]); s.receive('c', { k: 'hi', s: 'x' }); assert.equal(team(s, 'ct'), 4); assert.equal(s.person('c').in, true); // chegou na preparação
+  const bot = s.state.pl.find((p) => p.bt && p.s === 'ct').id, tr = s.state.pl.find((p) => p.bt && p.s === 'tr').id; while (s.phase !== 'live') run(s, 0.1);
+  const P = s.person(bot), Q = s.person(tr); for (let i = 1; i < 9 && Q.alive; i++) { s.receive(bot, { k: 'hit', n: i, s: i, v: tr, w: P.inv.pistol, a: 30, p: 'torso', d: P.pos.distanceTo(Q.pos) }); run(s, 0.4); } assert.equal(Q.alive, false); assert.equal(P.kills, 1);
+  s.room([{ id: 'a', side: 'tr' }, { id: 'c', side: 'ct' }]); const r = s.state.rd; while (s.state.rd === r) run(s, 0.5); assert.deepEqual([team(s, 'tr'), team(s, 'ct')], [4, 4]); // B saiu
+  const n = make(); assert.equal(n.restore(JSON.parse(JSON.stringify(s.saved))), true); n.room([{ id: 'c', side: 'ct' }]); n.receive('c', { k: 'hi', s: 'y' }); assert.equal(n.person(bot).kills, 1); assert.equal(team(n, 'ct'), 4);
+  const m = n.state.rd; while (n.state.rd === m) run(n, 0.5); assert.deepEqual([team(n, 'tr'), team(n, 'ct')], [5, 4]);
+});
+test('quem passou muito tempo morto volta a andar na rodada seguinte', () => {
+  const g = game(1, 1); g.live(); g.pose('c0', 0, 0); const P = g.P('c0'); assert.equal(P.pos.x, 0); g.s.lost('t0'); g.hi('t0'); const r = g.s.state.rd; while (g.s.state.rd === r) g.run(0.5);
+  const at = P.poseAt; g.s.receive('c0', packUp(g.s.state.rd & 255, { time: 40000 + 5, x: 3, y: 0, z: 0, yaw: 0, pitch: 0, flags: F.ground, gun: 'usp' })); assert.equal(at, -1); assert.equal(P.pos.x, 3);
+});
 test('mensagem ruim não derruba nem muda a partida', () => {
   const g = game(1, 1); g.live();
   const junk = [null, 1, 'x', [], {}, { k: '__proto__' }, { k: 'constructor' }, { k: 'hit' }, { k: 'hit', v: 'c0', n: NaN, w: 'toString', p: 'head' }, { k: 'hit', v: 'c0', n: 1, s: 1, w: 'ak47', p: 'head', a: 1e9, d: 1 }, { k: 'buy', id: {} }, { k: 'buy', id: 'constructor' }, { k: 'drop', id: 'c4', p: [1, 2], v: [0, 0, 0] }, { k: 'drop', id: 'awp', p: [1, 2, 3], v: [0, 0, 0] }, { k: 'pick', u: 'x' }, { k: 'nade', id: 'he', o: [NaN, 0, 0], d: [1, 0, 0], v: [0, 0, 0], g: 1 }, { k: 'boom', g: 1, p: [0, 0, 0] }, { k: 'use', a: 7 }, { k: 'chat', x: { a: 1 } }];

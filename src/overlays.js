@@ -269,7 +269,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     const rows = [[me, row(cells(mine, m ? m.me : me, m ? cash(m.money) : '', m ? ms(m.me.ping) : ''), `me${alive('player') || m?.phase === 'end' ? '' : ' out'}`, m?.selfId || people?.self() || 'bot', m?.selfName || 'Você'), m ? m.me.kills : 0]], foes = [];
     for (const c of characters.list) {
       const near = c.team === 'ally', money = !m || c.money === undefined ? '–' : near || done ? cash(c.money) : 'oculto';
-      (near ? rows : foes).push([c, row(cells(c.name, m ? c : { deaths: c.deaths }, money, c.ping == null ? 'bot' : ms(c.ping)), c.alive || m?.phase === 'end' ? '' : 'out', c.net ? c.id : 'bot', c.name), c.kills || 0]);
+      (near ? rows : foes).push([c, row(cells(c.name, m ? c : { deaths: c.deaths }, money, c.ping == null ? 'bot' : ms(c.ping)), c.alive || m?.phase === 'end' ? '' : 'out', c.net && !c.bot ? c.id : 'bot', c.name), c.kills || 0]);
     }
     const order = (list) => (m ? list.sort((a, b) => b[2] - a[2]) : list).map((r) => r[1]);
     ally.replaceChildren(...order(rows)); enemy.replaceChildren(...order(foes));

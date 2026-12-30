@@ -36,9 +36,9 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   const minimap = createMinimap($('map')), mapDemo = createMapDemo($('mapDemo'));
   const shown = new Map(); // último valor escrito em cada elemento
   let gap = -1; // abertura da mira já aplicada
-  const fields = { sens: $('sens'), sensY: $('sensY'), fov: $('fov'), volume: $('volume'), music: $('music'), mapZoom: $('mapZoom'), crossW: $('crossW'), crossH: $('crossH'), crossThick: $('crossThick'), crossGap: $('crossGap') };
+  const fields = { sens: $('sens'), sensY: $('sensY'), fov: $('fov'), volume: $('volume'), music: $('music'), ambient: $('ambient'), mapZoom: $('mapZoom'), crossW: $('crossW'), crossH: $('crossH'), crossThick: $('crossThick'), crossGap: $('crossGap') };
   const checks = { fps: $('fpsToggle'), autoReload: $('autoReload'), crouchToggle: $('crouchToggle'), scopeToggle: $('scopeToggle'), scopeRifle: $('scopeRifle'), crossEdge: $('crossEdge'), mapTurn: $('mapTurn'), mapRight: $('mapRight') };
-  const show = { sens: (v) => v.toFixed(1).replace('.', ','), sensY: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => (v > 0 ? `${Math.round(v * 100)}%` : 'desligada'), mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
+  const show = { sens: (v) => v.toFixed(1).replace('.', ','), sensY: (v) => v.toFixed(1).replace('.', ','), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => (v > 0 ? `${Math.round(v * 100)}%` : 'desligada'), ambient: (v) => (v > 0 ? `${Math.round(v * 100)}%` : 'desligado'), mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) { fields[k].value = settings[k]; $(`${k}Out`).textContent = show[k](Number(settings[k])); }
     document.querySelector(`input[name=quality][value=${settings.quality}]`).checked = true;

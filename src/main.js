@@ -62,6 +62,8 @@ const parts = { bus, world, player, weapons, characters, drops, input, camera, v
 const botMatch = createMatch(parts), online = createOnline(parts); // contra bots e pela rede: mesma interface, só um ligado por vez
 const bots = createBots({ world, characters, player, match: botMatch, bus, effects, smoke });
 botMatch.onLoad = bots.load;
+const netBots = createBots({ world, characters, player: { state: player.state, damage: online.hurtMe }, match: online, bus, smoke, net: true }); // completam a sala; só pensam no computador do dono
+online.setBrains(netBots);
 let current = botMatch;
 /** O que HUD e telas enxergam: a partida ligada agora, seja qual for. */
 const match = {
@@ -176,7 +178,7 @@ async function enterOnline({ code, matchNo, map, self, owner, members, opts, cli
   }
   if (session !== mine) { link.close(); return; }
   botMatch.stop(); resetGame(); current = br ? royale : online; bindKeys(hud.settings);
-  if (br) royale.join({ transport: link, self, members: mine.members, owner: mine.owner, opts: opts ?? {} }); else online.join({ transport: link, self, members: mine.members, owner: mine.owner, matchNo, map });
+  if (br) royale.join({ transport: link, self, members: mine.members, owner: mine.owner, opts: opts ?? {} }); else online.join({ transport: link, self, members: mine.members, owner: mine.owner, matchNo, map, opts });
   if (link.host !== mine.owner) link.setHost(mine.owner);
   view.reset(); flashFor = 0; mode = 'paused'; hud.setMode(mode); label(); keepAwake(true);
   $('resume').textContent = 'Entrar na partida';
@@ -203,7 +205,7 @@ function label() {
 const closeSoon = () => { if (session && session.owner === session.self.id && !online.state.expelled && !ending) ending = setTimeout(backToRoom, 20000); }; // dá tempo de ver o placar
 // KD da conta: no fim de cada rodada o dono manda o total de cada um na partida (o banco não soma a mesma partida duas vezes).
 bus.on('roundEnd', () => {
-  if (!session || !online.hosting || !account.user) return;
+  if (!session || !online.hosting || !account.user || online.withBots) return; // partida com bots não conta no KD
   const s = online.state, list = [{ id: session.self.id, kills: s.me.kills, deaths: s.me.deaths }, ...characters.list.filter((c) => c.net).map((c) => ({ id: c.id, kills: c.kills ?? 0, deaths: c.deaths ?? 0 }))];
   account.call('report_stats', { match_number: session.matchNo, list }).catch(() => {}); // a próxima rodada manda de novo
 });
@@ -242,7 +244,7 @@ function applySettings(s) {
   weapons.setAutoReload(s.autoReload);
   weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);
   player.setFov(s.fov);
-  audio.setVolume(s.volume); music.setVolume(s.volume, s.music);
+  audio.setVolume(s.volume); audio.setAmbient?.(s.ambient); music.setVolume(s.volume, s.music);
   if (quality !== s.quality) {
     quality = s.quality;
     const q = CONFIG.quality[quality];
@@ -259,7 +261,7 @@ const running = () => mode === 'playing' || (mode === 'paused' && (current === o
 function step(dt) {
   if (running()) {
     player.update(dt);
-    bots.update(dt);
+    bots.update(dt); if (online.hosting && online.withBots) netBots.update(dt);
     characters.update(dt);
     if (mode === 'playing') overlays.update(dt);
     weapons.update(dt);
@@ -332,6 +334,6 @@ resize();
 hud.setMode('menu');
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke, gearbar, weapons, drops, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, royale, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
+  window.__game = { music, THREE, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke, gearbar, weapons, drops, match: botMatch, facade: match, online, netBots, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots, royale, overlays, killcam, view, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() { return mode; } };
   step(0); render();
 } else requestAnimationFrame(frame);

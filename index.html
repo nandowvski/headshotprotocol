@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="d6f8660a143c">
+<meta name="versao" content="71225191ed33">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -220,7 +220,7 @@ button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabl
 .ask{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;background:#2a2d31;border-radius:4px;padding:10px 12px}.ask b,.ask span{grid-column:1/-1}.ask span{font-size:14px;color:var(--mute)}.ask button{min-height:38px;padding:6px}
 .talk{min-height:0;background:#1e2125;border-radius:4px;padding:14px 16px;display:grid}#talkNone{place-self:center;color:var(--mute)}#talkBox{display:flex;flex-direction:column;gap:10px;min-height:0}#talkBox header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#talkState{color:var(--mute)}#talkDo{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}#talkDo button{min-height:36px;padding:6px 12px;font-size:15px}
 #talkLog{flex:1 1 0;min-height:80px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;user-select:text}#talkLog li{position:relative;align-self:flex-start;max-width:78%;overflow-wrap:anywhere;background:#2f3338;border-radius:4px;padding:7px 12px}#talkLog li.own{align-self:flex-end;background:#264a73}#talkLog li.free{background:none;padding:0}#talkForm{display:flex;gap:8px;position:relative}
-@media(max-height:900px){.hasNews .team li{height:33px}.hasNews .place>span,.hasNews .place.off{height:88px}}
+@media(max-height:900px){.team li{height:31px}.hasNews .team li{height:24px}.hasNews .team button{padding-block:5px}.hasNews .botOpts{min-height:34px}.hasNews .call ul{min-height:90px}.hasNews .place>span,.hasNews .place.off{height:88px}}
 @media(max-width:999px){.places,.ways,.teamsUp,#friends .pals{grid-template-columns:1fr}.deck{flex-wrap:wrap}}
 @media(min-width:1000px){
 .board{position:fixed;left:404px;right:44px;top:28px;bottom:calc(28px + min(76px,9.6vh) + 86px);background:rgb(21 23 26/.95);border-radius:4px;padding:20px 22px;overflow-y:auto}
@@ -318,6 +318,7 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
 #brTips{display:none}#brTips.on{display:grid;gap:3px;right:20px;top:44%;width:min(330px,30vw);padding:14px 18px 16px;background:rgb(16 19 23/.84);border-left:4px solid #ffb52e;border-radius:6px}body[data-map=direita] #brTips{right:auto;left:20px}#brTips small{font-weight:700;color:#ffb52e;font-size:13px}#brTips strong{font:800 28px/1.05 var(--big);color:#fff}#brTips span{font-weight:500;font-size:15px;line-height:1.35}#brTips div{height:3px;margin-top:8px;border-radius:2px;background:rgb(255 255 255/.16);overflow:hidden}#brTips i{display:block;height:100%;background:#ffb52e;transform-origin:left}.packed #brTips{visibility:hidden}
 #brEnd .wait{margin:14px 0 0;font-weight:700}#brEnd :is(.wait,button)[hidden]{display:none}
 .brWays{display:flex;align-items:flex-end;gap:36px;flex-wrap:wrap}#brOnline{display:grid;gap:6px}#brOnline[hidden]{display:none}#brOnline p{margin:0}#brOnline .line,#brOnline form{display:flex;gap:10px}#brOnline .go{font:800 26px/1 var(--big);padding:12px 20px 14px}#codeTextBR{text-transform:uppercase;font-weight:700;letter-spacing:.12em;width:130px}
+.botOpts{display:flex;align-items:center;min-height:38px}.botOpts .roomMap[hidden],.brRoom .botOpts{display:none}.botOpts .roomMap span{padding:5px 12px 7px;font-size:19px}.botOpts .roomMap label{flex:none}.botOpts .check{display:flex;align-items:center}
 .brOpts,#squads{display:none}.brRoom .brOpts{display:flex;gap:26px;flex-wrap:wrap}.brRoom #squads{display:grid}.brRoom :is(.teamsUp .team,.roomMap){display:none}.brRoom .teamsUp{grid-template-columns:1fr minmax(210px,280px)}.brOpts .sizes b{font-size:23px}.brOpts .sizes span{padding:8px 14px;font-size:14px}.brOpts input:disabled:not(:checked)+span{opacity:.45}
 #squads{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;align-content:start}.squad{background:#1e2125;border-top:4px solid #50555b;border-radius:4px}.squad.mine{border-color:#ffb22e}.squad header{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 14px}.squad h3{margin:0;font:800 23px/1 var(--big);color:#fff}.squad.all{grid-column:1/-1}.squad.all h3{padding:12px 14px}.squad.all ul{display:grid;grid-template-columns:1fr 1fr}.squad button{min-height:32px;padding:4px 14px;font-size:14px}.squad ul{list-style:none;margin:0;padding:0}.squad li{display:flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-top:1px solid var(--line)}.squad li b{overflow:hidden;text-overflow:ellipsis}.squad li span{font-size:13px;color:var(--mute)}.squad li em{margin-left:auto;font-style:normal;font-size:14px;color:var(--mute)}.squad li em.yes{color:#7ddc97}.squad li.free{color:var(--mute);font-size:14px}#squads .loose{grid-column:1/-1;margin:0;color:var(--mute)}
 .brRoom[data-mode=menu][data-screen=room] #menu .slots{display:none}.brRoom #room{bottom:28px}.brRoom .brOpts .sizes{display:flex;flex:none}.brRoom .brOpts .sizes label{flex:none}.brOpts .sizes b{white-space:nowrap}.brRoom #squads{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
@@ -538,6 +539,8 @@ body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destr
   <input id="volume" type="range" min="0" max="1" step="0.05">
   <label for="music">Música do menu <output id="musicOut"></output></label>
   <input id="music" type="range" min="0" max="1" step="0.05">
+  <label for="ambient">Som ambiente (vento) <output id="ambientOut"></output></label>
+  <input id="ambient" type="range" min="0" max="1" step="0.05">
   <div class="mapSet"><div>
     <label for="mapZoom">Zoom do minimapa <output id="mapZoomOut"></output></label>
     <input id="mapZoom" type="range" min="0.5" max="2" step="0.1">
@@ -663,6 +666,8 @@ body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destr
   </section>
   <section id="room" class="board" aria-label="Sala">
     <div class="top"><p class="code"><span>Código da sala</span><strong id="roomCode"></strong><button id="copyCode" type="button">Copiar</button></p><fieldset class="roomMap"><legend>Mapa</legend><label><input type="radio" name="roomPlace" value="fabrica"><span>A Fábrica</span></label><label><input type="radio" name="roomPlace" value="paraiso"><span>Paraíso</span></label></fieldset><button id="leaveRoom" type="button">Sair da sala</button></div>
+    <div class="botOpts"><label class="check"><input id="roomBots" type="checkbox"> Completar com bots</label>
+      <fieldset id="roomLevels" class="roomMap" hidden><legend>Dificuldade</legend><label><input type="radio" name="roomLevel" value="facil"><span>Fácil</span></label><label><input type="radio" name="roomLevel" value="medio"><span>Médio</span></label><label><input type="radio" name="roomLevel" value="dificil"><span>Difícil</span></label><label><input type="radio" name="roomLevel" value="tryhard"><span>Tryhard</span></label></fieldset></div>
     <div class="brOpts">
       <fieldset class="sizes"><legend>Tamanho</legend><label><input type="radio" name="roomSize" value="big"><span><b>32 jogadores</b>Uns 7 minutos</span></label><label><input type="radio" name="roomSize" value="mini"><span><b>10 jogadores</b>Uns 5 minutos</span></label></fieldset>
       <fieldset class="sizes"><legend>Equipe</legend><label><input type="radio" name="roomTeam" value="solo"><span><b>Solo</b></span></label><label><input type="radio" name="roomTeam" value="dupla"><span><b>Dupla</b></span></label><label><input type="radio" name="roomTeam" value="esquadrao"><span><b>Esquadrão</b></span></label></fieldset>
@@ -841,7 +846,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, ambient: 0.6, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
@@ -19678,7 +19683,8 @@ var PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 
 var SPINS = /* @__PURE__ */ new Set(["python", "deagle"]);
 var STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48];
 var VOICE_GAIN = 0.95;
-var AIR = 0.045;
+var AIR = 0.26;
+var AIR_SYNTH = 0.05;
 var SILENT = { unlock() {
 }, setVolume() {
 }, update() {
@@ -19832,9 +19838,16 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     for (let c = 0; c < 2; c++) b.copyToChannel(from2.getChannelData(c), c);
     master.echo.buffer = b;
   }
-  let airSources = null;
+  let airSources = null, airLevel = 0.6;
+  const airName = () => world2?.name === "ilha" ? "amb.ilha" : "amb.vento", airGain = (real) => (real ? AIR : AIR_SYNTH) * airLevel ** 1.3;
   function startAir() {
-    const buffer = bank.get("air").buffers[0];
+    const real = context ? null : bank.get(airName())?.buffers[0], buffer = real ?? bank.get("air").buffers[0];
+    if (!context && !real) api.fetch(airName(), `sons/${airName().slice(4)}.mp3`).then(() => {
+      if (bank.get(airName())?.buffers[0]) {
+        stopAir();
+        startAir();
+      }
+    });
     if (!ambience || !live() || !playing2 || !buffer || airSources) return;
     const t = ctx.currentTime, from2 = Math.random() * buffer.duration;
     airSources = [0, 0.5].map((half) => {
@@ -19846,8 +19859,10 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
       return s;
     });
     master.air.gain.cancelScheduledValues(t);
-    master.air.gain.setTargetAtTime(AIR, t, 0.5);
+    master.air.gain.setTargetAtTime(airGain(real), t, 1.2);
+    airReal = !!real;
   }
+  let airReal = false;
   function stopAir() {
     if (!ctx || !airSources) return;
     const t = ctx.currentTime;
@@ -20539,7 +20554,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
   on("button", ({ el: el8, click }) => buttons?.touch(el8, click));
   if (context) boot();
   let tick = -1;
-  return {
+  const api = {
     unlock() {
       boot();
       if (ctx && !context && ctx.state !== "running") ctx.resume().catch(() => {
@@ -20568,6 +20583,13 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
         bank.delete(name);
       }
     },
+    ready: (name) => !!bank.get(name)?.buffers.length,
+    setAmbient(v) {
+      v = Math.min(1, Math.max(0, Number(v) || 0));
+      if (v === airLevel) return;
+      airLevel = v;
+      if (airSources) master.air.gain.setTargetAtTime(airGain(airReal), ctx.currentTime, 0.1);
+    },
     get deck() {
       return live() && !context ? { ctx, out: master.ui, playing: playing2 } : null;
     },
@@ -20577,6 +20599,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     },
     stats: () => ({ state: ctx ? ctx.state : "locked", ready: [...bank.values()].filter((s) => s.buffers.length).length, total: bank.size, supply, heard, playing: playing2, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 })
   };
+  return api;
 }
 
 // src/music.js
@@ -21363,9 +21386,9 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   const minimap = createMinimap($("map")), mapDemo = createMapDemo($("mapDemo"));
   const shown = /* @__PURE__ */ new Map();
   let gap2 = -1;
-  const fields = { sens: $("sens"), sensY: $("sensY"), fov: $("fov"), volume: $("volume"), music: $("music"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
+  const fields = { sens: $("sens"), sensY: $("sensY"), fov: $("fov"), volume: $("volume"), music: $("music"), ambient: $("ambient"), mapZoom: $("mapZoom"), crossW: $("crossW"), crossH: $("crossH"), crossThick: $("crossThick"), crossGap: $("crossGap") };
   const checks = { fps: $("fpsToggle"), autoReload: $("autoReload"), crouchToggle: $("crouchToggle"), scopeToggle: $("scopeToggle"), scopeRifle: $("scopeRifle"), crossEdge: $("crossEdge"), mapTurn: $("mapTurn"), mapRight: $("mapRight") };
-  const show = { sens: (v) => v.toFixed(1).replace(".", ","), sensY: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligada", mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
+  const show = { sens: (v) => v.toFixed(1).replace(".", ","), sensY: (v) => v.toFixed(1).replace(".", ","), fov: (v) => `${v}°`, volume: (v) => `${Math.round(v * 100)}%`, music: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligada", ambient: (v) => v > 0 ? `${Math.round(v * 100)}%` : "desligado", mapZoom: (v) => `${Math.round(v * 100)}%`, crossW: (v) => `${v} px`, crossH: (v) => `${v} px`, crossThick: (v) => `${v} px`, crossGap: (v) => `${Math.round(v * 100)}%` };
   function paintSettings() {
     for (const k in fields) {
       fields[k].value = settings[k];
@@ -22724,7 +22747,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     const rows3 = [[me, row(cells(mine2, m ? m.me : me, m ? cash(m.money) : "", m ? ms(m.me.ping) : ""), `me${alive("player") || m?.phase === "end" ? "" : " out"}`, m?.selfId || people2?.self() || "bot", m?.selfName || "Você"), m ? m.me.kills : 0]], foes = [];
     for (const c of characters2.list) {
       const near = c.team === "ally", money = !m || c.money === void 0 ? "–" : near || done ? cash(c.money) : "oculto";
-      (near ? rows3 : foes).push([c, row(cells(c.name, m ? c : { deaths: c.deaths }, money, c.ping == null ? "bot" : ms(c.ping)), c.alive || m?.phase === "end" ? "" : "out", c.net ? c.id : "bot", c.name), c.kills || 0]);
+      (near ? rows3 : foes).push([c, row(cells(c.name, m ? c : { deaths: c.deaths }, money, c.ping == null ? "bot" : ms(c.ping)), c.alive || m?.phase === "end" ? "" : "out", c.net && !c.bot ? c.id : "bot", c.name), c.kills || 0]);
     }
     const order = (list2) => (m ? list2.sort((a, b) => b[2] - a[2]) : list2).map((r) => r[1]);
     ally.replaceChildren(...order(rows3));
@@ -24427,7 +24450,7 @@ var wrap2 = (a) => {
 var rnd = (a, b) => a + Math.random() * (b - a);
 var pick = (l) => l[Math.floor(Math.random() * l.length)];
 var flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-function createBots({ smoke: smoke3 = null, world: world2, characters: characters2, player: player2, match: match2, bus: bus2 }) {
+function createBots({ smoke: smoke3 = null, world: world2, characters: characters2, player: player2, match: match2, bus: bus2, net = false }) {
   const nav = createNav(world2, { crouchHeight: CROUCH });
   const brains = [], units = [];
   const me = { c: null, isPlayer: true, index: 0, side: "tr", alive: false, pos: player2.state.position, vel: player2.state.velocity, height: STAND2, noisy: 0 };
@@ -24668,7 +24691,7 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
       const u = { c, isPlayer: false, index: i, side: c.side, alive: c.alive, pos: c.position, vel: c.velocity, height: STAND2, noisy: 0, seenT: -99 };
       units.push(u);
       c.seen = false;
-      if (!c.brain) return;
+      if (!c.brain || c.net) return;
       const b = newBrain(c, i);
       b.unit = u;
       b.taste = rnd(0.2, 9);
@@ -25020,6 +25043,9 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
   bus2.on("shot", (e) => {
     if (ready && match2.active && me.alive && e.origin) noise3(me.side, e.origin, CONFIG2.hearShot);
   });
+  bus2.on("botShot", (e) => {
+    if (ready && match2.active && e.character?.net) noise3(e.character.side, e.character.position, CONFIG2.hearShot);
+  });
   bus2.on("footstep", (e) => {
     if (ready && match2.active && e.gait === "run" && e.position === player2.state.position) noise3(me.side, e.position, CONFIG2.hearStep);
   });
@@ -25212,7 +25238,7 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
       info.moving = moving;
       info.how = (c.onGround ? 0 : HOW.air) | (through ? HOW.wall : 0);
       if (hit === "player") player2.damage?.(amount, info);
-      else characters2.damage(body3, shield(c.weapon, part, amount, body3), info);
+      else characters2.damage(body3, net ? amount : shield(c.weapon, part, amount, body3), info);
     }
   }
   let playerPart = "";
@@ -25548,7 +25574,7 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
       if (b.reload > 0) m.aim = 0;
       apply(b);
     }
-    shareView(dt);
+    if (!net) shareView(dt);
   }
   function prepare(b, st) {
     const w = b.wait;
@@ -25578,7 +25604,9 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
       u.c.seen = u.alive && u.side !== me.side && clock2 - u.seenT < 0.45;
     }
   }
-  return { load: load2, reset, update, setLevel, stats, nav, brains, CONFIG: CONFIG2, get sites() {
+  return { load: load2, reset, clear() {
+    brains.length = units.length = 0;
+  }, update, setLevel, stats, nav, brains, CONFIG: CONFIG2, get sites() {
     return sites;
   }, get mid() {
     return mid;
@@ -25708,13 +25736,16 @@ var GRACE = 0.35;
 var LATE_BUY = 0.4;
 var EMPTY = 30;
 var FIRST = 60;
+var TEAM2 = 5;
+var HOLD3 = 60;
+var BOTS = ["Carcará", "Jaguar", "Sabiá", "Tatu", "Guará", "Lobo", "Víbora", "Falcão", "Urso", "Escorpião"];
 var MAX_ITEMS = 26;
 var STATS = 0.25;
 var SYNC = 5;
 var other2 = (side3) => side3 === "tr" ? "ct" : "tr";
 var slotOf = (id) => id === "c4" ? "bomb" : SLOTS3.find((s) => CONFIG.slots[s].includes(id));
 var emptyBag = () => ({ primary: null, pistol: null, knife: null, he: null, flash: null, smoke: null, bomb: null });
-function createServer({ world: world2, send, random: random2 = Math.random }) {
+function createServer({ world: world2, send, random: random2 = Math.random, bots: bots3 = false }) {
   const people2 = /* @__PURE__ */ new Map();
   const items = /* @__PURE__ */ new Map();
   const score = { tr: 0, ct: 0 }, losses = { tr: 0, ct: 0 };
@@ -25740,7 +25771,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     dirty = true;
   };
   const tell = (p, m) => {
-    if (p.on) send(p.id, m, false);
+    if (p.on && !p.bot) send(p.id, m, false);
   };
   const shout = (m) => send(null, m, false);
   function add2(m) {
@@ -25753,9 +25784,11 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       slot,
       side: flipped ? other2(m.side) : m.side,
       member: true,
-      on: false,
-      seen: false,
+      on: !!m.bot,
+      seen: !!m.bot,
       session: "",
+      bot: !!m.bot,
+      since: clock2,
       in: false,
       alive: false,
       hp: 0,
@@ -25807,9 +25840,10 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       if (p) p.member = true;
       else add2(m);
     }
-    for (const p of all()) if (!now3.has(p.id) && p.member) {
+    for (const p of all()) if (!now3.has(p.id) && p.member && !p.bot) {
       p.member = false;
       lost(p.id);
+      p.since = -HOLD3;
     }
     touch();
   }
@@ -25819,6 +25853,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     p.on = false;
     p.want = "";
     p.ping = null;
+    p.since = clock2;
     if (p.in && p.alive) {
       p.alive = false;
       if (action?.p === p) cancel();
@@ -25829,6 +25864,52 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     }
     p.in = false;
     touch();
+  }
+  function addBot(side3) {
+    let n2 = 1;
+    while (people2.has(`bot:${n2}`)) n2++;
+    const used = new Set(all().map((p2) => p2.name)), mates = all().filter((p2) => p2.side === side3 && !p2.kicked);
+    const p = add2({ id: `bot:${n2}`, name: BOTS.find((x) => !used.has(x)) ?? `Bot ${n2}`, side: side3, bot: true });
+    p.side = side3;
+    if (mates.length) p.money = clampMoney(mates.reduce((s, q) => s + q.money, 0) / mates.length);
+  }
+  function dropBot(p) {
+    if (bomb.carrier === p) bomb.carrier = null;
+    if (action?.p === p) cancel();
+    people2.delete(p.id);
+    told.delete(p.id);
+    shout({ k: "left", id: p.id });
+    syncIn = 0;
+    touch();
+  }
+  function fill2() {
+    if (!bots3) return;
+    for (const side3 of ["tr", "ct"]) {
+      let humans = 0;
+      const mine2 = [];
+      for (const p of people2.values()) if (p.side === side3) {
+        if (p.bot) mine2.push(p);
+        else if (!p.kicked && (p.on || clock2 - p.since < HOLD3)) humans++;
+      }
+      while (mine2.length && mine2.length + humans > TEAM2) dropBot(mine2.pop());
+      for (let n2 = mine2.length + humans; n2 < TEAM2; n2++) addBot(side3);
+    }
+  }
+  function yieldTo(p) {
+    const mates = all().filter((q) => q !== p && q.in && q.side === p.side), b = mates.findLast((q) => q.bot);
+    if (b && mates.length >= TEAM2) dropBot(b);
+  }
+  function supply() {
+    for (const side3 of ["tr", "ct"]) {
+      const team = all().filter((p) => p.bot && p.in && p.side === side3).map((p) => Object.create(p, { guns: { value: p.inv }, self: { value: p } }));
+      botShop(team, { pistol, all: overtime || round2 === M5.swapAfter || score[other2(side3)] === need - 1, random: random2 }, ({ self: p }, id) => {
+        const slot = slotOf(id);
+        if (slot && p.inv[slot] === id || refusal(id, p, pistol)) return false;
+        charge(p, id);
+        if (slot) p.inv[slot] = id;
+        return true;
+      });
+    }
   }
   function hello(id, m) {
     const p = people2.get(id);
@@ -25848,6 +25929,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     p.on = p.seen = true;
     p.session = session2;
     if (!p.in && phase === "freeze") {
+      yieldTo(p);
       place3(p, freeSpot(p.side));
       if (!bomb.carrier && !bomb.item && p.side === "tr") carry(p);
       welcome(p);
@@ -25877,6 +25959,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     p.pos.set(s.x, s.y ?? 0, s.z);
     p.yaw = s.yaw;
     p.ground = true;
+    p.poseAt = -1;
     p.want = "";
     p.from.clear();
     p.nades.clear();
@@ -25901,7 +25984,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     p.left[id] = Math.min(Math.max(p.left[id] + by, 0), 9);
     p.inv[id] = p.left[id] ? id : null;
   }
-  const row = (p) => ({ id: p.id, n: p.slot, nm: p.name, s: p.side, on: p.on, in: p.in, al: p.alive, hp: Math.ceil(p.hp), m: p.money, v: p.vest, h: p.helmet, kt: p.kit, K: p.kills, D: p.deaths, A: p.assists, T: p.teamKills, pg: p.ping });
+  const row = (p) => ({ id: p.id, n: p.slot, nm: p.name, s: p.side, on: p.on, in: p.in, al: p.alive, hp: Math.ceil(p.hp), m: p.money, v: p.vest, h: p.helmet, kt: p.kit, K: p.kills, D: p.deaths, A: p.assists, T: p.teamKills, pg: p.ping, ...p.bot ? { bt: 1 } : {} });
   const told = /* @__PURE__ */ new Map();
   function news() {
     const out = [];
@@ -25969,6 +26052,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     open(swap);
   }
   function open(swap) {
+    fill2();
     action = null;
     planter = null;
     items.clear();
@@ -25987,6 +26071,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
       p.in = p.alive = false;
       if (p.on && !p.kicked) place3(p, at[p.side]++ % 5);
     }
+    supply();
     const tr = all().filter((p) => p.in && p.side === "tr");
     if (tr.length) carry(tr[Math.min(Math.floor(random2() * tr.length), tr.length - 1)]);
     saved = snapshot();
@@ -26107,7 +26192,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     shout(m);
     touch();
     if (v.hp === 0) {
-      if (by && by !== v && by.side === v.side) betray(by);
+      if (by && by !== v && by.side === v.side && !by.bot) betray(by);
       count();
     }
   }
@@ -26116,7 +26201,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     v.deaths++;
     v.deadAt = clock2;
     v.want = "";
-    v.goneIn = 1.5;
+    v.goneIn = v.bot ? 0.05 : 1.5;
     v.shed = false;
     v.vest = 0;
     v.helmet = v.kit = false;
@@ -26536,7 +26621,7 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     if (list2.length) send(null, packDown(round2 & 255, list2), true);
     return list2.length;
   }
-  const KEEP2 = ["id", "name", "slot", "side", "money", "vest", "helmet", "kit", "knife", "kills", "deaths", "assists", "teamKills", "owed", "kicked"];
+  const KEEP2 = ["id", "name", "slot", "side", "money", "vest", "helmet", "kit", "knife", "kills", "deaths", "assists", "teamKills", "owed", "kicked", "bot"];
   function snapshot() {
     return { v: 1, done: phase === "over", round: round2, need, overtime, flipped, score: { ...score }, losses: { ...losses }, people: all().map((p) => ({ ...Object.fromEntries(KEEP2.map((k) => [k, p[k]])), inv: { ...p.inv, bomb: null }, left: { ...p.left }, up: p.in && p.alive })) };
   }
@@ -26554,9 +26639,9 @@ function createServer({ world: world2, send, random: random2 = Math.random }) {
     people2.clear();
     for (const q of s.people.slice(0, 16)) {
       if (!isObject(q) || !str(q.id, 80) || q.side !== "tr" && q.side !== "ct") continue;
-      const p = add2({ id: q.id, name: q.name, side: q.side });
+      const p = add2({ id: q.id, name: q.name, side: q.side, bot: q.bot === true });
       p.side = q.side;
-      p.member = false;
+      p.member = p.bot;
       p.seen = true;
       p.slot = num(q.slot, 0, 255) ?? p.slot;
       p.money = clampMoney(num(q.money, 0, 1e6) ?? M5.money.start);
@@ -26670,6 +26755,8 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   const sent = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, gun: "" };
   const stats = { bad: 0 };
   const v1 = new THREE32.Vector3(), dir = new THREE32.Vector3(), eye = new THREE32.Vector3();
+  let withBots = false, brains = null, crewIn = false, pickIn = 0;
+  const crew = [];
   const spectator = createSpectator({ bus: bus2, world: world2, player: player2, characters: characters2, input: input2, camera: camera2, view: view3, state, rules: M6 });
   const ray = { distance: 0, point: new THREE32.Vector3(), normal: new THREE32.Vector3(), surface: "" };
   const evTick = { position: bomb.position, left: 0 }, evAt = { position: bomb.position }, evKill = { killer: null, victim: null, weapon: "", head: false, part: "", how: 0, blast: false, assist: null };
@@ -26683,7 +26770,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     else if (transport && owner) transport.send(owner, m, fast);
   }
   function openServer(from2) {
-    server = createServer({ world: world2, random: random2, send(to, m, fast) {
+    server = createServer({ world: world2, random: random2, bots: withBots, send(to, m, fast) {
       if (to === null || to === self2.id) inbox.push([self2.id, m]);
       if (to !== self2.id) transport.send(to, m, fast);
     } });
@@ -26695,7 +26782,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     helloIn = HELLO;
     up3({ k: "hi", s: session2, knife: weapons2.loadout?.knife ?? CONFIG.slots.knife[0] });
   }
-  function join2({ transport: t, self: who0, members: list2, owner: boss, map }) {
+  function join2({ transport: t, self: who0, members: list2, owner: boss, map, opts }) {
     if (active) stop();
     active = true;
     transport = t;
@@ -26717,6 +26804,11 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     hitN = shotN = nadeN = tagN = 0;
     poseIn = flushIn = pingIn = 0;
     want = "";
+    withBots = !!opts?.bots;
+    crew.length = 0;
+    crewIn = false;
+    brains?.clear();
+    if (withBots) brains?.setLevel(opts.bots);
     const mine2 = list2.find((m) => m.id === self2.id);
     Object.assign(state, { side: sideOk(mine2?.side) ? mine2.side : "tr", phase: "freeze", time: 0, round: 0, need: M6.need, winner: null, reason: null, overtime: false, pistol: true, expelled: false, penalty: 0, money: M6.money.start, waiting: "", selfId: self2.id, selfName: clean(self2.name, 24), empty: 0 });
     state.score.tr = state.score.ct = 0;
@@ -26810,6 +26902,8 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     transport?.close();
     transport = server = null;
     inbox = [];
+    crew.length = 0;
+    brains?.clear();
     chars.clear();
     rows3.clear();
     slots2.clear();
@@ -26859,7 +26953,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   function readRow(r) {
     if (!isObject(r) || !str(r.id, 80) || !ALLOWED.has(r.s) || num(r.n, 0, 255) === null) return null;
     const n2 = (k, top2 = 9999) => num(r[k], 0, top2) ?? 0;
-    return { id: r.id, slot: r.n, name: clean(r.nm, 24) || "Jogador", side: r.s, on: r.on === true, in: r.in === true, alive: r.al === true, hp: n2("hp", 100), money: n2("m", 1e5), vest: n2("v", 100), helmet: r.h === true, kit: r.kt === true, kills: n2("K"), deaths: n2("D"), assists: n2("A"), teamKills: n2("T"), ping: num(r.pg, 0, 9999) };
+    return { id: r.id, slot: r.n, name: clean(r.nm, 24) || "Jogador", side: r.s, on: r.on === true, in: r.in === true, alive: r.al === true, hp: n2("hp", 100), money: n2("m", 1e5), vest: n2("v", 100), helmet: r.h === true, kit: r.kt === true, kills: n2("K"), deaths: n2("D"), assists: n2("A"), teamKills: n2("T"), ping: num(r.pg, 0, 9999), bot: r.bt === 1 };
   }
   const half = () => Math.min((transport?.rtt(owner) ?? 0) / 2e3, 0.3);
   function apply(m) {
@@ -26989,12 +27083,19 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
       roster = sign;
       chars.clear();
       characters2.load(list2.map((r) => {
-        const w = at.get(r.id), p = w?.p ?? [0, 0, 0];
-        return { id: r.id, net: true, brain: true, name: r.name, side: r.side, team: r.side === state.side ? "ally" : "enemy", position: v1.set(...p).clone(), yaw: num(w?.yaw) ?? 0, weapon: M6.start[r.side] };
+        const w = at.get(r.id), p = w?.p ?? [0, 0, 0], here = !!server && r.bot;
+        return { id: r.id, net: !here, held: here, brain: true, name: r.name, side: r.side, team: r.side === state.side ? "ally" : "enemy", position: v1.set(...p).clone(), yaw: num(w?.yaw) ?? 0, weapon: M6.start[r.side] };
       }));
       list2.forEach((r, i) => {
         if (characters2.list[i]) chars.set(r.id, characters2.list[i]);
       });
+      crew.length = 0;
+      for (const r of list2) {
+        const c = chars.get(r.id);
+        if (!c) continue;
+        c.bot = r.bot;
+        if (server && r.bot) crew.push(c.crew = { id: r.id, c, acts: [], shots: 0, hits: 0, want: "", sent: { x: NaN }, poseAt: -9 });
+      }
     }
     for (const r of list2) {
       const c = chars.get(r.id), w = at.get(r.id);
@@ -27006,6 +27107,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
         c.health = r.hp || 100;
       } else hide(c);
     }
+    crewIn = crew.length > 0;
     return at.get(self2.id);
   }
   function spawn2(w) {
@@ -27319,6 +27421,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     tell(by, "player", gun2, way);
   }
   function strike(c, amount, info) {
+    if (info.by?.crew) return botHit(info.by, c.id, amount, info);
     if (!playing2 || !welcomed || !fighting() && state.phase !== "over") return false;
     const n2 = ++hitN, a = armored(info.weapon, info.part, amount, c), dead = c.health > 0.01 && c.health - a.damage <= 0;
     c.vest = a.vest;
@@ -27327,6 +27430,56 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     up3({ k: "hit", n: n2, s: shotN, v: c.id, w: info.weapon, a: Math.round(amount), p: info.part, d: r3(info.distance ?? 0), ...info.how ? { h: info.how } : {} });
     characters2.announce(c, a.damage, info, dead);
     return dead;
+  }
+  function botHit(c, victim, amount, info) {
+    const b = c.crew;
+    if (server && crew.includes(b)) server.receive(b.id, { k: "hit", n: ++b.hits, s: b.shots, v: victim, w: info.weapon, a: Math.round(amount), p: info.part, d: r3(info.distance ?? 0), ...info.how ? { h: info.how } : {} });
+    return false;
+  }
+  const botAct = (c, kind, gun2, at) => {
+    if (active && c?.crew && c.crew.acts.length < 6) c.crew.acts.push({ kind, gun: gun2, x: at.x, y: at.y, z: at.z });
+  };
+  bus2.on("botShot", (e) => {
+    const b = active && e.character?.crew;
+    if (!b) return;
+    b.shots++;
+    botAct(e.character, e.hit === "world" ? ACT.world : e.hit ? ACT.body : ACT.miss, e.weapon, e.end);
+  });
+  bus2.on("botReload", (e) => botAct(e.character, ACT.reload, e.weapon, e.character?.position));
+  function driveBots(dt) {
+    if (crewIn) {
+      crewIn = false;
+      for (const b of crew) {
+        const inv = server.person(b.id)?.inv;
+        if (inv) b.c.weapon = inv.primary ?? inv.pistol ?? b.c.weapon;
+        b.want = "";
+        b.acts.length = 0;
+        b.sent.x = NaN;
+      }
+      brains?.reset();
+    }
+    const loose = bomb.state === "dropped" && fighting() && drops3.bomb.live && drops3.bomb.uid && (pickIn -= dt) <= 0;
+    for (const b of crew) {
+      const p = server.person(b.id);
+      if (!p) continue;
+      if (p.want !== b.want) server.receive(b.id, { k: "use", a: b.want });
+      b.want = "";
+      if (loose && pickIn <= 0 && b.c.alive && b.c.side === "tr" && Math.hypot(b.c.position.x - drops3.bomb.position.x, b.c.position.z - drops3.bomb.position.z) < 1 && Math.abs(b.c.position.y - drops3.bomb.position.y) < 1.5) {
+        pickIn = 0.3;
+        server.receive(b.id, { k: "pick", u: drops3.bomb.uid });
+      }
+    }
+  }
+  function poseBots() {
+    for (const b of crew) {
+      const c = b.c, p = c.position, s = b.sent;
+      if (!c.alive || crewIn) continue;
+      const flags = (c.crouching ? F.crouch : 0) | (c.onGround ? F.ground : 0) | (c.drive.aim > 0.5 ? F.aim : 0) | F.alive, pitch = c.move.pitch || 0;
+      if (!b.acts.length && clock2 - b.poseAt < 1 && flags === s.flags && Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < 4e-3 && Math.abs(c.yaw - s.yaw) < 2e-3 && Math.abs(pitch - s.pitch) < 0.01) continue;
+      b.poseAt = clock2;
+      Object.assign(s, { x: p.x, y: p.y, z: p.z, yaw: c.yaw, pitch, flags, gun: c.weapon });
+      server.receive(b.id, packUp(state.round & 255, { ...s, time: Math.round(clock2 * 1e3) & 65535, acts: b.acts.length ? b.acts.splice(0) : null }));
+    }
   }
   const act = (kind, gun2, at) => {
     if (active && playing2 && acts.length < 6) acts.push({ kind, gun: gun2, x: at.x, y: at.y, z: at.z });
@@ -27459,6 +27612,10 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   }
   let asked = "";
   function hold(w, kind) {
+    if (active && w?.crew) {
+      w.crew.want = kind;
+      return true;
+    }
     if (!active || w !== "player" || !fighting()) return false;
     asked = kind;
     return can(kind);
@@ -27484,7 +27641,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     if (!m || m.round !== (state.round & 255)) return;
     for (const { slot, pose: pose3 } of m.list) {
       const c = chars.get(slots2.get(slot));
-      if (!c?.alive) continue;
+      if (!c?.alive || !c.net) continue;
       characters2.pose(c, pose3);
       if (pose3.gun !== "none") c.weapon = pose3.gun;
       if (pose3.acts) for (const a of pose3.acts) showAct(c, a);
@@ -27543,7 +27700,10 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     clock2 += dt;
     drain();
     if (!active) return;
-    if (server) server.update(dt);
+    if (server) {
+      driveBots(dt);
+      server.update(dt);
+    }
     drain();
     if (!active) return;
     if (!welcomed && !down2 && (helloIn -= dt) <= 0) hello();
@@ -27566,6 +27726,7 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
     }
     if (server && (flushIn -= dt) <= 0) {
       flushIn = Math.max(flushIn + 1 / transport.rate, 0);
+      poseBots();
       server.flush();
     }
     transport.tick?.(dt);
@@ -27599,6 +27760,16 @@ function createOnline({ bus: bus2, world: world2, player: player2, weapons: weap
   }
   const defuseTime = (w) => (w === "player" ? state.kit : w?.kit) ? M6.defuseKit : M6.defuse;
   return {
+    /** Cabeça dos bots da sala, e o tiro deles em mim. */
+    setBrains(b) {
+      brains = b;
+    },
+    hurtMe(amount, info) {
+      if (info.by?.crew) botHit(info.by, self2.id, amount, info);
+    },
+    get withBots() {
+      return withBots;
+    },
     state,
     start() {
     },
@@ -27855,7 +28026,7 @@ function openPost(client, topic) {
   };
 }
 var realtimeRate = (n2) => Math.min(15, Math.floor(TOTAL / (n2 + 2 * (n2 - 1)) * 10) / 10);
-var HOLD3 = 0.35;
+var HOLD4 = 0.35;
 function createRealtime({ client, code, self: self2, host, players = 2 }) {
   let queue = [], fast = null, tokens = 2, down2 = null, up3 = null, out = null, seq = 0, count = Math.max(2, Math.min(players, 4)), denied = 0, post3 = false;
   const life = Math.random().toString(36).slice(2, 9), froms = /* @__PURE__ */ new Map();
@@ -27885,7 +28056,7 @@ function createRealtime({ client, code, self: self2, host, players = 2 }) {
     tick(dt) {
       tokens = Math.min(2, tokens + dt * t.rate);
       wire3.flush(false);
-      for (const [id, q] of froms) if (q.wait.size && now2() - q.since > HOLD3) {
+      for (const [id, q] of froms) if (q.wait.size && now2() - q.since > HOLD4) {
         q.next = Math.min(...q.wait.keys());
         release(id, q);
       }
@@ -50138,6 +50309,13 @@ var ROYALE = "ilha";
 var SQUAD = { solo: 1, dupla: 2, esquadrao: 4 };
 var ROYALE_ROOMS = true;
 var optsOf = (r) => ({ size: r.opts?.size === "mini" ? "mini" : "big", team: SQUAD[r.opts?.team] ? r.opts.team : "solo", games: r.opts?.games === 2 ? 2 : 1 });
+var BOTS2 = { facil: { size: "mini", team: "solo" }, medio: { size: "big", team: "dupla" }, dificil: { size: "mini", team: "dupla" }, tryhard: { size: "big", team: "esquadrao" } };
+var LEVEL2 = { facil: "Fácil", medio: "Médio", dificil: "Difícil", tryhard: "Tryhard" };
+var botsOf = (r) => {
+  if (r.map === ROYALE) return "";
+  const o = optsOf(r);
+  return Object.keys(BOTS2).find((k) => BOTS2[k].size === o.size && BOTS2[k].team === o.team) ?? "";
+};
 var go = (screen) => document.dispatchEvent(new CustomEvent("goto", { detail: screen }));
 var screenNow = () => document.body.dataset.screen;
 var playing = () => document.body.dataset.mode === "playing";
@@ -50175,7 +50353,7 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
   const isOwner = () => !!room && room.owner === account2.user?.id;
   function deliver(clicked) {
     called = room.matchNo;
-    onMatch({ code: room.code, matchNo: room.matchNo, map: room.map, self: self2(), owner: room.owner, opts: room.map === ROYALE ? optsOf(room) : void 0, members: room.members.map(({ id, name, side: side3, squad }) => ({ id, name, side: side3, squad })), client: account2.client, clicked });
+    onMatch({ code: room.code, matchNo: room.matchNo, map: room.map, self: self2(), owner: room.owner, opts: room.map === ROYALE ? optsOf(room) : { bots: botsOf(room) }, members: room.members.map(({ id, name, side: side3, squad }) => ({ id, name, side: side3, squad })), client: account2.client, clicked });
   }
   function apply(next2) {
     const old = room;
@@ -50423,6 +50601,15 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
       await reload();
     }
   }));
+  const setBots = (el8, level) => act(el8, "roomSay", async () => {
+    try {
+      await account2.call("set_opts", { options: { ...BOTS2[level] ?? { size: "big", team: "solo" }, games: 1 } });
+    } finally {
+      await reload();
+    }
+  });
+  on("roomBots", () => setBots($3("roomBots"), $3("roomBots").checked ? checked("level") ?? "medio" : ""), "change");
+  for (const el8 of document.querySelectorAll("input[name=roomLevel]")) el8.addEventListener("change", () => setBots(el8, el8.value));
   const pickSquad = (el8, n2) => act(el8, "roomSay", async () => {
     await account2.call("set_squad", { to_squad: n2 });
     await reload();
@@ -50626,6 +50813,14 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
     document.body.classList.toggle("brRoom", br);
     set("roomCode", room.code);
     if (br) paintRoyale(mine2, lobby2, owner);
+    const bots3 = botsOf(room);
+    $3("roomBots").checked = !!bots3;
+    $3("roomBots").disabled = !owner || !lobby2;
+    $3("roomLevels").hidden = !bots3;
+    document.querySelectorAll("input[name=roomLevel]").forEach((el8) => {
+      el8.checked = el8.value === bots3;
+      el8.disabled = !owner || !lobby2;
+    });
     for (const s in SIDES2) {
       const b = document.querySelector(`[data-side=${s}]`), inIt = mine2?.side === s, full = count[s] >= 5;
       b.setAttribute("aria-pressed", inIt);
@@ -50633,10 +50828,10 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
       b.parentElement.classList.toggle("mine", inIt);
       set(`${s}Go`, inIt ? `Seu lado, ${count[s]} de 5` : !lobby2 ? `${count[s]} de 5` : full ? "Cheio" : `Ir para o ${SIDES2[s]}, ${count[s]} de 5`);
       const list2 = room.members.filter((m) => m.side === s);
-      fill($3(`${s}List`), [list2, room.owner, mine2?.id], () => Array.from({ length: 5 }, (_, i) => {
+      fill($3(`${s}List`), [list2, room.owner, mine2?.id, bots3], () => Array.from({ length: 5 }, (_, i) => {
         const m = list2[i], li = make("li", void 0, m ? "" : "free");
         if (!m) {
-          li.textContent = "Vaga livre";
+          li.textContent = bots3 ? "Vaga livre, ou bot" : "Vaga livre";
           return li;
         }
         li.append(make("b", m.name));
@@ -50663,11 +50858,11 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
     $3("ready").hidden = !lobby2;
     $3("ready").setAttribute("aria-pressed", !!mine2?.ready);
     set("ready", mine2?.ready ? "Pronto, clique para cancelar" : "Estou pronto");
-    const none = !count.tr ? "TR" : !count.ct ? "CT" : "";
+    const none = bots3 ? "" : !count.tr ? "TR" : !count.ct ? "CT" : "";
     $3("startRoom").hidden = !owner || !lobby2;
     $3("startRoom").disabled = !br && !!none;
     const ok = room.members.filter((m) => m.ready).length;
-    set("startWhy", !lobby2 ? "A partida está acontecendo agora." : !owner ? `${ok} de ${room.members.length} prontos. Quem começa é ${room.members.find((m) => m.id === room.owner)?.name ?? "o dono da sala"}.` : br ? `${ok} de ${room.members.length} prontos. Bots completam as vagas que faltarem.` : none ? `Para começar, falta pelo menos 1 jogador no ${none}.` : `${ok} de ${room.members.length} prontos. Você pode começar quando quiser.`);
+    set("startWhy", !lobby2 ? "A partida está acontecendo agora." : !owner ? `${ok} de ${room.members.length} prontos. Quem começa é ${room.members.find((m) => m.id === room.owner)?.name ?? "o dono da sala"}.` : br ? `${ok} de ${room.members.length} prontos. Bots completam as vagas que faltarem.` : none ? `Para começar, falta pelo menos 1 jogador no ${none}. Ou marque Completar com bots.` : bots3 ? `${ok} de ${room.members.length} prontos. Bots no nível ${LEVEL2[bots3]} completam os dois times até 5.` : `${ok} de ${room.members.length} prontos. Você pode começar quando quiser.`);
   }
   function paintRoyale(mine2, lobby2, owner) {
     const o = optsOf(room), cap2 = SQUAD[o.team];
@@ -53508,7 +53703,7 @@ var FL = { crouch: 1, ground: 2, aim: 4, alive: 8, down: 16, sky: 32, chute: 64,
 var RATE4 = 20;
 var STATE_RATE = 4;
 var NEAR4 = 140;
-var HOLD4 = 120;
+var HOLD5 = 120;
 var STATES = ["air", "play", "down", "wait", "out"];
 var SPOT2 = 64;
 var TAU7 = Math.PI * 2;
@@ -53800,7 +53995,7 @@ function createHost({ transport, self: self2, server, slots: slots2, serial, met
         }
         server.actors.get(self2).ping = 0;
       }
-      for (const g of guests.values()) if (!g.live && !g.gone && (g.off += dt) > HOLD4) {
+      for (const g of guests.values()) if (!g.live && !g.gone && (g.off += dt) > HOLD5) {
         g.gone = true;
         const p = server.actors.get(g.id), goods = goodsOf(g.save);
         if (goods.length && p.state !== "out") server.handle(g.id, { type: "drop", last: true, goods, x: p.pos.x, y: p.pos.y, z: p.pos.z });
@@ -53812,7 +54007,7 @@ function createHost({ transport, self: self2, server, slots: slots2, serial, met
       const g = guests.get(id);
       if (g && !g.gone) {
         g.live = false;
-        g.off = HOLD4;
+        g.off = HOLD5;
       }
     },
     get waiting() {
@@ -54324,6 +54519,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   function setSecrets() {
     nuke = null;
     audio2?.fetch("voz.nuclear", "sons/vitoria-nuclear.mp3");
+    audio2?.fetch("voo.turbina", "sons/turbina.mp3");
     for (let i = 0; i < world2.info.pits.length; i++) world2.toggle(`door${i}`, true);
     const c = server.computer;
     let yaw = 0, far3 = 0;
@@ -54410,7 +54606,11 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   const parts3 = PARTS4, door = () => server.panel;
   function noises(dt) {
     const f = visual.plane, loop = (id, name, o) => bus2.emit("loop", { id, name, ...o });
-    if (f.visible) loop("motor", "voo.motor", mine2?.stage === "plane" ? { gain: 0.42 } : { gain: 0.9, position: f.position, near: 16, cutoff: 2600 });
+    if (f.visible) {
+      const jet = audio2?.ready?.("voo.turbina"), k = jet ? 0.35 : 1;
+      loop("motor", "voo.motor", mine2?.stage === "plane" ? { gain: 0.42 * k } : { gain: 0.9 * k, position: f.position, near: 16, cutoff: 2600 });
+      if (jet) loop("turbina", "voo.turbina", mine2?.stage === "plane" ? { gain: 0.6, cutoff: 6500 } : { gain: 1.5, position: f.position, near: 20, cutoff: 1500 + 9e5 / (120 + Math.hypot(f.position.x - camera2.position.x, f.position.y - camera2.position.y, f.position.z - camera2.position.z)) });
+    }
     if (mine2 && mine2.stage !== "plane") {
       const v = mine2.v.length(), chute = mine2.stage === "chute";
       loop("vento", "voo.vento", { gain: chute ? 0.16 + v * 8e-3 : Math.min(0.75, 0.12 + v * 0.017), rate: 0.72 + Math.min(0.6, v * 0.014), cutoff: chute ? 1500 : 1800 + v * 170 });
@@ -55934,6 +56134,8 @@ var botMatch = createMatch(parts2);
 var online = createOnline(parts2);
 var bots2 = createBots({ world, characters, player, match: botMatch, bus, effects, smoke: smoke2 });
 botMatch.onLoad = bots2.load;
+var netBots = createBots({ world, characters, player: { state: player.state, damage: online.hurtMe }, match: online, bus, smoke: smoke2, net: true });
+online.setBrains(netBots);
 var current = botMatch;
 var match = {
   get state() {
@@ -56172,7 +56374,7 @@ async function enterOnline({ code, matchNo, map, self: self2, owner, members, op
   current = br ? royale : online;
   bindKeys(hud.settings);
   if (br) royale.join({ transport: link, self: self2, members: mine2.members, owner: mine2.owner, opts: opts ?? {} });
-  else online.join({ transport: link, self: self2, members: mine2.members, owner: mine2.owner, matchNo, map });
+  else online.join({ transport: link, self: self2, members: mine2.members, owner: mine2.owner, matchNo, map, opts });
   if (link.host !== mine2.owner) link.setHost(mine2.owner);
   view2.reset();
   flashFor = 0;
@@ -56218,7 +56420,7 @@ var closeSoon = () => {
   if (session && session.owner === session.self.id && !online.state.expelled && !ending) ending = setTimeout(backToRoom, 2e4);
 };
 bus.on("roundEnd", () => {
-  if (!session || !online.hosting || !account.user) return;
+  if (!session || !online.hosting || !account.user || online.withBots) return;
   const s = online.state, list2 = [{ id: session.self.id, kills: s.me.kills, deaths: s.me.deaths }, ...characters.list.filter((c) => c.net).map((c) => ({ id: c.id, kills: c.kills ?? 0, deaths: c.deaths ?? 0 }))];
   account.call("report_stats", { match_number: session.matchNo, list: list2 }).catch(() => {
   });
@@ -56294,6 +56496,7 @@ function applySettings(s) {
   weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);
   player.setFov(s.fov);
   audio.setVolume(s.volume);
+  audio.setAmbient?.(s.ambient);
   music.setVolume(s.volume, s.music);
   if (quality !== s.quality) {
     quality = s.quality;
@@ -56317,6 +56520,7 @@ function step(dt) {
   if (running()) {
     player.update(dt);
     bots2.update(dt);
+    if (online.hosting && online.withBots) netBots.update(dt);
     characters.update(dt);
     if (mode === "playing") overlays.update(dt);
     weapons.update(dt);
@@ -56396,7 +56600,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE: THREE39, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { music, THREE: THREE39, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, netBots, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);

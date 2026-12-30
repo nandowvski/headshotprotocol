@@ -52,3 +52,11 @@ A fala "Vitória nuclear" (`sons/vitoria-nuclear.mp3`) foi gerada com o espeak-n
 - Handgun Reload Sound Effect, de zer0_sol: https://opengameart.org/content/handgun-reload-sound-effect
 - rumble fx, de cinameng: https://opengameart.org/content/rumble-fx
 - Shotgun Reload Sound effects, de zer0_sol: https://opengameart.org/content/shotgun-reload-sound-effects
+
+## Ambiente e avião
+
+Montados por `tools/sons/ambiente.py`, só com gravações CC0.
+
+- Vento, de felix.blume: https://freesound.org/people/felix.blume/sounds/217506/ (cópia editada por Porrumentzio, no projeto Blanket)
+- Pássaros, de kvgarlic: https://freesound.org/people/kvgarlic/sounds/156826/ (cópia editada por Porrumentzio, no projeto Blanket)
+- Turbina: ronco do Sci-fi Sounds, de Kenney (https://kenney.nl), com o assobio das pás feito por síntese
