@@ -69,3 +69,16 @@ Montados por `tools/sons/zona.py`, só com gravações CC0.
 - Trovão, de Emulius: https://freesound.org/s/744723/ (recorte do projeto Atmospherics)
 - Batida fora da zona: "distant explosions", de Kostrava, https://freesound.org/people/Kostrava/sounds/320788/ (recorte do projeto Shadow Six)
 - Parede da zona: o vento de felix.blume, acima, e "Furnace Fan", do pacote CC0 "Fans and Drones" reunido em lavender-cc0-sounds
+
+## Cura, chuva, trovões, fogo e bombas do Battle Royale
+
+Montados por `tools/sons/cura.py`, só com gravações CC0 do OpenGameArt (cópias reunidas por zuujis-cc0).
+
+- Panos e velcro: "202 more sound effects", https://opengameart.org/content/202-more-sound-effects (também os goles do energético)
+- Zíper: "Sound effects pack", de Owlish Media, https://opengameart.org/content/sound-effects-pack
+- Pacote rasgado, tampa e comprimidos: "Fantasy sound effects (tinysized)", https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx
+- Fecho da maleta: https://opengameart.org/content/small-metal-clasp-open-close-switching
+- Chuva: https://opengameart.org/content/rain-loopable
+- Trovões: o de Emulius, acima, e "Misc SFX pack", https://opengameart.org/content/misc-sfx-pack
+- Fogo: https://opengameart.org/content/fire-crackling
+- Bomba: "100 CC0 SFX", de rubberduck, https://opengameart.org/content/100-cc0-sfx, e as explosões de Kostrava, acima. O assobio é síntese

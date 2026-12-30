@@ -30,7 +30,7 @@ export function createSpectator({ bus, world, player, characters, input, camera,
     const list = characters.list, n = list.length, at = state.watching ? list.indexOf(state.watching) : -1;
     for (let k = 1; k <= n; k++) {
       const c = list[(((at + step * k) % n) + n) % n];
-      if (c.alive && c.team === 'ally') { if (c !== state.watching) { state.watching = c; fresh = true; } return; }
+      if (c.alive && (rules.canWatch ? rules.canWatch(c) : c.team === 'ally')) { if (c !== state.watching) { state.watching = c; fresh = true; } return; }
     }
     state.watching = null;
   }

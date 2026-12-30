@@ -22,7 +22,8 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   const a = rnd() * 6.283, last = { x: Math.cos(a) * rnd() ** 0.5 * 180, z: Math.sin(a) * rnd() ** 0.5 * 144 };
   for (let i = 0; i < 30 && ground(last.x, last.z) < 5.4; i++) { last.x *= 0.85; last.z *= 0.85; }
   const zone = { x: 0, z: 0, r: 999 }, code = R.nuclearCode(rnd);
-  const secret = parts.secret ? Math.floor(rnd() * info.pits.length) : -1; // a única sala que existe de verdade nesta partida
+  const panels = info.pits.map(() => null); // só os bunkers sorteados têm sala: { tries, lock, open }; os outros são parede
+  if (parts.secret) { const free = info.pits.map((_, i) => i); for (let n = R.vaults(free.length); n > 0; n--) panels[free.splice(Math.floor(rnd() * free.length), 1)[0]] = { tries: 0, lock: 0, open: false }; }
   let computer = null; // surge aos PC_TIME
   const angle = rnd() * 6.283, side = (rnd() - 0.5) * 144, plane = { x: Math.cos(angle) * -468 - Math.sin(angle) * side, z: Math.sin(angle) * -468 + Math.cos(angle) * side, dx: Math.cos(angle), dz: Math.sin(angle), speed: 25, y: 128, long: 936 };
 
@@ -46,7 +47,6 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     while (used.length < R.DEVICES && free.length) { let best = 0, top = -1; for (let k = 0; k < 6; k++) { const i = Math.floor(rnd() * free.length), s = free[i][0], d = used.reduce((m, u) => Math.min(m, dist(u, s)), 999); if (d > top) { top = d; best = i; } } const [l] = free.splice(best, 1), s = l[Math.floor(rnd() * l.length)]; used.push(s); put({ kind: 'device', what: 'device' }, s.x, s.y, s.z, 5); }
   }
   const crates = [];
-  const panel = { tries: 0, lock: 0, open: false }; let souvenir = null;
 
   // ---------- Vida ----------
   const mates = (p) => list.filter((q) => q !== p && q.team === p.team);
@@ -117,7 +117,6 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       if (it.kind === 'helmet') { const old = p.helmet; if (old === it.what) return; p.helmet = it.what; if (old) spill([{ kind: 'helmet', what: old }], p.pos.x, it.y, p.pos.z); }
       if (it.kind === 'ammo' && m.n > 0 && m.n < it.n) { it.n -= m.n; say('taken', { item: it.id, by: p.id, it: { ...it, n: m.n }, part: true, vest: p.vest, helmet: p.helmet, device: p.device }); return; } // só o que cabe no peso
       if (it.kind === 'device') p.device++;
-      if (it.what === 'souvenir') souvenir = null;
       items.delete(it.id); say('taken', { item: it.id, by: p.id, it, vest: p.vest ? { ...p.vest } : null, helmet: p.helmet, device: p.device });
     },
     drop(p, m) { if (p.state === 'out' && !m.last) return; spill(m.goods.slice(0, 24).map((g) => ({ kind: g.kind, what: g.what, n: g.n, mag: g.mag, left: g.left })), m.x ?? p.pos.x, m.y ?? p.pos.y, m.z ?? p.pos.z, 0, p.id); },
@@ -137,9 +136,11 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     },
     ping(p, m) { say('ping', { id: p.id, team: p.team, kind: m.kind, x: m.x, y: m.y, z: m.z, name: m.name }); },
     panel(p, m) {
-      const at = info.pits[secret]; if (!at || panel.open || time < panel.lock || p.bot || p.pos.y > at.y - 2 || flat(p.pos, at.door) > 5) return;
-      if (String(m.code) !== '420') { if (++panel.tries % 3 === 0) { panel.lock = time + 8; } say('panel', { ok: false, by: p.id, lock: Math.max(0, panel.lock - time) }); return; }
-      panel.open = true; souvenir = put({ kind: 'vest', what: 'souvenir' }, at.room.x, at.room.y + 0.26, at.room.z); say('panel', { ok: true, by: p.id, pit: secret }); say('items', { list: [souvenir] });
+      const at = info.pits[m.pit], panel = panels[m.pit]; if (!panel || panel.open || time < panel.lock || p.bot || p.pos.y > at.y - 2 || flat(p.pos, at.door) > 5) return;
+      if (String(m.code) !== '420') { if (++panel.tries % 3 === 0) { panel.lock = time + 8; } say('panel', { ok: false, by: p.id, pit: m.pit, lock: Math.max(0, panel.lock - time) }); return; }
+      panel.open = true; say('panel', { ok: true, by: p.id, pit: m.pit }); const { wear, guns } = R.vaultLoot(Math.max(1, list.length ? Math.max(...teams.map((t) => list.filter((q) => q.team === t).length)) : 1), rnd), o = at.room, list2 = [];
+      wear.forEach((it, i) => { const side = i % 2 ? 1 : -1, k = i >> 1, n = wear.length / 2; list2.push(put(it, o.x + (k - (n - 1) / 2) * 0.95, o.y + 0.78, o.z + side * 2.85)); }); // coletes numa bancada, capacetes na outra
+      guns.forEach((l, i) => { const z = o.z + (i ? 0.95 : -0.95); l.forEach((it, k) => { list2.push(put(it, o.x - 2.95 + (k ? 0.75 : 0), o.y + (k ? 0 : 0.78), z + (k ? (k - 1.5) * 0.4 : 0))); }); }); say('items', { list: list2 });
     },
     nuke(p, m) {
       if (!computer || p.bot || phase !== 'play' || p.state !== 'play' || !near(p, computer, 4)) return;
@@ -176,7 +177,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
 
   return {
-    actors, list, items, chests, crates, panel, zone, last, plane, code, secret, get computer() { return computer; }, mode, modeId, seed, update, hurt,
+    actors, list, items, chests, crates, panels, zone, last, plane, code, get computer() { return computer; }, mode, modeId, seed, update, hurt,
     get warm() { return warm; }, set warm(v) { if (phase === 'warm') warm = v; },
     /** Foi embora de vez. */
     quit(id) { const p = actors.get(id); if (p && p.state !== 'out' && phase !== 'end') { p.hp = 0; fall(p, null, '', { final: true }); } },

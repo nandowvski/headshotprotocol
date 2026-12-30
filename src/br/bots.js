@@ -3,13 +3,15 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createPathfinder } from './caminho.js';
+import { LEVELS } from './nivel.js';
 import { gunTier, bodyDamage, BOT_PACE } from './regras.js';
 
-const SIGHT = 62, NEAR = 120, FAR = 140; // m: até onde enxerga; dentro de NEAR anda com colisão, fora de FAR desliza
+const NEAR = 120, FAR = 140; // m: dentro de NEAR anda com colisão, fora de FAR desliza
 const FEEL = [0, 0.6, -0.6, 1.15, -1.15, 1.8, -1.8];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createBots({ world, characters, player, server, bus, info, smoke = null, random = Math.random, report = null }) {
+export function createBots({ world, characters, player, server, bus, info, smoke = null, random = Math.random, report = null, level = LEVELS.facil }) {
+  const SIGHT = level.sight;
   const ray = { distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: '' };
   const from = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3(), to = new THREE.Vector3();
   const evShot = { character: null, weapon: '', origin: new THREE.Vector3(), end, hit: null, surface: '', normal: ray.normal };
@@ -110,7 +112,7 @@ export function createBots({ world, characters, player, server, bus, info, smoke
       const d = Math.hypot(q.pos.x - p.x, q.pos.y - p.y, q.pos.z - p.z) * (q === m.foe ? 0.8 : 1); if (d < fd && sees(a, q)) { fd = d; foe = q; }
     }
     if (m.c.blindTime > 0.3) foe = null; // flashbang: não enxerga ninguém
-    if (foe !== m.foe) { m.foe = foe; m.seenFor = 0; m.cool = between(0.7, 1.4); m.grim = random() < 0.25; m.strafe = random() < 0.5 ? 1 : -1; }
+    if (foe !== m.foe) { m.foe = foe; m.seenFor = 0; m.cool = between(0.7, 1.4) * (foe?.bot ? 1 : level.react); m.grim = random() < 0.25; m.strafe = random() < 0.5 ? 1 : -1; }
     if (foe) {
       m.seenFor += dt; m.heal = 0; const x = foe.pos.x - p.x, z = foe.pos.z - p.z, d = Math.hypot(x, z), yaw = Math.atan2(-x, -z);
       mv.yaw = yaw; mv.pitch = Math.atan2(foe.pos.y - p.y - (foe.state === 'down' ? 0.6 : 0.1), Math.max(d, 0.5)); mv.aim = 1;
@@ -133,15 +135,15 @@ export function createBots({ world, characters, player, server, bus, info, smoke
 
   /** Aperta o gatilho: a chance decide, e quem está perto vê e ouve o tiro. */
   function shoot(m, dt, seen, here) { // seen: alguém da partida está perto; here: eu estou
-    const { a, c } = m, q = m.foe; if (!q || a.state !== 'play' || m.seenFor < 0.35) return; m.cool -= dt; if (m.cool > 0) return;
+    const { a, c } = m, q = m.foe; if (!q || a.state !== 'play' || m.seenFor < (q?.bot ? 0.35 : 0.35 * level.react)) return; m.cool -= dt; if (m.cool > 0) return;
     const d = Math.hypot(q.pos.x - a.pos.x, q.pos.y - a.pos.y, q.pos.z - a.pos.z), w = CONFIG.weapons[a.gun];
     if (!a.gun) { if (d < 1.7) { m.cool = 1; c.rig.jab = 1; server.hurt(q, a, 'none', 'torso', 20); report?.(a.id, 4, 'none', a.pos); if (here) bus.emit('knifeHit', { weapon: 'none', heavy: false, target: 'character', point: end.set(q.pos.x, q.pos.y + 1.2, q.pos.z), normal: ray.normal.set(0, 1, 0), surface: null, fist: true }); } return; }
     if (Math.abs(wrap(c.yaw - c.move.yaw)) > 0.3) return;
     if (m.mag <= 0) { m.mag = w.mag; m.cool = w.reload + 0.6; m.burst = 0; if (seen) report?.(a.id, 3, a.gun, a.pos); if (here) bus.emit('botReload', { character: c, weapon: a.gun }); return; }
-    m.mag--; m.burst++; const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.max(0.05, 0.42 - d / 130) * run * (q.prone ? 0.62 : q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random() < chance;
+    m.mag--; m.burst++; const run = q.speed > 2.5 ? 0.6 : 1, chance = Math.min(0.9, Math.max(0.05, 0.42 - d / (q.bot ? 130 : level.far)) * (q.bot ? 1 : level.aim)) * run * (q.prone ? 0.62 : q.low ? 0.8 : 1) * (q.bot ? 0.9 : 0.72), hit = random() < chance;
     const long = w.auto ? 3 + Math.floor(random() * 4) : 1 + Math.floor(random() * 2);
-    m.cool = m.burst >= long ? (m.burst = 0, between(0.7, 1.5)) : w.boltTime ? w.boltTime + between(0.4, 1.2) : Math.max(60 / w.rpm, w.auto ? 0.09 : 0.28);
-    const r = random(), part = r < 0.06 ? 'head' : r < 0.7 ? 'torso' : 'leg', tall = q.state === 'down' ? 0.5 : part === 'head' ? 1.6 : part === 'torso' ? 1.15 : 0.5;
+    m.cool = m.burst >= long ? (m.burst = 0, between(0.7, 1.5) * (q.bot ? 1 : level.react)) : w.boltTime ? w.boltTime + between(0.4, 1.2) : Math.max(60 / w.rpm, w.auto ? 0.09 : 0.28);
+    const r = random(), part = r < (q.bot ? 0.06 : level.head) ? 'head' : r < 0.7 ? 'torso' : 'leg', tall = q.state === 'down' ? 0.5 : part === 'head' ? 1.6 : part === 'torso' ? 1.15 : 0.5;
     end.set(q.pos.x, q.pos.y + tall, q.pos.z); if (!hit) { const s = 0.5 + d * 0.03; end.x += between(-s, s); end.y += between(-0.4, s); end.z += between(-s, s); }
     characters.muzzle(c, evShot.origin); evShot.character = c; evShot.weapon = a.gun; evShot.hit = null;
     if (seen) {

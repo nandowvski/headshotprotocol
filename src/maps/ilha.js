@@ -209,6 +209,7 @@ function build(flats) {
     P.box(x - 8.4, x - 0.4, z - 2, z + 6, 0, 0.06, { ...o, color: C.dark });
     P.box(x - 8.4, x - 0.4, z - 2, z + 6, 2.9, 3.3, o); P.box(x - 8.7, x - 8.4, z - 2.3, z + 6.3, 0, 3.3, side); P.box(x - 8.4, x - 0.4, z - 2.3, z - 2, 0, 3.3, side); P.box(x - 8.4, x - 0.4, z + 6, z + 6.3, 0, 3.3, side);
     P.box(x - 0.4, x, z - 2, z - 0.4, 0, 3.3, side); P.box(x - 0.4, x, z + 4.4, z + 6, 0, 3.3, side);
+    for (const k of [-1, 1]) P.box(x - 6.7, x - 2.1, z + 2 + k * 2.85 - 0.45, z + 2 + k * 2.85 + 0.45, 0.06, 0.83, { ...side, draw: false }); P.box(x - 7.8, x - 6.9, z + 0.35, z + 3.65, 0.06, 0.83, { ...side, draw: false }); // bancadas (desenhadas em segredos.js)
     const plug = P.box(x - 0.4, x - 0.02, z + 0.8, z + 3.2, 0, 2.4, { ...side, draw: false, tag: `door${index}` });
     { const [a, b] = shift; pits.push({ region: index, x: x + a, z: z + b, y, plug, door: { x: x - 0.02 + a, y: 0.06, z: z + 2 + b }, room: { x: x - 4.4 + a, y: 0.06, z: z + 2 + b } }); }
   }

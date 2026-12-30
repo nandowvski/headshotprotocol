@@ -49,7 +49,7 @@ export const VESTS = {
   souvenir: { name: 'Colete souvenir', tier: LEGEND, hold: [0.4, 0.5, 0.6], wear: 240 },
 };
 /** Dano na cabeça com o capacete, de arma rara e épica. A lendária e a Scout matam com um tiro, com ou sem ele. */
-export const HELMETS = { epico: { name: 'Capacete épico', tier: EPIC, head: [45, 60] }, lendario: { name: 'Capacete lendário', tier: LEGEND, head: [35, 50] } };
+export const HELMETS = { epico: { name: 'Capacete épico', tier: EPIC, head: [45, 60] }, lendario: { name: 'Capacete lendário', tier: LEGEND, head: [35, 50] }, souvenir: { name: 'Capacete souvenir', tier: LEGEND, head: [28, 42] } };
 const BARE_HEAD = [80, 100], VEST_HEAD = [65, 80]; // sem capacete; com colete, a épica não mata de um tiro só
 // Scout: 50 até 30/12 (Nando pediu mais dano); a AWP continua acima.
 const TORSO = { awp: 85, scout: 70, ak47: 34, aug: 32, deagle: 48, python: 55 }, LIMB = 0.65;
@@ -79,14 +79,14 @@ export const PC_TIME = 120; // s até o computador nuclear surgir, já ligado, n
 export const POINTS = [10, 7, 5, 3, 2]; export const pointsFor = (place) => POINTS[place - 1] ?? 1;
 /** big: até 32; mini: 5 a 10. Tempos em segundos desde que o avião decola. */
 export const MODES = {
-  big: { name: 'Você e 32 bots', players: 33, zone: { wait: 60, close: 420 }, drops: [90, 170, 250, 330] },
-  mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, zone: { wait: 45, close: 300 }, drops: [90, 180] },
+  big: { name: 'Você e 32 bots', players: 33, zone: { wait: 45, close: 300 }, drops: [70, 130, 190, 245] },
+  mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, zone: { wait: 30, close: 215 }, drops: [60, 130] },
 };
 export const DEVICES = 10; // aparelhos de ressurreição espalhados, fora os dos drops
 export const TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
 export const RAISE = 10; // s segurando a tecla para levantar alguém
 const START = 396, END = 5;
-/** Círculo seguro no instante t. Fecha sem parar (Nando, 30/12: metade do tempo de antes), do tamanho da ilha até 5 m, escorregando para o ponto final. */
+/** Círculo seguro no instante t. Fecha sem parar (Nando, 30/12: 5 minutos na partida grande e 3 e meio na curta), do tamanho da ilha até 5 m, escorregando para o ponto final. */
 export function zoneAt(t, mode, last, out = {}) {
   const { wait, close } = mode.zone, u = Math.min(Math.max((t - wait) / (close - wait), 0), 1), k = 1 - (1 - u) ** 1.35;
   out.r = START + (END - START) * k; const m = Math.min(1, k * 1.12); out.x = last.x * m; out.z = last.z * m; return out;
@@ -115,8 +115,15 @@ export function chestLoot(tier, rnd) {
   return out;
 }
 export const dropLoot = (parts = PARTS) => [...(parts.devices ? [{ kind: 'device', what: 'device' }] : []), ...withAmmo('awp', 5), ...withAmmo('ak47', 2), { kind: 'vest', what: 'lendario' }, { kind: 'helmet', what: 'lendario' }, { kind: 'med', what: 'kit' }, { kind: 'nade', what: 'he' }, { kind: 'nade', what: 'smoke' }];
+/** Bunkers com porta de código: metade dos que existem na ilha (Nando, 30/12: de 10, 5). Dentro, um colete e um capacete Souvenir para cada pessoa da equipe e duas das três lendárias. */
+export const vaults = (pits) => Math.floor(pits / 2);
+const VAULT_GUNS = [['ak47', 'awp'], ['aug', 'ak47'], ['awp', 'aug']];
+export function vaultLoot(squad, rnd) {
+  const wear = []; for (let i = 0; i < squad; i++) wear.push({ kind: 'vest', what: 'souvenir' }, { kind: 'helmet', what: 'souvenir' }); const two = pick(VAULT_GUNS, rnd);
+  return { wear, guns: two.map((id) => withAmmo(id, 2)) };
+}
 /** Por casa: em quantas de cada 10 aparece. A munição que não veio com a arma completa a conta dela. Em 30/12 o Nando achou item demais: um terço a menos no total, e toda casa segue com pelo menos uma arma. */
-export const HOUSE = { pistol: 6, smg: 5, rifle: 3, scout: 1, awp: 0.2, vest: 4.5, c556: 5, c762: 3, c50: 1, helmet: 2.5, knife: 1, bandagem: 4.5, energetico: 1.5, avancada: 2, kit: 1, he: 1.2, flash: 0.9, smoke: 0.9 };
+export const HOUSE = { pistol: 6, smg: 5, rifle: 3, scout: 1, awp: 0.2, vest: 4.5, c556: 5, c762: 3, c50: 1, helmet: 2.5, knife: 9.5, bandagem: 4.5, energetico: 1.5, avancada: 2, kit: 1, he: 1.2, flash: 0.9, smoke: 0.9 };
 /** Escolhe casas até que, de qualquer casa, as `size` mais próximas (contando ela) tenham ao menos uma: é o "a cada 10 casas que eu entro" do Nando. */
 function spread(homes, size, rnd) {
   const near = homes.map((h) => new Set(homes.map((o, i) => [Math.hypot(o.x - h.x, o.z - h.z), i]).sort((a, b) => a[0] - b[0]).slice(0, size).map((q) => q[1]))), out = [];
