@@ -75,3 +75,12 @@ Planta: /mnt/project-files/plantas/a-fabrica.png (abra a imagem). Nome "A Fábri
 - Granada por cima de tudo: **sem parede invisível para granada** (paredes param no topo que se vê; a céu aberto, sem teto sobre os trechos principais; `cap`/`my1` só vale para corpo). De dentro da Base TR tem de dar para jogar uma granada que cai no Bomb A.
 ## Granadas no Destruição (regras)
 Alcance maior que no treino para o lance acima: CONFIG.modes.destruicao com velocidade do arremesso longo e pavio próprios (treino fica igual). A granada não explode antes de percorrer o lance; teste com o mapa quando ele existir.
+
+## Nomes, mira e dano (30/12)
+
+- `src/nomes.js`: nome do inimigo ao lado da mira (some atrás de parede, smoke, mato do Battle Royale e com o clarão da flash) e nome dos aliados sobre a cabeça, através da parede. No Battle Royale os aliados continuam em `src/br/partida.js`.
+- Evento `wound { victim, by, part, amount, blast, weapon }`: todo ferimento, com ou sem servidor. `src/dano.js` soma por rodada e mostra o resumo no `roundEnd`. Nada conta além dos 100 de vida.
+- Quem já morreu não acerta mais ninguém: o servidor recusa o tiro e a faca (vale a ordem em que chegam ao dono da sala). Granada que já saiu da mão continua valendo. Se o jogo tinha previsto a kill, o cliente emite `killDenied` e a HUD desconta.
+- O aviso de C4 plantada não diz o bomb.
+- `settings.crossMove`: `abre` (padrão) ou `fixa`. Cantos vermelhos com 35 de vida ou menos (`LOW` em `src/hud.js`).
+- Teste: `node tools/nomes.test.mjs [fotos]`.
