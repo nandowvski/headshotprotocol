@@ -91,10 +91,13 @@ export function zoneAt(t, mode, last, out = {}) {
   const { wait, close } = mode.zone, u = Math.min(Math.max((t - wait) / (close - wait), 0), 1), k = 1 - (1 - u) ** 1.35;
   out.r = START + (END - START) * k; const m = Math.min(1, k * 1.12); out.x = last.x * m; out.z = last.z * m; return out;
 }
-/** Zona vermelha (Nando, 30/12): menor, sempre andando pela ilha toda, com bombas caindo do céu. O caminho sai só da semente, então é igual em todas as telas. */
-export function redAt(t, mode, seed, out = {}) {
-  const a = (seed % 6283) / 1000, b = ((seed >>> 8) % 6283) / 1000, u = t * (seed & 1 ? 1 : -1); out.on = t >= mode.red.start; out.r = mode.red.r;
-  out.x = 200 * Math.sin(a + u * 0.043) + 45 * Math.sin(b + u * 0.017); out.z = 185 * Math.sin(b + u * 0.031) + 40 * Math.cos(a + u * 0.021); return out;
+/** Zona vermelha (Nando, 30/12): menor, andando devagar pela ilha, com bombas caindo do céu, sempre inteira dentro do círculo seguro e em cima da terra.
+ *  Encolhe com o círculo e some quando ele fica pequeno, para não estragar o fim da partida. O caminho sai só da semente e do círculo, então é igual em todas as telas. */
+const LAND = [234, 198, 194, 206, 206, 206, 216, 200, 200, 216, 214, 228, 242, 236, 240, 226, 210, 196, 156, 156, 158, 186, 192, 204], safe = {}; // até onde o centro dela pode ir em cada direção (24 fatias), com 40 m de terra em volta
+export function redAt(t, mode, seed, last, out = {}) {
+  const a = (seed % 6283) / 1000, b = ((seed >>> 8) % 6283) / 1000, u = t * 1.35 * (seed & 1 ? 1 : -1), z = zoneAt(t, mode, last, safe); out.on = t >= mode.red.start && z.r > 80; out.r = Math.min(mode.red.r, z.r * 0.4);
+  let x = 0.85 * Math.sin(a + u * 0.021) + 0.2 * Math.sin(b + u * 0.011), y = 0.85 * Math.sin(b + u * 0.017) + 0.2 * Math.cos(a + u * 0.012); const n = Math.hypot(x, y), room = Math.min(z.r, 300) - out.r; if (n > 1) { x /= n; y /= n; }
+  x = z.x + x * room; y = z.z + y * room; const m = Math.hypot(x, y), w = ((Math.atan2(y, x) / 6.28319 + 1) % 1) * 24, i = Math.floor(w) % 24, far = LAND[i] + (LAND[(i + 1) % 24] - LAND[i]) * (w % 1); if (m > far) { x *= far / m; y *= far / m; } out.x = x; out.z = y; return out;
 }
 /** kill: m em que a bomba derruba na hora quem está a céu aberto; reach: até onde ainda machuca; fall: s de queda; speed: m/s. */
 export const BOMB = { kill: 4.2, reach: 11, hurt: 90, fall: 2.2, speed: 48 };
