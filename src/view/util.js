@@ -47,7 +47,7 @@ function finishOf(color) {
 /** Cor e acabamento de um ponto, no formato dos atributos. */
 export function finishRow(color, finish) { const f = FINISH[finish ?? finishOf(color)]; _c.set(color).multiplyScalar(f[4]); return { color: [_c.r, _c.g, _c.b], finish: [f[0], f[1], f[2], 0] }; }
 
-const NOISE = `
+export const NOISE = `
       varying vec4 vFin; varying vec3 vObj;
       float vHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float vNoise(vec3 p) {

@@ -28,7 +28,7 @@ export function worldItem(id) {
   const walk = (o) => {
     if (o === m.handR || o === m.handL || !o.visible) return;
     if (o.isMesh && o.geometry.attributes.color) {
-      const a = o.geometry.attributes, idx = o.geometry.index, n = idx ? idx.count : a.position.count;
+      const a = o.geometry.attributes, idx = o.geometry.index, n = idx ? idx.count : Math.min(a.position.count, o.geometry.drawRange.count); // a faca guarda no fim da malha peças que só aparecem com skin
       n3.getNormalMatrix(o.matrixWorld);
       for (let i = 0; i < n; i++) {
         const k = idx ? idx.getX(i) : i;

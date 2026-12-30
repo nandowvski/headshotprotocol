@@ -19,7 +19,7 @@ export function createBackpack({ bus, input, figures, keyOf, act, drawIcon, keys
   let open = false, x = 0, y = 0, held = null, moved = 0, was = '', again = 0;
   const icons = new Map(); // as armas são desenhadas uma vez só e copiadas
   function picture(it) {
-    if (it.kind === 'gun' || it.kind === 'knife') { let c = icons.get(it.what); if (!c) { c = el('canvas'); c.width = 520; c.height = 208; drawIcon(it.what, c); icons.set(it.what, c); } const d = el('canvas'); d.width = 520; d.height = 208; d.getContext('2d').drawImage(c, 0, 0); return d; }
+    if (it.kind === 'gun' || it.kind === 'knife') { let c = icons.get(it.what); if (!c || it.kind === 'knife') { c = el('canvas'); c.width = 520; c.height = 208; drawIcon(it.what, c); icons.set(it.what, c); } const d = el('canvas'); d.width = 520; d.height = 208; d.getContext('2d').drawImage(c, 0, 0); return d; }
     return figures.of(keyOf(it));
   }
   function card(it, from, sub = '', count = 0) {
