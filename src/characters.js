@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { Rig, BONE_PART, MUZZLE, wrap, sunDirection } from './charmodel.js';
+import { hasScope } from './net/wire.js';
 
 const CC = CONFIG.character, GRAVITY = CONFIG.player.gravity;
 const GAIT = { idle: 0, walk: 2.1, run: 4.9, crouch: 1.35, jump: 4.6 }; // m/s dos bots
@@ -44,7 +45,7 @@ export function createCharacters({ scene, world, player, bus }) {
     const position = new THREE.Vector3(), velocity = new THREE.Vector3();
     const body = { position, velocity, radius: CC.radius, height: CC.height, active: true };
     const team = spot.team === 'ally' ? 'ally' : 'enemy', rig = spare[team].pop() || new Rig(team);
-    rig.setDetail(detail); rig.setXray(xray); rig.outline.visible = lined; group.add(rig.root);
+    rig.setDetail(detail); rig.setXray(xray); rig.setOutline(lined); group.add(rig.root);
     const c = {
       index, team, position, velocity, body, rig, yaw: 0, health: CC.health, alive: true, state: 'alive', time: 0, spawnAge: 9,
       home: new THREE.Vector3().copy(spot.position), homeYaw: spot.yaw || 0, route: spot.route?.length ? spot.route : null, waypoint: 0, gait: 'idle',
@@ -70,7 +71,7 @@ export function createCharacters({ scene, world, player, bus }) {
     c.yaw = c.homeYaw; c.health = CC.health; c.alive = true; c.state = 'alive'; c.time = 0; c.yawVel = c.nudgeX = c.nudgeZ = 0;
     c.waypoint = c.route ? nearestAhead(c) : 0; c.jumped = false; c.stuck = 0; c.best = Infinity; c.hop = 0; c.jumpWait = 0; c.legLength = 0; c.shoved = 0; c.returning = false; c.blindTime = c.drive.blind = 0; c.thrown = false;
     c.onGround = c.opts.wasOnGround = c.drive.onGround = true; c.crouching = c.drive.crouch = false; c.drive.yaw = c.yaw;
-    c.seen = false; c.ghost = 0; c.drive.pitch = 0; c.drive.aim = c.brain ? 1 : 0;
+    c.seen = false; c.ghost = 0; c.drive.pitch = 0; c.drive.aim = c.brain ? 1 : 0; c.drive.scope = false;
     const m = c.move; m.x = m.z = m.pitch = 0; m.yaw = c.yaw; m.gait = 'idle'; m.jump = false; m.aim = undefined;
     c.body.active = true; c.body.height = CC.height; c.opts.height = CC.height;
     if (c.net) { c.net.n = 0; c.net.ex = c.net.ey = c.net.ez = 0; c.net.shot = 0; }
@@ -178,7 +179,7 @@ export function createCharacters({ scene, world, player, bus }) {
     if (c.onGround) { const k = 1 - Math.exp(-(tx || tz ? 11 : 16) * dt); c.velocity.x += (tx - c.velocity.x) * k; c.velocity.z += (tz - c.velocity.z) * k; }
     if (m.jump) { m.jump = false; if (c.onGround && !c.crouching) { c.velocity.y = CONFIG.player.jumpSpeed; c.onGround = false; } }
     c.yaw = wrap(c.yaw + clamp(wrap((Number.isFinite(m.yaw) ? m.yaw : c.yaw) - c.yaw), -BRAIN_TURN * dt, BRAIN_TURN * dt)); c.yawVel = 0;
-    d.pitch = clamp(m.pitch || 0, -1.3, 1.3); d.aim = m.aim ?? (m.gait === 'run' ? 0 : 1);
+    d.pitch = clamp(m.pitch || 0, -1.3, 1.3); d.aim = m.aim ?? (m.gait === 'run' ? 0 : 1); d.scope = m.aim === 1 && hasScope(c.weapon); // bot mirando em alguém com arma de luneta
   }
 
   // ---------- Corpo de outra pessoa ----------
@@ -238,6 +239,7 @@ export function createCharacters({ scene, world, player, bus }) {
     c.crouching = d.crouch = !!(f & 1); c.onGround = !!(f & 2); c.opts.height = c.body.height = c.crouching ? CROUCH_HEIGHT : CC.height;
     c.gait = speed < 0.3 ? 'idle' : c.crouching ? 'crouch' : speed > 3.6 ? 'run' : 'walk';
     d.aim = f & 4 || n.shot > 0 || c.gait !== 'run' ? 1 : 0;
+    d.scope = !!(f & 256) && hasScope(c.weapon); d.lefty = !!(f & 512); // F.scope e F.left em net/wire.js
   }
 
   const playerBody = { position: player.state.position, velocity: player.state.velocity, radius: CONFIG.player.radius, height: CONFIG.player.standHeight, active: true };
@@ -333,7 +335,7 @@ export function createCharacters({ scene, world, player, bus }) {
   function setXray(on) { xray = !!on; for (const c of list) c.rig.setXray(xray); }
 
   /** Contorno de time em volta de todos. Ligado sempre, menos no Battle Royale. */
-  function setOutline(on) { lined = !!on; for (const c of list) c.rig.outline.visible = lined; for (const k in spare) for (const r of spare[k]) r.outline.visible = lined; }
+  function setOutline(on) { lined = !!on; for (const c of list) c.rig.setOutline(lined); }
 
   const evHit = { character: null, by: 'player', part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, helmet: false };
   const evDeath = { character: null, by: 'player', part: '', weapon: undefined, how: 0, blast: false, position: new THREE.Vector3() }, evRespawn = { character: null };

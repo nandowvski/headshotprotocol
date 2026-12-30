@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js';
 import { EXTRAS, armored, carryMax, charge, refund, refusal } from '../economy.js';
 import { createSpectator } from '../spectator.js';
 import { SLOTS, createServer } from './server.js';
-import { ACT, F, clean, isObject, num, own, pack3, packUp, readDown, r3, str, vec, weapon } from './wire.js';
+import { ACT, F, clean, isObject, num, own, pack3, packUp, readDown, r3, str, vec, weapon, seen } from './wire.js';
 
 const M = CONFIG.modes.destruicao, PHASES = ['freeze', 'live', 'planted', 'over', 'end'], BOMB = ['carried', 'dropped', 'planted', 'defused', 'exploded'];
 const SITE_HIGH = 1.7, HELLO = 2, PING = 1.5; // s entre pedidos de entrada sem resposta; s entre leituras de ping
@@ -371,7 +371,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
   function poseBots() {
     for (const b of crew) {
       const c = b.c, p = c.position, s = b.sent; if (!c.alive || crewIn) continue;
-      const flags = (c.crouching ? F.crouch : 0) | (c.onGround ? F.ground : 0) | (c.drive.aim > 0.5 ? F.aim : 0) | F.alive, pitch = c.move.pitch || 0;
+      const flags = (c.crouching ? F.crouch : 0) | (c.onGround ? F.ground : 0) | (c.drive.aim > 0.5 ? F.aim : 0) | (c.drive.scope ? F.scope : 0) | F.alive, pitch = c.move.pitch || 0;
       if (!b.acts.length && clock - b.poseAt < 1 && flags === s.flags && Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < 0.004 && Math.abs(c.yaw - s.yaw) < 0.002 && Math.abs(pitch - s.pitch) < 0.01) continue;
       b.poseAt = clock; Object.assign(s, { x: p.x, y: p.y, z: p.z, yaw: c.yaw, pitch, flags, gun: c.weapon });
       server.receive(b.id, packUp(state.round & 255, { ...s, time: Math.round(clock * 1000) & 0xffff, acts: b.acts.length ? b.acts.splice(0) : null }));
@@ -459,7 +459,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
 
   // ---------- Posições ----------
   function sendPose() {
-    const p = player.state, w = weapons.state, flags = (p.crouch > 0.5 ? F.crouch : 0) | (p.onGround ? F.ground : 0) | (w.ads > 0.3 || w.shotAge < 0.6 ? F.aim : 0) | F.alive;
+    const p = player.state, w = weapons.state, flags = (p.crouch > 0.5 ? F.crouch : 0) | (p.onGround ? F.ground : 0) | (w.ads > 0.3 || w.shotAge < 0.6 ? F.aim : 0) | seen(p, w) | F.alive;
     const yaw = p.yaw, same = Math.abs(p.position.x - sent.x) < 0.004 && Math.abs(p.position.y - sent.y) < 0.004 && Math.abs(p.position.z - sent.z) < 0.004 && Math.abs(yaw - sent.yaw) < 0.002 && Math.abs(p.pitch - sent.pitch) < 0.01 && flags === sent.flags && w.id === sent.gun && !acts.length;
     stillFor = same ? stillFor + 1 : 0;
     if (stillFor > 1 && clock - poseAt < 1) return; // parado: só um sinal de vida por segundo

@@ -5,6 +5,7 @@ import { CONFIG } from '../config.js';
 import { createPathfinder } from './caminho.js';
 import { LEVELS } from './nivel.js';
 import { gunTier, bodyDamage, BOT_PACE } from './regras.js';
+import { hasScope } from '../net/wire.js';
 
 const NEAR = 120, FAR = 140; // m: dentro de NEAR anda com colisão, fora de FAR desliza
 const FEEL = [0, 0.6, -0.6, 1.15, -1.15, 1.8, -1.8];
@@ -170,7 +171,7 @@ export function createBots({ world, characters, player, server, bus, info, smoke
         if (c.puppet) { // desliza
           const w = CONFIG.weight[CONFIG.weapons[c.weapon]?.category] ?? CONFIG.weight.rifle, s = c.move.gait === 'run' ? w.run : c.move.gait === 'idle' ? 0 : w.walk, k = Math.min(1, dt * 8), pace = BOT_PACE;
           c.velocity.set(c.move.x * s * pace, 0, c.move.z * s * pace); a.pos.x += c.velocity.x * dt; a.pos.z += c.velocity.z * dt; a.pos.y += (world.groundAt(a.pos.x, a.pos.z) - a.pos.y) * k; c.yaw = wrap(c.yaw + wrap(c.move.yaw - c.yaw) * k); c.onGround = true;
-          c.crouching = c.drive.crouch = c.move.gait === 'crouch'; c.drive.aim = m.foe ? 1 : 0;
+          c.crouching = c.drive.crouch = c.move.gait === 'crouch'; c.drive.aim = m.foe ? 1 : 0; c.drive.scope = !!m.foe && hasScope(c.weapon);
         }
         a.speed = Math.hypot(c.velocity.x, c.velocity.z); a.low = c.crouching;
       }
