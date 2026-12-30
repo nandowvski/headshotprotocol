@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PALETTE } from '../look.js';
 import { HALF, N, T, SEA, noise as rough } from './terreno.js';
-import { createNature } from './natureza.js';
+import { createNature, seeThrough } from './natureza.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), soft = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
@@ -34,7 +34,7 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
 
   // ---------- Pintura do chão ----------
   // Cor linear por texel; vira a textura do Médio e Alto, a do Baixo (com luz) e o desenho do mapa.
-  const PX = 1024, cell = W / PX, paint = new Float32Array(PX * PX * 3), shade = new Uint8Array(PX * PX);
+  const PX = 1232, cell = W / PX, paint = new Float32Array(PX * PX * 3), shade = new Uint8Array(PX * PX);
   {
     const roadNear = new Float32Array(S * S), hard = info.regions.filter((r) => ['fabrica', 'militar', 'deposito', 'porto'].includes(r.id)), woods = info.regions.find((r) => r.id === 'floresta');
     for (let k = 0; k < S; k++) for (let i = 0; i < S; i++) roadNear[k * S + i] = terrain.road(i * T - HALF, k * T - HALF);
@@ -162,7 +162,7 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
     return mergeGeometries(parts);
   }
   const leafMaterials = [new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), null];
-  leafMaterials[0].onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <colorspace_fragment>', ''); }; // a cor gravada já é a da tela
+  leafMaterials[0].onBeforeCompile = (s) => { s.fragmentShader = seeThrough(s.fragmentShader).replace('#include <colorspace_fragment>', ''); }; leafMaterials[1].onBeforeCompile = (s) => { s.fragmentShader = seeThrough(s.fragmentShader); }; leafMaterials[1].customProgramCacheKey = () => 'hp-folha-longe'; // a cor gravada já é a da tela
   leafMaterials[2] = leafMaterials[1];
 
   const shapes = {}, nature = createNature(data, { noise, paint, PX, plainMaterial: (d) => leafMaterials[d], simple: (kind, d) => shapes[`${kind}${d ? 1 : 0}`] ??= treeShape(kind, d ? 1 : 0) }); group.add(nature.group);

@@ -33,7 +33,8 @@ export function createWorld({ scene, renderer }) {
       y1: s.y1, my1: s.cap ? data.capTop : s.y1, // my1: topo para o movimento (paredes altas seguem até o céu)
       axis: s.axis === 'x' ? 1 : s.axis === 'z' ? 2 : 0, h0: s.h0, h1: s.h1,
       slope: s.axis ? (s.h1 - s.h0) / (s.axis === 'x' ? s.x1 - s.x0 : s.z1 - s.z0) : 0,
-      surface: s.surface, move: s.move, ray: s.ray, tag: s.tag, stamp: 0, E: s.poly ? edgesOf(s.poly) : null,
+      surface: s.surface, move: s.move, ray: s.ray, tag: s.tag, hard: !!s.hard, // hard: nenhuma bala vara
+      stamp: 0, E: s.poly ? edgesOf(s.poly) : null,
     }));
     for (let i = 0; i < N * N; i++) { moves.push([]); rays.push([]); }
     for (const b of list) {
@@ -410,7 +411,7 @@ export function createWorld({ scene, renderer }) {
       if (s.a > end + 0.06) break; // vão de até 6 cm ainda é a mesma parede
       if (s.z > end) { end = s.z; last = s; }
     }
-    if (!last) return false;
+    if (!last || spans.some((s) => s.b.hard && s.a <= end)) return false;
     const x = o[0] + d[0] * end, y = o[1] + d[1] * end, z = o[2] + d[2] * end;
     if (y < 0.001 || (terrain && y < terrain.height(x, z)) || x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ) return false;
     out.distance = end; out.point.set(x, y, z);
@@ -531,7 +532,7 @@ export function createWorld({ scene, renderer }) {
     cur.scenery?.setDetail(d);
     if (d > 0) { sky.material = skies[d]; trees.material = leaves[d]; }
     sky.visible = d > 0; hills.visible = d > 0 && !cur.scenery;
-    trees.visible = d > 0 && !!cur.data.trees;
+    trees.visible = d > 0 && cur.data.trees === true; // só no Treino: na ilha `trees` é a lista das árvores dela
     if (plain) plain.visible = d === 0 && !cur.scenery;
   }
   let richReady = false, preparing = null;

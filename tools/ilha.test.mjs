@@ -46,10 +46,25 @@ const solids = buildIlha().solids, within = (p) => solids.some((s) => { if (p.x 
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, stuck = [], h = {}; let tried = 0;
 const N = +(process.env.N ?? 14000);
 for (let i = 0; i < N; i++) {
-  const c = i % 8 ? spots[Math.floor(rnd() * spots.length)] : { x: (rnd() - 0.5) * 500, z: (rnd() - 0.5) * 480 }, x = c.x + (rnd() - 0.5) * 26, z = c.z + (rnd() - 0.5) * 26, g = floor(x, z); if (g < 4.6) continue;
+  const c = i % 8 ? spots[Math.floor(rnd() * spots.length)] : { x: (rnd() - 0.5) * 600, z: (rnd() - 0.5) * 576 }, x = c.x + (rnd() - 0.5) * 26, z = c.z + (rnd() - 0.5) * 26, g = floor(x, z); if (g < 4.6) continue;
   const p = V(x, g + (i % 3 ? 14 * rnd() : 0.05), z); if (!world.canStand(p) || within(p)) continue; let vy = 0, on = false; for (let t = 0; t < 200 && !on; t++) { body.stepHeight = 0.12; body.wasOnGround = false; m.set(0, vy, 0); on = world.moveBody(p, m, DT, body).onGround; vy -= P.gravity * DT; } tried++;
   if (!on) { stuck.push(`nunca pousa ${place(p)}`); continue; }
   if (!search(p, (q) => -Math.hypot(q.x - p.x, q.z - p.z), (q) => Math.hypot(q.x - p.x, q.z - p.z) > 7, 900)) stuck.push(place(p));
 }
 check(`${tried} quedas e nenhuma presilha`, !stuck.length, `${stuck.length}: ${stuck.slice(0, 40).join('; ')}`);
+// Pedra, tronco e moita
+{
+  const data = buildIlha(), hard = data.solids.filter((s) => s.hard), rocks = hard.filter((s) => s.poly), meshes = data.chunks.flatMap((c) => c.meshes).filter((m) => m.pos.length === 80 * 9 || m.pos.length > 500), over = []; let seen = 0;
+  for (const r of rocks) { // tudo o que se vê da pedra fica dentro do corpo dela
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, near = meshes.filter((m) => { const x = m.pos[0], z = m.pos[2]; return x > r.x0 - 0.05 && x < r.x1 + 0.05 && z > r.z0 - 0.05 && z < r.z1 + 0.05 && m.pos.every((v, i) => i % 3 !== 0 || (v > r.x0 - 0.6 && v < r.x1 + 0.6)); }); if (!near.length) continue; seen++;
+    const m = near.sort((a, b) => Math.hypot(a.pos[0] - cx, a.pos[2] - cz) - Math.hypot(b.pos[0] - cx, b.pos[2] - cz))[0];
+    for (let i = 0; i < m.pos.length; i += 3) { const x = m.pos[i], y = m.pos[i + 1], z = m.pos[i + 2]; let out = y - r.y1; r.poly.forEach(([ax, az], k) => { const [bx, bz] = r.poly[(k + 1) % r.poly.length], l = Math.hypot(bx - ax, bz - az), side = ((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l; r.turn ??= Math.sign((cx - ax) * (bz - az) - (cz - az) * (bx - ax)); out = Math.max(out, -side * r.turn); }); if (out > 0.02) { over.push(`${out.toFixed(2)} m em ${cx.toFixed(0)}, ${cz.toFixed(0)}`); break; } }
+  }
+  check(`${seen} de ${rocks.length} pedras: o desenho não passa do corpo`, seen > rocks.length * 0.95 && !over.length, over.slice(0, 5).join('; '));
+  let leak = 0, shots = 0; const o = V(), d = V(), hit = {}, out = {};
+  for (const s of hard) { const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2, y = Math.max(s.y0, floor(cx, cz)) + 0.5; for (let k = 0; k < 6; k++) { const a = k * 1.05; o.set(cx + Math.cos(a) * 4, y, cz + Math.sin(a) * 4); d.set(-Math.cos(a), 0, -Math.sin(a)); if (!world.raycast(o, d, 6, hit) || Math.hypot(hit.point.x - cx, hit.point.z - cz) > Math.max(s.x1 - s.x0, s.z1 - s.z0) * 0.72) continue; shots++; if (world.exit(o, d, hit.distance, { point: V(), normal: V() })) leak++; } }
+  check(`${shots} tiros em pedra e tronco, nenhum vara`, shots > 1000 && !leak, `${leak}`);
+  const touch = data.bushes.filter((b) => data.solids.some((s) => !s.hard && s.y1 - s.y0 < 50 && b.x > s.x0 - b.s * 0.8 && b.x < s.x1 + b.s * 0.8 && b.z > s.z0 - b.s * 0.8 && b.z < s.z1 + b.s * 0.8));
+  check(`${data.bushes.length} moitas (${data.bushes.filter((b) => b.s > 1.6).length} grandes), nenhuma encosta em construção`, !touch.length, `${touch.length}`);
+}
 console.log(`${((performance.now() - t0) / 1000).toFixed(0)} s`, fails ? `${fails} FALHA(S)` : 'TUDO OK'); process.exit(fails ? 1 : 0);

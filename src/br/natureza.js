@@ -65,11 +65,14 @@ function palm() {
   }
   return S.build();
 }
-function bush() {
+/** big: moita de esconder gente, com o dobro de folhas pela metade do tamanho (ela é desenhada duas vezes maior). */
+function bush(big) {
   const S = sheaf(), rnd = roll(3), dark = lin(0x35502a), lit = lin(0x7f9a4a);
-  for (const [x, y, z, r, n] of [[0, 0.28, 0, 0.5, 54], [0.42, 0.2, 0.18, 0.36, 30], [-0.36, 0.2, -0.2, 0.38, 32]]) crown(S, rnd, [x, y, z, r], n, dark, lit, 0.2, 0.15, 0.35);
+  for (const [x, y, z, r, n] of [[0, 0.28, 0, 0.5, 54], [0.42, 0.2, 0.18, 0.36, 30], [-0.36, 0.2, -0.2, 0.38, 32]]) crown(S, rnd, [x, y, z, r], big ? Math.round(n * 2.6) : n, dark, lit, 0.2, big ? 0.088 : 0.15, big ? 0.2 : 0.35);
   return S.build();
 }
+/** Folha colada na câmera some aos poucos: quem está dentro da moita enxerga para fora. */
+export const seeThrough = (code) => code.replace('void main() {', 'void main() {\n  { float near = 1.0 / gl_FragCoord.w; if (near < 1.9 && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.00584)))) > smoothstep(0.7, 1.9, near) * 0.95 + 0.05) discard; }');
 /** Touca de capim: folhas finas que abrem para os lados. A cor vem do chão embaixo dela. */
 function tuft(blades) {
   const S = sheaf(), rnd = roll(blades), up = [0, 1, 0];
@@ -93,7 +96,7 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
           ${grass ? 'float far = distance(at.xz, cameraPosition.xz); transformed *= 1.0 - smoothstep(uReach * 0.72, uReach, far);' : ''}
           float gust = 0.6 + 0.4 * sin(uTime * 0.37 + at.x * 0.021 + at.z * 0.017);
           transformed.xz += aSway * gust * ${grass ? '0.055' : '0.075'} * vec2(sin(uTime * 1.9 + ph + position.y * 1.3), cos(uTime * 1.55 + ph * 1.4 + position.x)); }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+      s.fragmentShader = seeThrough(s.fragmentShader).replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
     m.customProgramCacheKey = () => `hp-folha-${grass ? 1 : 0}`;
     return m;
@@ -102,8 +105,8 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
 
   // ---------- Árvores e arbustos ----------
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), NEAR = { 1: 62, 2: 105 };
-  const kinds = [['pine', pine], ['leaf', leafy], ['palm', palm], ['bush', bush]].map(([kind, shape]) => {
-    const all = (kind === 'bush' ? data.bushes : trees.filter((t) => t.kind === kind)).map((t) => { const k = 0.86 + (t.turn * 7 % 1) * 0.26; return { x: t.x, y: t.y, z: t.z, m: new THREE.Matrix4().compose(p.set(t.x, t.y - (kind === 'bush' ? 0.03 : 0.1), t.z), Q.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)), c: [k * (0.95 + (t.turn * 3 % 1) * 0.14), k, k * 0.95] }; });
+  const kinds = [['pine', pine], ['leaf', leafy], ['palm', palm], ['bush', () => bush(false)], ['moita', () => bush(true)]].map(([kind, shape]) => {
+    const all = (kind === 'bush' || kind === 'moita' ? data.bushes.filter((b) => b.s > 1.6 === (kind === 'moita')) : trees.filter((t) => t.kind === kind)).map((t) => { const k = 0.86 + (t.turn * 7 % 1) * 0.26; return { x: t.x, y: t.y, z: t.z, m: new THREE.Matrix4().compose(p.set(t.x, t.y - (kind === 'bush' ? 0.03 : kind === 'moita' ? 0.12 : 0.1), t.z), Q.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)), c: [k * (0.95 + (t.turn * 3 % 1) * 0.14), k, k * 0.95] }; });
     const mesh = (cast) => { const m = new THREE.InstancedMesh(new THREE.BufferGeometry(), null, Math.max(1, all.length)); m.setColorAt(0, c.setRGB(1, 1, 1)); m.castShadow = cast; m.receiveShadow = false; m.frustumCulled = false; m.raycast = () => {}; m.matrixAutoUpdate = false; group.add(m); return m; };
     const near = mesh(true), far = mesh(true); near.name = `arvores-${kind}`; far.name = `longe-${kind}`;
     return { kind, all, near, far, shape, rich: null };
@@ -113,7 +116,7 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
   function sort(x, z) {
     lx = x; lz = z; const R = detail ? NEAR[detail] : -1;
     for (const k of kinds) {
-      let a = 0, b = 0; const reach = k.kind === 'bush' ? R * 0.8 : R;
+      let a = 0, b = 0; const reach = k.kind === 'bush' ? R * 0.8 : k.kind === 'moita' ? R * 0.7 : R;
       for (const t of k.all) { const close = Math.hypot(t.x - x, t.z - z) < reach, m = close ? k.near : k.far, i = close ? a++ : b++; m.setMatrixAt(i, t.m); m.setColorAt(i, c.setRGB(...t.c)); }
       k.near.count = a; k.far.count = b; for (const m of [k.near, k.far]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
     }
@@ -149,7 +152,7 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
     group,
     setDetail(d) {
       detail = d; lx = 1e9;
-      for (const k of kinds) { if (d) k.near.geometry = k.rich ??= k.shape(); k.far.geometry = simple(k.kind, d); k.near.material = leaf; k.far.material = plainMaterial(d); }
+      for (const k of kinds) { if (d) k.near.geometry = k.rich ??= k.shape(); k.far.geometry = simple(k.kind === 'moita' ? 'bush' : k.kind, d); k.near.material = leaf; k.far.material = plainMaterial(d); }
       for (const q in lawns) lawns[q].m.visible = false; lawn = d ? lawns[d] ??= makeLawn(d) : null; if (lawn) lawn.m.visible = true; sort(0, 0); lx = 1e9;
     },
     update(dt, eye) {

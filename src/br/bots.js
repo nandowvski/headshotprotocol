@@ -19,11 +19,21 @@ export function createBots({ world, characters, player, server, bus, info, smoke
 
   /** c: o personagem; a: o ator no servidor. */
   function add(c, a) { c.pace = BOT_PACE; minds.push({ c, a, wait: random() * 0.2, goal: null, until: 0, bend: 0, bendFor: 0, best: Infinity, stuck: 0, gunAt: 0, foe: null, seenFor: 0, cool: 0, burst: 0, mag: 20, rest: 0, heal: 0, loots: 0, idle: 0, air: null }); }
-  const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === 'down' ? 0.7 : 1.5), a.pos.z);
+  const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === 'down' ? 0.7 : a.low ? 1.05 : 1.5), a.pos.z);
 
   function sees(a, b) {
     eye(a, from); eye(b, dir).sub(from); const l = dir.length(); if (l > SIGHT || l < 0.01) return l < 1;
-    dir.multiplyScalar(1 / l); return !world.raycast(from, dir, l - 0.3, ray) && !smoke?.blocks(from, to.copy(from).addScaledVector(dir, l));
+    dir.multiplyScalar(1 / l); return !world.raycast(from, dir, l - 0.3, ray) && !hidden(l) && !smoke?.blocks(from, to.copy(from).addScaledVector(dir, l));
+  }
+  /** Moita no caminho? Só tampa a visão: quem está dentro some até de perto, menos a 3 m. l: distância até o alvo; `from` e `dir` já estão prontos. */
+  const patch = new Map(), CELL = 8; for (const b of info.bushes ?? []) { const k = `${Math.floor(b.x / CELL)},${Math.floor(b.z / CELL)}`; patch.has(k) ? patch.get(k).push(b) : patch.set(k, [b]); }
+  function hidden(l) {
+    if (l < 3) return false; let last = '';
+    for (let d = 2; d < l + 4; d += 4) { // anda pela linha olhando os canteiros em volta
+      const x = from.x + dir.x * Math.min(d, l), z = from.z + dir.z * Math.min(d, l), i = Math.floor(x / CELL - 0.5), k = Math.floor(z / CELL - 0.5), id = `${i},${k}`; if (id === last) continue; last = id;
+      for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) for (const b of patch.get(`${i + u},${k + v}`) ?? []) { const t = Math.min(l, (b.x - from.x) * dir.x + (b.z - from.z) * dir.z); if (t > 1.2 && Math.hypot(from.x + dir.x * t - b.x, from.z + dir.z * t - b.z) < b.s * 0.72 && from.y + dir.y * t < b.y + b.s * 0.68) return true; }
+    }
+    return false;
   }
   function setGoal(m, x, z, time = 40) { m.goal = { x, z }; m.until = time; m.best = Infinity; m.stuck = 0; }
   function chooseGoal(m) {
