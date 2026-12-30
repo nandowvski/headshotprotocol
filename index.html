@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="225f6964a557">
+<meta name="versao" content="d6f8660a143c">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23e6e4dc' stroke='%2315171a' stroke-width='4'/%3E%3Cpath d='M16 6v20M6 16h20' stroke='%23d23b2a' stroke-width='4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Barlow:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&family=Barlow:wght@500;700&display=swap">
 <style>
 :root{--ink:#15171a;--paper:#e6e4dc;--red:#d23b2a;--blue:#4d9dff;--mute:#a9aba6;--line:#3b3f44;--big:'Saira Condensed',Impact,sans-serif;--text:Barlow,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
@@ -325,6 +325,144 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
 #brPack .how.work{justify-self:center;min-width:300px;padding:9px 16px;border-radius:4px;color:#fff;background:linear-gradient(90deg,#2e8b4d var(--k),#1d2023 var(--k))}
 #brWatch.on{top:auto;bottom:22px;max-width:none;white-space:nowrap;font-size:20px}
 </style>
+<style>
+/* Visual de 30/12: cores, painéis, HUD, loja, placar e menu. Vem depois de style.css e manda na aparência; posição e lógica de mostrar e esconder ficam lá.
+   Para usar em outras telas: --painel (fundo de janela), --vidro (fundo de peça do HUD), --peca e --peca2 (cartões), --fio (borda), --ouro, --verde, --corte (canto cortado). Sem backdrop-filter: borrar o jogo custa FPS. */
+:root{--ink:#0b0e13;--paper:#eef1f4;--red:#f23d30;--blue:#3d9bff;--mute:#9aa4b0;--line:rgb(255 255 255/.09);
+--painel:linear-gradient(180deg,rgb(18 23 31/.97),rgb(11 14 19/.97));--vidro:rgb(10 13 18/.62);--peca:#171d26;--peca2:#222a36;--fio:rgb(255 255 255/.1);--ouro:#ffc545;--verde:#53d68e;
+--corte:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+body{background:#10151d}
+button{background:var(--peca2);border:1px solid var(--fio);border-radius:3px;transition:background-color .12s,border-color .12s,color .12s,transform .12s}
+button:hover{filter:none;background:#2d3746;border-color:rgb(255 255 255/.28)}button:active{filter:none;transform:translateY(1px)}
+button.main,button.go,#playBomb,#again,#backRoom{background:linear-gradient(100deg,#ff5140,#e02d22);border-color:transparent;color:#fff;text-transform:uppercase;letter-spacing:.02em;clip-path:var(--corte)}
+:is(button.main,button.go,#playBomb,#again,#backRoom):hover{background:linear-gradient(100deg,#ff6a5a,#f03a2d)}
+:is(button.main,button.go,#playBomb,#again,#backRoom):focus-visible{outline:3px solid #fff;outline-offset:-6px}
+.bots #playBomb{background:linear-gradient(100deg,#fff,#d5dce4);color:var(--ink);border-color:transparent}.bots #playBomb:hover{background:#fff}.bots #playBomb:focus-visible{outline-color:var(--red)}
+kbd{background:#0f141b;border:1px solid rgb(255 255 255/.18);border-bottom-width:2px;border-radius:3px;color:#dfe5ec}
+fieldset span{background:var(--peca);border:1px solid var(--fio);border-radius:3px}fieldset label:hover span{border-color:rgb(255 255 255/.3)}
+fieldset input:checked+span,.mode .sides input:checked+span,.mode .levels input:checked+span{background:#fff;color:var(--ink);border-color:#fff}
+.colors span{border-radius:50%}
+/* Barras das configurações */
+input[type=range]{appearance:none;-webkit-appearance:none;background:none;height:24px;margin:-4px 0 0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#36404e}input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#36404e}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:22px;margin-top:-9px;border-radius:2px;background:#fff;border:0;box-shadow:0 0 0 3px var(--red)}input[type=range]::-moz-range-thumb{width:12px;height:22px;border-radius:2px;background:#fff;border:0;box-shadow:0 0 0 3px var(--red)}
+.col output{font:700 18px/1.2 var(--big);color:#fff}
+
+/* ---------- Janelas ---------- */
+.panel{background:linear-gradient(90deg,rgb(11 14 19/.97),rgb(11 14 19/.9));border-right:1px solid var(--fio);box-shadow:inset 4px 0 0 var(--red)}
+#options,.board,#menu .case,#modes{background:var(--painel)!important;border:1px solid var(--fio);border-radius:6px!important;box-shadow:0 24px 60px rgb(0 0 0/.45)}
+#buy,#score,#end{background:var(--painel);border:1px solid var(--fio);border-radius:6px;box-shadow:0 24px 70px rgb(0 0 0/.55)}
+.top h2,#options h2,#buy h2,#end h2,#score h2{text-transform:uppercase;letter-spacing:.01em}
+.sheet,.talk,.team{background:rgb(255 255 255/.035);border-radius:4px}.team{border-top-width:3px}
+
+/* ---------- Menu ---------- */
+#menu{background:linear-gradient(90deg,rgb(9 12 17/.94),rgb(9 12 17/.6) 27%,transparent 52%),linear-gradient(0deg,rgb(9 12 17/.94),rgb(9 12 17/.35) 24%,transparent 40%)}
+body[data-mode=menu]:not([data-screen=home]) #menu{background-color:rgb(9 12 17/.62)}
+.brand h1{letter-spacing:-.005em;text-shadow:0 6px 30px rgb(0 0 0/.45)}.brand h1::after{content:'';display:block;width:92px;height:5px;margin-top:.16em;background:var(--red);transform:skewX(-24deg);transform-origin:0 0}
+.brand span{background:none;border:1px solid rgb(255 255 255/.55);font-size:17px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px 4px;bottom:26px}
+.home .main{position:relative;padding-right:64px}.home .main::after{content:'';position:absolute;right:28px;top:50%;width:17px;height:17px;border:solid #fff;border-width:5px 5px 0 0;transform:translateY(-50%) rotate(45deg)}
+.second{background:linear-gradient(90deg,rgb(30 38 49/.95),rgb(30 38 49/.6));border:0;border-left:3px solid rgb(255 255 255/.22);text-transform:uppercase;font-weight:700;border-radius:0}.second:hover,.second[aria-expanded=true]{background:linear-gradient(90deg,rgb(49 60 76/.98),rgb(49 60 76/.6));border-left-color:var(--red)}
+[data-screen=modes] .home .main{background:linear-gradient(100deg,#ff5140,#e02d22)}
+#who>button{background:none;border:0;border-left:3px solid transparent;text-align:left;color:#c9d1da;padding-left:24px}#who>button:hover{color:#fff;border-left-color:var(--red)}
+#who p{background:rgb(30 38 49/.6);border-radius:0;border-left:3px solid var(--verde)}#palCount{background:var(--red);color:#fff}
+.tips{background:linear-gradient(270deg,rgb(9 12 17/.72),rgb(9 12 17/.42))!important;opacity:1!important;border-right:2px solid rgb(255 255 255/.25);border-radius:0!important;color:#e4e9ee}
+/* Equipamento embaixo */
+#menu .slots button{position:relative;background:linear-gradient(180deg,rgb(30 38 49/.72),rgb(14 18 25/.92));border:1px solid var(--fio);border-top:2px solid rgb(255 255 255/.2);border-radius:3px;overflow:hidden}
+#menu .slots button:hover{background:linear-gradient(180deg,rgb(52 64 81/.85),rgb(20 26 35/.95));border-top-color:var(--red)}
+#menu .slots button:hover canvas{transform:scale(1.06)}#menu .slots canvas{transition:transform .16s;filter:drop-shadow(0 6px 8px rgb(0 0 0/.5))}
+#menu .slots small{text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+.kit button[aria-pressed=true],body[data-screen=gear] #menu .slots button[aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+body:not([data-screen=gear]) #menu .slots button[aria-pressed=true]{border-color:var(--fio);border-top-color:rgb(255 255 255/.2)}
+.items button{background:radial-gradient(ellipse at 50% 35%,#323d4d,#1a212b 75%);overflow:hidden}.items button:hover{background:radial-gradient(ellipse at 50% 35%,#415065,#222b37 75%)}.items canvas{filter:drop-shadow(0 5px 6px rgb(0 0 0/.5))}
+.items em{background:none;border:1px solid}.items em.tr{background:none;color:var(--ouro)}.items em.ct{background:none;color:#7cbcff}
+/* Modos: três cartões grandes com foto e três pequenos */
+#modes .modes{grid-template-columns:1.35fr 1.35fr 1fr;grid-template-rows:minmax(0,1fr) auto;gap:14px}
+.mode{position:relative;overflow:hidden;justify-content:flex-end;gap:6px;min-height:0;border-radius:4px;background:var(--peca)}
+#modes .modes .mode.pic{padding:22px 24px 22px;border:1px solid var(--fio);background:#0d1118;color:#e9edf2;min-height:250px}
+.mode.pic>*{position:relative}.mode.pic>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s}.mode.pic::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgb(8 11 16/.97),rgb(8 11 16/.8) 34%,rgb(8 11 16/.12) 72%)}.mode.pic>:not(img){z-index:1}
+.mode.pic:hover{border-color:var(--red);background:#0d1118}.mode.pic:hover>img{transform:scale(1.05)}
+.mode.pic>svg{width:46px;height:46px;margin:0 0 2px;stroke-width:4;color:var(--red)}.mode.pic strong{font-size:clamp(34px,4.4vh,50px);text-transform:uppercase;line-height:.92}
+.mode.pic small{background:none;border:1px solid rgb(255 255 255/.5);font-size:15px;letter-spacing:.08em;text-transform:uppercase}.mode.pic em{margin-top:8px;background:#fff;color:var(--ink);font-size:20px;text-transform:uppercase;padding:8px 16px 9px;border-radius:2px;transition:background-color .12s,color .12s}.mode.pic:hover em,.mode.pic:focus-visible em{background:var(--red);color:#fff}
+#modes .mode:disabled{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:0 14px;padding:14px 16px;background:rgb(255 255 255/.03);border:1px dashed rgb(255 255 255/.14);min-height:0}
+.mode:disabled svg{width:34px;height:34px;margin:0;grid-row:1/3}.mode:disabled strong{font-size:22px;color:#c3cbd4;align-self:end}.mode:disabled span{font-size:13px;line-height:1.2;grid-column:2;align-self:start;color:#8b95a1}.mode:disabled em{grid-area:1/3/3/4;margin:0;font-size:15px;background:none;border:1px solid rgb(255 255 255/.2);color:#aab4bf;text-transform:uppercase}
+/* Mapas com foto */
+.place>span,.place.off{position:relative;overflow:hidden;height:150px;align-items:flex-end;background:#0d1118;border:1px solid var(--fio);border-radius:4px;padding:16px 20px}.place>span>*{position:relative;z-index:1}
+.place img{position:absolute!important;z-index:0!important;inset:0;width:100%;height:100%;object-fit:cover;opacity:.72;transition:opacity .15s,transform .35s}.place>span::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgb(8 11 16/.9),transparent 70%)}
+.place:hover img{transform:scale(1.04);opacity:.9}.place input:checked+span{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}.place input:checked+span img{opacity:1}.place b{text-transform:uppercase;font-size:34px}.place svg{display:none}
+.place input:checked+span b::before{content:'';display:inline-block;width:12px;height:12px;background:var(--red);margin-right:12px;transform:rotate(45deg) translate(-2px,-2px)}
+.place.off{justify-content:flex-end;background:rgb(255 255 255/.03);border:1px dashed rgb(255 255 255/.14)}.place em{background:none;border:1px solid rgb(255 255 255/.2);color:#aab4bf;font-size:15px;text-transform:uppercase}
+@media(max-height:900px){.place>span,.place.off{height:118px}}
+.board input:not([type=radio],[type=checkbox]){background:#0a0d12;border-color:rgb(255 255 255/.2);border-radius:3px}
+@media(max-width:999px){#modes .modes{grid-template-columns:1fr}}
+
+/* ---------- HUD ---------- */
+#hud{text-shadow:0 1px 2px rgb(0 0 0/.55)}
+.track{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgb(255 255 255/.16);overflow:hidden}.track i{display:block;height:100%;background:#fff;transform-origin:left;transition:transform .15s}
+#life,#ammo{bottom:22px;border-radius:0;padding:8px 18px 14px}
+#life{left:20px;min-width:216px;background:linear-gradient(90deg,rgb(10 13 18/.84),rgb(10 13 18/.66) 75%,rgb(10 13 18/.3))}#life>svg:first-of-type{fill:#fff}#life strong{font-size:50px;font-weight:700}
+#life .track i{background:linear-gradient(90deg,#fff,#dfe7ee)}#life.low{background:linear-gradient(90deg,rgb(150 24 16/.88),rgb(150 24 16/.35))}#life.low .track i{background:#ff5a48}
+#life #vestOn{padding-left:14px;margin-left:6px;border-left:1px solid rgb(255 255 255/.22)}#life #vestOn strong{font-size:32px}
+#ammo{right:20px;min-width:200px;background:linear-gradient(270deg,rgb(10 13 18/.84),rgb(10 13 18/.66) 75%,rgb(10 13 18/.3))}#ammo #wname{display:block;font:600 16px/1 var(--big);letter-spacing:.05em;text-transform:uppercase;color:#cdd5dd}
+#ammo strong{font-size:56px;font-weight:700}#ammo p{font-size:26px;color:#b9c2cc}#ammo .track i{transform-origin:right}#ammo.low .track i{background:#ff5a48}#ammo:is(.knife,.single) .track{display:none}#ammo.knife{min-width:0;padding-bottom:10px}
+#cash{left:20px;bottom:104px;border-radius:0;padding:5px 18px 6px;background:linear-gradient(90deg,rgb(10 13 18/.84),rgb(10 13 18/.6) 75%,rgb(10 13 18/.25))}#cash strong{font-size:36px;font-weight:700;color:var(--ouro)}#cash small{font-weight:600}
+#gearbar{right:20px;bottom:122px;gap:3px}#gearbar p{height:36px;border-radius:0;border:0;padding:0 8px 0 40px;background:linear-gradient(270deg,rgb(10 13 18/.72),rgb(10 13 18/.55) 65%,transparent);color:#d3dae2;opacity:.85;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+#gearbar p.on{color:#fff;opacity:1;background:linear-gradient(270deg,rgb(10 13 18/.94),rgb(10 13 18/.8) 65%,transparent);box-shadow:inset -3px 0 0 var(--red)}#gearbar kbd{border:0;background:rgb(255 255 255/.14);font-size:12px}#gearbar p.on kbd{background:#fff;color:var(--ink);text-shadow:none}
+body[data-game=destruicao] #gearbar{bottom:164px}#c4{right:20px;bottom:122px;border-radius:0;background:linear-gradient(270deg,rgb(10 13 18/.8),rgb(10 13 18/.25));padding:6px 12px}#c4.me{background:var(--ouro);text-shadow:none}#c4 svg{fill:var(--ouro)}
+#map{left:20px;top:20px;background:rgb(10 13 18/.66);border-radius:6px;box-shadow:0 0 0 1px rgb(255 255 255/.22),0 8px 22px rgb(0 0 0/.35)}
+/* Alto: tempo e placar */
+#match{top:0;background:none;border-radius:0;overflow:visible;filter:drop-shadow(0 3px 8px rgb(0 0 0/.35))}
+#match>.us,#match>.them{background:none}#match>strong{width:62px;font-size:44px;font-weight:700}#match>strong.us{background:linear-gradient(180deg,#2a7fe0,#1c5caa)}#match>strong.them{background:linear-gradient(180deg,#dc4437,#a92a20)}
+#match .time{width:128px;background:rgb(10 13 18/.88);padding:7px 0 8px}#match .time strong{font-size:40px;font-weight:700}#match .time span{font:600 15px/1 var(--big);text-transform:uppercase;letter-spacing:.05em;color:#b9c2cc}
+#match .side{width:104px;padding:0 16px;background:linear-gradient(270deg,rgb(10 13 18/.8),rgb(10 13 18/.55))!important;clip-path:polygon(0 0,100% 0,100% 100%,16px 100%)}#match .side.us{padding-left:24px}#match .them.side{background:linear-gradient(90deg,rgb(10 13 18/.8),rgb(10 13 18/.55))!important;clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);padding-right:24px}
+#match .side i{width:8px;height:14px;border-radius:1px;transform:skewX(-14deg)}#match .them.side i{transform:skewX(14deg)}#match .side span{gap:4px}#match [data-n] i{transition:background-color .2s}
+#match.bomb .time{background:linear-gradient(180deg,rgb(140 26 18/.95),rgb(90 14 10/.95))}#match.bomb .time svg{fill:#fff}#match.soon.bomb .time strong{color:#fff;animation:pisca .5s infinite alternate}@keyframes pisca{to{opacity:.55}}
+/* Lista de mortes */
+#feed,#brFeed{gap:3px}#feed{right:10px;top:40px}#feed li{height:34px;padding:0 14px;gap:10px;border-radius:0;background:linear-gradient(270deg,rgb(10 13 18/.82),rgb(10 13 18/.6));font:600 18px/1 var(--big);letter-spacing:.015em;box-shadow:inset -3px 0 0 transparent;animation:morte .16s ease-out}#feed li.me{background:linear-gradient(270deg,rgb(120 22 15/.94),rgb(30 12 14/.88));box-shadow:inset -3px 0 0 var(--red)}
+@keyframes morte{from{opacity:0;transform:translateX(24px)}}body[data-map=direita] #feed{left:20px;top:20px}body[data-map=direita] #map{right:20px}
+#feed canvas{width:88px;height:27px}#feed canvas.small{width:50px;object-fit:cover}#feed svg{height:20px}#feed .ally{color:#8fc6ff}#feed .enemy{color:#ff9c90}#feed .i-skull{fill:#ff5545}#feed .me .i-skull{fill:#fff}#feed .i-ground{opacity:.55}
+/* Avisos */
+#headshot{font-size:46px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}#ace strong{font-weight:800;letter-spacing:.08em;color:var(--ouro)}
+#kills{bottom:22px;border-radius:0;background:linear-gradient(90deg,transparent,rgb(10 13 18/.72) 25% 75%,transparent);padding:6px 44px}
+#banner{border:0;border-radius:0;padding:14px 120px 16px;background:linear-gradient(90deg,transparent,rgb(10 13 18/.86) 22% 78%,transparent);--tom:#fff}#banner::before{content:'';position:absolute;left:18%;right:18%;top:0;height:3px;background:linear-gradient(90deg,transparent,var(--tom),transparent)}#banner.win{--tom:var(--blue)}#banner:is(.lose,.plant){--tom:var(--red)}
+#banner strong{font-size:54px;font-weight:700;text-transform:uppercase;letter-spacing:.02em}#banner.on{animation:faixa .25s ease-out}@keyframes faixa{from{opacity:0;transform:translateX(-50%) scaleX(.8)}}
+#work,#prompt,#wait,#replay,#watch{background:rgb(10 13 18/.84);border-radius:4px}#work div{height:6px;background:rgb(255 255 255/.16)}#work i{background:linear-gradient(90deg,#ff7a5c,var(--red))}#prompt kbd{background:#fff;color:var(--ink);border:0}
+#replay,#watch{border-bottom-width:3px}#replay strong,#watch strong{font-weight:700}
+#fps{top:6px;right:10px;background:rgb(10 13 18/.5);font-size:12px;border-radius:2px}
+#chatLog li{background:rgb(10 13 18/.68);border-radius:2px}#chatForm{background:var(--painel);border:1px solid var(--fio)}#chatText{background:#0a0d12}
+
+/* ---------- Placar ---------- */
+#score{width:min(980px,94vw);padding:22px 26px 18px}#score h2{font-size:26px;color:var(--mute);margin:0 0 10px}#score:has(#scoreTop:not([hidden]))>h2{display:none}
+#scoreTop{display:grid;grid-template-columns:1fr auto auto auto 1fr;align-items:center;gap:22px;margin:-22px -26px 16px;padding:14px 28px;background:linear-gradient(90deg,rgb(40 118 214/.55),rgb(40 118 214/.08) 42%,rgb(214 56 44/.08) 58%,rgb(214 56 44/.55));border-bottom:1px solid var(--fio)}#scoreTop[hidden],#end #scoreTop{display:none}
+#scoreTop b{font:700 34px/1 var(--big);color:#fff}#scoreTop b:last-child{text-align:right}#scoreTop strong{font:800 66px/1 var(--big);color:#fff;font-variant-numeric:tabular-nums}#scoreTop span{text-align:center;font:600 17px/1.25 var(--big);text-transform:uppercase;letter-spacing:.05em;color:#c5ced8;min-width:130px}
+#scoreTables table{border-collapse:separate;border-spacing:0 3px;margin-bottom:12px}#scoreTables th{font:600 15px/1 var(--big);text-transform:uppercase;letter-spacing:.05em;color:var(--mute);border:0;padding:6px 14px 5px}#scoreTables th:first-child{font-size:21px;color:#6db4ff;letter-spacing:.01em;text-transform:none}#scoreTables table~table th:first-child{color:#ff8274}
+#scoreTables tbody tr{background:linear-gradient(90deg,rgb(61 155 255/.2),rgb(255 255 255/.045) 45%)}#scoreTables table~table tbody tr{background:linear-gradient(90deg,rgb(242 61 48/.2),rgb(255 255 255/.045) 45%)}#scoreTables tbody tr+tr{border:0}#scoreTables td{padding:7px 14px;font:600 20px/1.1 var(--big);color:#f3f6f9}#scoreTables td:first-child{font:600 16px/1.2 var(--text);box-shadow:inset 3px 0 0 var(--blue)}#scoreTables table~table td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+#scoreTables tbody tr.me{background:linear-gradient(90deg,rgb(61 155 255/.62),rgb(61 155 255/.24))}#scoreTables tr.me td:first-child{box-shadow:inset 3px 0 0 #fff}#scoreTables tr.out td{color:#7f8995}#scoreTables tbody tr.hover{background:rgb(255 255 255/.18)}#scoreTables td:nth-child(5){color:var(--ouro)}#scoreTables tr.out td:nth-child(5){color:#97834f}#scoreTables td:nth-child(6){color:var(--mute);font-size:17px}
+#scoreTables p{padding-top:10px;border-top:1px solid var(--fio)}
+#end{border-top:0;width:min(860px,94vw);overflow:hidden auto}#end header{margin:-20px -26px 14px;padding:18px 28px 16px;background:linear-gradient(90deg,rgb(214 56 44/.75),rgb(214 56 44/.08))}#end.win header{background:linear-gradient(90deg,rgb(40 118 214/.8),rgb(40 118 214/.08))}
+.perfil{background:var(--painel);border:1px solid var(--fio);border-top:3px solid var(--red);border-radius:6px}.perfil dl div{background:var(--peca)}#scoreTip{background:#0a0d12;border-color:var(--fio)}
+
+/* ---------- Loja ---------- */
+#buy{padding:0 24px 14px;width:min(1480px,97vw)}#buy header{margin:0 -24px 14px;padding:14px 24px;background:linear-gradient(90deg,rgb(255 255 255/.07),rgb(255 255 255/.02));border-bottom:1px solid var(--fio)}
+#money{font-size:52px;font-weight:700;color:var(--ouro);line-height:.9}#shopState{background:rgb(83 214 142/.16);color:#86e8b1;border:1px solid rgb(83 214 142/.4)}#shopState.late{background:rgb(255 197 69/.16);color:var(--ouro);border-color:rgb(255 197 69/.5)}#shopState.closed{background:rgb(255 255 255/.07);color:var(--mute);border-color:var(--fio)}
+#shopCols{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.colShop{display:grid;gap:14px}
+#shopCols h3{font:600 17px/1 var(--big);text-transform:uppercase;letter-spacing:.06em;color:#c5ced8}#shopCols h3 kbd{background:#fff;color:var(--ink);border:0;font-size:13px}
+.wares{gap:6px}.wares button{position:relative;grid-template-columns:20px minmax(0,1fr) 104px;grid-template-rows:auto auto auto;align-content:center;gap:1px 9px;min-height:66px;padding:5px 8px 5px 7px;overflow:hidden;background:linear-gradient(100deg,#1b222c,#28313e);border:1px solid var(--fio)}
+.wares button:hover{background:linear-gradient(100deg,#1b222c,#28313e)}.wares button.hover{background:linear-gradient(100deg,#2a3442,#3d4b5e);border-color:#fff}
+.wares kbd{grid-area:1/1/4/2;align-self:center;background:rgb(0 0 0/.35);border:0;color:#aab4bf}.wares strong{grid-area:1/2;align-self:end;font-size:19px;line-height:1.15;font-weight:700}.wares b{grid-area:2/2;line-height:1.15;font-size:19px;font-weight:700;color:var(--ouro)}.wares small{grid-area:3/2;white-space:nowrap}
+.wares button:has(small:empty){grid-template-rows:auto auto}.wares button:has(small:empty) kbd,.wares button:has(small:empty) :is(canvas,svg){grid-row:1/3}
+.wares :is(canvas,svg){grid-area:1/3/4/4;width:104px;height:46px;align-self:center;filter:drop-shadow(0 4px 4px rgb(0 0 0/.45))}.wares button.hover canvas{transform:scale(1.08)}
+.wares .have{border-color:rgb(83 214 142/.55);box-shadow:inset 3px 0 0 var(--verde)}.wares .have small{color:#86e8b1}.wares .back{border-color:var(--ouro)}.wares .off{background:rgb(255 255 255/.025);border-color:rgb(255 255 255/.06)}
+#shopSheet{background:linear-gradient(180deg,rgb(255 255 255/.06),rgb(255 255 255/.02));border:1px solid var(--fio)}.sheet h3{text-transform:uppercase;font-weight:700}.sheet dl i{background:linear-gradient(90deg,#ff7a5c,var(--red)) 0/calc(var(--k)*100%) 100% no-repeat rgb(255 255 255/.12)}
+/* altura fixa: a janela não pode pular quando a ficha muda de tamanho debaixo do cursor */
+@media(max-height:800px){.shop{min-height:560px}.wares button{min-height:58px;padding-block:3px}#buy header{padding-block:9px}}
+@media(max-width:1300px){.wares button{grid-template-columns:18px minmax(0,1fr) 76px}.wares :is(canvas,svg){width:76px;height:38px}#shopCols{gap:11px}.shop{grid-template-columns:minmax(0,1fr) 300px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}#feed li,#banner.on{animation:none}}
+@media(min-width:1000px) and (max-width:1500px){#modes .mode:disabled{grid-template-columns:28px minmax(0,1fr);padding:10px 12px;gap:2px 10px}#modes .mode:disabled svg{width:28px;height:28px}#modes .mode:disabled span{display:none}#modes .mode:disabled strong{font-size:20px;line-height:1}#modes .mode:disabled em{grid-area:2/2;justify-self:start;font-size:13px;padding:2px 7px 3px}#menu .slots strong{font-size:19px!important;white-space:nowrap}#modes .modes .mode.pic{padding:16px 18px}.mode.pic>svg{width:36px;height:36px}}
+@media(min-height:801px){.shop{min-height:636px}}
+@media(max-height:760px){.shop{min-height:0;height:calc(94vh - 122px)}#shopSheet{overflow:hidden}.sheet{padding:7px 13px}.sheet dl{gap:2px;font-size:12.5px}.sheet h3{font-size:24px}#money{font-size:42px}#buy header{padding-block:6px;margin-bottom:9px}#buy .how{margin-top:5px;font-size:13px}.wares{gap:4px}.wares button{min-height:54px}.colShop{gap:9px}}
+/* Treino mostra os dois lados: sem o preço, que é sempre grátis, tudo cabe na tela */
+body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destruicao]) .wares button{min-height:52px}body:not([data-game=destruicao]) .wares small{grid-area:2/2}
+</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
 <body data-mode="menu" data-screen="home" data-gate="wait">
@@ -353,11 +491,11 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
   <div id="watch"><span id="watchWhy"></span><p><span class="who">Assistindo</span> <strong id="watchName"></strong> <span class="who"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span id="watchHp"></span></span></p><small class="who"><kbd data-key="fire"></kbd> próximo <kbd data-key="alt"></kbd> anterior <span class="swap"><kbd data-key="jump"></kbd> <span id="watchSwap"></span></span></small></div>
   <div id="c4"><svg viewBox="0 0 24 24"><use href="#bombShape"/></svg><span id="c4Who"></span></div>
   <canvas id="map"></canvas>
-  <div id="life"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong><span id="vestOn"><svg viewBox="0 0 24 24"><use href="#vestShape"/></svg><strong id="vest"></strong></span><svg id="helmetOn" viewBox="0 0 24 24"><use href="#helmetShape"/></svg><span id="kitOn">Kit</span></div>
+  <div id="life"><span class="track"><i id="hpBar"></i></span><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><strong id="hp">100</strong><span id="vestOn"><svg viewBox="0 0 24 24"><use href="#vestShape"/></svg><strong id="vest"></strong></span><svg id="helmetOn" viewBox="0 0 24 24"><use href="#helmetShape"/></svg><span id="kitOn">Kit</span></div>
   <div id="cash"><strong id="cashNow"></strong><span id="cashUp"></span><small id="shopTime"></small></div>
   <div id="wait"></div>
   <div id="gearbar" aria-label="O que você está levando"></div>
-  <div id="ammo"><span id="wname"></span><p><strong id="mag"></strong> / <span id="reserve"></span></p></div>
+  <div id="ammo"><span class="track"><i id="magBar"></i></span><span id="wname"></span><p><strong id="mag"></strong> / <span id="reserve"></span></p></div>
 </div>
 <svg class="defs" aria-hidden="true"><symbol id="skullShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.5C6.6 1.5 2.5 5.3 2.5 10.4c0 3.1 1.5 5.4 3.7 6.9v2.9c0 .8.6 1.4 1.4 1.4h1.2v-2.3h1.5v2.3h3.4v-2.3h1.5v2.3h1.2c.8 0 1.4-.6 1.4-1.4v-2.9c2.2-1.5 3.7-3.8 3.7-6.9 0-5.1-4.1-8.9-9.5-8.9zM8 9.2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm8 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm-4 4.6 1.5 3h-3z"/></symbol><symbol id="bombShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 7h2.5v12H3zm3.7 0h2.6v12H6.7zm8 0h2.6v12h-2.6zm3.8 0H21v12h-2.5zM10.3 8h3.4v3h-3.4zm0 4.500h3.4v5.5h-3.4zM12 7V5.5q0-3 3.500-3H18V4h-2.5q-2 0-2 1.500V7z"/></symbol><symbol id="vestShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 2.500c0 2.800 2 4.500 5 4.500s5-1.700 5-4.500l2.500 1v5.500l2 2V20L18 21.500H6L2.500 20v-9l2-2V3.500zM6 12v3.200h12V12z"/></symbol><symbol id="helmetShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3C6.500 3 3 7 3 12.500V17h4.500l1-3H21v-1.500C21 7 17.500 3 12 3zM4 18.500h4.500q1 3 5 3h1.500V23h-1.500q-5 0-6-3H4z"/></symbol><symbol id="kitShape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7.200 2 6 6.500l4 5.300-1 2C6.500 13 4 14.500 4 17.500S6 22 8 22s3.700-1.700 4-4.800l.500-1.200.5 1.200c.3 3.100 2 4.800 4 4.800s4-1.500 4-4.500-2.500-4.500-5-3.700l-1-2 4-5.300L17.800 2l-5.300 7.300zM8 16a1.700 1.700 0 1 0 0 3.500A1.700 1.700 0 0 0 8 16zm9 0a1.700 1.700 0 1 0 0 3.500 1.700 1.700 0 0 0 0-3.500z"/></symbol></svg>
 <template id="way"><svg class="i-body" viewBox="0 0 16 24"><circle class="h" cx="8" cy="3" r="2.6"/><path class="c" d="M4.700 6.500h6.600l-.6 7.500H5.300z"/><path class="a" d="M3.800 6.700 1 13.500l1.600.7 2.500-5zm8.400 0 2.800 6.800-1.600.7-2.500-5z"/><path class="l" d="M5.200 14.800h2.500L7 23.500H4.600zm3.100 0h2.500l.6 8.700H9z"/></svg><svg class="i-skull" viewBox="0 0 24 24"><use href="#skullShape"/></svg><svg class="i-ground" viewBox="0 0 24 24"><path d="M6 4h6.500v7l6.500 2.500c1.500.6 2 1.500 2 3V18H6zM3 20h18v2H3z"/></svg><svg class="i-air" viewBox="0 0 24 24"><path d="M3 1h5v5l5 2c1.200.5 1.500 1.200 1.500 2.500V12H3zM18.500 2 23 8h-3v9h-3V8h-3zM4 15h3v3H4zm5 0h3v3H9zM2 20.500h20v2H2z"/></svg><svg class="i-wall" viewBox="0 0 24 24"><path d="M8 1h4v4H8zm5 0h4v4h-4zM8 6h9v3H8zm0 9h9v3H8zm0 4h4v4H8zm5 0h4v4h-4zM1 10.700h16V8l6 4-6 4v-2.700H1z"/></svg><svg class="i-noscope" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2.200a6.800 6.800 0 1 1 0 13.600 6.800 6.800 0 0 1 0-13.600zM11 7h2v4h4v2h-4v4h-2v-4H7v-2h4z"/><path class="cut" d="M2.300 3.900 3.900 2.300 21.700 20.100 20.100 21.700z"/></svg></template>
@@ -366,7 +504,7 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
 <div id="chat"><ul id="chatLog"></ul><form id="chatForm" hidden><label for="chatText" id="chatTo">Todos</label><input id="chatText" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Escreva e aperte Enter"></form></div>
 <section id="score" aria-label="Placar" hidden>
   <h2 id="scoreTitle">Placar</h2>
-  <div id="scoreTables"><table><thead><tr><th id="allyHead">Aliados</th><th>Kills</th><th>Assist.</th><th>Mortes</th><th>Dinheiro</th><th>Ping</th></tr></thead><tbody id="scoreAlly"></tbody></table>
+  <div id="scoreTables"><header id="scoreTop" hidden><b id="topUs"></b><strong id="topUsScore"></strong><span id="topRound"></span><strong id="topThemScore"></strong><b id="topThem"></b></header><table><thead><tr><th id="allyHead">Aliados</th><th>Kills</th><th>Assist.</th><th>Mortes</th><th>Dinheiro</th><th>Ping</th></tr></thead><tbody id="scoreAlly"></tbody></table>
   <table><thead><tr><th id="enemyHead">Inimigos</th><th>Kills</th><th>Assist.</th><th>Mortes</th><th>Dinheiro</th><th>Ping</th></tr></thead><tbody id="scoreEnemy"></tbody></table>
   <p id="scoreSum"></p></div>
   <p id="scoreHow"></p>
@@ -467,19 +605,19 @@ body[data-game=royale] #gearbar{bottom:118px}body[data-mode=paused] #royale{visi
   <section id="modes" aria-label="Escolha o modo de jogo">
     <div class="top"><h2>Escolha o modo</h2><button type="button" data-back>Voltar</button></div>
     <div class="modes">
-    <button id="play" type="button" class="mode"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="12"/><circle class="full" cx="32" cy="32" r="3.5"/><path d="M32 3v12M32 49v12M3 32h12M49 32h12"/></svg><strong>Treino</strong><span>Campo aberto com bots parados e andando. Munição e granadas infinitas.</span><em>Entrar</em></button>
-    <button id="toMaps" type="button" class="mode bomb"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="28" cy="38" r="19"/><path d="M41 24l6-6M44 15l6 6M50 14q6-8 9 0M18 38a10 10 0 0 1 10-10"/></svg><strong>Destruição <small>beta</small></strong><span>O TR planta a C4, o CT impede ou desarma. Vence quem fizer 7 rodadas. Online com amigos, de 1 contra 1 até 5 contra 5, ou contra bots.</span><em>Escolher mapa</em></button>
+    <button id="toMaps" type="button" class="mode bomb pic"><img src="img/destruicao.webp" alt=""><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="28" cy="38" r="19"/><path d="M41 24l6-6M44 15l6 6M50 14q6-8 9 0M18 38a10 10 0 0 1 10-10"/></svg><strong>Destruição <small>beta</small></strong><span>O TR planta a C4, o CT impede ou desarma. Vence quem fizer 7 rodadas. Online com amigos, de 1 contra 1 até 5 contra 5, ou contra bots.</span><em>Escolher mapa</em></button>
+    <button id="toRoyale" type="button" class="mode pic"><img src="img/royale.webp" alt=""><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 28a24 22 0 0 1 48 0q-6-5-12 0-6-5-12 0-6-5-12 0-6-5-12 0zM8 28l20 20M56 28L36 48M20 28l10 20M44 28L34 48M25 48h14v11H25z"/></svg><strong>Battle Royale <small>beta</small></strong><span>Uma ilha, 32 bots e vence quem sobreviver por último. Sozinho, com bots na equipe ou numa sala com amigos.</span><em>Escolher</em></button>
+    <button id="play" type="button" class="mode pic"><img src="img/treino.webp" alt=""><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="12"/><circle class="full" cx="32" cy="32" r="3.5"/><path d="M32 3v12M32 49v12M3 32h12M49 32h12"/></svg><strong>Treino</strong><span>Campo aberto com bots parados e andando. Munição e granadas infinitas.</span><em>Entrar</em></button>
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v16a14 14 0 0 1-28 0zM18 12H8q0 14 11 15M46 12h10q0 14-11 15M32 38v10M20 56h24M24 56q1-8 8-8t8 8"/></svg><strong>Competitivo</strong><span>Partida em rodadas, um time contra o outro.</span><em>Em breve</em></button>
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><use class="full" href="#skullShape" x="7" y="6" width="50" height="50"/></svg><strong>Deathmatch</strong><span>Todo mundo renasce na hora. Ganha quem abater mais.</span><em>Em breve</em></button>
     <button type="button" class="mode" disabled><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 58V8M10 10h22l-5 8 5 8H10M54 58V8M54 32H32l5 8-5 8h22"/></svg><strong>Clã-fronto</strong><span>Seu clã contra outro clã.</span><em>Em breve</em></button>
-    <button id="toRoyale" type="button" class="mode"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 28a24 22 0 0 1 48 0q-6-5-12 0-6-5-12 0-6-5-12 0-6-5-12 0zM8 28l20 20M56 28L36 48M20 28l10 20M44 28L34 48M25 48h14v11H25z"/></svg><strong>Battle Royale <small>beta</small></strong><span>Uma ilha, 32 bots e vence quem sobreviver por último. Sozinho, com bots na equipe ou numa sala com amigos.</span><em>Escolher</em></button>
     </div>
   </section>
   <section id="maps" class="board" aria-label="Destruição: mapa e adversários">
     <div class="top"><h2>Destruição</h2><button type="button" data-back="modes">Voltar</button></div>
     <div class="places" role="group" aria-label="Mapa">
-      <label class="place"><input type="radio" name="place" value="fabrica" checked><span><svg viewBox="0 0 96 48" aria-hidden="true"><path d="M4 44V24l16-10v10l16-10v10l16-10v30zM60 44V6h9v38M76 44V14h9v30M2 44h92M12 32h8M28 32h8M12 38h8M28 38h8"/></svg><b>A Fábrica</b></span></label>
-      <label class="place"><input type="radio" name="place" value="paraiso"><span><svg viewBox="0 0 96 48" aria-hidden="true"><path d="M2 44h92M8 44V26h22v18M30 44V20a13 13 0 0 1 26 0v24M43 7V3M56 44V28h16v16M16 44v-9h6v9M39 44V33a4 4 0 0 1 8 0v11M84 44q-2-14 0-26M84 18q-8-4-12 3M84 18q8-4 11 3M84 18q-5-9-11-7M84 18q5-9 10-7"/></svg><b>Paraíso</b></span></label>
+      <label class="place"><input type="radio" name="place" value="fabrica" checked><span><img src="img/fabrica.webp" alt=""><svg viewBox="0 0 96 48" aria-hidden="true"><path d="M4 44V24l16-10v10l16-10v10l16-10v30zM60 44V6h9v38M76 44V14h9v30M2 44h92M12 32h8M28 32h8M12 38h8M28 38h8"/></svg><b>A Fábrica</b></span></label>
+      <label class="place"><input type="radio" name="place" value="paraiso"><span><img src="img/paraiso.webp" alt=""><svg viewBox="0 0 96 48" aria-hidden="true"><path d="M2 44h92M8 44V26h22v18M30 44V20a13 13 0 0 1 26 0v24M43 7V3M56 44V28h16v16M16 44v-9h6v9M39 44V33a4 4 0 0 1 8 0v11M84 44q-2-14 0-26M84 18q-8-4-12 3M84 18q8-4 11 3M84 18q-5-9-11-7M84 18q5-9 10-7"/></svg><b>Paraíso</b></span></label>
       <div class="place off"><b>Mapa 3</b><em>Em breve</em></div>
     </div>
     <div class="ways">
@@ -2435,6 +2573,7 @@ function buildFabrica() {
     shadowScale: 2,
     concrete: 10526359,
     dirt: 7828330,
+    wet: 1,
     spawn: info.spawns.tr[0],
     bots: [],
     menuCamera: { position: [X(1200), 4.2, Z(300)], target: [X(1040), 0.5, Z(170)] }
@@ -5297,9 +5436,9 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
     terrain = rec.data.terrain ?? null;
   }
   use(cache3.treino = build5("treino"));
-  const sun = new THREE4.DirectionalLight(16771528, 3.9);
+  const sun = new THREE4.DirectionalLight(16770752, 4.25);
   sun.position.set(-27, 44, 25);
-  const hemi = new THREE4.HemisphereLight(14083314, 13219220, 2.9);
+  const hemi = new THREE4.HemisphereLight(13623541, 12758412, 2.7);
   const sunDir = sun.position.clone().normalize();
   const sky = buildSky(sunDir), hills = buildBackdrop(sunDir), trees = buildTrees();
   const skies = [null, sky.material, null], leaves = [null, trees.material, null];
@@ -5659,6 +5798,12 @@ function buildGlass({ solids: MAP }) {
   m.renderOrder = -1;
   return m;
 }
+{
+  const C6 = THREE4.ShaderChunk, end = "color = ACESOutputMat * color;";
+  if (C6.tonemapping_pars_fragment.includes(end)) C6.tonemapping_pars_fragment = C6.tonemapping_pars_fragment.replace(end, `color = saturate( ACESOutputMat * color * 1.07 );
+	color = saturate( mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, 1.11 ) );
+	color = mix( color, color * color * ( 3.0 - 2.0 * color ), 0.20 );`);
+}
 var hash2 = (x, y, s) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177);
   h = Math.imul(h ^ h >>> 13, 1103515245);
@@ -5755,8 +5900,8 @@ var SHADOW_FN = (rich) => `#include <shadowmap_pars_fragment>
       a += w * litAt((c + vec2(x, y)) / size, p.z);
     }
     return a / 25.0;` : `vec2 r = radius / size;
-    float a = litAt(p.xy, p.z) + litAt(p.xy + r, p.z) + litAt(p.xy - r, p.z) + litAt(p.xy + vec2(r.x, -r.y), p.z) + litAt(p.xy + vec2(-r.x, r.y), p.z);
-    if (a < 0.5 || a > 4.5) return a / 5.0;
+    float a = litAt(p.xy + r, p.z) + litAt(p.xy - r, p.z) + litAt(p.xy + vec2(r.x, -r.y), p.z);
+    if (a < 0.5 || a > 2.5) return a / 3.0;
     return getShadow(directionalShadowMap[0], size, intensity, bias, radius, sc);`}
   }
   #endif`;
@@ -5841,13 +5986,9 @@ function mapMaterial(noise3, ground, { BOUNDS: BOUNDS2, concrete = PALETTE.concr
             col = mix(col, col * vec3(0.80, 0.80, 0.84), smoothstep(0.5, 0.8, wide.g) * 0.7); // cinza de sol
             float gap = min(inPlank, pw - inPlank);
             if (count > 1.0) col *= 1.0 - (1.0 - (1.0 - 0.75 * line(gap, 0.006, a)) * (1.0 - 0.16 * smoothstep(0.03, 0.0, gap))) * (1.0 - ribs);
-            float end = min(along, max(W, H) - along); // pregos
             if (kind == 9.0) col *= mix(0.80, 1.22, ribs) * (1.0 - 0.45 * hug) * (1.0 - 0.55 * rim);
-            if (count > 1.0 && kind == 1.0) col *= 1.0 - 0.55 * line(length(vec2(end - 0.17, abs(inPlank - pw * 0.5) - pw * 0.22)), 0.007, a);
           } else if (kind == 2.0) {
             col *= 1.0 + 0.20 * grain + 0.14 * blot + 0.22 * big;
-            float drip = texture2D(tNoise, vec2(uv.y * 0.035 + seed, uv.x * 0.11)).a; // escorridos
-            col *= 1.0 - 0.20 * smoothstep(0.52, 0.85, drip) * smoothstep(1.7, 0.0, vEdge.w);
             col = mix(col, uConcrete * vec3(0.92, 0.88, 0.82), 0.5 * smoothstep(0.80, 0.86, fine.g * 0.5 + wide.b * 0.5 + grain * 0.06)); // reboco solto
             float j = abs(fract(uv.x / 4.0) - 0.5) * 4.0; // juntas a cada 4 m
             if (W > 5.0) { col *= 1.0 - 0.45 * line(j, 0.012, a); bump += T * line(abs(j - 0.02), 0.012, a) * 0.3; }
@@ -5860,9 +6001,7 @@ function mapMaterial(noise3, ground, { BOUNDS: BOUNDS2, concrete = PALETTE.concr
             if (!door) { bump += (flatUp && abs(vN.x) > 0.05 ? B : T) * side * (smoothstep(0.30, 0.36, ph) - smoothstep(0.62, 0.68, ph)) * 0.9 * fade; col *= 1.0 - 0.20 * smoothstep(0.5, 0.7, ph) * fade; }
             else col *= 1.0 - 0.7 * line(abs(vEdge.x - W * 0.5), 0.012, a);
             col *= 1.0 + 0.10 * grain + 0.20 * blot + 0.28 * big;
-            float drip = texture2D(tNoise, vec2(uv.y * 0.06 + seed, uv.x * 0.07)).a;
             if (kind == 3.0) {
-              col = mix(col, col * vec3(0.62, 0.52, 0.48), 0.75 * smoothstep(0.50, 0.85, drip) * smoothstep(1.9, 0.0, vEdge.w));
               col = mix(col, vec3(0.17, 0.075, 0.04), 0.75 * smoothstep(0.74, 0.82, fine.g + 0.14 * (1.0 - contact) + grain * 0.12));
             } else col = mix(col, vec3(0.62, 0.66, 0.68), 0.22); // galpões: névoa leve
           } else if (kind == 11.0 && flatUp) { // calçada de pedra clara, em fiadas desencontradas
@@ -5872,8 +6011,6 @@ function mapMaterial(noise3, ground, { BOUNDS: BOUNDS2, concrete = PALETTE.concr
             col *= (0.93 + 0.13 * tn) * (1.0 - 0.30 * line(j, 0.010, a)) * (1.0 - 0.07 * smoothstep(0.06, 0.01, j));
           } else if (kind >= 11.0) { // cal: reboco pintado de branco
             col *= 1.0 + 0.05 * grain + 0.06 * blot + 0.08 * big;
-            float drip = texture2D(tNoise, vec2(uv.y * 0.035 + seed, uv.x * 0.11)).a;
-            col *= 1.0 - 0.07 * smoothstep(0.55, 0.85, drip) * smoothstep(1.4, 0.0, vEdge.w);
           } else {
             col *= 1.0 + 0.16 * grain + 0.18 * blot + 0.22 * big;
             if (kind == 10.0) { // encomenda: fita no meio e etiqueta
@@ -6026,7 +6163,7 @@ var GEN = {
   }`,
   concrete: `vec4 mat(vec2 u) {
     float t = fbm(u, 4, 6, 1), g = vn(u * 420.0, ivec2(420), 5), f = vn(u * 170.0, ivec2(170), 6), dot1 = h1(ivec2(u * 1024.0), 12);
-    float pore = stone(u, 56, 0.20, 0.05, 0.22, 11).x, k = crack(u, 3, 0.022, 50), brush = vn(u * vec2(7.0, 260.0), ivec2(7, 260), 8);
+    float pore = stone(u, 56, 0.20, 0.05, 0.22, 11).x, k = 0.55 * crack(u, 2, 0.016, 50), brush = vn(u * vec2(7.0, 260.0), ivec2(7, 260), 8);
     vec2 agg = stone(u, 90, 0.30, 0.10, 0.38, 14); float worn = smoothstep(0.50, 0.66, fbm(u, 5, 4, 17)); // brita à mostra onde gastou
     float h = 3.0 * (t - 0.5) + 0.45 * g + 0.4 * f + 0.55 * brush * (1.0 - worn) + 0.9 * agg.x * worn - 2.6 * pore - 4.5 * k;
     vec3 c = vec3(0.50 + 0.22 * (t - 0.5) + 0.09 * (g - 0.5) + 0.09 * (f - 0.5) + 0.05 * (brush - 0.5));
@@ -6076,7 +6213,7 @@ var GEN = {
   vec4 mat(vec2 u) {
     float peel = fbm(u, 70, 3, 1), dent = fbm(u, 4, 3, 5), t = fbm(u, 9, 5, 7), g = vn(u * 400.0, ivec2(400), 9);
     float s = max(scratch(u, 5, 0.006, 21), 0.8 * scratch(u, 11, 0.011, 31)) * (0.5 + 0.5 * vn(u * 60.0, ivec2(60), 2));
-    float chip = smoothstep(0.69, 0.71, fbm(u, 14, 5, 41)); // tinta lascada
+    float chip = smoothstep(0.765, 0.78, fbm(u, 14, 5, 41)); // tinta lascada
     vec3 c = vec3(0.50 + 0.22 * (t - 0.5) + 0.06 * (g - 0.5) + 0.06 * (peel - 0.5));
     c = mix(c, vec3(0.74, 0.70, 0.67), 0.55 * s); c = mix(c, vec3(0.27, 0.20, 0.17) * (0.7 + 0.6 * g), chip);
     return vec4(c, 7.0 * (dent - 0.5) + 0.5 * peel - 0.35 * s - 0.9 * chip);
@@ -6155,7 +6292,7 @@ void main() { gl_FragColor = mat(vUv); }`));
     clouds.dispose();
   } };
 }
-function richMapMaterial(noise3, ground, surfaces2, { BOUNDS: BOUNDS2, concrete = PALETTE.concrete, dirt = PALETTE.sand }) {
+function richMapMaterial(noise3, ground, surfaces2, { BOUNDS: BOUNDS2, concrete = PALETTE.concrete, dirt = PALETTE.sand, wet = 0 }) {
   const m = new THREE4.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE4.DoubleSide });
   const size = (k) => `vec2(${TILE[k].map((v) => v.toFixed(2)).join(", ")})`, layer = (k) => `${LAYERS.indexOf(k)}.0`;
   m.onBeforeCompile = (s) => {
@@ -6168,14 +6305,15 @@ function richMapMaterial(noise3, ground, surfaces2, { BOUNDS: BOUNDS2, concrete 
       uLow: { value: new THREE4.Color(PALETTE.horizon) },
       uSand: { value: new THREE4.Color(dirt) },
       uSunDir: { value: new THREE4.Vector3(-27, 44, 25).normalize() },
-      uField: { value: new THREE4.Vector4(BOUNDS2.minX, BOUNDS2.minZ, BOUNDS2.maxX - BOUNDS2.minX, BOUNDS2.maxZ - BOUNDS2.minZ) }
+      uField: { value: new THREE4.Vector4(BOUNDS2.minX, BOUNDS2.minZ, BOUNDS2.maxX - BOUNDS2.minX, BOUNDS2.maxZ - BOUNDS2.minZ) },
+      uWet: { value: wet }
     });
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
       attribute vec4 aEdge; attribute float aKind;
       varying vec4 vEdge; varying vec3 vW; varying vec3 vN; flat varying float vKind;`).replace("#include <begin_vertex>", `#include <begin_vertex>
       vEdge = aEdge; vKind = aKind; vW = position; vN = normal;`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      uniform sampler2D tNoise, tGround; uniform sampler2DArray tSurf; uniform vec3 uConcrete, uHigh, uLow, uSand, uSunDir; uniform vec4 uField;
+      uniform float uWet; uniform sampler2D tNoise, tGround; uniform sampler2DArray tSurf; uniform vec3 uConcrete, uHigh, uLow, uSand, uSunDir; uniform vec4 uField;
       varying vec4 vEdge; varying vec3 vW; varying vec3 vN; flat varying float vKind;
       vec3 bump = vec3(0.0); // inclinação da superfície, em eixos do mundo
       float gloss = 0.0;     // reflexo do céu e do sol
@@ -6247,14 +6385,17 @@ function richMapMaterial(noise3, ground, surfaces2, { BOUNDS: BOUNDS2, concrete 
             bump -= jn * 0.45 * line(abs(j - 0.014), 0.007, a);
             // areia sobe nas bordas e se junta nas emendas e nos pontos baixos
             t = smoothstep(-0.05, 0.05, sd + (q.h - 0.5) * 0.25);
-            if (j < 0.16) t *= 1.0 - 0.75 * smoothstep(0.03, -0.03, j - 0.05 + blot * 0.22 + (q.h - 0.5) * 0.2);
+            if (j < 0.16) t *= 1.0 - 0.38 * smoothstep(0.03, -0.03, j - 0.02 + blot * 0.16 + (q.h - 0.5) * 0.2);
             else t *= 1.0 - 0.25 * smoothstep(0.62, 0.80, wide.b + blot * 0.3);
             col = mix(sand * (1.0 - 0.22 * smoothstep(-0.25, 0.05, sd) * (1.0 - t)), conc, t);
             if (sd >= 0.20 && j >= 0.16) { col = mix(uSand * 0.9 * q.c * 2.0, conc, t); s = q; }
           } else col = sand;
-          bump += (T * mix(s.n.x, q.n.x, t) + B * mix(s.n.y, q.n.y, t)) * 1.25;
-          if (inside) col *= mix(vec3(0.50, 0.47, 0.48), vec3(1.0), gm.r);
-          gloss = 0.05 * t;
+          // poças rasas onde o piso é mais baixo: escuras, lisas e com o céu refletido; em volta o concreto fica úmido
+          float low = uWet * step(0.2, sd) * (wide.b * 0.62 + wide.g * 0.38 + blot * 0.07 + 0.02 * smoothstep(0.10, 0.0, j)), damp = smoothstep(0.64, 0.72, low), pool = smoothstep(0.700, 0.710, low);
+          col *= mix(vec3(1.0), vec3(0.62, 0.63, 0.66), damp); col *= 1.0 - 0.40 * pool;
+          bump += (T * mix(s.n.x, q.n.x, t) + B * mix(s.n.y, q.n.y, t)) * 1.25; bump *= 1.0 - 0.97 * pool;
+          if (inside) col *= mix(vec3(0.44, 0.43, 0.46), vec3(1.0), gm.r);
+          gloss = t * mix(0.05 + 0.13 * uWet, 0.35, damp) + 1.05 * pool;
           relief = 0.0;
         } else if (kind == 5.0) {
           bool floorPaint = flatUp && vW.y < 0.1;
@@ -6306,20 +6447,20 @@ function richMapMaterial(noise3, ground, surfaces2, { BOUNDS: BOUNDS2, concrete 
           } else if (kind == 2.0) {
             s = tiled(${layer("plaster")}, uv, ${size("plaster")}, wide.b);
             float raised = (s.h - 0.5) * 0.10 + (s.c.r - 0.5) * 0.25;
-            float off = fine.g * 0.5 + wide.b * 0.5 + grain * 0.05 + raised, broken = smoothstep(0.825, 0.833, off);
+            float off = fine.g * 0.5 + wide.b * 0.5 + grain * 0.05 + raised, broken = smoothstep(0.862, 0.870, off);
             col *= (1.0 + 0.10 * blot + 0.22 * big) * s.c * 2.0 * mix(0.6, 1.0, s.ao) * (1.0 + 0.16 * micro);
             float drip = texture2D(tNoise, vec2(uv.y * 0.035 + seed, uv.x * 0.11)).a; // escorridos
             col *= 1.0 - vec3(0.24, 0.23, 0.20) * smoothstep(0.52, 0.85, drip) * smoothstep(1.7, 0.0, vEdge.w);
             // tinta descascando em volta do buraco e massa clara na beirada
-            col = mix(col, uConcrete * vec3(1.12, 1.06, 0.96) * s.c * 2.0, 0.75 * smoothstep(0.785, 0.793, off));
-            if (off > 0.82) {
+            col = mix(col, uConcrete * vec3(1.12, 1.06, 0.96) * s.c * 2.0, 0.75 * smoothstep(0.838, 0.846, off));
+            if (off > 0.855) {
               Surf b = one(${layer("brick")}, uv / ${size("brick")}, gX / ${size("brick")} * 0.85, gY / ${size("brick")} * 0.85);
               // a beirada do reboco faz sombra no tijolo: olha o ruído um pouco na direção do sol
               vec2 to = vec2(dot(uSunDir, T), dot(uSunDir, B)) * 0.022;
               vec2 p2 = uv + to;
               float off2 = texture2D(tNoise, p2 * 0.31 + seed).g * 0.5 + texture2D(tNoise, p2.yx * 0.043 + seed * 0.7).b * 0.5 + raised + grain * 0.05;
-              float lip = 1.0 - 0.55 * (1.0 - smoothstep(0.820, 0.836, off2));
-              lip *= mix(0.62, 1.0, smoothstep(0.83, 0.865, off));
+              float lip = 1.0 - 0.55 * (1.0 - smoothstep(0.857, 0.873, off2));
+              lip *= mix(0.62, 1.0, smoothstep(0.867, 0.902, off));
               col = mix(col, b.c * 1.15 * mix(0.45, 1.0, b.ao) * lip * (1.0 + 0.2 * micro), broken);
               s.n = mix(s.n, b.n, broken);
             }
@@ -6346,17 +6487,20 @@ function richMapMaterial(noise3, ground, surfaces2, { BOUNDS: BOUNDS2, concrete 
             }
             col *= (1.0 + 0.14 * blot + 0.28 * big) * s.c * 2.0 * (1.0 + 0.10 * micro);
             float drip = texture2D(tNoise, vec2(uv.y * 0.06 + seed, uv.x * 0.07)).a;
-            gloss = kind == 6.0 ? 0.12 : 0.42;
+            gloss = kind == 6.0 ? 0.34 : 0.55;
             if (kind != 6.0) {
               col = mix(col, col * vec3(0.62, 0.52, 0.48), 0.75 * smoothstep(0.50, 0.85, drip) * smoothstep(1.9, 0.0, vEdge.w));
               // ferrugem: miolo escuro e áspero, beirada laranja, mais perto do chão, das quinas e dos vãos
-              float r = fine.g + 0.16 * (1.0 - contact) + 0.10 * smoothstep(0.10, 0.0, e) + 0.05 * wave + grain * 0.16 + (0.5 - s.c.r) * 0.7;
+              float r = fine.g * 0.82 + 0.10 * wide.b + 0.24 * (1.0 - contact) + 0.13 * smoothstep(0.10, 0.0, e) + 0.05 * wave + grain * 0.16 + (0.5 - s.c.r) * 0.7;
               float rust = smoothstep(0.78, 0.84, r);
               vec3 ox = mix(vec3(0.24, 0.10, 0.042), vec3(0.11, 0.052, 0.034), smoothstep(0.81, 0.92, r)) * (0.65 + 0.9 * fine.r) * (1.0 + 0.8 * micro);
               col = mix(col, ox, 0.9 * rust);
               bump += (T * grain + B * (fine.a - 0.5)) * 0.35 * rust * smoothstep(0.02, 0.004, a);
               gloss *= 1.0 - 0.92 * rust;
-            } else col = mix(col, vec3(0.62, 0.66, 0.68), 0.22); // galpões: névoa leve
+            } else { col = mix(col, vec3(0.62, 0.66, 0.68), 0.16); // galpões: chapa pintada, com poeira escorrida do alto e barro embaixo
+              col *= 1.0 - vec3(0.20, 0.21, 0.23) * smoothstep(0.50, 0.85, drip) * smoothstep(2.4, 0.0, vEdge.w);
+              col = mix(col, col * vec3(0.80, 0.75, 0.68), 0.6 * smoothstep(0.9, 0.0, vEdge.z + blot * 0.5));
+            }
             wear = 0.75 - 0.5 * s.c.r;
           } else if (kind == 11.0 && flatUp) { // calçada de pedra clara, em fiadas desencontradas
             float row = floor(uv.y / 0.5), off = rnd(vec2(row, 3.0)) * 0.8, bx = (uv.x + off) / 0.8, stone = floor(bx);
@@ -16840,13 +16984,28 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
     }
     cases.material = caseMaterials[d];
     if (d) viewScene2.environment = envs[d] ??= makeEnvironment(true);
-    viewScene2.environmentIntensity = d === 2 ? 1.15 : 1;
+    viewScene2.environmentIntensity = d === 2 ? 1.28 : 1;
     fill2.visible = d === 0;
     rim.visible = d === 2;
     warm = true;
   }
   const side3 = new THREE24.OrthographicCamera(-1, 1, 1, -1, 0.01, 10), box4 = new THREE24.Box3(), part = new THREE24.Box3(), size = new THREE24.Vector3(), mid = new THREE24.Vector3(), clearColor = new THREE24.Color();
+  const icons = /* @__PURE__ */ new Map();
   function drawIcon(renderer2, id, canvas2, bare = false) {
+    const key3 = `${id}|${bare}|${canvas2.width}x${canvas2.height}`;
+    let c = icons.get(key3);
+    if (!c) {
+      c = document.createElement("canvas");
+      c.width = canvas2.width;
+      c.height = canvas2.height;
+      paintIcon(renderer2, id, c, bare);
+      icons.set(key3, c);
+    }
+    const g = canvas2.getContext("2d");
+    g.clearRect(0, 0, canvas2.width, canvas2.height);
+    g.drawImage(c, 0, 0);
+  }
+  function paintIcon(renderer2, id, canvas2, bare) {
     const m = models[id], w = canvas2.width, h = canvas2.height, seen = viewScene2.children.map((o) => o.visible), roots = Object.values(models).map((o) => o.root.visible);
     const homes = m.hands.map((x) => {
       const p = x.o.parent;
@@ -16885,12 +17044,27 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
     side3.lookAt(mid);
     const ratio = renderer2.getPixelRatio(), alpha = renderer2.getClearAlpha(), full = renderer2.getSize(new THREE24.Vector2());
     renderer2.getClearColor(clearColor);
-    renderer2.setClearColor(bare ? 16711935 : 2764081, 1);
     renderer2.setViewport(0, 0, w / ratio, h / ratio);
-    renderer2.clear();
-    renderer2.render(viewScene2, side3);
-    canvas2.getContext("2d").drawImage(renderer2.domElement, 0, renderer2.domElement.height - h, w, h, 0, 0, w, h);
-    if (bare) mask(canvas2);
+    const g = canvas2.getContext("2d", { willReadFrequently: true });
+    const take = (back2) => {
+      renderer2.setClearColor(back2, 1);
+      renderer2.clear();
+      renderer2.render(viewScene2, side3);
+      g.drawImage(renderer2.domElement, 0, renderer2.domElement.height - h, w, h, 0, 0, w, h);
+      return g.getImageData(0, 0, w, h);
+    };
+    if (bare) {
+      take(16711935);
+      mask(canvas2);
+    } else {
+      const dark = take(0), light = take(16777215), d = dark.data, l = light.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const a = 255 - Math.max(0, l[i + 1] - d[i + 1]), k = a ? 255 / a : 0;
+        for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, d[i + j] * k * 1.12 + 6);
+        d[i + 3] = a;
+      }
+      g.putImageData(dark, 0, 0);
+    }
     renderer2.setViewport(0, 0, full.x, full.y);
     renderer2.setClearColor(clearColor, alpha);
     m.hands.forEach((x, i) => homes[i].add(x.o));
@@ -21422,6 +21596,13 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       $(id).classList.toggle(cls, v);
     }
   };
+  const bar2 = (id, v) => {
+    const k = Math.round(Math.min(Math.max(v, 0), 1) * 100);
+    if (shown.get(id) !== k) {
+      shown.set(id, k);
+      $(id).style.transform = `scaleX(${k / 100})`;
+    }
+  };
   const pops = Array.from({ length: 14 }, () => {
     const el8 = document.createElement("span");
     $("pops").append(el8);
@@ -21524,6 +21705,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     warnT = 1.8;
     warn = { pistol: "Rodada só de pistola: arma principal e capacete na próxima.", money: "Dinheiro insuficiente.", side: `Isso é só do ${game2.side === "tr" ? "CT" : "TR"}.`, have: "Você já tem.", sell: "Só dá para devolver o que você comprou agora.", used: "Já foi usado: não dá para devolver.", free: "Colete, capacete e kit só valem na partida.", dead: "Você está fora desta rodada." }[e?.reason] ?? "A loja só abre no começo da rodada.";
   });
+  let icons = null;
   const game2 = createMatchHud();
   function createMatchHud() {
     let match2 = null, characters2 = null, player2 = null, on = false;
@@ -21575,11 +21757,13 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     });
     const PLACE = { head: "head", arm: "arm", leg: "leg", thigh: "leg" };
     const feed = Array.from({ length: 5 }, () => {
-      const li = document.createElement("li"), a = document.createElement("b"), gun2 = document.createElement("span"), b = document.createElement("b");
+      const li = document.createElement("li"), a = document.createElement("b"), gun2 = document.createElement("span"), pic = document.createElement("canvas"), b = document.createElement("b");
+      pic.width = 208;
+      pic.height = 64;
       li.hidden = true;
-      li.append(a, gun2, $("way").content.cloneNode(true), b);
+      li.append(a, pic, gun2, $("way").content.cloneNode(true), b);
       $("feed").append(li);
-      return { li, a, gun: gun2, b, t: 0 };
+      return { li, a, gun: gun2, pic, b, t: 0 };
     });
     when("kill", (e) => {
       const r = feed.shift();
@@ -21590,7 +21774,12 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       r.a.className = team(e.killer);
       r.b.textContent = called(e.victim);
       r.b.className = team(e.victim);
+      const drawn2 = !!icons && !!CONFIG.weapons[e.weapon] && CONFIG.weapons[e.weapon].kind !== "none";
+      r.pic.hidden = !drawn2;
+      r.gun.hidden = drawn2;
+      if (drawn2) icons(e.weapon, r.pic);
       r.gun.textContent = gunName(e.weapon);
+      r.pic.classList.toggle("small", CONFIG.weapons[e.weapon]?.kind !== "gun" || CONFIG.weapons[e.weapon]?.category === "pistol");
       const shot = !solo && !e.blast && !!CONFIG.weapons[e.weapon], how = shot ? e.how : 0;
       r.li.className = `${shot ? `${PLACE[e.part] ?? "chest"} ${how & HOW.air ? "air" : "ground"}` : ""} ${how & HOW.wall ? "wall" : ""} ${how & HOW.noscope ? "noscope" : ""} ${e.killer === "player" || e.victim === "player" ? "me" : ""}`;
       r.li.hidden = false;
@@ -21850,6 +22039,14 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     start() {
       changed();
     },
+    /** Silhuetas da lista de mortes: desenhadas todas de uma vez, no menu, para nenhuma kill travar o jogo. */
+    setIcons(draw2) {
+      const c = document.createElement("canvas");
+      c.width = 208;
+      c.height = 64;
+      for (const id in CONFIG.weapons) if (CONFIG.weapons[id].kind !== "none") draw2(id, c);
+      icons = draw2;
+    },
     setNotice(t) {
       document.querySelectorAll(".notice").forEach((n2) => {
         n2.textContent = t;
@@ -21906,6 +22103,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       flag("bigName", "on", nameT > 0);
       flag("marker", "on", markT > 0);
       text4("hp", Math.ceil(pl.health));
+      bar2("hpBar", pl.health / 100);
       game2.update(dt, pl);
       const isGun = w.kind === "gun", counts = isGun || w.kind === "grenade";
       flag("ammo", "knife", !counts);
@@ -21915,6 +22113,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
         text4("mag", w.infinite && w.kind === "grenade" ? "∞" : w.mag);
         text4("reserve", w.infinite ? "∞" : w.reserve);
       }
+      if (isGun) bar2("magBar", w.mag / CONFIG.weapons[w.id].mag);
       flag("ammo", "low", isGun && w.mag <= CONFIG.weapons[w.id].mag * 0.25);
       const empty = isGun && w.mag === 0 && w.action !== "reload" && !(settings.autoReload && w.reserve > 0);
       flag("hint", "on", empty || warnT > 0);
@@ -22077,7 +22276,7 @@ var CHAT_MAX = 6;
 var kindOf3 = (id) => CONFIG.weapons[id].category;
 var sold = Object.values(CONFIG.slots).flat();
 var TYPES = [["Submetralhadoras", "smg"], ["Rifles", "rifle"], ["Snipers", "sniper"], ["Pistolas", "pistol"], ["Facas", "knife"], ["Granadas", "grenade"], ["Equipamento", ""]].map(([name, kind]) => ({ name, items: kind ? sold.filter((id) => kindOf3(id) === kind) : EXTRAS }));
-var COLUMNS2 = [[0, 1], [2, 3], [4, 5, 6]];
+var COLUMNS2 = [[0, 1], [2, 3], [4], [5, 6]];
 var slotFor = (id) => SLOTS2.find((s) => CONFIG.slots[s].includes(id));
 var el4 = (tag, cls, text4) => {
   const e = document.createElement(tag);
@@ -22176,7 +22375,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   function createShop() {
     const root = $2("shopCols"), info = createInfo($2("shopSheet")), cards = {}, groups = [];
     for (const list2 of COLUMNS2) {
-      const col2 = el4("div", "col3");
+      const col2 = el4("div", "colShop");
       root.append(col2);
       for (const t of list2) {
         const g = el4("section"), items = el4("div", "wares");
@@ -22517,6 +22716,8 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     $2("enemyHead").textContent = m ? `${foeSide.toUpperCase()}, inimigos` : "Inimigos";
     $2("scoreTitle").textContent = m ? `Placar: ${m.score[m.side]} a ${m.score[foeSide]}` : "Placar";
     $2("scoreTables").classList.toggle("train", !m);
+    $2("scoreTop").hidden = !m;
+    if (m) for (const [id, v] of [["topUs", `${m.side.toUpperCase()} · seu time`], ["topThem", `${foeSide.toUpperCase()} · inimigos`], ["topUsScore", m.score[m.side]], ["topThemScore", m.score[foeSide]], ["topRound", `Rodada ${m.round}`]]) $2(id).textContent = v;
     const done = m && (m.phase === "over" || m.phase === "end");
     const cells = (name, k, money, ping) => [name, k.kills || 0, k.assists || 0, k.deaths || 0, money, ping];
     const mine2 = m?.selfName ? `${m.selfName} (você)` : "Você", ms = (p) => p == null ? "–" : `${Math.round(p)} ms`;
@@ -55780,6 +55981,7 @@ bus.on("soundBlocked", () => {
 });
 var hud = createHud({ bus, camera, onPlay: play, onRestart: restart, onExit: exit, onSettings: applySettings });
 var overlays = createOverlays({ bus, input, weapons, characters, settings: hud.settings, save: hud.save, drawIcon: (id, c) => view2.drawIcon(renderer, id, c), openGear: () => hud.showScreen("gear"), onRestart: restart, onExit: exit });
+hud.setIcons((id, c) => view2.drawIcon(renderer, id, c, true));
 var gearbar = createGearbar({ weapons, drawIcon: (id, c) => view2.drawIcon(renderer, id, c, true) });
 hud.setMatch(match, world, characters, player);
 overlays.setMatch(match, player);

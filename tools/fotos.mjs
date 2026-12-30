@@ -17,7 +17,7 @@ async function island() {
   const { page, close } = await open({ width: 1200, height: 750 });
   await page.evaluate(() => { document.querySelector('input[name=quality][value=medio]').click(); const g = __game; g.input.capture = async () => true; window.ok = g.play('royale', 'mini:solo'); });
   await page.evaluate(() => window.ok);
-  await page.evaluate(() => { const g = __game; for (let i = 0; i < 1500 && g.player.state.position.y < 40; i++) g.step(1 / 60); for (let i = 0; i < 900; i++) g.step(1 / 60); document.body.insertAdjacentHTML('beforeend', '<style>#hud,#royale,#fps{display:none!important}</style>'); g.player.state.pitch = -0.32; g.step(1 / 60); g.render(); });
+  await page.evaluate(() => { const g = __game; for (let i = 0; i < 1500 && g.player.state.position.y < 40; i++) g.step(1 / 60); for (let i = 0; i < 900; i++) g.step(1 / 60); document.body.insertAdjacentHTML('beforeend', '<style>#hud,#royale,#fps{display:none!important}</style>'); g.player.state.pitch = -0.62; g.step(1 / 60); g.render(); });
   await save(page, 'royale'); await close();
 }
 await Promise.all([want('mapas') && maps(), want('ilha') && island()]);
