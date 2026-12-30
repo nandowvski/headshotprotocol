@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="c33c9488b9bd">
+<meta name="versao" content="225f6964a557">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -19498,6 +19498,8 @@ var FALL_RATE = { awp: 0.88, deagle: 0.88, python: 0.88, galil: 1.06, sg553: 1.0
 var EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1.05, aug: 1.14, mac10: 0.92, mp8: 1.1, scout: 1.16, glock: 1.05, usp: 0.94, fiveseven: 1.12 };
 var SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 };
 var STEP_GAIN = { run: 0.42, walk: 0, crouch: 0.06 };
+var MY_STEP = 0.4;
+var REACH2 = { ilha: 18, arena: 32 };
 var PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
 var SPINS = /* @__PURE__ */ new Set(["python", "deagle"]);
 var STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48];
@@ -19730,7 +19732,38 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     }
     return free;
   }
-  function play2(name, { gain = 1, rate = 1, pan = 0, cutoff = 2e4, delay = 0, priority = PRIORITY.normal, group = "world", tag = "", wobble = 0.03, tail = false } = {}) {
+  function makeEars() {
+    const into = ctx.createGain(), tone2 = ctx.createBiquadFilter(), join2 = ctx.createChannelMerger(2);
+    into.channelCount = 1;
+    into.channelCountMode = "explicit";
+    into.connect(tone2);
+    const ear2 = [0, 1].map((i) => {
+      const late = ctx.createDelay(2e-3), head2 = ctx.createBiquadFilter(), loud = ctx.createGain();
+      head2.type = "highshelf";
+      head2.frequency.value = 1400;
+      tone2.connect(late);
+      late.connect(head2);
+      head2.connect(loud);
+      loud.connect(join2, 0, i);
+      return { late, head: head2, loud };
+    });
+    return { into, tone: tone2, ear: ear2, out: join2 };
+  }
+  function setEars({ tone: tone2, ear: ear2 }, { s, f, up: up3 }) {
+    const t = ctx.currentTime, k = Math.abs(s), far3 = s > 0 ? 0 : 1;
+    ear2.forEach((e, i) => {
+      const off = i === far3 ? k : 0;
+      e.late.delayTime.setValueAtTime(68e-5 * off, t);
+      e.head.gain.setValueAtTime(-16 * off, t);
+      e.loud.gain.setValueAtTime(1 - 0.65 * off, t);
+    });
+    const [type, hz2, q, db] = up3 > 0.35 ? ["highpass", 300 + 500 * up3, 0.7, 0] : up3 < -0.35 ? ["lowpass", 1500 - 700 * -up3, 0.7, 0] : ["peaking", 3200, 0.8, f > 0 ? 5 * f : 11 * f];
+    tone2.type = type;
+    tone2.frequency.setValueAtTime(hz2, t);
+    tone2.Q.setValueAtTime(q, t);
+    tone2.gain.setValueAtTime(db, t);
+  }
+  function play2(name, { gain = 1, rate = 1, ears = null, pan = 0, cutoff = 2e4, delay = 0, priority = PRIORITY.normal, group = "world", tag = "", wobble = 0.03, tail = false } = {}) {
     if (!live() || group !== "ui" && !playing2) return;
     const sound = bank.get(name), count = sound ? sound.buffers.length : 0;
     if (!count || gain < 4e-3) return;
@@ -19747,6 +19780,22 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     voice.gain.gain.setValueAtTime(gain * (1 + (Math.random() * 2 - 1) * wobble * 2.5), ctx.currentTime);
     voice.filter.frequency.setValueAtTime(Math.min(cutoff, ctx.sampleRate * 0.49), ctx.currentTime);
     if (voice.pan) voice.pan.pan.setValueAtTime(pan, ctx.currentTime);
+    if (!!ears !== !!voice.both) {
+      if (voice.group) voice.out.disconnect();
+      voice.group = null;
+      voice.gain.disconnect();
+      voice.both = !!ears;
+      const plain = voice.pan || voice.gain;
+      if (ears) {
+        voice.ears ??= makeEars();
+        voice.gain.connect(voice.ears.into);
+        voice.out = voice.ears.out;
+      } else {
+        if (voice.pan) voice.gain.connect(voice.pan);
+        voice.out = plain;
+      }
+    }
+    if (ears) setEars(voice.ears, ears);
     if (voice.group !== group) {
       if (voice.group) voice.out.disconnect();
       voice.out.connect(master[group]);
@@ -19762,7 +19811,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     voice.tag = tag;
     voice.tail = tail;
   }
-  const isle = () => world2?.name === "ilha", HEAR = 5.6;
+  const isle = () => world2?.name === "ilha";
   const arena = () => !!world2 && !!world2.name && world2.name !== "treino";
   const ear = { x: 0, y: 0, z: 0 }, ray = { x: 0, y: 0, z: 0 };
   function wall(x, y, z, d) {
@@ -19786,7 +19835,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     if (!p) return play2(name, { gain, ...rest2 });
     const e = camera2.matrixWorld.elements, x = p.x - e[12], y = p.y - e[13], z = p.z - e[14], d = Math.hypot(x, y, z);
     if (!(d < 200)) return;
-    const inv = 1 / Math.max(d, 1e-3), side4 = (x * e[0] + y * e[1] + z * e[2]) * inv, behind = (x * e[8] + y * e[9] + z * e[10]) * inv;
+    const inv = 1 / Math.max(d, 1e-3), side3 = (x * e[0] + y * e[1] + z * e[2]) * inv, behind = (x * e[8] + y * e[9] + z * e[10]) * inv;
     const shut = solid * wall(x, y, z, d);
     gain *= 1 - 0.5 * shut;
     bright *= 1 - 0.84 * shut;
@@ -19794,7 +19843,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     play2(name, {
       ...rest2,
       gain: gain * near / (near + Math.max(0, d - 1)) * (behind > 0 ? 1 - behind * 0.15 : 1),
-      pan: side4 * 0.8 * Math.min(1, d / 1.5),
+      pan: side3 * 0.8 * Math.min(1, d / 1.5),
       cutoff: bright * 2e4 / (1 + d * air) * (behind > 0 ? 1 - behind * 0.35 : 1)
     });
   }
@@ -20173,8 +20222,8 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     if (!live() || hurtAt2 >= 0 && now3() - hurtAt2 < 0.03) return;
     hurtAt2 = now3();
     const e = camera2.matrixWorld.elements, long2 = direction ? Math.hypot(direction.x, direction.y, direction.z) : 0;
-    const side4 = long2 > 0 ? -(direction.x * e[0] + direction.y * e[1] + direction.z * e[2]) / long2 : 0, head2 = part === "head";
-    play2(head2 ? helmet2 && has("hurt.capacete") ? "hurt.capacete" : "hurt.head" : "hurt", { group: "feedback", priority: PRIORITY.feedback, pan: side4 * 0.6 || 0, gain: head2 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
+    const side3 = long2 > 0 ? -(direction.x * e[0] + direction.y * e[1] + direction.z * e[2]) / long2 : 0, head2 = part === "head";
+    play2(head2 ? helmet2 && has("hurt.capacete") ? "hurt.capacete" : "hurt.head" : "hurt", { group: "feedback", priority: PRIORITY.feedback, pan: side3 * 0.6 || 0, gain: head2 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, amount) / 60 || 0) });
   });
   on("playerDeath", () => {
     fadeTag("handling", 0.02);
@@ -20182,36 +20231,65 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
     fadeTag("defuse", 0.02);
     play2("die", { group: "feedback", priority: PRIORITY.feedback, gain: 1.15, delay: 0.03 });
   });
-  const feet = (name, position, o) => {
-    const e = camera2.matrixWorld.elements;
-    if (!position || Math.hypot(position.x - e[12], position.z - e[14]) <= 1.5) return play2(name, o);
+  function bodyAt(name, p, { gain = 1, ...o } = {}) {
+    const e = camera2.matrixWorld.elements, x = p.x - e[12], y = p.y - e[13], z = p.z - e[14], d = Math.hypot(x, y + 1.6, z), most = isle() ? REACH2.ilha : REACH2.arena;
+    if (!(d < most)) return;
+    const flat4 = Math.hypot(x, z), i = 1 / Math.max(flat4, 0.05), rl = Math.hypot(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl, near = Math.min(1, flat4 / 0.6);
+    const s = (x * rx + z * rz) * i * near, f = (x * rz - z * rx) * i * near, level2 = y + 1.6, up3 = Math.abs(level2) > 1.8 ? Math.max(-1, Math.min(1, level2 / 3)) : 0;
+    const shut = wall(x, y + 0.9, z, d), k = (1 - d / most) ** 2.2;
+    play2(name, { ...o, ears: { s, f, up: up3 }, gain: gain * (isle() ? 2.3 : 1.7) * k * (1 - 0.3 * shut), cutoff: Math.min(o.cutoff ?? 2e4, 2e4 / (1 + d * 0.16) * (up3 > 0.35 ? 1 : 1 - 0.72 * shut)), priority: d < 14 ? PRIORITY.normal : PRIORITY.step });
+  }
+  const feet = (name, position, o, other4 = false) => {
+    const e = camera2.matrixWorld.elements, flat4 = position ? Math.hypot(position.x - e[12], position.z - e[14]) : 0;
+    if (!position || flat4 <= (other4 ? 0.35 : 1.5)) return play2(name, { ...o, gain: o.gain * MY_STEP });
     if (!arena()) return playAt(name, position, o);
-    const d = Math.hypot(position.x - e[12], position.y - e[13], position.z - e[14]);
-    if (isle()) {
-      if (d < HEAR) playAt(name, position, { ...o, gain: o.gain * (d < 1.4 ? 3 : d < 3.2 ? 2 : 1), near: 5, priority: PRIORITY.normal });
-      return;
-    }
-    if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.9, near: 7.5, priority: d < 14 ? PRIORITY.normal : o.priority });
+    bodyAt(name, position, o);
   };
-  function step2(position, surface2, gait, foot) {
+  function step2(position, surface2, gait, foot, other4) {
     const f = foot === "R" ? "R" : "L";
     if (surface2 === "sand" && isle() && position?.y > 6.2 && has(`step.grama.${f}`)) surface2 = "grama";
-    feet(`step.${surface2}.${f}`, position, { gain: STEP_GAIN[gait], rate: gait === "run" ? 0.96 : 1.02, cutoff: gait === "crouch" ? 3200 : 2e4, pan: f === "L" ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 });
+    feet(`step.${surface2}.${f}`, position, { gain: STEP_GAIN[gait], rate: gait === "run" ? 0.96 : 1.02, cutoff: gait === "crouch" ? 3200 : 2e4, pan: f === "L" ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 }, other4);
   }
   on("footstep", ({ position, surface: surface2, gait, foot }) => {
     if (!STEP_GAIN[gait]) return;
     ground = known(surface2);
     step2(position, ground, gait, foot);
   });
-  const strides = new Float32Array(32), down2 = { x: 0, y: -1, z: 0 }, sole = { x: 0, y: 0, z: 0 }, floor = {};
-  const side3 = (p, e) => {
-    const x = p.x - e[12], z = p.z - e[14], l = Math.hypot(x, z);
-    return l > 0.05 ? (x * e[0] + z * e[2]) / l * 0.6 : 0;
+  const strides = new Float32Array(48), down2 = { x: 0, y: -1, z: 0 }, sole = { x: 0, y: 0, z: 0 }, floor = {};
+  const airs = new Float32Array(48), falls = new Float32Array(48);
+  const soil = (p) => {
+    sole.x = p.x;
+    sole.y = p.y + 0.3;
+    sole.z = p.z;
+    const s = world2.raycast(sole, down2, 0.8, floor) ? floor.surface : "concrete";
+    return s === "sand" && isle() && p.y > 6.2 && has("step.grama.L") ? "grama" : bank.has(`step.${s}.L`) ? s : "concrete";
   };
+  const firm = (s) => bank.has(`land.${s}`) ? s : "sand";
+  function leaps(c, i, dt) {
+    const v = c.velocity, was = airs[i];
+    if (!c.alive || c.drive?.sky) {
+      airs[i] = 0;
+      falls[i] = 0;
+      return;
+    }
+    if (!c.onGround) {
+      airs[i] += dt;
+      falls[i] = Math.max(falls[i], -v.y);
+      if (was === 0 && v.y > 1.5) feet(`jump.${firm(soil(c.position))}`, c.position, { gain: 0.5, wobble: 0.06 }, true);
+      return;
+    }
+    if (was > 0.18) {
+      const k = Math.min(1, falls[i] / 11);
+      feet(`land.${firm(soil(c.position))}`, c.position, { gain: 0.4 + 0.45 * k, rate: 1.12 - 0.27 * k }, true);
+    }
+    airs[i] = 0;
+    falls[i] = 0;
+  }
   function walkers(dt) {
     const e = camera2.matrixWorld.elements, list2 = characters2.list, n2 = Math.min(list2.length, strides.length);
     for (let i = 0; i < n2; i++) {
       const c = list2[i], v = c.velocity;
+      if (c.brain) leaps(c, i, dt);
       if (!c.alive || !c.brain || !c.onGround) {
         strides[i] = 0.5;
         continue;
@@ -20226,13 +20304,9 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
       if (Math.floor(after) === Math.floor(before)) continue;
       const p = c.position, near = Math.hypot(p.x - e[12], p.z - e[14]);
       if (near > (gait === "run" ? 30 : SOFT.far) || Math.abs(p.y + 1.6 - e[13]) > (gait === "run" ? 30 : 1.5)) continue;
-      sole.x = p.x;
-      sole.y = p.y + 0.3;
-      sole.z = p.z;
-      const surface2 = world2.raycast(sole, down2, 0.8, floor) ? floor.surface : "concrete";
-      const ground2 = bank.has(`step.${surface2}.L`) ? surface2 : "concrete", foot = Math.floor(after) % 2 ? "L" : "R";
-      if (gait === "run") step2(p, ground2, gait, foot);
-      else play2(`step.${ground2}.${foot}`, { gain: SOFT.low + (SOFT.high - SOFT.low) * Math.min(Math.max((SOFT.far - near) / (SOFT.far - SOFT.close), 0), 1), pan: side3(p, e), cutoff: 5e3, priority: PRIORITY.normal, wobble: 0.05 });
+      const ground2 = soil(p), foot = Math.floor(after) % 2 ? "L" : "R";
+      if (gait === "run") step2(p, ground2, gait, foot, true);
+      else feet(`step.${ground2}.${foot}`, p, { gain: (SOFT.low + (SOFT.high - SOFT.low) * Math.min(Math.max((SOFT.far - near) / (SOFT.far - SOFT.close), 0), 1)) / 2, cutoff: 5e3, priority: PRIORITY.normal, wobble: 0.05 }, true);
     }
   }
   on("jump", ({ position, surface: surface2 }) => {
@@ -50665,6 +50739,7 @@ var MODES = {
   big: { name: "Você e 32 bots", players: 33, zone: { wait: 60, close: 420 }, drops: [90, 170, 250, 330] },
   mini: { name: "Mínimo, 5 a 10 jogadores", players: 10, zone: { wait: 45, close: 300 }, drops: [90, 180] }
 };
+var DEVICES = 10;
 var TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
 var RAISE = 10;
 var START = 330;
@@ -50778,7 +50853,7 @@ function lottery(seed) {
 }
 
 // src/br/servidor.js
-var REACH2 = 3.2;
+var REACH3 = 3.2;
 var dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 var flat2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 function createServer2({ info, mode: modeId, people: people2, seed, ground, emit, parts: parts3 = PARTS4, warm = 0 }) {
@@ -50837,7 +50912,24 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
     }
   }
   const chests = !parts3.chests ? [] : info.chests.map((c, i) => ({ ...c, i, tier: chestTier(tierAt(c.region), rnd2), open: false }));
-  if (parts3.devices) info.devices.forEach((d) => put3({ kind: "device", what: "device" }, d.x, d.y, d.z));
+  if (parts3.devices) {
+    const homes = /* @__PURE__ */ new Map();
+    for (const s of info.loot) if (s.room) (homes.get(s.room) ?? homes.set(s.room, []).get(s.room)).push(s);
+    const free2 = [...homes.values()], used = [];
+    while (used.length < DEVICES && free2.length) {
+      let best = 0, top2 = -1;
+      for (let k = 0; k < 6; k++) {
+        const i = Math.floor(rnd2() * free2.length), s2 = free2[i][0], d = used.reduce((m, u) => Math.min(m, dist(u, s2)), 999);
+        if (d > top2) {
+          top2 = d;
+          best = i;
+        }
+      }
+      const [l] = free2.splice(best, 1), s = l[Math.floor(rnd2() * l.length)];
+      used.push(s);
+      put3({ kind: "device", what: "device" }, s.x, s.y, s.z, 5);
+    }
+  }
   const crates = [];
   const panel2 = { tries: 0, lock: 0, open: false };
   let souvenir = null;
@@ -50967,7 +51059,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
     p.hurt.clear();
     say2("up", { id: p.id, hp, by: by?.id ?? null, how });
   }
-  const near = (p, o, r = REACH2) => dist(p.pos, o) < r;
+  const near = (p, o, r = REACH3) => dist(p.pos, o) < r;
   const actions = {
     ground(p) {
       if (p.state === "air") {
@@ -52021,13 +52113,45 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     }
   }
   const dropBox = blocks([[1.5, 1.1, 1.1, 0, 0.55, 0, 12071466], [1.54, 0.12, 1.14, 0, 0.3, 0, 15131868], [1.54, 0.12, 1.14, 0, 0.85, 0, 15131868], [0.14, 1.14, 1.14, -0.45, 0.56, 0, 2764081], [0.14, 1.14, 1.14, 0.45, 0.56, 0, 2764081]]), drops3 = [];
-  const smokeMat = new THREE37.MeshBasicMaterial({ color: 16730676, transparent: true, opacity: 0.3, depthWrite: false }), smokeGeo = new THREE37.CylinderGeometry(1.6, 0.35, 34, 10, 1, true).translate(0, 18, 0);
+  const PUFFS2 = 56, smokeGeo = new THREE37.InstancedBufferGeometry();
+  smokeGeo.setAttribute("position", new THREE37.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  smokeGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  smokeGeo.instanceCount = PUFFS2;
+  smokeGeo.setAttribute("seat", new THREE37.InstancedBufferAttribute(Float32Array.from({ length: PUFFS2 * 2 }, (_, i) => i % 2 ? (i >> 1) * 0.618 % 1 : (PUFFS2 - 1 - (i >> 1)) / PUFFS2), 2));
+  const smokeOf = () => {
+    const m = new THREE37.Mesh(smokeGeo, new THREE37.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { t: { value: 0 }, on: { value: 0 } },
+      vertexShader: `attribute vec2 seat; uniform float t, on; varying vec2 vAt; varying float vA, vAge, vLuck;
+      void main() { float life = 15.0, age = fract(t / life + seat.x), luck = seat.y, a = age * life; vLuck = luck; vAge = age; vAt = position.xy;
+        float high = 58.0 * pow(age, 1.15), swing = sin(a * 0.7 + luck * 6.28) * (0.15 + age * 1.6), size = 0.55 + 9.0 * pow(age, 0.8);
+        vec3 at = (modelMatrix * vec4(0.0, 1.1, 0.0, 1.0)).xyz + vec3(high * 0.32 * age + swing + (luck - 0.5) * age * 3.0, high, high * 0.18 * age + cos(a * 0.6 + luck * 9.0) * (0.15 + age * 1.6));
+        float turn = luck * 6.28 + a * (luck - 0.5) * 0.5, c = cos(turn), s = sin(turn); vec4 v = viewMatrix * vec4(at, 1.0); v.xy += mat2(c, s, -s, c) * position.xy * size; vAt = mat2(c, s, -s, c) * position.xy;
+        vA = on * smoothstep(0.0, 0.04, age) * pow(1.0 - age, 1.2) * smoothstep(1.0, 5.0, -v.z); if (a > t) vA = 0.0; // ainda não nasceu
+         gl_Position = projectionMatrix * v; if (vA < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+      fragmentShader: `varying vec2 vAt; varying float vA, vAge, vLuck;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() { vec2 q = vAt * 1.7 + vLuck * 40.0; float r = length(vAt), w = n(q * 1.3 + vAge * 2.0) * 0.62 + n(q * 3.1 - vAge * 3.0) * 0.38, body = smoothstep(1.0, 0.25, r + (0.5 - w) * 0.9); float a = body * vA * 0.62; if (a < 0.01) discard;
+        float sun = clamp(0.5 + vAt.y * 0.45 + (w - 0.5) * 0.9, 0.0, 1.0); vec3 c = mix(vec3(0.36, 0.05, 0.04), vec3(0.93, 0.30, 0.22), sun); c = mix(c, vec3(0.80, 0.52, 0.48), vAge * 0.55); gl_FragColor = vec4(c, a); #include <colorspace_fragment>
+      }`.replace("; #include", ";\n#include")
+    }));
+    m.frustumCulled = false;
+    m.renderOrder = 3;
+    return m;
+  };
   function crates(list2, time) {
-    while (drops3.length > list2.length) root.remove(drops3.pop());
+    while (drops3.length > list2.length) {
+      const g = drops3.pop();
+      g.children[1].material.dispose();
+      root.remove(g);
+    }
+    ;
     list2.forEach((c, i) => {
       if (!drops3[i]) {
         const g2 = drops3[i] = new THREE37.Group();
-        g2.add(new THREE37.Mesh(dropBox, solid), new THREE37.Mesh(smokeGeo, smokeMat));
+        g2.add(new THREE37.Mesh(dropBox, solid), smokeOf());
         g2.traverse((o) => {
           o.raycast = () => {
           };
@@ -52036,8 +52160,11 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
       }
       const up3 = Math.max(0, c.land - time) * 5.5, g = drops3[i];
       g.position.set(c.x, c.y + up3, c.z);
-      g.children[1].visible = !c.open && up3 <= 0;
-      g.children[0].visible = true;
+      const f = g.children[1], u = f.material.uniforms, dt = Math.min(Math.max(time - (g.seen ?? time), 0), 0.1);
+      g.seen = time;
+      if (up3 <= 0) u.t.value = time - c.land;
+      u.on.value = Math.min(1, Math.max(0, u.on.value + (up3 <= 0 && !c.open ? dt : -dt / 5)));
+      f.visible = u.on.value > 0;
       if (up3 > 0) {
         p.set(c.x, c.y + up3 - 0.3, c.z);
         api.chute(p, 0, 1, 3, 1.45);
