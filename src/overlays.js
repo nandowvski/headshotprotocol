@@ -148,7 +148,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     pointer.x = Math.min(Math.max(pointer.x + dx, 0), innerWidth - 1);
     pointer.y = Math.min(Math.max(pointer.y + dy, 0), innerHeight - 1);
     cursor.style.transform = `translate(${pointer.x}px,${pointer.y}px)`;
-    const b = document.elementFromPoint(pointer.x, pointer.y)?.closest('#shopCols button,#end button,#scoreCard button,#scoreTables tr[data-who]') ?? null;
+    const b = document.elementFromPoint(pointer.x, pointer.y)?.closest('#shopCols button,#end button,#scoreCard button,#scoreTables tr[data-who],#brTable tr[data-who]') ?? null;
     if (shown === 'score' || shown === 'end') tip(b?.dataset.who ? b : null);
     if (b === hovered) return;
     hovered?.classList.remove('hover'); b?.classList.add('hover'); hovered = b;
@@ -157,8 +157,9 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   }
   // ---------- Placar com cursor: quem é quem ----------
   let tipFor = null; // { id, name } da linha debaixo do cursor
+  const idOf = (tr) => (tr.dataset.who === 'eu' ? people?.self?.() ?? 'bot' : tr.dataset.who); // 'eu': a própria pessoa no Battle Royale contra bots
   function tip(tr) {
-    const box = $('scoreTip'); tipFor = tr ? { id: tr.dataset.who, name: tr.dataset.name } : null;
+    const box = $('scoreTip'); tipFor = tr ? { id: idOf(tr), name: tr.dataset.name } : null;
     box.hidden = !tr || !!card?.id; if (box.hidden) return;
     const { id, name } = tipFor, who = id !== 'bot' && people ? people.ask(id, () => { if (tipFor?.id === id && !box.hidden) write(); }) : null;
     function write() {
@@ -170,8 +171,8 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   }
   function clickRow(at) {
     if (card?.act(at)) return;
-    const tr = at?.closest('#scoreTables tr[data-who]'); if (!tr || tr.dataset.who === 'bot' || !card) return;
-    $(shown).append($('scoreCard')); card.open(tr.dataset.who, tr.dataset.name); tip(null); bus.emit('button', { el: tr, click: true });
+    const tr = at?.closest('#scoreTables tr[data-who],#brTable tr[data-who]'); if (!tr || idOf(tr) === 'bot' || !card) return;
+    $(match?.royale ? 'hud' : shown).append($('scoreCard')); card.open(idOf(tr), tr.dataset.name); tip(null); bus.emit('button', { el: tr, click: true });
   }
   bus.on('scoreCursor', () => { if (!shown && scoreOn) openCursor('score'); });
   function openBuy() {
@@ -181,9 +182,10 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
   }
   /** Aviso no meio da tela não fica aparecendo por trás do painel. */
   const cover = (name, on) => $('hud').classList.toggle(name, on);
+  const panel = (what) => (what === 'score' && match?.royale ? 'brTable' : what); // o Battle Royale tem o próprio placar
   function openCursor(what) {
     shown = what; cover(what === 'end' ? 'ended' : 'covered', true);
-    $(what).hidden = false; cursor.removeAttribute('hidden'); // SVG não tem a propriedade hidden
+    $(panel(what)).hidden = false; cursor.removeAttribute('hidden'); // SVG não tem a propriedade hidden
     pointer.x = innerWidth / 2; pointer.y = innerHeight / 2; movePointer(0, 0);
     input.setUi('cursor');
     bus.emit('ui', { kind: 'open' });
@@ -200,7 +202,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     if (!shown) return;
     card?.close(); tip(null);
     if (shown === 'chat') { $('chatText').blur(); $('chatForm').hidden = true; $('chat').classList.remove('on'); }
-    else { $(shown).hidden = true; cover('covered', false); cover('ended', false); cursor.setAttribute('hidden', ''); hovered?.classList.remove('hover'); hovered = null; }
+    else { if (panel(shown) === shown) $(shown).hidden = true; cover('covered', false); cover('ended', false); cursor.setAttribute('hidden', ''); hovered?.classList.remove('hover'); hovered = null; }
     shown = null;
     input.setUi(null);
     if (!silent) bus.emit('ui', { kind: 'close' });
@@ -306,7 +308,7 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
       const ended = fighting() && match.state.phase === 'end';
       if (ended ? shown !== 'end' : shown === 'end') { close(true); if (ended) openEnd(); }
       if (shown === 'end') return;
-      if (match?.royale) { if (!shown && input.pressed('chatAll')) openChat(false); fade(dt); return; } // Battle Royale: sem loja, e o placar é o dele
+      if (match?.royale) { if (shown === 'score' && (input.pressed('score') || !$('brEnd').hidden)) close(); scoreOn = shown === 'score' || (input.isDown('score') && !shown); if (shown === 'score' && hovered && !hovered.isConnected) movePointer(0, 0); if (!shown && input.pressed('chatAll')) openChat(false); fade(dt); return; } // Battle Royale: sem loja, e o placar é o dele
       if (shown === 'buy' && !canBuy()) close();
       if (shown === 'buy' && (shopAge += dt) > 0.1) { shopAge = 0; shop.paint(); }
       if (shown === 'buy' ? input.pressed('buy') : !shown && input.pressed('buy')) { if (shown) close(); else openBuy(); }

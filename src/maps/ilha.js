@@ -378,7 +378,7 @@ function build(flats) {
     half: HALF, BOUNDS: { minX: -E, maxX: E, minZ: -E, maxZ: E }, capTop: 60, texel: 4, bare: true, terrain, chunks, trees, bushes, solids,
     floors: [{ x0: -HALF, x1: HALF, z0: -HALF, z1: HALF, surface: 'sand' }], decals: [], shadow: [342, 312, 400, -290], shadowScale: 3, shadowBias: -0.0007,
     spawn: { x: 0, y: ground(0, 60), z: 60, yaw: 0 }, bots: [], menuCamera: { position: [70, 38, 118], target: [0, 8, 20] },
-    info: { bushes, ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } },
+    info: { trees, solids, bushes, ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } },
   };
 }
 const DECOR = { move: false, ray: false, surface: 'wood' }, RUGS = [0x8a4038, 0x3f5f74, 0x6b7050, 0xa07a3c, 0x5d4a66]; // enfeite: só aparência, não segura corpo nem tiro

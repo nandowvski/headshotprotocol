@@ -1,6 +1,7 @@
 // Quem manda na partida do Battle Royale. Roda no navegador do dono da sala (ou aqui mesmo, contra bots) e não desenha nada:
 // recebe pedidos por handle(id, msg) e avisa todo mundo por emit(evento). Posição de cada um é lida de actor.pos.
 import * as R from './regras.js';
+import { forecast, rainAt, rainOn } from './tempo.js';
 
 const REACH = 3.2; // m para pegar coisas (com folga da rede)
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -44,6 +45,16 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       if (p.state !== 'play' || Math.abs(p.pos.y - b.y) > 6) continue; const d = flat(p.pos, b); if (d > R.BOMB.reach || ground.covered?.(p.pos)) continue;
       hurt(p, null, 'bomba', 'torso', d < R.BOMB.kill ? 999 : R.BOMB.hurt * (1 - (d - R.BOMB.kill) / (R.BOMB.reach - R.BOMB.kill)), { direction: { x: (p.pos.x - b.x) / (d || 1), y: 0.3, z: (p.pos.z - b.z) / (d || 1) } });
     }
+  }
+
+  // ---------- Tempestade ----------
+  const weather = forecast(seed, mode), rain = [], burnt = [], bolts = { wait: 4, hits: 1 + Math.floor(rnd() * 3), last: -99 }; // hits: de 1 a 3 pessoas atingidas na partida inteira
+  /** Raios: a maioria só no céu; alguns numa árvore, que pega fogo; muito raro em alguém, e nunca embaixo de um teto. */
+  function thunder(dt) {
+    rainAt(weather, time, rain); const s = rain.find((c) => c.storm && c.k > 0.55); if (!s || (bolts.wait -= dt) > 0) return; bolts.wait = 3.5 + rnd() * 7; const luck = rnd();
+    if (bolts.hits > 0 && luck < 0.16 && time - bolts.last > 20) { const l = list.filter((p) => p.state === 'play' && rainOn(rain, p.pos.x, p.pos.z) > 0.4 && !ground.covered?.(p.pos)), p = l[Math.floor(rnd() * l.length)]; if (p) { bolts.hits--; bolts.last = time; say('bolt', { x: p.pos.x, y: p.pos.y, z: p.pos.z, tree: -1 }); hurt(p, null, 'raio', 'torso', 999, {}); return; } }
+    if (luck < 0.5 && burnt.length < 9 && info.trees) for (let k = 0; k < 40; k++) { const i = Math.floor(rnd() * info.trees.length), t = info.trees[i]; if (t.kind === 'palm' && k < 30 || rainOn(rain, t.x, t.z) < 0.4 || burnt.some((b) => b[0] === i)) continue; burnt.push([i, time]); say('bolt', { x: t.x, y: t.y + 5 * t.s, z: t.z, tree: i }); return; }
+    const q = rnd() * 6.283, d = s.r * Math.sqrt(rnd()); say('bolt', { x: s.x + Math.cos(q) * d, y: 90 + rnd() * 25, z: s.z + Math.sin(q) * d, tree: -1 });
   }
 
   // ---------- Itens ----------
@@ -177,7 +188,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       const z = R.zoneAt(time + 60, mode, last), room = info.nooks.filter((n) => Math.hypot(n.x - z.x, n.z - z.z) < z.r - 6), l = room.length ? room : [info.nooks.reduce((m, n) => (Math.hypot(n.x - z.x, n.z - z.z) < Math.hypot(m.x - z.x, m.z - z.z) ? n : m))];
       const n = l[Math.floor(rnd() * l.length)]; computer = { x: n.x, y: n.y, z: n.z }; say('computer', { ...computer });
     }
-    raid(dt); if (phase !== 'play') return;
+    raid(dt); thunder(dt); if (phase !== 'play') return;
     const burn = R.zoneDamage(time, mode);
     for (const p of list) {
       if (p.shield > 0) p.shield -= dt; if (p.boost > 0) p.boost = Math.max(0, p.boost - dt);
@@ -197,7 +208,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
 
   return {
-    actors, list, items, chests, crates, panels, zone, red, craters, inRed, last, plane, code, get computer() { return computer; }, mode, modeId, seed, update, hurt,
+    actors, list, items, chests, crates, panels, zone, red, bombs, craters, inRed, weather, burnt, last, plane, code, get computer() { return computer; }, mode, modeId, seed, update, hurt,
     get warm() { return warm; }, set warm(v) { if (phase === 'warm') warm = v; },
     /** Foi embora de vez. */
     quit(id) { const p = actors.get(id); if (p && p.state !== 'out' && phase !== 'end') { p.hp = 0; fall(p, null, '', { final: true }); } },

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { matte } from '../look.js';
 import { worldItem } from '../view/world.js';
 import { NADES, TIERS } from './regras.js';
+import { createWeather } from './clima.js';
 import { createBombs } from './bombas.js';
 import { createSecrets } from './segredos.js';
 
@@ -131,7 +132,7 @@ export function createVisual({ scene, camera, info, ground, nature }) {
       if (up > 0) { p.set(c.x, c.y + up - 0.3, c.z); api.chute(p, 0, 1, 3, 1.45); }
     });
   }
-  const secrets = createSecrets({ root, info, blocks }), bombs = createBombs({ root, blocks, ground, nature });
+  const { solids } = info, secrets = createSecrets({ root, info, blocks }), bombs = createBombs({ root, blocks, ground, nature }), weather = createWeather({ root, scene, camera, info, solids, ground, blocks, nature });
 
   // ---------- Avião e paraquedas ----------
   const G = 0x5f6a58, D = 0x3f463c, plane = new THREE.Mesh(blocks([[3, 3, 17, 0, 0, 0, G], [2.4, 2.4, 3, 0, -0.1, -9.6, G], [2.5, 0.9, 0.6, 0, 0.7, -10.6, 0x9fc3d8], [28, 0.4, 3.4, 0, 1.6, -1, D], [10, 0.3, 2, 0, 1.4, 8.6, D], [0.35, 4, 2.6, 0, 3, 8.6, G], [1.8, 1.2, 0.3, 0, -0.6, 8.7, 0x22252a],
@@ -157,7 +158,7 @@ export function createVisual({ scene, camera, info, ground, nature }) {
   const api = {
     /** Para os testes: quantos itens e brilhos foram desenhados, e as malhas dos baús. */
     get drawn() { return { items: far.count + Object.values(kinds).reduce((n, k) => n + k.mesh.count, 0), beams: beam.count, chests: [...boxes, ...lids] }; },
-    root, chests, plane, crates, secrets, bombs,
+    root, chests, plane, crates, secrets, bombs, weather,
     dirty() { wait = 0; },
     zone(z) { wall.position.set(z.x, 0, z.z); wall.scale.set(z.r, 1, z.r); wall.material.uniforms.r.value = z.r * 6.283; },
     /** Todos os paraquedas abertos deste quadro, um por vez, entre begin e end. */

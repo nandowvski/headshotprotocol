@@ -106,7 +106,7 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
   // ---------- Árvores e arbustos ----------
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), NEAR = { 1: 62, 2: 105 };
   const kinds = [['pine', pine], ['leaf', leafy], ['palm', palm], ['bush', () => bush(false)], ['moita', () => bush(true)]].map(([kind, shape]) => {
-    const all = (kind === 'bush' || kind === 'moita' ? data.bushes.filter((b) => b.s > 1.6 === (kind === 'moita')) : trees.filter((t) => t.kind === kind)).map((t) => { const k = 0.86 + (t.turn * 7 % 1) * 0.26; return { x: t.x, y: t.y, z: t.z, m: new THREE.Matrix4().compose(p.set(t.x, t.y - (kind === 'bush' ? 0.03 : kind === 'moita' ? 0.12 : 0.1), t.z), Q.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)), c: [k * (0.95 + (t.turn * 3 % 1) * 0.14), k, k * 0.95] }; });
+    const all = (kind === 'bush' || kind === 'moita' ? data.bushes.filter((b) => b.s > 1.6 === (kind === 'moita')) : trees.filter((t) => t.kind === kind)).map((t) => { const k = 0.86 + (t.turn * 7 % 1) * 0.26; return { id: trees.indexOf(t), gone: false, x: t.x, y: t.y, z: t.z, m: new THREE.Matrix4().compose(p.set(t.x, t.y - (kind === 'bush' ? 0.03 : kind === 'moita' ? 0.12 : 0.1), t.z), Q.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)), c: [k * (0.95 + (t.turn * 3 % 1) * 0.14), k, k * 0.95] }; });
     const mesh = (cast) => { const m = new THREE.InstancedMesh(new THREE.BufferGeometry(), null, Math.max(1, all.length)); m.setColorAt(0, c.setRGB(1, 1, 1)); m.castShadow = cast; m.receiveShadow = false; m.frustumCulled = false; m.raycast = () => {}; m.matrixAutoUpdate = false; group.add(m); return m; };
     const near = mesh(true), far = mesh(true); near.name = `arvores-${kind}`; far.name = `longe-${kind}`;
     return { kind, all, near, far, shape, rich: null };
@@ -117,10 +117,14 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
     lx = x; lz = z; const R = detail ? NEAR[detail] : -1;
     for (const k of kinds) {
       let a = 0, b = 0; const reach = k.kind === 'bush' ? R * 0.8 : k.kind === 'moita' ? R * 0.7 : R;
-      for (const t of k.all) { const close = Math.hypot(t.x - x, t.z - z) < reach, m = close ? k.near : k.far, i = close ? a++ : b++; m.setMatrixAt(i, t.m); m.setColorAt(i, c.setRGB(...t.c)); }
+      for (const t of k.all) { if (t.gone) continue; const close = Math.hypot(t.x - x, t.z - z) < reach, m = close ? k.near : k.far, i = close ? a++ : b++; m.setMatrixAt(i, t.m); m.setColorAt(i, c.setRGB(...t.c)); }
       k.near.count = a; k.far.count = b; for (const m of [k.near, k.far]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
     }
   }
+
+  /** A copa da árvore i (posição em trees) queimou: some do desenho. grow: partida nova, todas de volta. */
+  function fell(i) { for (const k of kinds) for (const t of k.all) if (t.id === i && i >= 0) { t.gone = true; lx = 1e9; } }
+  function grow() { for (const k of kinds) for (const t of k.all) if (t.gone) { t.gone = false; lx = 1e9; } }
 
   // ---------- Capim ----------
   const cell = HALF * 2 / PX, built = new Uint8Array(PX * PX); // onde há parede, piso ou pedra não nasce capim
@@ -154,7 +158,7 @@ export function createNature(data, { noise, paint, PX, simple, plainMaterial }) 
     for (const d in lawns) { const L = lawns[d]; for (const u of [-r, r]) for (const v of [-r, r]) { const id = `${Math.floor((x + u) / L.tile)},${Math.floor((z + v) / L.tile)}`, s = L.home.indexOf(id); if (s >= 0) L.home[s] = ''; } }
   }
   return {
-    group, burn, /** Partida nova: o capim volta. */ heal() { for (const q of burnt) built[q] = 0; if (burnt.length) for (const d in lawns) lawns[d].home.fill(''); burnt.length = 0; },
+    group, fell, grow, burn, /** Partida nova: o capim volta. */ heal() { for (const q of burnt) built[q] = 0; if (burnt.length) for (const d in lawns) lawns[d].home.fill(''); burnt.length = 0; },
     setDetail(d) {
       detail = d; lx = 1e9;
       for (const k of kinds) { if (d) k.near.geometry = k.rich ??= k.shape(); k.far.geometry = simple(k.kind === 'moita' ? 'bush' : k.kind, d); k.near.material = leaf; k.far.material = plainMaterial(d); }

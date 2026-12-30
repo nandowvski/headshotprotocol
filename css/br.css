@@ -14,3 +14,6 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 
 /* ---------- Menu do Battle Royale: ninguém começa com arma, então o quadro das armas some e o painel usa a altura toda ---------- */
 [data-mode=menu][data-screen=royale] #menu .slots{display:none}#royaleMenu.board{bottom:28px;max-height:none;gap:12px}#royaleMenu .sizes span{padding-block:9px}#royaleMenu .brLevel b,.brOpts .brLevel b{font-size:22px}
+
+/* ---------- Placar com cursor: KD geral de cada pessoa ---------- */
+#brTable.on{pointer-events:auto}#brTable .how{margin:0 0 8px;color:var(--mute);font-size:14px}#brTable tbody tr.hover{background:rgb(255 255 255/.18);outline:2px solid #fff;outline-offset:-2px}#hud>.perfil{pointer-events:auto}

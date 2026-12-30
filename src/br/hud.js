@@ -22,7 +22,7 @@ export function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
   const big = el('canvas'); big.id = 'brBig'; root.append(big);
   const bag = add('brBag'), prompt = add('brPrompt', '<kbd></kbd><span></span>'), work = add('brWork', '<p><span></span><strong></strong></p><div><i></i></div>'), note = add('brNote', '<strong></strong><span></span>'), out = add('brOut'), feed = el('ul'); feed.id = 'brFeed'; root.append(feed); const gotList = el('ul'); gotList.id = 'brGot'; root.append(gotList); const gots = [];
   const codeBox = add('brCode', '<span>Código desta partida</span><b></b><small>Decore: ele some quando você pular</small>'), glare = add('brGlare'), fallen = add('brFallen', '<b>Caído</b><span></span><div><i></i></div>'), team = add('brTeam'), marksBox = add('brMarks'), eye = add('brWatch'), tips = add('brTips', '<small></small><strong></strong><span></span><div><i></i></div>'), nuclear = add('brNuke', '<h2>VITÓRIA NUCLEAR</h2><p></p>');
-  const table = add('brTable', '<h2>Placar</h2><table><thead><tr><th>Jogador</th><th>Abates</th><th>Assist.</th><th>Dano</th><th>Situação</th><th>Ping</th></tr></thead><tbody></tbody></table>');
+  const table = add('brTable', '<h2>Placar</h2><p class="how"></p><table><thead><tr><th>Jogador</th><th>Abates</th><th>Assist.</th><th>Dano</th><th>Situação</th><th>Ping</th></tr></thead><tbody></tbody></table>');
   const end = el('section'); end.id = 'brEnd'; end.hidden = true; end.setAttribute('aria-label', 'Fim da partida');
   end.innerHTML = '<header><div><h2></h2><p class="sub"></p></div><div class="row"><button type="button" class="go">Jogar de novo</button><button type="button">Sair para a tela inicial</button><button type="button" class="see">Continuar assistindo</button></div><p class="wait"></p></header><dl></dl><div class="list" tabindex="-1"><table><thead><tr></tr></thead><tbody></tbody></table></div>'; // só a lista rola: resultado e botões ficam sempre à vista
   document.body.append(end); const [again, leave, see] = end.querySelectorAll('button'); see.addEventListener('click', onWatch); again.addEventListener('click', onAgain); leave.addEventListener('click', onExit);
@@ -70,7 +70,7 @@ export function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
     const [x, y] = at(s.me.x, s.me.z); arrow(g, x, y, turn - s.yaw, (names ? 4 : 9) * u, '#ffe935');
   }
   function paintTable(list, me) {
-    table.querySelector('tbody').replaceChildren(...list.map((p) => { const r = el('tr', p.id === me ? 'me' : ''); r.append(el('td', '', p.name), el('td', '', p.kills), el('td', '', p.assists), el('td', '', Math.round(p.damage)), el('td', '', p.state === 'down' ? 'Caído' : p.state === 'out' ? `${p.place || ''}º lugar` : p.state === 'air' || p.state === 'wait' ? 'Descendo' : 'Em jogo'), el('td', '', p.bot ? 'bot' : Number.isFinite(p.ping) ? `${p.ping} ms` : '')); return r; }));
+    table.querySelector('tbody').replaceChildren(...list.map((p) => { const r = el('tr', p.id === me ? 'me' : ''); r.dataset.who = p.bot ? 'bot' : p.id; r.dataset.name = p.name; r.append(el('td', '', p.name), el('td', '', p.kills), el('td', '', p.assists), el('td', '', Math.round(p.damage)), el('td', '', p.state === 'down' ? 'Caído' : p.state === 'out' ? `${p.place || ''}º lugar` : p.state === 'air' || p.state === 'wait' ? 'Descendo' : 'Em jogo'), el('td', '', p.bot ? 'bot' : Number.isFinite(p.ping) ? `${p.ping} ms` : '')); return r; }));
   }
 
   return {
@@ -109,7 +109,7 @@ export function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
       for (let i = lines.length - 1; i >= 0; i--) if ((lines[i].t -= dt) <= 0) { lines[i].li.remove(); lines.splice(i, 1); }
       while (gots.length && gots[0].t <= dt) gots.shift().li.remove(); for (const q of gots) q.t -= dt;
       for (const b of blips) b.t -= dt; blips = blips.filter((b) => b.t > 0);
-      on(big, s.map); on(table, s.table);
+      on(big, s.map); on(table, s.table); if (s.table) table.querySelector('.how').textContent = s.pointer ? 'Passe o mouse num nome para ver o KD geral e clique para abrir o perfil. Botão direito ou Esc fecha.' : 'Botão direito: soltar o cursor e ver o KD geral';
       if ((mapT -= dt) <= 0 && image) { mapT = 1 / 30; if (s.map) draw(big, s, big.width / (HALF * 2), 0, 0, 0, true); else draw(mini, s, mini.width / SPAN * settings.mapZoom, s.me.x, s.me.z, settings.mapTurn ? s.yaw : 0, false); }
       if (s.table && (tableT -= dt) <= 0) { tableT = 0.4; paintTable(s.list(), s.id); }
     },
