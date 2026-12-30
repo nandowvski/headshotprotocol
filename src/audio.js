@@ -363,6 +363,12 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     if (ctx && ctx.currentTime === knifeAt) return; // a faca já tem o som dela
     impact(point, surface);
   });
+  // Janela quebrando: gravação de vidro; enquanto ela não baixou, o estalo de bala no vidro.
+  on('glassMend', () => { for (const k of [1, 2]) api.fetch(`vidro.${k}`, `sons/vidro-${k}.mp3`); });
+  on('glassBreak', ({ point, quiet }) => {
+    if (quiet) return; const name = `vidro.${Math.random() < 0.5 ? 1 : 2}`;
+    playAt(bank.get(name)?.buffers.length ? name : 'impact.glass', point, { gain: 0.8, near: 9, wobble: 0.05, priority: PRIORITY.shot });
+  });
   function impact(point, surface) {
     if (arena()) { // nove armas atirando: de longe, um impacto por vez
       const e = camera.matrixWorld.elements, t = now();

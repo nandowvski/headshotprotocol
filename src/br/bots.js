@@ -26,7 +26,7 @@ export function createBots({ world, characters, player, server, bus, info, smoke
 
   function sees(a, b) {
     eye(a, from); eye(b, dir).sub(from); const l = dir.length(); if (l > SIGHT || l < 0.01) return l < 1;
-    dir.multiplyScalar(1 / l); return !world.raycast(from, dir, l - 0.3, ray) && !hidden(l) && !smoke?.blocks(from, to.copy(from).addScaledVector(dir, l));
+    dir.multiplyScalar(1 / l); return !world.raycast(from, dir, l - 0.3, ray, true) && !hidden(l) && !smoke?.blocks(from, to.copy(from).addScaledVector(dir, l));
   }
   /** Moita no caminho? Só tampa a visão: quem está dentro some até de perto, menos a 3 m. l: distância até o alvo; `from` e `dir` já estão prontos. */
   const patch = new Map(), CELL = 8; for (const b of info.bushes ?? []) { const k = `${Math.floor(b.x / CELL)},${Math.floor(b.z / CELL)}`; patch.has(k) ? patch.get(k).push(b) : patch.set(k, [b]); }
@@ -149,7 +149,7 @@ export function createBots({ world, characters, player, server, bus, info, smoke
     end.set(q.pos.x, q.pos.y + tall, q.pos.z); if (!hit) { const s = 0.5 + d * 0.03; end.x += between(-s, s); end.y += between(-0.4, s); end.z += between(-s, s); }
     characters.muzzle(c, evShot.origin); evShot.character = c; evShot.weapon = a.gun; evShot.hit = null;
     if (seen) {
-      dir.copy(end).sub(evShot.origin); const l = dir.length(); dir.multiplyScalar(1 / l);
+      dir.copy(end).sub(evShot.origin); const l = dir.length(); dir.multiplyScalar(1 / l); world.smashLine(evShot.origin, dir, hit ? l : 160);
       if (!hit) { if (world.raycast(evShot.origin, dir, 160, ray)) { end.copy(ray.point); evShot.hit = 'world'; evShot.surface = ray.surface; } else end.copy(evShot.origin).addScaledVector(dir, 160); } else evShot.hit = 'character';
       report?.(a.id, evShot.hit === 'world' ? 1 : evShot.hit ? 2 : 0, a.gun, end); if (here) bus.emit('botShot', evShot); m.shown = 1.2;
     }

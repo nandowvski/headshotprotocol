@@ -20,7 +20,10 @@ export function createShot() {
 function hitscan(env, shot, maxDist = MAX_RANGE) {
   let limit = maxDist;
   shot.hit = null;
-  if (env.world.raycast(shot.origin, shot.direction, limit, shot.world)) { shot.hit = 'world'; limit = shot.world.distance; }
+  let solid = env.world.raycast(shot.origin, shot.direction, limit, shot.world);
+  // Vidro de janela quebra inteiro no primeiro tiro e a bala segue como se ele não existisse; quem está na frente dele segura a bala antes.
+  while (solid && shot.world.pane >= 0 && !env.characters.raycast(shot.origin, shot.direction, shot.world.distance, shot.body, shot.passed) && env.world.smash(shot.world, shot.direction)) solid = env.world.raycast(shot.origin, shot.direction, limit, shot.world);
+  if (solid) { shot.hit = 'world'; limit = shot.world.distance; }
   if (env.characters.raycast(shot.origin, shot.direction, limit, shot.body, shot.passed) && shot.body.distance <= limit) shot.hit = 'character';
   if (shot.hit) shot.end.copy(shot.hit === 'character' ? shot.body.point : shot.world.point);
   else shot.end.copy(shot.origin).addScaledVector(shot.direction, maxDist);

@@ -395,7 +395,9 @@ export function createBots({ smoke = null, world, characters, player, match, bus
     b.kick += cfg.recoil * CONFIG.recoil * (1 - CONFIG.control); b.kickY += rnd(-1, 1) * cfg.recoil * CONFIG.recoil * 0.5;
     eyeOf(u0, eye); dir.set(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
     let limit = 200, left = moving ? GAME.moving.factor : 1, hit = null, body = null, part = '', through = false;
-    if (world.raycast(eye, dir, limit, hitW)) { if (hitW.surface === 'glass') { through = true; left *= GAME.pierce.keep.glass; if (world.raycast(eye, dir, limit, hitW, true)) { hit = 'world'; limit = hitW.distance; } } else { hit = 'world'; limit = hitW.distance; } }
+    let solid = world.raycast(eye, dir, limit, hitW);
+    while (solid && hitW.pane >= 0 && !characters.raycast(eye, dir, hitW.distance, hitC, c) && !(me.alive && hitPlayer(hitW.distance) < hitW.distance) && world.smash(hitW, dir)) solid = world.raycast(eye, dir, limit, hitW);
+    if (solid) { if (hitW.surface === 'glass') { through = true; left *= GAME.pierce.keep.glass; if (world.raycast(eye, dir, limit, hitW, true)) { hit = 'world'; limit = hitW.distance; } } else { hit = 'world'; limit = hitW.distance; } }
     if (characters.raycast(eye, dir, limit, hitC, c)) { hit = 'character'; body = hitC.character; part = hitC.part; limit = hitC.distance; }
     if (me.alive) { const t = hitPlayer(limit); if (t < limit) { hit = 'player'; body = null; part = playerPart; limit = t; } }
     end.copy(eye).addScaledVector(dir, limit);
