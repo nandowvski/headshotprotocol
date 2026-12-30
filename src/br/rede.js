@@ -173,7 +173,7 @@ export function createMirror({ m, info, me, place, send, emit }) {
       if (isObject(s.me)) { const hp = own.hp; private_(s.me); if (own.state === 'wait' || own.state === 'out') own.hp = hp; const q = own.state === 'down' ? own : own.helping && actors.get(own.helping); if (q === own && q.helper) q.helped = num(s.me.helped, 0, 99) ?? q.helped; }
     },
     update(dt) {
-      if (phase === 'warm') { warm = Math.max(0, warm - dt); return; } if (phase !== 'play') return; time += dt; R.zoneAt(time, mode, last, zone); R.redAt(time, mode, seed, red); if (own.boost > 0) own.boost = Math.max(0, own.boost - dt);
+      if (phase === 'warm') { warm = Math.max(0, warm - dt); return; } if (phase !== 'play') return; time += dt; R.zoneAt(time, mode, last, zone); R.redAt(time, mode, seed, last, red); if (own.boost > 0) own.boost = Math.max(0, own.boost - dt);
       for (const p of list) if (p.state === 'down') { if (p.helper) p.helped = Math.min(R.RAISE, p.helped + dt); else if (!(red.on && Math.hypot(p.pos.x - red.x, p.pos.z - red.z) < red.r + 6)) p.left = Math.max(0, p.left - dt); }
     },
   };

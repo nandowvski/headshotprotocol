@@ -32,9 +32,9 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   const red = { x: 0, z: 0, r: 0, on: false }, bombs = [], craters = []; let bombIn = 0;
   const inRed = (p) => red.on && Math.hypot(p.x - red.x, p.z - red.z) < red.r + 6;
   function raid(dt) {
-    R.redAt(time, mode, seed, red);
+    R.redAt(time, mode, seed, last, red);
     if (red.on && (bombIn -= dt) <= 0) { // cai dentro do círculo, já contando com o quanto ele anda
-      bombIn += mode.red.every * (0.6 + rnd() * 0.8); const w = R.redAt(time + R.BOMB.fall, mode, seed), q = rnd() * 6.283, r = w.r * Math.sqrt(rnd()), x = w.x + Math.cos(q) * r, z = w.z + Math.sin(q) * r, low = ground(x, z), y = Math.max(low, ground.top?.(x, z) ?? low);
+      bombIn += mode.red.every * (0.6 + rnd() * 0.8); const w = R.redAt(time + R.BOMB.fall, mode, seed, last), q = rnd() * 6.283, r = w.r * Math.sqrt(rnd()), x = w.x + Math.cos(q) * r, z = w.z + Math.sin(q) * r, low = ground(x, z), y = Math.max(low, ground.top?.(x, z) ?? low);
       const b = { x, y, z, t: time + R.BOMB.fall, roof: y > low + 0.8 || low < 4.2 }; bombs.push(b); say('bomb', { ...b });
     }
     while (bombs.length && bombs[0].t <= time) { const b = bombs.shift(); if (!b.roof && craters.length < 700) craters.push([b.x, b.z]); burst(b); }
