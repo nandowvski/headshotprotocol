@@ -57,7 +57,7 @@ const PARTS_OF = ['head', 'torso', 'arm', 'thigh', 'leg'], ASK = {
   strip: (m, p) => ({ what: m.what, ...spot(m, p) }),
   chest: (m) => (int(m.i, 200) === null ? null : { i: m.i }), crate: (m) => (int(m.i, 20) === null ? null : { i: m.i }),
   heal: (m) => (typeof m.what === 'string' && hasOwn(R.SUPPLIES, m.what) ? { what: m.what } : null),
-  help: (m) => (str(m.to, 80) ? { to: m.to, on: m.on === true } : null), device: (m) => ({ to: str(m.to, 80) ?? undefined }),
+  help: (m) => (str(m.to, 80) ? { to: m.to, on: m.on === true } : null), device: (m) => ({ to: str(m.to, 80) ?? undefined, on: m.on !== false }), tumble: (m) => (num(m.h, 0, 400) === null ? null : { h: m.h }),
   ping(m) { const q = xyz(m); return q && { ...q, kind: ['lugar', 'inimigo', 'item'].includes(m.kind) ? m.kind : 'lugar', name: clean(m.name, 40) }; },
   panel: (m) => ({ pit: int(m.pit, 40) ?? -1, code: str(m.code, 4) ?? '' }), nuke: (m) => ({ code: str(m.code, 4) ?? '' }),
 };
@@ -150,7 +150,7 @@ export function createMirror({ m, info, me, place, send, emit }) {
     hurt(e) { const p = actors.get(e.id); if (!p) return false; p.hp = e.hp; p.vest = gear(e.vest); },
     down(e) { const p = actors.get(e.id); if (!p) return false; p.state = 'down'; p.hp = R.DOWN_LIFE; p.left = p.full = e.left; p.helper = null; p.helped = 0; },
     up(e) { const p = actors.get(e.id); if (!p) return false; p.state = 'play'; p.hp = e.hp; p.left = 0; if (p.helper) p.helper.helping = null; p.helper = null; p.helped = 0; },
-    help(e) { const p = actors.get(e.id), q = actors.get(e.by); if (!p) return false; if (p.helper) p.helper.helping = null; p.helper = e.on ? q ?? null : null; p.helped = 0; if (q) q.helping = e.on ? p.id : null; },
+    help(e) { const p = actors.get(e.id), q = actors.get(e.by); if (!p) return false; if (p.helper) p.helper.helping = null; p.helper = e.on ? q ?? null : null; p.helped = 0; p.tool = !!(e.on && e.tool); if (q) q.helping = e.on ? p.id : null; },
     kill(e) { const k = actors.get(e.killer); if (k) k.kills++; return actors.has(e.victim); },
     dead(e) { const p = actors.get(e.id); if (!p) return false; p.state = e.back ? 'wait' : 'out'; p.left = 4; p.hp = 0; p.vest = null; p.helmet = ''; p.device = 0; p.boost = 0; p.helper = null; if (!e.back) p.lived = time; },
     back(e) { const p = actors.get(e.id); if (!p) return false; p.state = 'air'; p.hp = 100; },
@@ -174,7 +174,7 @@ export function createMirror({ m, info, me, place, send, emit }) {
     },
     update(dt) {
       if (phase === 'warm') { warm = Math.max(0, warm - dt); return; } if (phase !== 'play') return; time += dt; R.zoneAt(time, mode, last, zone); R.redAt(time, mode, seed, last, red); if (own.boost > 0) own.boost = Math.max(0, own.boost - dt);
-      for (const p of list) if (p.state === 'down') { if (p.helper) p.helped = Math.min(R.RAISE, p.helped + dt); else if (!(red.on && Math.hypot(p.pos.x - red.x, p.pos.z - red.z) < red.r + 6)) p.left = Math.max(0, p.left - dt); }
+      for (const p of list) if (p.state === 'down') { if (p.helper) p.helped = Math.min(p.tool ? R.DEVICE.time : R.RAISE, p.helped + dt); else if (!(red.on && Math.hypot(p.pos.x - red.x, p.pos.z - red.z) < red.r + 6)) p.left = Math.max(0, p.left - dt); }
     },
   };
 }

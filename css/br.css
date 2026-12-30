@@ -33,4 +33,5 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 #brPack .bar{height:8px;border-radius:2px;background:#0b0f15;box-shadow:inset 0 0 0 1px var(--fio)}#brPack .bar i{background:linear-gradient(90deg,#3cb878,var(--verde))}#brPack .kg{color:var(--mute)}#brPack .kg b{font-size:21px}
 #brPack .over{box-shadow:inset 0 0 0 2px #fff;border-radius:6px}#brGhost{width:92px;height:72px;background:rgb(23 29 38/.92);border:1px solid rgb(255 255 255/.3)}#brGhost canvas.fig{width:62px;margin:0 auto;display:block}
 /* Remédios e granadas no pé da tela, com a mesma figura; o código do avião sobe para não cobrir a asa */
-#brBag canvas.fig{width:40px;height:40px;margin:2px 3px;filter:drop-shadow(0 2px 2px rgb(0 0 0/.5))}#brCode.on{bottom:auto;top:158px;padding:7px 24px 9px}#brCode b{font-size:44px}
+#brBag canvas.fig{width:40px;height:40px;margin:2px 3px;filter:drop-shadow(0 2px 2px rgb(0 0 0/.5))}#brCode.on{left:auto;right:18px;bottom:auto;top:96px;transform:none;padding:5px 12px 6px;border-radius:5px;background:rgb(16 19 23/.62)}#brCode span{font-size:13px;opacity:.85}#brCode b{font-size:24px;letter-spacing:.14em;margin-right:-.14em}
+#brZap{display:none}#brZap.on{display:block;inset:0;pointer-events:none;box-shadow:inset 0 0 90px rgb(90 150 255/.4)}#brZap canvas{position:absolute;inset:0;width:100%;height:100%}

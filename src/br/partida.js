@@ -49,7 +49,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   ground.top = (x, z) => { const y = world.groundAt(x, z); a.set(x, y + 70, z); return world.raycast(a, DOWN, 90, ray) ? ray.point.y : y; }; // onde uma coisa que cai do céu bate: telhado ou chão
   const SKY = v3(0, 1, 0); ground.covered = (p) => { a.set(p.x, p.y + 0.5, p.z); return p.y < 1.5 || world.raycast(a, SKY, 70, ray); }; // embaixo de um teto, ou debaixo da terra
   const keyOf = (a) => keyName(settings.keysBR[a]), nameOf = (id) => (id === ME ? 'Você' : by.get(id)?.name ?? '');
-  const GUN = (id) => (id === 'zona' ? 'a zona' : id === 'bomba' ? 'bomba' : id === 'raio' ? 'raio' : id === 'none' ? 'soco' : CONFIG.weapons[id]?.name ?? '');
+  const GUN = (id) => (id === 'zona' ? 'a zona' : id === 'bomba' ? 'bomba' : id === 'raio' ? 'raio' : id === 'queda' ? 'queda' : id === 'none' ? 'soco' : CONFIG.weapons[id]?.name ?? '');
 
   wireLevel();
   // ---------- Começo e fim ----------
@@ -58,6 +58,8 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     const [k0, k1] = String(kind).split(':'); size = R.MODES[k0] ? k0 : 'big'; squad = R.TEAMS[k1] ?? 1; ME = 'eu'; names = null;
     lead([{ id: ME, name: 'Você', squad: 0 }], R.MODES[size].players - (R.MODES[size].players % squad), firstTime() ? 32 : WARM);
   }
+  /** O que a partida anterior deixou neste navegador: onde a zona fechou e se um raio acertou alguém. Serve só para sortear diferente. */
+  const PAST = 'headshot-protocol-br-anterior', past = () => { try { const q = JSON.parse(localStorage.getItem(PAST)); return q && Number.isFinite(q.x) && Number.isFinite(q.z) ? { x: q.x, z: q.z, bolt: q.bolt === true } : null; } catch { return null; } }, remember = (q) => { try { localStorage.setItem(PAST, JSON.stringify({ ...past(), ...q })); } catch { /* sem memória no navegador */ } };
   const firstTime = () => { try { return !localStorage.getItem('headshot-protocol-br-dicas'); } catch { return false; } };
   /** Monta a partida em quem manda nela: gente primeiro, bots completando as equipes e as vagas. */
   function lead(humans, total, warm) {
@@ -66,7 +68,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     let n = 0; const bot = (t) => people.push({ id: `bot${n}`, name: names[n++ % names.length], team: t, bot: true });
     for (const g of groups.values()) while (g.n++ < squad) bot(g.team); while (people.length + squad <= total) { for (let i = 0; i < squad; i++) bot(team); team++; }
     stage(people); for (const p of people) p.pos = p.id === ME ? player.state.position : p.bot ? by.get(p.id).position : v3(YARD.x, 7, YARD.z);
-    server = createServer({ info: world.info, mode: size, people, seed: (Math.random() * 2 ** 32) >>> 0, ground, emit: hear, warm }); me = server.actors.get(ME); server.plane.y = 185; server.plane.speed = 26; server.plane.t = 0;
+    server = createServer({ info: world.info, mode: size, people, seed: (Math.random() * 2 ** 32) >>> 0, ground, emit: hear, warm, past: past() }); remember({ x: Math.round(server.last.x), z: Math.round(server.last.z), bolt: false }); me = server.actors.get(ME); server.plane.y = 185; server.plane.speed = 26; server.plane.t = 0;
     bots = createBots({ level: botLevel(), world, characters, server, bus, smoke, info: world.info, report: (id, kind, gun, at) => net?.host?.act(id, { kind, gun, x: at.x, y: at.y, z: at.z }) }); for (const c of characters.list) if (!c.net) bots.add(c, server.actors.get(c.id));
     dress(); let i = 0; for (const c of characters.list) if (!c.net) { c.idle = i++ < YARD.shown ? { x: 0, z: 0, wait: 0 } : null; if (c.idle) { const q = i * 2.4, d = 3 + i * 0.7; c.position.set(YARD.x + Math.cos(q) * d, 0, YARD.z + Math.sin(q) * d); c.position.y = ground(c.position.x, c.position.z); c.yaw = Math.random() * 6; c.idle.x = c.position.x; c.idle.z = c.position.z; } c.rig.root.visible = !!c.idle; }
     if (server.phase === 'warm') gather(); else board();
@@ -113,7 +115,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   function jumpAt(s) { const f = server.plane; return Math.min(Math.max((s.x - f.x) * f.dx + (s.z - f.z) * f.dz - 45 - Math.random() * 50, 130), f.long - 150); }
   /** Só a porta sorteada existe. */
   function setSecrets() {
-    nuke = null; audio?.fetch('voz.nuclear', 'sons/vitoria-nuclear.mp3'); audio?.fetch('voo.turbina', 'sons/turbina.mp3'); for (const [k, v] of [['sirene', 'fecha'], ['aviso', 'aviso'], ['fora', 'fora'], ['campo', 'parede']]) audio?.fetch(`zona.${k}`, `sons/zona-${v}.mp3`); for (const k of ['bandagem', 'avancada', 'kit', 'lata']) audio?.fetch(`uso.${k}`, `sons/cura-${k}.mp3`); audio?.fetch('br.bomba', 'sons/bomba.mp3'); for (const [k, v] of [['chuva', 'chuva'], ['temporal', 'chuva-forte'], ['trovao', 'trovao-perto'], ['trovoada', 'trovao-longe'], ['fogo', 'fogo']]) audio?.fetch(`br.${k}`, `sons/${v}.mp3`); audio?.fetch('br.assobio', 'sons/bomba-queda.mp3'); for (let i = 0; i < world.info.pits.length; i++) world.toggle(`door${i}`, true); visual.secrets.set(server.panels); server.panels.forEach((v, i) => { if (v?.open) world.toggle(`door${i}`, false); }); setComputer();
+    nuke = null; audio?.fetch('voz.nuclear', 'sons/vitoria-nuclear.mp3'); audio?.fetch('voo.turbina', 'sons/turbina.mp3'); for (const [k, v] of [['sirene', 'fecha'], ['aviso', 'aviso'], ['fora', 'fora'], ['campo', 'parede']]) audio?.fetch(`zona.${k}`, `sons/zona-${v}.mp3`); for (const k of ['bandagem', 'avancada', 'kit', 'lata']) audio?.fetch(`uso.${k}`, `sons/cura-${k}.mp3`); audio?.fetch('br.bomba', 'sons/bomba.mp3'); for (const [k, v] of [['chuva', 'chuva'], ['temporal', 'chuva-forte'], ['trovao', 'trovao-perto'], ['trovoada', 'trovao-longe'], ['fogo', 'fogo'], ['choque', 'choque'], ['aparelho', 'aparelho-liga'], ['bipe', 'aparelho-bipe']]) audio?.fetch(`br.${k}`, `sons/${v}.mp3`); audio?.fetch('br.assobio', 'sons/bomba-queda.mp3'); for (let i = 0; i < world.info.pits.length; i++) world.toggle(`door${i}`, true); visual.secrets.set(server.panels); server.panels.forEach((v, i) => { if (v?.open) world.toggle(`door${i}`, false); }); setComputer();
   }
   /** O computador surge aos 2 minutos, olhando para o lado mais livre do canto; quem entra depois já o encontra no lugar. */
   function setComputer() {
@@ -216,12 +218,19 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   let shelter = false, shelterT = 0;
   function sky(dt) {
     const w = visual.weather; w.update(dt, server.time); const k = w.rain; if ((shelterT -= dt) <= 0) { shelterT = 0.25; shelter = !!ground.covered(camera.position); }
-    if (k > 0.02) { const loop = (id, gain, cut) => bus.emit('loop', { id, name: `br.${id}`, gain: gain * (shelter ? 0.5 : 1), cutoff: shelter ? 1100 : cut }); loop('chuva', 0.75 * Math.min(1, k * 1.6), 9000); if (k > 0.5) loop('temporal', 0.6 * (k - 0.5) * 2, 7000); }
+    if (k > 0.02) { const loop = (id, gain, cut) => bus.emit('loop', { id, name: `br.${id}`, gain: gain * (shelter ? 0.5 : 1), cutoff: shelter ? 1100 : cut }); loop('chuva', 0.4 * Math.min(1, k * 1.6), 9000); if (k > 0.5) loop('temporal', 0.32 * (k - 0.5) * 2, 7000); }
     const f = w.fire; if (f) bus.emit('loop', { id: 'fogo', name: 'br.fogo', gain: 1, position: { x: f.x, y: f.y + 2, z: f.z }, near: 6 });
   }
+  /** Quem levou o raio: faíscas na tela por 5 segundos, tranco e chiado. Os outros ouvem o choque de onde ele está. */
+  function jolt(e) { const mine_ = e.id === ME, c = by.get(e.id); bus.emit('som', mine_ ? { name: 'br.choque', gain: 0.8, group: 'feedback', priority: 4, wobble: 0 } : { name: 'br.choque', position: c?.position, gain: 0.5, near: 7 }); if (mine_) { hud.sparks(5); hud.note('Um raio acertou você!', e.hp > 1 ? `Você ficou com ${Math.round(e.hp)} de vida. Procure um teto até a tempestade passar.` : '', 5); } }
+  /** Aparelho de ressurreição em uso: bipes que vão acelerando, ouvidos de longe por todo mundo. */
+  function beeps(dt) {
+    for (const q of server.list) { if (!q.helper || !q.tool) { q.beep = 0; continue; } if ((q.beep = (q.beep ?? 0) - dt) > 0) continue; const k = Math.min(1, q.helped / R.DEVICE.time); q.beep = 1 - 0.72 * k; if (k > 0.08) bus.emit('som', { name: 'br.bipe', position: q === me ? null : q.pos, gain: q === me ? 0.5 : 0.8, near: 20, solid: 0.6, rate: 1 + 0.12 * k, wobble: 0 }); }
+  }
+  bus.on('land', (e) => { if (on && !warming && !mine && e.height > 9 && me.state === 'play' && me.pos.y > SEA) server.handle(ME, { type: 'tumble', h: e.height }); });
   const heard = {
     bolt(e) {
-      visual.weather.strike(e); if (e.tree >= 0) visual.weather.ignite(e.tree, server.time); const d = Math.hypot(e.x - camera.position.x, e.y - camera.position.y, e.z - camera.position.z), near = d < 110; // primeiro o clarão, depois o trovão
+      visual.weather.strike(e); if (e.tree >= 0) visual.weather.ignite(e.tree, server.time); if (e.on && !server.mirror) remember({ bolt: true }); const d = Math.hypot(e.x - camera.position.x, e.y - camera.position.y, e.z - camera.position.z), near = d < 110; // primeiro o clarão, depois o trovão
       bus.emit('som', { name: near ? 'br.trovao' : 'br.trovoada', gain: near ? 1.1 : Math.max(0.28, 0.75 - d / 900), delay: d / 340, wobble: 0.08, cutoff: shelter ? 2200 : 20000 });
     },
     bomb(e) { const b = { x: e.x, y: e.y, z: e.z, t: e.t, roof: !!e.roof, at: v3(e.x, e.y + 0.15, e.z) }; falling.push(b); const d = Math.hypot(e.x - camera.position.x, e.z - camera.position.z); if (d < 130) bus.emit('som', { name: 'br.assobio', position: b.at, gain: 0.9, near: 16, delay: Math.max(0, e.t - server.time - 2), wobble: 0.08 }); },
@@ -232,7 +241,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     crate() { visual.dirty(); },
     chest(e) { const c = server.chests[e.i]; visual.chests(server.chests); visual.dirty(); bus.emit('som', { name: 'bau.abre', position: c, gain: 0.8, near: 4 }); },
     hurt(e) {
-      const who = e.by === ME ? 'player' : by.get(e.by) ?? null;
+      const who = e.by === ME ? 'player' : by.get(e.by) ?? null; if (e.weapon === 'raio') jolt(e);
       if (e.id === ME) { if (work) cancel(); player.state.health = e.hp + e.amount; player.damage(e.amount, { by: who, part: e.part, weapon: e.weapon, direction: e.direction, helmet: !!me.helmet, how: e.how ?? 0 }); return; }
       const c = by.get(e.id); if (c?.alive) characters.damage(c, e.amount, { sure: true, health: e.hp, by: who, part: e.part, weapon: e.weapon, point: e.point, direction: e.direction, distance: e.distance, walls: e.walls, how: e.how, helmet: !!server.actors.get(e.id).helmet, quiet: (e.by !== ME && !close(c)) || (e.by === ME && pend.delete(e.n)) });
     },
@@ -243,17 +252,17 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
       if (c) { c.health = R.DOWN_LIFE; if (server.actors.get(e.id).team === me.team) { hud.note(`${c.name} caiu`, `Chegue perto e segure ${keyOf('use')} por ${R.RAISE} segundos.`, 4); callT = 0; } return; }
       pack.toggle(false); pad.close(); cancel(); mapOn = false; player.state.health = R.DOWN_LIFE; bus.emit('som', { name: 'br.caiu', gain: 1, group: 'feedback', priority: 4, wobble: 0 }); hud.note('Você caiu', e.team ? 'Arraste-se até um lugar seguro: um aliado pode levantar você.' : '', 4.5);
     },
-    up(e) { const c = by.get(e.id); if (c) c.health = e.hp; else { player.state.health = e.hp; hud.note('De pé', e.how === 'device' ? 'O aparelho salvou você.' : `${nameOf(e.by)} levantou você.`, 2.5); } bus.emit('som', { name: 'reviver', position: c ? c.position : null, gain: 0.8, near: 6 }); },
-    help(e) { if (e.id === ME && e.on) hud.note(`${nameOf(e.by)} está levantando você`, 'Fique parado.', 2.5); },
+    up(e) { const c = by.get(e.id); if (c) c.health = e.hp; else { player.state.health = e.hp; hud.note('De pé', e.how === 'device' ? `O aparelho salvou você, com ${R.DEVICE.hp} de vida.` : `${nameOf(e.by)} levantou você.`, 2.5); } bus.emit('som', { name: 'reviver', position: c ? c.position : null, gain: 0.8, near: 6 }); },
+    help(e) { if (e.on && e.tool) bus.emit('som', { name: 'br.aparelho', position: e.id === ME ? null : server.actors.get(e.id).pos, gain: 0.8, near: 20, solid: 0.6, wobble: 0 }); if (e.id === ME && e.on && e.by !== ME) hud.note(`${nameOf(e.by)} está levantando você`, 'Fique parado.', 2.5); },
     ping(e) { if (e.team !== me.team) return; const i = pings.findIndex((q) => q.id === e.id); if (i >= 0) pings.splice(i, 1); pings.push({ ...e, t: 9 }); bus.emit('som', { name: 'marca', gain: 0.5, rate: e.kind === 'inimigo' ? 0.8 : 1 }); },
-    kill(e) { if (e.killer === ME) praise(e.part === 'head', true); if (e.killer && !server.actors.get(e.killer)?.bot) blooded = true; hud.kill(e.killer ? nameOf(e.killer) : '', GUN(e.weapon), nameOf(e.victim), e.killer === ME || e.victim === ME); if (e.killer === ME) hud.note(`Você derrubou ${nameOf(e.victim)}`, server.free ? `Ele volta de paraquedas: a partida de verdade começa aos ${R.FREE_TIME / 60} minutos.` : '', 3); },
+    kill(e) { if (e.killer === ME) praise(e.part === 'head', true); if (e.killer && !server.actors.get(e.killer)?.bot) blooded = true; hud.kill(e.killer ? nameOf(e.killer) : '', GUN(e.weapon), nameOf(e.victim), e.killer === ME || e.victim === ME); if (e.killer === ME) hud.note(`Você derrubou ${nameOf(e.victim)}`, server.free ? 'Ele volta de paraquedas: no primeiro minuto quem morre volta.' : '', 3); },
     dead(e) {
       if (nuke && nuke.t < FALL_TIME) { nuke.dead.push(e); return; } // morrem quando o míssil chega
       if (e.id !== ME) { const c = by.get(e.id); if (c?.alive) characters.damage(c, 999, { sure: true, health: 0, by: null, part: 'torso', weapon: 'none', quiet: true }); if (c) c.gone = e.back ? 0 : 20; return; }
       bus.emit('som', { name: 'br.morte', gain: 1, group: 'feedback', priority: 4, wobble: 0 });
       if (player.state.alive) { player.state.health = 1; player.damage(999, { by: null, part: 'torso', weapon: 'none' }); }
       pack.toggle(false); mapOn = false; cancel(); spill(); weapons.setInventory({}); const k = by.get(e.by), why = k ? `${k.name} derrubou você com ${GUN(e.weapon)}.` : e.weapon === 'zona' ? 'A zona pegou você.' : e.weapon === 'raio' ? 'Um raio atingiu você.' : e.weapon === 'bomba' ? 'Uma bomba da zona vermelha acertou você.' : '';
-      if (e.back) hud.note('Você caiu', `${why} Nos primeiros ${R.FREE_TIME / 60} minutos você volta de paraquedas.`, 4.5); else { result = why; watching = null; watcher.fell(); if (teamLeft()) hud.note('Você está fora', 'Agora você acompanha a sua equipe.', 5); else { if (k?.alive) state.watching = k; hud.note('Você está fora', `${why} Agora você assiste aos outros jogadores.`.trim(), 5); } } // sem equipe, começa por quem derrubou
+      if (e.back) hud.note('Você caiu', `${why} No primeiro minuto você volta de paraquedas.`, 4.5); else { result = why; watching = null; watcher.fell(); if (teamLeft()) hud.note('Você está fora', 'Agora você acompanha a sua equipe.', 5); else { if (k?.alive) state.watching = k; hud.note('Você está fora', `${why} Agora você assiste aos outros jogadores.`.trim(), 5); } } // sem equipe, começa por quem derrubou
     },
     back(e) {
       const p = server.actors.get(e.id), c = by.get(e.id), q = { a: p, c: c ?? null, stage: 'fall', open: 0, v: v3(0, -8, 0), yaw: 0, tone: c ? 1 + c.index : 0, to: null }; a.set(e.x, world.groundAt(e.x, e.z) + 125, e.z);
@@ -401,14 +410,15 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     if (kind === 'lugar' && aimed?.it) { kind = 'item'; name = R.itemName(aimed.it); to.set(aimed.it.x, aimed.it.y, aimed.it.z); }
     server.handle(ME, { type: 'ping', kind, name, x: to.x, y: to.y, z: to.z });
   }
-  /** Aliado caído ao alcance: segurar a tecla levanta; quem tem o aparelho resolve na hora. */
+  /** Aliado caído ao alcance: segurar a tecla levanta com a mão; quem tem o aparelho segura a outra tecla. */
   function rescue() {
-    const q = mates().find((m) => m.state === 'down' && Math.hypot(m.pos.x - me.pos.x, m.pos.z - me.pos.z) < 2.2 && Math.abs(m.pos.y - me.pos.y) < 1.5), hold = input.isDown('use') && player.state.speed < 0.6 && !work;
-    const now = me.helping ? server.actors.get(me.helping) : null; if (now && (!hold || now !== q)) server.handle(ME, { type: 'help', to: now.id, on: false }); if (!q) return false;
-    if (me.device && input.pressed('inspect')) { server.handle(ME, { type: 'device', to: q.id }); return true; }
+    const q = mates().find((m) => m.state === 'down' && Math.hypot(m.pos.x - me.pos.x, m.pos.z - me.pos.z) < 2.2 && Math.abs(m.pos.y - me.pos.y) < 1.5), still = player.state.speed < 0.6 && !work, tool = !!me.device && still && input.isDown('inspect'), hold = !tool && still && input.isDown('use');
+    const now = me.helping ? server.actors.get(me.helping) : null; if (now && (now !== q || !(now.tool ? tool : hold))) server.handle(ME, { type: now.tool ? 'device' : 'help', to: now.id, on: false }); if (!q) return false;
+    if (tool && !q.helper) server.handle(ME, { type: 'device', to: q.id, on: true });
+    if (q.helper === me && q.tool) { prompt = { key: 'inspect', text: `Usando o aparelho em ${q.name}` }; return true; }
     if (hold && !q.helper) server.handle(ME, { type: 'help', to: q.id, on: true });
     if (server.inRed(q.pos)) { prompt = { key: 'use', text: `Espere a zona vermelha passar para levantar ${q.name}` }; return true; }
-    prompt = { key: 'use', text: q.helper === me ? `Levantando ${q.name}` : `Segure para levantar ${q.name}${me.device ? `, ou ${keyOf('inspect')} para usar o aparelho` : ''}` }; return true;
+    prompt = { key: 'use', text: q.helper === me ? `Levantando ${q.name}` : `Segure para levantar ${q.name}${me.device ? `, ou ${keyOf('inspect')} por ${R.DEVICE.time} segundos para usar o aparelho` : ''}` }; return true;
   }
   /** Fora da partida, a câmera segue quem da equipe ainda joga; sem ninguém da equipe, qualquer um. */
   const teamLeft = () => !!me && mates().some((q) => q.state !== 'out'); let seenId = '';
@@ -460,7 +470,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     ping(); for (let i = pings.length - 1; i >= 0; i--) if ((pings[i].t -= dt) <= 0) pings.splice(i, 1);
     if ((callT -= dt) <= 0) { callT = 3.2; for (const q of mates()) if (q.state === 'down') bus.emit('som', { name: 'ajuda', position: q.pos, gain: 0.7, near: 12, solid: 0.4 }); }
     player.free.on = s.alive && input.isDown('free'); weapons.setRules({ locked: !alive || !!work || pack.open || pad.open || player.free.on || Math.abs(player.free.yaw) > 0.05 });
-    player.limit.low = down; player.limit.leap = R.LEAP; player.limit.speed = down ? 0.55 : R.PACE * (me.boost > 0 ? R.BOOST.speed : 1) * (alive && me.pos.y < SEA - 0.45 ? 0.62 : 1) * (work && R.SUPPLIES[work.what].walk ? 0.7 : 1);
+    player.limit.low = down; player.limit.leap = R.LEAP; player.limit.speed = down ? (me.helper === me ? 0.02 : 0.55) : R.PACE * (me.boost > 0 ? R.BOOST.speed : 1) * (alive && me.pos.y < SEA - 0.45 ? 0.62 : 1) * (work && R.SUPPLIES[work.what].walk ? 0.7 : 1);
     stock(); me.speed = s.speed; me.low = s.crouch > 0.5; me.prone = s.prone > 0.5; lay(alive);
     if (alive && input.pressed('bag')) pack.toggle(!pack.open); if (pack.open && !alive) pack.toggle(false); pack.update(dt, work && { name: R.SUPPLIES[work.what].name, left: (1 - work.k) * R.SUPPLIES[work.what].time, k: work.k }); if (input.pressed('map')) mapOn = !mapOn;
     prompt = null; aimed = null; hums(dt);
@@ -472,8 +482,9 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
         const no = aimed.it ? refusal(aimed.it) : ''; prompt = { key: 'use', text: aimed.crate ? 'Abrir o drop' : aimed.chest ? `Abrir o baú (${R.TIERS[aimed.chest.tier].name})` : no ? `${R.itemName(aimed.it)}: ${no.toLowerCase()}` : `Pegar ${R.itemName(aimed.it)} (${R.TIERS[aimed.it.tier].name})`, tier: (aimed.it ?? aimed.chest ?? aimed.crate).tier };
         if (input.pressed('use') && !no) if (aimed.it) grab(aimed.it); else server.handle(ME, aimed.crate ? { type: 'crate', i: aimed.crate.i } : { type: 'chest', i: aimed.chest.i });
       }
-    } else if (down) { if (me.device) { prompt = { key: 'inspect', text: 'Usar o aparelho de ressurreição' }; if (input.pressed('inspect')) server.handle(ME, { type: 'device' }); } } else if (mine?.stage === 'plane' && server.plane.t * server.plane.speed > 90) prompt = { key: 'inspect', text: 'Pular do avião' }; else if (mine?.stage === 'fall') prompt = { key: 'inspect', text: 'Abrir o paraquedas' };
-    pad.update(dt); if (pad.open && !alive) pad.close(); if (nuke) blast(dt); finder.update(!net && !nuke && server.phase === 'play', server.computer, server.code, R.PC_TIME - server.time); noises(dt); raid(); sky(dt); visual.zone(server.zone); visual.update(dt, server.items); world.scenery?.update(dt, camera.position); paint(dt);
+    } else if (down) { const using = me.helper === me, hold = input.isDown('inspect');
+      if (me.device && (using || !me.helper)) { prompt = { key: 'inspect', text: using ? 'Continue segurando' : `Segure por ${R.DEVICE.time} segundos para usar o aparelho` }; if (hold && !using) server.handle(ME, { type: 'device', on: true }); else if (!hold && using) server.handle(ME, { type: 'device', on: false }); } } else if (mine?.stage === 'plane' && server.plane.t * server.plane.speed > 90) prompt = { key: 'inspect', text: 'Pular do avião' }; else if (mine?.stage === 'fall') prompt = { key: 'inspect', text: 'Abrir o paraquedas' };
+    pad.update(dt); if (pad.open && !alive) pad.close(); if (nuke) blast(dt); finder.update(!net && !nuke && server.phase === 'play', server.computer, server.code, R.PC_TIME - server.time); noises(dt); beeps(dt); raid(); sky(dt); visual.zone(server.zone); visual.update(dt, server.items); world.scenery?.update(dt, camera.position); paint(dt);
     if (endIn > 0 && (endIn -= dt) <= 0) { input.release(); show(); }
   }
   /** Um quadro da sala de espera. */
@@ -582,13 +593,13 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   }
   function room({ members, owner }) { if (!net) return true; if (owner !== net.owner) return false; if (hosting()) for (const m of net.members) if (!members.some((q) => q.id === m.id)) net.host?.leave(m.id); net.members = members; net.transport.setPlayers?.(members.length); return true; }
 
-  const raising = () => { const q = me.helping ? server.actors.get(me.helping) : me.state === 'down' && me.helper ? me : null; return q ? { text: q === me ? `${nameOf(me.helper.id)} está levantando você` : `Levantando ${q.name}`, k: q.helped / R.RAISE, time: R.RAISE } : null; };
+  const raising = () => { const q = me.helping ? server.actors.get(me.helping) : me.state === 'down' && me.helper ? me : null; const time = q?.tool ? R.DEVICE.time : R.RAISE; return q ? { text: q.tool ? 'Usando o aparelho' : q === me ? `${nameOf(me.helper.id)} está levantando você` : `Levantando ${q.name}`, k: q.helped / time, time } : null; };
   function paint(dt) {
     const s0 = player.state, t = server.time, free = server.free, w = server.mode.zone, away = Math.hypot(me.pos.x - server.zone.x, me.pos.z - server.zone.z) - server.zone.r;
     const step = t < w.wait ? ['A zona fecha em', w.wait - t] : null;
     if (warming) { /* ainda não começou */ } else if (warned === '' && t >= w.wait - 10 && t < w.wait && calm) { calm = false; hud.note('A zona fecha em 10 segundos', 'Veja o círculo azul no mapa.', 4); bus.emit('som', { name: 'zona.aviso', gain: 0.32, group: 'feedback', priority: 3, wobble: 0 }); } else if (warned === '' && t >= w.wait) { warned = 'zone'; pulseT = 0; bus.emit('som', { name: 'zona.sirene', gain: 0.4, group: 'feedback', priority: 4, wobble: 0 }); hud.note('A zona começou a fechar', 'Fique dentro do círculo azul do mapa.', 5); } else if (warned === 'zone' && !free) { warned = 'real'; hud.note('Agora é para valer', 'Quem morrer está fora da partida.', 5); }
     const seen = me.state === 'out' && watching ? watching : null;
-    hud.update(dt, { id: ME, warm: warming, alive: server.alive, kills: me.kills, free, clock: warming ? server.warm : free ? R.FREE_TIME - t : Math.max(0, w.close - t), part: warming ? server.warm / WARM_NET : free ? 1 - t / R.FREE_TIME : (w.close - t) / (w.close - R.FREE_TIME), phase: warming ? 'Decolagem em' : free ? 'Quem morre volta' : 'Zona fecha', hp: seen ? seen.hp : me.state === 'out' || me.state === 'wait' ? 0 : me.hp, air: !!mine, boostOf: R.BOOST.time, bag, nades: nades(), vest: (seen ?? me).vest, helmet: (seen ?? me).helmet, weapon: weapons.state.id, boost: me.boost, prompt, work: raising() ?? (work && { text: `Usando ${R.SUPPLIES[work.what].name}`, k: work.k, time: R.SUPPLIES[work.what].time }), device: me.device, down: me.state === 'down' ? { left: me.left, full: me.full, help: !!me.helper } : null, marks: marks(), mates: squad > 1 ? mates() : [], teams: squad > 1 ? server.teamsAlive : 0, watching: me.state === 'out' ? watching?.name : '', third: watcher.third, swap: !!state.watching && !state.watching.drive.down && !state.watching.drive.sky, spy: !!seen && seen.team !== me.team, others: !!seen && server.list.filter((q) => q !== me && (q.team === me.team || !teamLeft()) && (q.state === 'play' || q.state === 'air' || q.state === 'down')).length > 1, pings,
+    hud.update(dt, { id: ME, warm: warming, alive: server.alive, kills: me.kills, free, clock: warming ? server.warm : free ? R.FREE_TIME - t : Math.max(0, w.close - t), part: warming ? server.warm / WARM_NET : free ? 1 - t / R.FREE_TIME : (w.close - t) / (w.close - R.FREE_TIME), phase: warming ? 'Decolagem em' : free ? 'Quem morre volta' : 'Zona fecha', hp: seen ? seen.hp : me.state === 'out' || me.state === 'wait' ? 0 : me.hp, air: !!mine, boostOf: R.BOOST.time, bag, nades: nades(), vest: (seen ?? me).vest, helmet: (seen ?? me).helmet, weapon: weapons.state.id, boost: me.boost, prompt, work: raising() ?? (work && { text: `Usando ${R.SUPPLIES[work.what].name}`, k: work.k, time: R.SUPPLIES[work.what].time }), device: me.device, down: me.state === 'down' ? { left: me.left, full: me.full, help: !!me.helper, self: me.helper === me } : null, marks: marks(), mates: squad > 1 ? mates() : [], teams: squad > 1 ? server.teamsAlive : 0, watching: me.state === 'out' ? watching?.name : '', third: watcher.third, swap: !!state.watching && !state.watching.drive.down && !state.watching.drive.sky, spy: !!seen && seen.team !== me.team, others: !!seen && server.list.filter((q) => q !== me && (q.team === me.team || !teamLeft()) && (q.state === 'play' || q.state === 'air' || q.state === 'down')).length > 1, pings,
       outside: away > 0 && me.state === 'play', away, zone: server.zone, red: warming ? null : server.red, next: step ? null : R.zoneAt(Math.min(t + 60, w.close), server.mode, server.last, nextZone), flight: warming || mine?.stage === 'plane' ? server.plane : null, regions: world.info.regions, me: seen ? seen.pos : me.pos, yaw: seen ? camera.rotation.y : player.state.yaw, map: mapOn && !pack.open, crates: server.crates, table: input.isDown('score') || scoreOpen(), pointer: scoreOpen(), code: parts.nuke && mine?.stage === 'plane' ? server.code : '',
       list: () => [...server.list].sort((x, y) => (x.state === 'out') - (y.state === 'out') || x.place - y.place || y.kills - x.kills) });
   }

@@ -10,9 +10,10 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), flat = (a, b
  * info: o da ilha; mode: 'big' | 'mini'; people: [{ id, name, team, bot, pos }]; ground(x, z): altura do chão.
  * parts: o que está ligado (baús, ficar caído, aparelhos, sala secreta, computador nuclear).
  * warm: s de sala de espera na praia antes de o avião decolar (aviso takeoff).
+ * past: a partida anterior neste navegador, { x, z } de onde a zona fechou e bolt se um raio acertou alguém: a zona muda de lugar e o raio não se repete.
  * Estados de cada um: air (avião ou queda), play, down (caído), wait (vai renascer), out (fora da partida).
  */
-export function createServer({ info, mode: modeId, people, seed, ground, emit, parts = R.PARTS, warm = 0 }) {
+export function createServer({ info, mode: modeId, people, seed, ground, emit, parts = R.PARTS, warm = 0, past = null }) {
   const mode = R.MODES[modeId], rnd = R.lottery(seed), actors = new Map(), items = new Map();
   let time = 0, next = 1, phase = warm > 0 ? 'warm' : 'play', dropN = 0, placed = people.length, won = null;
   const say = (type, more) => emit({ type, ...more });
@@ -20,11 +21,11 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   const list = [...actors.values()], teams = [...new Set(list.map((a) => a.team))];
 
   // ---------- Sorteios da partida ----------
-  const a = rnd() * 6.283, last = { x: Math.cos(a) * rnd() ** 0.5 * 180, z: Math.sin(a) * rnd() ** 0.5 * 144 };
-  for (let i = 0; i < 30 && ground(last.x, last.z) < 5.4; i++) { last.x *= 0.85; last.z *= 0.85; }
+  const last = { x: 0, z: 0 }; // onde a zona termina: qualquer lugar em terra firme, longe de onde terminou na partida anterior (Nando, 30/12)
+  for (let i = 0; i < 90; i++) { const a = rnd() * 6.283, r = 250 * Math.sqrt(rnd()), x = Math.cos(a) * r, z = Math.sin(a) * r; if ([[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].some(([p, q]) => ground(x + p, z + q) < 5.4) || (past && Math.hypot(x - past.x, z - past.z) < 150)) continue; last.x = x; last.z = z; break; }
   const zone = { x: 0, z: 0, r: 999 }, code = R.nuclearCode(rnd);
   const panels = info.pits.map(() => null); // só os bunkers sorteados têm sala: { tries, lock, open }; os outros são parede
-  if (parts.secret) { const free = info.pits.map((_, i) => i); for (let n = R.vaults(free.length); n > 0; n--) panels[free.splice(Math.floor(rnd() * free.length), 1)[0]] = { tries: 0, lock: 0, open: false }; }
+  if (parts.secret) { const free = info.pits.map((_, i) => i); for (let n = R.vaults(rnd); n > 0; n--) panels[free.splice(Math.floor(rnd() * free.length), 1)[0]] = { tries: 0, lock: 0, open: false }; }
   let computer = null; // surge aos PC_TIME
   const angle = rnd() * 6.283, side = (rnd() - 0.5) * 144, plane = { x: Math.cos(angle) * -468 - Math.sin(angle) * side, z: Math.sin(angle) * -468 + Math.cos(angle) * side, dx: Math.cos(angle), dz: Math.sin(angle), speed: 25, y: 128, long: 936 };
 
@@ -48,11 +49,14 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
 
   // ---------- Tempestade ----------
-  const weather = forecast(seed, mode), rain = [], burnt = [], bolts = { wait: 4, hits: 1 + Math.floor(rnd() * 3), last: -99 }; // hits: de 1 a 3 pessoas atingidas na partida inteira
+  const weather = forecast(seed, mode), rain = [], burnt = [], bolts = { wait: 4, hits: past?.bolt ? 0 : 1 }; // hits: no máximo 1 pessoa atingida a cada 2 partidas
   /** Raios: a maioria só no céu; alguns numa árvore, que pega fogo; muito raro em alguém, e nunca embaixo de um teto. */
   function thunder(dt) {
     rainAt(weather, time, rain); const s = rain.find((c) => c.storm && c.k > 0.55); if (!s || (bolts.wait -= dt) > 0) return; bolts.wait = 3.5 + rnd() * 7; const luck = rnd();
-    if (bolts.hits > 0 && luck < 0.16 && time - bolts.last > 20) { const l = list.filter((p) => p.state === 'play' && rainOn(rain, p.pos.x, p.pos.z) > 0.4 && !ground.covered?.(p.pos)), p = l[Math.floor(rnd() * l.length)]; if (p) { bolts.hits--; bolts.last = time; say('bolt', { x: p.pos.x, y: p.pos.y, z: p.pos.z, tree: -1 }); hurt(p, null, 'raio', 'torso', 999, {}); return; } }
+    if (bolts.hits > 0 && luck < 0.16) { // quase sempre gente; bot, só de vez em quando
+      const l = list.filter((p) => p.state === 'play' && !(p.shield > 0) && rainOn(rain, p.pos.x, p.pos.z) > 0.4 && !ground.covered?.(p.pos)), who = l.filter((p) => !p.bot), q = who.length ? who : rnd() < 0.15 ? l : [], p = q[Math.floor(rnd() * q.length)];
+      if (p) { bolts.hits--; say('bolt', { x: p.pos.x, y: p.pos.y, z: p.pos.z, tree: -1, on: p.id }); hurt(p, null, 'raio', 'torso', R.BOLT, {}); return; }
+    }
     if (luck < 0.5 && burnt.length < 9 && info.trees) for (let k = 0; k < 40; k++) { const i = Math.floor(rnd() * info.trees.length), t = info.trees[i]; if (t.kind === 'palm' && k < 30 || rainOn(rain, t.x, t.z) < 0.4 || burnt.some((b) => b[0] === i)) continue; burnt.push([i, time]); say('bolt', { x: t.x, y: t.y + 5 * t.s, z: t.z, tree: i }); return; }
     const q = rnd() * 6.283, d = s.r * Math.sqrt(rnd()); say('bolt', { x: s.x + Math.cos(q) * d, y: 90 + rnd() * 25, z: s.z + Math.sin(q) * d, tree: -1 });
   }
@@ -95,7 +99,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
   function fall(p, by, weapon, extra = {}) { // acabou: volta de paraquedas nos primeiros minutos, ou está fora
     credit(p, by, weapon ?? p.downWeapon ?? '', extra);
-    const back = free() && !extra.final, loot = []; p.vest?.left > 0 && loot.push({ kind: 'vest', what: p.vest.kind, left: p.vest.left }); p.helmet && loot.push({ kind: 'helmet', what: p.helmet }); for (let i = 0; i < p.device; i++) loot.push({ kind: 'device', what: 'device' });
+    if (p.helper) stopHelp(p); if (p.helping) stopHelp(actors.get(p.helping)); const back = free() && !extra.final, loot = []; p.vest?.left > 0 && loot.push({ kind: 'vest', what: p.vest.kind, left: p.vest.left }); p.helmet && loot.push({ kind: 'helmet', what: p.helmet }); for (let i = 0; i < p.device; i++) loot.push({ kind: 'device', what: 'device' });
     if (p.bot && p.gun) { const c = R.caliber(p.gun); loot.push({ kind: 'gun', what: p.gun, mag: 20 }, { kind: 'ammo', what: c, n: R.AMMO_PACK[c] }, { kind: 'med', what: 'bandagem' }); }
     if (loot.length) spill(loot, p.pos.x, ground.under?.(p.pos) ?? p.pos.y, p.pos.z);
     p.vest = null; p.helmet = ''; p.device = 0; p.boost = 0; p.gun = ''; p.hp = 0;
@@ -123,18 +127,18 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   /** amount: antes do colete. Devolve o que tirou de verdade. */
   function hurt(p, by, weapon, part, amount, extra = {}) {
     if (phase !== 'play' || (p.state !== 'play' && p.state !== 'down') || p.shield > 0 || (by && by !== p && by.team === p.team)) return 0;
-    let d = R.settle(weapon, part, amount, p.state === 'down' ? { vest: null, helmet: p.helmet } : p); d = Math.min(d, p.hp);
+    let d = R.settle(weapon, part, amount, p.state === 'down' ? { vest: null, helmet: p.helmet } : p); d = Math.min(d, weapon === 'queda' ? Math.max(0, p.hp - 1) : p.hp);
     p.hp -= d; if (p.hp < 0.5) p.hp = 0;
     if (by && by !== p) { by.damage += d; p.hurt.set(by, (p.hurt.get(by) ?? 0) + d); p.lastBy = by; }
     const team = p.state === 'play' && parts.down && mates(p).some(standing), falls = p.hp <= 0 && (team || (p.state === 'play' && parts.down && p.device > 0)); // sozinho e sem aparelho não há por que esperar no chão
-    if (p.helper) stopHelp(p);
-    if (p.helping) { const q = actors.get(p.helping); if (q) stopHelp(q); }
+    if (p.helper && !p.tool) stopHelp(p); // levantar com a mão para quando alguém leva dano; o aparelho continua
+    if (p.helping) { const q = actors.get(p.helping); if (q && !q.tool) stopHelp(q); }
     say('hurt', { id: p.id, by: by?.id ?? null, weapon, part, amount: d, hp: falls ? 1 : p.hp, vest: p.vest ? { ...p.vest } : null, state: p.state, ...extra });
     if (p.hp <= 0) { if (falls) knock(p, by, weapon, { part }); else fall(p, by, weapon, { part, ...extra }); }
     return d;
   }
-  function stopHelp(p) { const q = p.helper; p.helper = null; p.helped = 0; if (q) q.helping = null; say('help', { id: p.id, by: q?.id ?? null, on: false }); }
-  function raise(p, hp, by, how) { p.state = 'play'; p.hp = hp; p.left = 0; p.helped = 0; if (p.helper) p.helper.helping = null; p.helper = null; p.hurt.clear(); say('up', { id: p.id, hp, by: by?.id ?? null, how }); }
+  function stopHelp(p) { const q = p.helper; p.helper = null; p.helped = 0; p.tool = false; if (q) q.helping = null; say('help', { id: p.id, by: q?.id ?? null, on: false }); }
+  function raise(p, hp, by, how) { p.state = 'play'; p.hp = hp; p.left = 0; p.helped = 0; p.tool = false; if (p.helper) p.helper.helping = null; p.helper = null; p.hurt.clear(); say('up', { id: p.id, hp, by: by?.id ?? null, how }); }
 
   // ---------- Pedidos ----------
   const near = (p, o, r = REACH) => dist(p.pos, o) < r;
@@ -158,11 +162,12 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       const q = actors.get(m.to); if (!q) return;
       if (!m.on) { if (q.helper === p) stopHelp(q); return; }
       if (q.state !== 'down' || q.team !== p.team || p.state !== 'play' || q.helper || !near(p, q.pos) || inRed(q.pos)) return; // na zona vermelha não dá: só depois que ela passa
-      q.helper = p; q.helped = 0; p.helping = q.id; say('help', { id: q.id, by: p.id, on: true });
+      q.helper = p; q.helped = 0; q.tool = false; p.helping = q.id; say('help', { id: q.id, by: p.id, on: true });
     },
-    device(p, m) { // em si mesmo caído, ou num amigo caído ao lado
-      const q = actors.get(m.to ?? p.id); if (!q || !p.device || q.state !== 'down' || q.team !== p.team || (q !== p && (p.state !== 'play' || !near(p, q.pos)))) return;
-      p.device--; if (q !== p) p.assists++; raise(q, 100, p, 'device'); say('gear', { id: p.id, device: p.device });
+    tumble(p, m) { const d = R.fallDamage(m.h); if (d && p.state === 'play') hurt(p, null, 'queda', 'torso', d); }, // caiu de bem alto
+    device(p, m) { // em si mesmo caído, ou num amigo caído ao lado: segura a tecla por 8 s e o aparelho só é gasto no fim
+      const q = actors.get(m.to ?? p.id); if (q && m.on === false) { if (q.helper === p && q.tool) stopHelp(q); return; } if (!q || q.helper || p.helping || !p.device || q.state !== 'down' || q.team !== p.team || (q !== p && (p.state !== 'play' || !near(p, q.pos)))) return;
+      q.helper = p; q.helped = 0; q.tool = true; p.helping = q.id; say('help', { id: q.id, by: p.id, on: true, tool: true });
     },
     ping(p, m) { say('ping', { id: p.id, team: p.team, kind: m.kind, x: m.x, y: m.y, z: m.z, name: m.name }); },
     panel(p, m) {
@@ -194,7 +199,11 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       if (p.shield > 0) p.shield -= dt; if (p.boost > 0) p.boost = Math.max(0, p.boost - dt);
       if (p.state === 'wait' && (p.left -= dt) <= 0) { p.state = 'air'; p.hp = 100; p.shield = 60; p.hurt.clear(); const q = rnd() * 6.283, r = Math.min(zone.r * 0.6, 180) * Math.sqrt(rnd()), mate = mates(p).find((o) => o.state === 'play'), at = mate ? mate.pos : { x: zone.x + Math.cos(q) * r, z: zone.z + Math.sin(q) * r }; say('back', { id: p.id, x: at.x + (mate ? rnd() * 20 - 10 : 0), z: at.z + (mate ? rnd() * 20 - 10 : 0) }); continue; }
       if (p.state === 'down') {
-        if (p.helper) { if (p.helper.state !== 'play' || !near(p.helper, p.pos)) stopHelp(p); else if ((p.helped += dt) >= R.RAISE) { p.helper.assists++; raise(p, 50, p.helper, 'friend'); continue; } } // o relógio para enquanto alguém ajuda
+        if (p.helper && p.tool) {
+          const h = p.helper; if (!h.device || (h !== p && (h.state !== 'play' || !near(h, p.pos)))) stopHelp(p);
+          else if ((p.helped += dt) >= R.DEVICE.time) { h.device--; if (h !== p) h.assists++; raise(p, R.DEVICE.hp, h, 'device'); say('gear', { id: h.id, device: h.device }); continue; }
+          else if (h === p) p.left = Math.max(0.05, p.left - dt); // sozinho, o tempo continua correndo, mas o aparelho segura até o fim
+        } else if (p.helper) { if (p.helper.state !== 'play' || !near(p.helper, p.pos)) stopHelp(p); else if ((p.helped += dt) >= R.RAISE) { p.helper.assists++; raise(p, 50, p.helper, 'friend'); continue; } } // o relógio para enquanto alguém ajuda
         else if (!inRed(p.pos) && (p.left -= dt) <= 0) { fall(p, null, p.downWeapon); continue; }
       }
       if (p.state !== 'play' && p.state !== 'down') continue;

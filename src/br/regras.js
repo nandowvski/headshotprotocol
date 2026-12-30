@@ -64,7 +64,7 @@ export function bodyDamage(id, part, distance, left = 1) {
 }
 /** Dano final em quem veste `who` = { vest: { kind, left } | null, helmet: 'epico' | 'lendario' | '' }. Gasta o colete. */
 export function settle(id, part, amount, who) {
-  const w = CONFIG.weapons[id], gun = w?.kind === 'gun';
+  const w = CONFIG.weapons[id], gun = w?.kind === 'gun'; if (id === 'none') return Math.round(amount * (who.vest?.left > 0 ? PUNCH_VEST : 1));
   if (gun && part === 'head') {
     const t = gunTier(id), h = HELMETS[who.helmet]; if (t === LEGEND || id === 'scout') return 200;
     return h ? h.head[t] : (who.vest ? VEST_HEAD : BARE_HEAD)[t];
@@ -74,7 +74,7 @@ export function settle(id, part, amount, who) {
   return Math.max(1, Math.round(amount));
 }
 
-export const FREE_TIME = 180; // s em que quem morre volta (Nando, 29/12: eram 5 minutos)
+export const FREE_TIME = 60; // s em que quem morre volta (Nando, 30/12: 1 minuto; eram 3)
 export const PC_TIME = 120; // s até o computador nuclear surgir, já ligado, numa casa sorteada (Nando, 30/12)
 export const POINTS = [10, 7, 5, 3, 2]; export const pointsFor = (place) => POINTS[place - 1] ?? 1;
 /** big: até 32; mini: 5 a 10. Tempos em segundos desde que o avião decola. */
@@ -85,11 +85,16 @@ export const MODES = {
 export const DEVICES = 10; // aparelhos de ressurreição espalhados, fora os dos drops
 export const TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
 export const RAISE = 10; // s segurando a tecla para levantar alguém
+export const DEVICE = { time: 8, hp: 25 }; // aparelho de ressurreição: s segurando a tecla e a vida com que a pessoa volta (Nando, 30/12)
+export const BOLT = 80; // dano do raio, com ou sem colete (Nando, 30/12)
+/** Queda: só de bem alto (mais de 9 m), de 5 a 10 de dano, sem contar colete. Queda nunca mata: sobra 1 de vida. */
+export const fallDamage = (h) => (h < 9 ? 0 : Math.round(Math.min(10, 5 + (h - 9) * 0.5)));
+export const PUNCH_VEST = 0.65; // com qualquer colete, uns 8 socos em vez de 5
 const START = 396, END = 5;
 /** Círculo seguro no instante t. Fecha sem parar (Nando, 30/12: 5 minutos na partida grande e 3 e meio na curta), do tamanho da ilha até 5 m, escorregando para o ponto final. */
 export function zoneAt(t, mode, last, out = {}) {
   const { wait, close } = mode.zone, u = Math.min(Math.max((t - wait) / (close - wait), 0), 1), k = 1 - (1 - u) ** 1.35;
-  out.r = START + (END - START) * k; const m = Math.min(1, k * 1.12); out.x = last.x * m; out.z = last.z * m; return out;
+  out.r = START + (END - START) * k; const m = Math.min(1, k * 1.25); out.x = last.x * m; out.z = last.z * m; return out;
 }
 /** Zona vermelha (Nando, 30/12): menor, andando devagar pela ilha, com bombas caindo do céu, sempre inteira dentro do círculo seguro e em cima da terra.
  *  Encolhe com o círculo e some quando ele fica pequeno, para não estragar o fim da partida. O caminho sai só da semente e do círculo, então é igual em todas as telas. */
@@ -125,8 +130,8 @@ export function chestLoot(tier, rnd) {
   return out;
 }
 export const dropLoot = (parts = PARTS) => [...(parts.devices ? [{ kind: 'device', what: 'device' }] : []), ...withAmmo('awp', 5), ...withAmmo('ak47', 2), { kind: 'vest', what: 'lendario' }, { kind: 'helmet', what: 'lendario' }, { kind: 'med', what: 'kit' }, { kind: 'nade', what: 'he' }, { kind: 'nade', what: 'smoke' }];
-/** Bunkers com porta de código: metade dos que existem na ilha (Nando, 30/12: de 10, 5). Dentro, um colete e um capacete Souvenir para cada pessoa da equipe e duas das três lendárias. */
-export const vaults = (pits) => Math.floor(pits / 2);
+/** Bunkers com porta de código: 3 ou 4 dos 10 da ilha por partida (Nando, 30/12). Dentro, um colete e um capacete Souvenir para cada pessoa da equipe e duas das três lendárias. */
+export const vaults = (rnd) => 3 + Math.floor(rnd() * 2);
 const VAULT_GUNS = [['ak47', 'awp'], ['aug', 'ak47'], ['awp', 'aug']];
 export function vaultLoot(squad, rnd) {
   const wear = []; for (let i = 0; i < squad; i++) wear.push({ kind: 'vest', what: 'souvenir' }, { kind: 'helmet', what: 'souvenir' }); const two = pick(VAULT_GUNS, rnd);

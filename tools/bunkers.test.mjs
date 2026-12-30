@@ -8,7 +8,7 @@ await page.evaluate(() => { const g = __game; g.input.capture = async () => true
   g.run = (s) => { const S = g.royale.server; for (let i = 0; i < s * 60; i++) { for (const p of S.list) { p.shield = 9; if (p.bot) p.hp = 100; } g.step(1 / 60); } }; });
 for (const [kind, squad] of [['big', 1], ['big:esquadrao', 4]]) {
   await page.evaluate((k) => __game.begin(k), kind);
-  let r = await page.evaluate(() => { const S = __game.royale.server; return [S.panels.filter(Boolean).length, S.panels.length, [...S.items.values()].filter((i) => i.what === 'souvenir').length]; }); ok(r[0] === 5 && r[1] === 10 && r[2] === 0, `${kind}: 5 de 10 bunkers com porta, e nada Souvenir fora deles`, r.join());
+  let r = await page.evaluate(() => { const S = __game.royale.server; return [S.panels.filter(Boolean).length, S.panels.length, [...S.items.values()].filter((i) => i.what === 'souvenir').length]; }); ok((r[0] === 3 || r[0] === 4) && r[1] === 10 && r[2] === 0, `${kind}: 3 ou 4 dos 10 bunkers com porta, e nada Souvenir fora deles`, r.join());
   r = await page.evaluate(() => {
     const g = __game, S = g.royale.server, P = g.player.state, res = [], count = () => { const m = {}; for (const i of S.items.values()) m[`${i.kind} ${i.what}`] = (m[`${i.kind} ${i.what}`] ?? 0) + 1; return m; };
     S.panels.forEach((v, i) => { const d = g.world.info.pits[i].door; P.position.set(d.x + 1.4, 0.1, d.z); P.velocity.set(0, 0, 0); P.yaw = Math.PI / 2; P.pitch = -0.1; g.run(0.3); const asks = document.body.innerText.includes('Digitar o código da porta'), before = count(); S.handle('eu', { type: 'panel', pit: i, code: '420' }); g.run(0.1); const after = count(), d2 = {}; for (const k in after) if (after[k] !== (before[k] ?? 0)) d2[k] = after[k] - (before[k] ?? 0); if (v) g.run(2.5);

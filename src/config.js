@@ -97,7 +97,7 @@ export const CONFIG = {
     he: grenade({ name: 'Granada explosiva', count: 3, fuse: 1.7, damage: 120, radius: 8.5 }),
     flash: grenade({ name: 'Flashbang', count: 3, fuse: 1.5, radius: 32, blind: 3.6 }), // blind: segundos no pior caso
     smoke: grenade({ name: 'Granada de fumaça', count: 3, fuse: 1.5 }), // tamanho, tempo e furos em CONFIG.smoke
-    none: { kind: 'none', category: 'knife', name: 'Mãos vazias', auto: false, equip: 0.2, reach: 1.5, quick: { damage: 20, head: 35, time: 0.46, hitAt: 0.36 } }, // o soco só existe no Battle Royale
+    none: { kind: 'none', category: 'knife', name: 'Mãos vazias', auto: false, equip: 0.2, reach: 1.5, quick: { damage: 20, head: 22, time: 0.46, hitAt: 0.36 } }, // o soco só existe no Battle Royale
     // C4: fases do plantio em fração do tempo; taps = instantes das teclas; arm = quando a luz acende e ela desce para o chão.
     c4: { kind: 'bomb', category: 'knife', name: 'C4', auto: false, equip: 0.6, inspect: 2.4, plantPhases: { taps: [0.16, 0.25, 0.34, 0.43, 0.52, 0.61, 0.7], arm: 0.8 } },
   },

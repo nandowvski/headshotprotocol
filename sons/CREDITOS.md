@@ -82,3 +82,7 @@ Montados por `tools/sons/cura.py`, só com gravações CC0 do OpenGameArt (cópi
 - Trovões: o de Emulius, acima, e "Misc SFX pack", https://opengameart.org/content/misc-sfx-pack
 - Fogo: https://opengameart.org/content/fire-crackling
 - Bomba: "100 CC0 SFX", de rubberduck, https://opengameart.org/content/100-cc0-sfx, e as explosões de Kostrava, acima. O assobio é síntese
+
+## Aparelho de ressurreição e choque do raio
+
+Feitos só por síntese em `tools/sons/aparelho.py` (nenhuma gravação).
