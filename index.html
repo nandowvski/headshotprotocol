@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="d635a843e4f5">
+<meta name="versao" content="c71e5db76396">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -463,6 +463,9 @@ body[data-game=destruicao] #gearbar{bottom:164px}#c4{right:20px;bottom:122px;bor
 @media(max-height:760px){.shop{min-height:0;height:calc(94vh - 122px)}#shopSheet{overflow:hidden}.sheet{padding:7px 13px}.sheet dl{gap:2px;font-size:12.5px}.sheet h3{font-size:24px}#money{font-size:42px}#buy header{padding-block:6px;margin-bottom:9px}#buy .how{margin-top:5px;font-size:13px}.wares{gap:4px}.wares button{min-height:54px}.colShop{gap:9px}}
 /* Treino mostra os dois lados: sem o preço, que é sempre grátis, tudo cabe na tela */
 body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destruicao]) .wares button{min-height:52px}body:not([data-game=destruicao]) .wares small{grid-area:2/2}
+/* Aviso de FPS baixo: uma linha pequena ao lado do contador */
+#slow{position:fixed;top:6px;right:128px;margin:0;padding:2px 9px;font-size:12px;line-height:1.5;color:var(--paper);background:rgb(10 13 18/.55);border-right:2px solid var(--ouro);border-radius:2px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}#slow.on{opacity:.9;visibility:visible;transition:opacity .6s}#fps[hidden]+#slow{right:10px}body:not([data-mode=playing]) #slow{display:none}
+body:not([data-map=direita]) #brTop{top:34px}body:not([data-map=direita]) #brFeed{top:80px} /* abaixo do contador de FPS e do aviso */
 </style>
 <style>
 /* Battle Royale no visual de 30/12. Vem depois de tema.css e usa as variáveis dele. */
@@ -609,6 +612,7 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 </section>
 <svg id="cursor" viewBox="0 0 24 24" hidden><path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/></svg>
 <div id="fps"></div>
+<p id="slow" role="status">FPS baixo. Diminua a qualidade em Configurações (Esc).</p>
 
 <main id="menu">
   <div id="news" role="status" hidden><p id="newsText"></p><button id="newsYes" type="button" class="go"></button><button id="newsNo" type="button"></button></div>
@@ -861,7 +865,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, ambient: 0.6, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, ambient: 0.6, quality: "alto", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
@@ -20961,6 +20965,59 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
   };
 }
 
+// src/avisofps.js
+var LOW = 50;
+var SETTLE = 8;
+var WINDOW = 6;
+var SHOW = 10;
+var AGAIN = 180;
+function createSlowNotice(el8, { active, quality: quality2 }) {
+  let playing2 = 0, frames = 0, sum = 0, left = 0, wait2 = 0, last2 = 0, seen = "";
+  const clear = () => {
+    frames = 0;
+    sum = 0;
+  };
+  const show = (on) => {
+    left = on ? SHOW : 0;
+    el8.classList.toggle("on", on);
+  };
+  return {
+    /** Uma vez por quadro, com o relógio em ms. */
+    frame(now3) {
+      const dt = (now3 - last2) / 1e3;
+      last2 = now3;
+      if (seen !== quality2()) {
+        seen = quality2();
+        playing2 = 0;
+        clear();
+        if (left) show(false);
+      }
+      if (dt > 1 || dt <= 0) {
+        clear();
+        return;
+      }
+      if (wait2 > 0) wait2 -= dt;
+      if (left > 0 && (left -= dt) <= 0) show(false);
+      if (!active()) {
+        playing2 = 0;
+        clear();
+        if (left) show(false);
+        return;
+      }
+      playing2 += dt;
+      if (playing2 < SETTLE || wait2 > 0 || seen === "baixo") return;
+      frames++;
+      sum += dt;
+      if (sum < WINDOW) return;
+      if (frames / sum < LOW) {
+        show(true);
+        wait2 = AGAIN;
+      }
+      clear();
+    }
+  };
+}
+
 // src/hud.js
 import * as THREE25 from "three";
 
@@ -21648,6 +21705,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   if (!document.querySelector(`input[name=crossColor][value="${settings.crossColor}"]`)) settings.crossColor = CONFIG.settings.crossColor;
   if (!["cruz", "ambos", "ponto"].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
+  if (!settings.qualityPicked && settings.quality === "medio") settings.quality = CONFIG.settings.quality;
   if (settings.crossSize) {
     const k = settings.crossSize;
     delete settings.crossSize;
@@ -21703,6 +21761,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     for (const k in checks) checks[k].checked = settings[k];
     $("fps").hidden = !settings.fps;
   }
+  const slow = createSlowNotice($("slow"), { active: () => document.body.dataset.mode === "playing", quality: () => settings.quality });
   function save() {
     try {
       localStorage.setItem(KEY2, JSON.stringify(settings));
@@ -21720,6 +21779,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   });
   document.querySelectorAll("input[name=quality]").forEach((r) => r.addEventListener("change", () => {
     settings.quality = r.value;
+    settings.qualityPicked = true;
     changed();
   }));
   document.querySelectorAll("input[name=crossColor]").forEach((r) => r.addEventListener("change", () => {
@@ -22445,6 +22505,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     // Contador: quadros por segundo e quanto o jogo gasta por quadro (o navegador trava o FPS no Hz do monitor).
     frame(now3, ms) {
       mapDemo.update(now3);
+      slow.frame(now3);
       frames++;
       busy += ms;
       if (now3 - since < 500) return;
@@ -23193,7 +23254,7 @@ var MAX2 = 28;
 var WALL2 = 0.16;
 var WAIT = 0.6;
 var HIGH = 2.2;
-var LOW = -0.8;
+var LOW2 = -0.8;
 function createDrops({ scene: scene2, world: world2, bus: bus2 }) {
   const ray = { distance: 0, point: new THREE27.Vector3(), normal: new THREE27.Vector3(), surface: "" };
   const dir = new THREE27.Vector3(), from2 = new THREE27.Vector3(), axisY = new THREE27.Vector3(0, 1, 0), tilt = new THREE27.Quaternion(), turn2 = new THREE27.Quaternion(), goal = new THREE27.Quaternion();
@@ -23294,7 +23355,7 @@ function createDrops({ scene: scene2, world: world2, bus: bus2 }) {
       const it = items[i];
       if (!it.live || it.planted || it.age < WAIT) continue;
       const x = it.position.x - position.x, y = it.position.y - position.y, z = it.position.z - position.z, d = x * x + z * z;
-      if (d > far3 || y > HIGH || y < LOW || test && !test(it) || !clear(position, it)) continue;
+      if (d > far3 || y > HIGH || y < LOW2 || test && !test(it) || !clear(position, it)) continue;
       far3 = d;
       best = it;
     }
