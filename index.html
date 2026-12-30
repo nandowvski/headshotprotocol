@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="f157dea45006">
+<meta name="versao" content="4ad47ac02e95">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -201,7 +201,7 @@ body[data-gate] #menu :is(.home>:not(.notice),.gear,.slots,.tips,#news,[data-bac
 button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabled{cursor:default;filter:none}#startRoom:disabled{background:#43474c;border-color:#43474c;color:#c4c5c0}[aria-busy=true]{opacity:.6}
 .say{min-height:22px;font-weight:700}.say:empty{visibility:hidden}.say.bad{color:#ff9a8c}.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mode.bomb em{color:var(--red)}#who button{width:100%}#who p{margin:0;display:flex;align-items:center;gap:10px;padding:0 0 0 24px;background:rgb(21 23 26/.72);border-radius:4px}#whoName{flex:1;overflow:hidden;text-overflow:ellipsis;font-size:18px}#who p button{width:auto}
-#palCount{float:right;background:#fff;color:var(--red);border-radius:3px;padding:1px 9px 3px;font-size:24px}
+.tags{display:flex;gap:6px;margin-left:auto}.tags span{border-radius:3px;padding:3px 9px 4px;font-size:17px;line-height:1;color:#fff;background:var(--red)}.tags #palMail{background:var(--blue);color:#0b1017}.tags [hidden]{display:none}#toFriends{display:flex;align-items:center}
 #news{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 18px;background:var(--paper);color:var(--ink);border-radius:4px}#news p{flex:1;margin:0;font-weight:700;overflow-wrap:anywhere}#news button{min-height:40px;padding:8px 16px}#news :focus-visible{outline-color:var(--ink)}
 .places{display:grid;grid-template-columns:2fr 2fr 1fr;gap:12px}.place{position:relative}.place input{position:absolute;opacity:0}.place>span,.place.off{height:112px;display:flex;align-items:center;gap:20px;padding:12px 20px;border-radius:4px;background:#2a2d31;border:2px solid #50555b}.place b{font:800 32px/1 var(--big);color:#fff}
 .place svg{height:76px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.place input:checked+span{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}.place input:focus-visible+span{outline:3px solid var(--paper);outline-offset:3px}
@@ -365,7 +365,7 @@ body[data-mode=menu]:not([data-screen=home]) #menu{background-color:rgb(9 12 17/
 .second{background:linear-gradient(90deg,rgb(30 38 49/.95),rgb(30 38 49/.6));border:0;border-left:3px solid rgb(255 255 255/.22);text-transform:uppercase;font-weight:700;border-radius:0}.second:hover,.second[aria-expanded=true]{background:linear-gradient(90deg,rgb(49 60 76/.98),rgb(49 60 76/.6));border-left-color:var(--red)}
 [data-screen=modes] .home .main{background:linear-gradient(100deg,#ff5140,#e02d22)}
 #who>button{background:none;border:0;border-left:3px solid transparent;text-align:left;color:#c9d1da;padding-left:24px}#who>button:hover{color:#fff;border-left-color:var(--red)}
-#who p{background:rgb(30 38 49/.6);border-radius:0;border-left:3px solid var(--verde)}#palCount{background:var(--red);color:#fff}
+#who p{background:rgb(30 38 49/.6);border-radius:0;border-left:3px solid var(--verde)}
 .tips{background:linear-gradient(270deg,rgb(9 12 17/.72),rgb(9 12 17/.42))!important;opacity:1!important;border-right:2px solid rgb(255 255 255/.25);border-radius:0!important;color:#e4e9ee}
 /* Equipamento embaixo */
 #menu .slots button{position:relative;background:linear-gradient(180deg,rgb(30 38 49/.72),rgb(14 18 25/.92));border:1px solid var(--fio);border-top:2px solid rgb(255 255 255/.2);border-radius:3px;overflow:hidden}
@@ -601,7 +601,7 @@ body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destr
   <nav class="home" aria-label="Menu">
     <button id="toModes" class="main" type="button">Jogar</button>
     <button id="toOptions" class="second" type="button" aria-expanded="false">Configurações</button>
-    <button id="toFriends" class="second" type="button">Amigos <span id="palCount" hidden></span></button>
+    <button id="toFriends" class="second" type="button">Amigos <span class="tags"><span id="palCount" hidden></span><span id="palMail" hidden></span></span></button>
     <div id="who"><button id="toLogin" type="button">Entrar ou criar conta</button><p id="whoIn" hidden><button id="toProfile" type="button" aria-label="Ver meu perfil"><strong id="whoName"></strong></button><button id="toNick" type="button">Trocar nick</button><button id="signOut" type="button" aria-label="Sair da conta">Sair</button></p></div>
     <p class="notice" role="alert" hidden></p>
   </nav>
@@ -5479,11 +5479,14 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
   group.name = "mundo";
   const noise3 = buildNoise();
   noise3.anisotropy = Math.min(4, renderer2?.capabilities.getMaxAnisotropy() ?? 1);
+  const sun = new THREE4.DirectionalLight(16770752, 4.25);
+  sun.position.set(-27, 44, 25);
+  const hemi = new THREE4.HemisphereLight(13623541, 12758412, 2.7);
   const cache3 = {};
   let cur = null;
   function build5(name) {
     const data = MAPS[name](), rec = { name, data, solids: buildSolids(data), ground: buildGroundMap(data) };
-    rec.looks = [null, mapMaterial(noise3, rec.ground, data), null];
+    rec.looks = [null, mapMaterial(noise3, rec.ground, sun, hemi, data), null];
     rec.mesh = new THREE4.Mesh(buildGeometry(data.chunks ? { ...data, ...data.chunks[0] } : data), rec.looks[1]);
     rec.mesh.name = "cenario";
     rec.mesh.castShadow = rec.mesh.receiveShadow = true;
@@ -5501,6 +5504,15 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
       rec.scenery = createScenery(data, { sun, hemi, sunDir, noise: noise3, renderer: renderer2 });
       rec.mesh.add(rec.scenery.group);
     }
+    rec.depth = rec.pieces.map((m) => {
+      const p = new THREE4.Mesh(m.geometry, DEPTH_ONLY);
+      p.name = "fundo";
+      p.renderOrder = -10;
+      p.matrixAutoUpdate = false;
+      p.visible = false;
+      m.add(p);
+      return p;
+    });
     rec.glass = buildGlass(data);
     if (rec.glass) rec.glass.matrixAutoUpdate = false;
     return rec;
@@ -5519,9 +5531,6 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
     terrain = rec.data.terrain ?? null;
   }
   use(cache3.treino = build5("treino"));
-  const sun = new THREE4.DirectionalLight(16770752, 4.25);
-  sun.position.set(-27, 44, 25);
-  const hemi = new THREE4.HemisphereLight(13623541, 12758412, 2.7);
   const sunDir = sun.position.clone().normalize();
   const sky = buildSky(sunDir), hills = buildBackdrop(sunDir), trees = buildTrees();
   const skies = [null, sky.material, null], leaves = [null, trees.material, null];
@@ -5602,6 +5611,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
   function show() {
     const d = detail === 2 && !richReady ? 1 : detail;
     for (const m of cur.pieces) m.material = lookOf(d);
+    for (const p of cur.depth) p.visible = d === 2;
     cur.scenery?.setDetail(d);
     if (d > 0) {
       sky.material = skies[d];
@@ -5992,136 +6002,122 @@ var SHADOW_CALL = THREE4.ShaderChunk.lights_fragment_begin.replace(
   /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \], [^;]*;/,
   "gSun = sunShadow( directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ); directLight.color *= gSun;"
 );
-function mapMaterial(noise3, ground, { BOUNDS: BOUNDS2, concrete = PALETTE.concrete }) {
-  const m = new THREE4.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE4.DoubleSide });
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, {
+function mapMaterial(noise3, ground, sun, hemi, { BOUNDS: BOUNDS2, concrete = PALETTE.concrete }) {
+  return new THREE4.ShaderMaterial({
+    lights: true,
+    fog: true,
+    uniforms: Object.assign(THREE4.UniformsUtils.merge([THREE4.UniformsLib.lights, THREE4.UniformsLib.fog]), {
       tNoise: { value: noise3 },
       tGround: { value: ground },
       uConcrete: { value: new THREE4.Color(concrete) },
-      uField: { value: new THREE4.Vector4(BOUNDS2.minX, BOUNDS2.minZ, BOUNDS2.maxX - BOUNDS2.minX, BOUNDS2.maxZ - BOUNDS2.minZ) }
-    });
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-      attribute vec4 aEdge; attribute float aKind;
-      varying vec4 vEdge; varying vec3 vW; varying vec3 vN; flat varying float vKind;`).replace("#include <begin_vertex>", `#include <begin_vertex>
-      vEdge = aEdge; vKind = aKind; vW = position; vN = normal;`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      uniform sampler2D tNoise, tGround; uniform vec3 uConcrete; uniform vec4 uField;
-      varying vec4 vEdge; varying vec3 vW; varying vec3 vN; flat varying float vKind;
-      vec3 bump = vec3(0.0); // inclinação da superfície, em eixos do mundo
-      // 1 em cima da linha, 0 fora, com a borda do tamanho do pixel; linha mais fina que o pixel perde força
-      float line(float d, float w, float a) { return (1.0 - smoothstep(w - a, w + a, d)) * min(1.0, w / a); }
-      float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`).replace("#include <color_fragment>", `#include <color_fragment>
-      {
-        float kind = floor(vKind), seed = kind == 11.0 ? 0.5 : fract(vKind);
-        bool flatUp = abs(vN.y) > 0.5;
-        vec3 T = flatUp ? vec3(1.0, 0.0, 0.0) : vec3(vN.z, 0.0, -vN.x), B = flatUp ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
-        vec2 uv = vec2(dot(vW, T), dot(vW, B)); // metros sobre a face
-        vec2 fw = fwidth(uv);
-        float a = clamp(max(fw.x, fw.y), 0.0015, 0.5);
-        float W = vEdge.x + vEdge.y, H = vEdge.z + vEdge.w;
-        float e = min(min(vEdge.x, vEdge.y), min(vEdge.z, vEdge.w));
-        bool wood = kind == 1.0 || kind == 9.0;
-        // Madeira: tábuas de uns 18 cm ao longo do lado maior
-        bool lying = W >= H - (kind == 9.0 ? 0.01 : 0.0); // caixa quadrada não muda de sentido no meio da face
-        float along = lying ? vEdge.x : vEdge.z, over = lying ? vEdge.z : vEdge.x, span = min(W, H);
-        float count = max(1.0, floor(span / 0.18 + 0.5)), pw = span / count, plank = floor(over / pw), inPlank = over - plank * pw;
-        float tone = rnd(vec2(plank + 3.0, floor(seed * 91.0)));
-        float hug = 0.0, rim = 0.0;
-        float ribs = 0.0; // caixa de carga: moldura de tábuas e travessa em diagonal, um dedo à frente do miolo
-        if (kind == 9.0) {
-          float fr = clamp(min(W, H) * 0.12, 0.05, 0.15), dg = flatUp ? 9.0 : abs(vEdge.x / W - vEdge.z / H) * min(W, H) * 0.7071 - fr * 0.42, m = min(e - fr, dg);
-          ribs = 1.0 - smoothstep(-a, a, m);
-          hug = smoothstep(0.045, 0.0, m) * (1.0 - ribs); rim = line(abs(m), 0.006, a);
-        }
-        vec4 fine = texture2D(tNoise, wood ? vec2(along * 0.42 + tone * 7.0, over * 0.9 + tone * 3.0 + seed) : uv * 0.31 + seed);
-        vec4 wide = texture2D(tNoise, uv.yx * 0.043 + seed * 0.7);
-        vec3 col = diffuseColor.rgb;
-        float grain = fine.r - 0.5, blot = fine.g - 0.5, big = wide.g - 0.5;
+      receiveShadow: { value: true },
+      uField: { value: new THREE4.Vector4(BOUNDS2.minX, BOUNDS2.minZ, BOUNDS2.maxX - BOUNDS2.minX, BOUNDS2.maxZ - BOUNDS2.minZ) },
+      uSunDir: { value: sun.position.clone().normalize() },
+      uSun: { value: sun.color.clone().multiplyScalar(sun.intensity / Math.PI) },
+      uAbove: { value: hemi.color.clone().multiplyScalar(hemi.intensity / Math.PI) },
+      uBelow: { value: hemi.groundColor.clone().multiplyScalar(hemi.intensity / Math.PI) }
+    }),
+    vertexShader: `attribute vec3 color; attribute vec4 aEdge; attribute float aKind;
+      uniform vec4 uField; uniform vec3 uSunDir, uSun, uAbove, uBelow;
+      varying vec4 vEdge; varying vec4 vUv; varying float vY; flat varying vec3 vC, vSun, vSky; flat varying vec2 vKind;
+      #include <common>
+      #include <fog_pars_vertex>
+      #include <shadowmap_pars_vertex>
+      void main() {
+        float kind = floor(aKind), seed = kind == 11.0 ? 0.5 : fract(aKind), W = aEdge.x + aEdge.y, H = aEdge.z + aEdge.w;
+        bool flatUp = abs(normal.y) > 0.5;
+        vec2 uv = flatUp ? vec2(position.x, -position.z) : vec2(dot(position, vec3(normal.z, 0.0, -normal.x)), position.y);
+        vUv = vec4(uv, uv * 0.31 + seed);
+        if (kind == 1.0 || kind == 9.0) { // madeira: tábuas ao longo do lado maior
+          bool lying = W >= H - (kind == 9.0 ? 0.01 : 0.0);
+          vec2 g = lying ? aEdge.xz : aEdge.zx; float span = min(W, H), n = max(1.0, floor(span / 0.18 + 0.5));
+          vUv = vec4(g.y / span * n, n, g.x * 0.42 + seed * 7.0, g.y * 0.9 + seed);
+        } else if (kind == 3.0 || kind == 6.0) vUv.x = kind == 3.0 ? (flatUp || W >= 3.0 ? uv.x / 0.28 : 0.0) : (flatUp && abs(normal.x) > 0.05 ? uv.y : uv.x) / 0.45;
+        else if (kind == 4.0) vUv.xy = (position.xz - uField.xy) / uField.zw;
+        vKind = vec2(kind, flatUp ? 1.0 : 0.0); vY = flatUp ? 9.0 : position.y; vEdge = aEdge; vC = color;
+        vSun = uSun * max(dot(normal, uSunDir), 0.0); vSky = mix(uBelow, uAbove, 0.5 * normal.y + 0.5);
+        vec3 transformedNormal = normalMatrix * normal;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0), mvPosition = viewMatrix * worldPosition;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <shadowmap_vertex>
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D tNoise, tGround; uniform vec3 uConcrete; uniform vec4 uField;
+      varying vec4 vEdge; varying vec4 vUv; varying float vY; flat varying vec3 vC, vSun, vSky; flat varying vec2 vKind;
+      #include <common>
+      #include <packing>
+      #include <fog_pars_fragment>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      float line(float d, float w, float a) { return clamp((w + a - d) / (2.0 * a), 0.0, 1.0) * min(1.0, w / a); }
+      float sunAt() {
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          DirectionalLightShadow l = directionalLightShadows[0]; vec3 p = vDirectionalShadowCoord[0].xyz; p.z += l.shadowBias;
+          if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+          // quatro vizinhos numa leitura cada, misturados pela posição: borda macia de um texel
+          vec2 t = p.xy * l.shadowMapSize - 0.5, c = floor(t) + 0.5, f = t - c + 0.5, s = 1.0 / l.shadowMapSize; c *= s;
+          #define LIT(x, y) step(p.z, unpackRGBAToDepth(textureLod(directionalShadowMap[0], c + vec2(x, y) * s, 0.0)))
+          return mix(mix(LIT(0, 0), LIT(1, 0), f.x), mix(LIT(0, 1), LIT(1, 1), f.x), f.y);
+        #else
+          return 1.0;
+        #endif
+      }
+      void main() {
+        float kind = vKind.x; vec4 fine = texture2D(tNoise, vUv.zw); vec3 col = vC;
+        float grain = fine.r - 0.5, blot = fine.g - 0.5, W = vEdge.x + vEdge.y, H = vEdge.z + vEdge.w;
+        vec2 near = min(vEdge.xz, vEdge.yw); float e = min(near.x, near.y);
+        float a = clamp(max(fwidth(vEdge.x), fwidth(vEdge.z)), 0.0015, 0.5);
         if (kind == 4.0) {
-          vec2 g = (vW.xz - uField.xy) / uField.zw;
-          vec4 gm = texture2D(tGround, g);
-          bool inside = all(greaterThan(g, vec2(0.0))) && all(lessThan(g, vec2(1.0)));
-          float sd = inside ? gm.g * 2.0 - 1.0 : -1.0;
-          // areia batida
-          vec3 sand = col * vec3(0.95, 0.965, 1.05) * (1.0 + 0.50 * grain + 0.26 * blot + 0.36 * big);
-          sand = mix(sand, sand * vec3(0.86, 0.86, 0.90), smoothstep(0.55, 0.8, wide.b));
-          sand *= 1.0 + (0.20 * smoothstep(0.74, 0.82, fine.r) - 0.26 * smoothstep(0.26, 0.18, fine.r)) * smoothstep(0.03, 0.004, a); // pedrinhas
-          // concreto em placas de 3,2 m
-          vec2 q = vW.xz / 3.2, c = abs(fract(q + 0.5) - 0.5) * 3.2;
-          float j = min(c.x, c.y);
-          vec3 conc = uConcrete * (0.95 + 0.10 * rnd(floor(q) + 5.0)) * (1.0 + 0.30 * grain + 0.18 * blot + 0.28 * big);
-          conc *= 1.0 - 0.16 * smoothstep(0.52, 0.75, wide.b);
-          conc = mix(conc, sand, 0.3 * smoothstep(0.08, 0.0, j + blot * 0.3)); // areia juntada na emenda
-          conc *= 1.0 - 0.5 * line(j, 0.012, a);
-          float t = smoothstep(-0.05, 0.10, sd - 0.16 + blot * 0.55 + grain * 0.12);
-          col = mix(sand * (1.0 - 0.18 * smoothstep(-0.35, 0.1, sd)), conc, t);
+          vec4 gm = texture2D(tGround, vUv.xy); bool inside = vUv.x > 0.0 && vUv.y > 0.0 && vUv.x < 1.0 && vUv.y < 1.0;
+          vec3 sand = col * vec3(0.95, 0.965, 1.05) * (1.0 + 0.5 * grain + 0.4 * blot);
+          vec2 m = uField.xy + vUv.xy * uField.zw, c = abs(fract(m / 3.2 + 0.5) - 0.5) * 3.2; // placas de 3,2 m
+          vec3 conc = uConcrete * (1.0 + 0.3 * grain + 0.3 * blot) * (1.0 - 0.45 * line(min(c.x, c.y), 0.014, clamp(fwidth(m.x) + fwidth(m.y), 0.0015, 0.5)));
+          col = mix(sand, conc, inside ? smoothstep(-0.05, 0.1, gm.g * 2.0 - 1.16 + blot * 0.55) : 0.0);
           if (inside) col *= mix(vec3(0.50, 0.47, 0.48), vec3(1.0), gm.r);
-        } else if (kind == 5.0) {
-          col *= 1.0 + 0.10 * grain + 0.12 * blot;
-          if (flatUp) col = mix(col, uConcrete * 0.95, 0.62 * smoothstep(0.56, 0.74, fine.g + grain * 0.25)); // tinta gasta de pisar
-          col *= 1.0 + 0.2 * big;
         } else {
-          float contact = flatUp ? 1.0 : smoothstep(-0.25, 0.75, vW.y);
-          if (wood) {
-            col *= 0.80 + 0.36 * tone;
-            col *= 1.0 + 0.62 * (fine.a - 0.5) + 0.12 * grain;
-            col = mix(col, col * vec3(0.80, 0.80, 0.84), smoothstep(0.5, 0.8, wide.g) * 0.7); // cinza de sol
-            float gap = min(inPlank, pw - inPlank);
-            if (count > 1.0) col *= 1.0 - (1.0 - (1.0 - 0.75 * line(gap, 0.006, a)) * (1.0 - 0.16 * smoothstep(0.03, 0.0, gap))) * (1.0 - ribs);
-            if (kind == 9.0) col *= mix(0.80, 1.22, ribs) * (1.0 - 0.45 * hug) * (1.0 - 0.55 * rim);
-          } else if (kind == 2.0) {
-            col *= 1.0 + 0.20 * grain + 0.14 * blot + 0.22 * big;
-            col = mix(col, uConcrete * vec3(0.92, 0.88, 0.82), 0.5 * smoothstep(0.80, 0.86, fine.g * 0.5 + wide.b * 0.5 + grain * 0.06)); // reboco solto
-            float j = abs(fract(uv.x / 4.0) - 0.5) * 4.0; // juntas a cada 4 m
-            if (W > 5.0) { col *= 1.0 - 0.45 * line(j, 0.012, a); bump += T * line(abs(j - 0.02), 0.012, a) * 0.3; }
-            float dirt = smoothstep(0.85, 0.0, vW.y - blot * 0.7);
-            col = mix(col, vec3(0.16, 0.125, 0.085), 0.42 * dirt);
-          } else if (kind == 3.0 || kind == 6.0) {
-            float pitch = kind == 3.0 ? 0.28 : 0.45, u = flatUp && kind == 6.0 ? (abs(vN.x) > 0.05 ? uv.y : uv.x) : uv.x, ph = abs(fract(u / pitch) - 0.5) * 2.0;
-            float side = fract(u / pitch) < 0.5 ? -1.0 : 1.0, fade = clamp(pitch * 0.25 / a, 0.0, 1.0);
-            bool door = kind == 3.0 && !flatUp && W < 3.0; // ponta do contêiner
-            if (!door) { bump += (flatUp && abs(vN.x) > 0.05 ? B : T) * side * (smoothstep(0.30, 0.36, ph) - smoothstep(0.62, 0.68, ph)) * 0.9 * fade; col *= 1.0 - 0.20 * smoothstep(0.5, 0.7, ph) * fade; }
-            else col *= 1.0 - 0.7 * line(abs(vEdge.x - W * 0.5), 0.012, a);
-            col *= 1.0 + 0.10 * grain + 0.20 * blot + 0.28 * big;
-            if (kind == 3.0) {
-              col = mix(col, vec3(0.17, 0.075, 0.04), 0.75 * smoothstep(0.74, 0.82, fine.g + 0.14 * (1.0 - contact) + grain * 0.12));
-            } else col = mix(col, vec3(0.62, 0.66, 0.68), 0.22); // galpões: névoa leve
-          } else if (kind == 11.0 && flatUp) { // calçada de pedra clara, em fiadas desencontradas
-            float row = floor(uv.y / 0.5), off = rnd(vec2(row, 3.0)) * 0.8, bx = (uv.x + off) / 0.8, stone = floor(bx);
-            vec2 q = vec2(abs(fract(bx) - 0.5) * 0.8, abs(fract(uv.y / 0.5) - 0.5) * 0.5); float j = min(0.4 - q.x, 0.25 - q.y), tn = rnd(vec2(stone, row + 17.0));
-            col *= 1.0 + 0.10 * grain + 0.08 * blot + 0.12 * big;
-            col *= (0.93 + 0.13 * tn) * (1.0 - 0.30 * line(j, 0.010, a)) * (1.0 - 0.07 * smoothstep(0.06, 0.01, j));
-          } else if (kind >= 11.0) { // cal: reboco pintado de branco
-            col *= 1.0 + 0.05 * grain + 0.06 * blot + 0.08 * big;
-          } else {
-            col *= 1.0 + 0.16 * grain + 0.18 * blot + 0.22 * big;
-            if (kind == 10.0) { // encomenda: fita no meio e etiqueta
-              float tape = abs((flatUp && W < H ? vEdge.z - H * 0.5 : vEdge.x - W * 0.5)) - 0.03;
-              if (flatUp || vEdge.w < min(H * 0.22, 0.14)) col = mix(col, vec3(0.62, 0.50, 0.32), 0.7 * (1.0 - smoothstep(-a, a, tape)));
-              vec2 lb = abs(vec2(vEdge.y - W * 0.24, vEdge.z - H * 0.42)) - vec2(W * 0.13, H * 0.15); float lab = flatUp || W < 0.35 ? 1.0 : max(lb.x, lb.y);
-              float bars = step(0.45, fract(vEdge.y * 55.0)) * step(lb.y, -H * 0.17 + 0.0) * smoothstep(0.012, 0.004, a);
-              col = mix(col, vec3(0.70, 0.69, 0.64) * (1.0 - 0.75 * bars), 1.0 - smoothstep(-a, a, lab));
+          if (kind == 1.0 || kind == 9.0) {
+            float plank = floor(vUv.x), g = fract(vUv.x), rib = 0.0;
+            if (kind == 9.0) { // moldura e travessa da caixa de carga
+              float s = min(W, H), fr = clamp(s * 0.12, 0.05, 0.15);
+              rib = 1.0 - smoothstep(-a, a, min(e - fr, vKind.y > 0.5 ? 9.0 : abs(vEdge.x / W - vEdge.z / H) * s * 0.7071 - fr * 0.42));
+              col *= mix(0.76, 1.2, rib);
             }
-            col = mix(col, vec3(0.16, 0.125, 0.085), 0.30 * smoothstep(0.45, 0.0, vW.y - blot * 0.5) * (flatUp ? 0.0 : 1.0));
+            col *= (0.84 + 0.28 * fract(plank * 0.618 + 0.31)) * (0.96 + 0.62 * (fine.a - 0.5));
+            if (vUv.y > 1.0) col *= 1.0 - 0.65 * line(min(g, 1.0 - g) * 0.18, 0.006, a) * (1.0 - rib);
+          } else if (kind == 3.0 || kind == 6.0) { // chapa ondulada: faixas claras e escuras
+            float u = fract(vUv.x), w = clamp(0.07 / a, 0.0, 1.0);
+            if (vUv.x != 0.0) col *= 1.0 + w * 0.3 * (smoothstep(0.1, 0.2, u) - smoothstep(0.3, 0.4, u) - smoothstep(0.6, 0.7, u) + smoothstep(0.8, 0.9, u));
+            else col *= 1.0 - 0.7 * line(abs(vEdge.x - W * 0.5), 0.012, a);
+            col *= 1.0 + 0.1 * grain + 0.3 * blot;
+            col = kind == 3.0 ? mix(col, vec3(0.17, 0.075, 0.04), 0.6 * smoothstep(0.80, 0.90, fine.g)) : mix(col, vec3(0.62, 0.66, 0.68), 0.22);
+          } else if (kind == 11.0 && vKind.y > 0.5) { // calçada
+            vec2 q = vec2(vUv.x / 0.8 + 0.5 * mod(floor(vUv.y / 0.5), 2.0), vUv.y / 0.5), d = 0.5 - abs(fract(q) - 0.5);
+            col *= (1.0 + 0.1 * grain + 0.1 * blot) * (1.0 - 0.28 * line(min(d.x * 0.8, d.y * 0.5), 0.01, a));
+          } else if (kind >= 11.0) col *= 1.0 + 0.05 * grain + 0.08 * blot;
+          else {
+            col *= 1.0 + 0.18 * grain + 0.26 * blot;
+            if (kind == 10.0) { // encomenda: fita e etiqueta lisa
+              float tape = abs(vKind.y > 0.5 && W < H ? vEdge.z - H * 0.5 : vEdge.x - W * 0.5) - 0.03;
+              if (vKind.y > 0.5 || vEdge.w < min(H * 0.22, 0.14)) col = mix(col, vec3(0.62, 0.50, 0.32), 0.7 * (1.0 - smoothstep(-a, a, tape)));
+              vec2 lb = abs(vec2(vEdge.y - W * 0.24, vEdge.z - H * 0.42)) - vec2(W * 0.13, H * 0.15);
+              if (vKind.y < 0.5 && W > 0.35) col = mix(col, vec3(0.62, 0.61, 0.57), 1.0 - smoothstep(-a, a, max(lb.x, lb.y)));
+            }
+            if (kind == 2.0 && W > 5.0) col *= 1.0 - 0.4 * line(abs(fract(vUv.x / 4.0) - 0.5) * 4.0, 0.012, a);
           }
-          // Quina: chanfro que pega luz, gasto em alguns pontos, e leve sujeira logo depois
-          if (kind != 6.0 && kind != 11.0) {
-            float bw = 0.016, near = 1.0 - smoothstep(bw - min(a, bw), bw + a, e), k = near * min(1.0, 1.6 * bw / a);
-            vec3 out3 = e == vEdge.x ? -T : e == vEdge.y ? T : e == vEdge.z ? -B : B;
-            bump += out3 * 0.7 * k;
-            col *= 1.0 + k * (0.16 + 0.5 * smoothstep(0.45, 0.7, fine.g));
-            col *= 1.0 - 0.10 * smoothstep(0.10, 0.02, e) * (1.0 - k);
+          if (kind != 5.0) {
+            if (kind != 6.0 && kind != 11.0) col *= 1.0 + 0.3 * line(e, 0.016, a); // quina clara
+            col *= mix(vec3(0.52, 0.49, 0.48), vec3(1.0), smoothstep(-0.25, 0.75, vY)); // pé da parede
           }
-          col *= mix(vec3(0.60, 0.57, 0.57), vec3(1.0), contact);
         }
-        diffuseColor.rgb = max(col, vec3(0.0));
-      }`).replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
-      normal = normalize(normal + mat3(viewMatrix) * bump);`).replace("#include <shadowmap_pars_fragment>", SHADOW_FN(false)).replace("#include <lights_fragment_begin>", SHADOW_CALL);
-  };
-  m.customProgramCacheKey = () => "hp-mapa";
-  return m;
+        float lit = vSun.r > 0.0 && receiveShadow ? sunAt() : 1.0;
+        gl_FragColor = vec4(col * (vSky + vSun * lit), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`
+  });
 }
+var DEPTH_ONLY = new THREE4.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 var PLAIN_COLOR = `
   #include <tonemapping_pars_fragment>
   #include <colorspace_pars_fragment>
@@ -50827,10 +50823,14 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
     set("nickTitle", first ? "Escolha seu nick" : "Trocar nick");
     set("nickGo", first ? "Confirmar nick" : `Trocar nick (${left === 1 ? "resta 1" : `restam ${left}`})`);
     set("nickRule", first ? "Escolha com calma: o nick fica para sempre, e depois só dá para trocar mais 2 vezes." : left === 1 ? "Esta é a sua última troca. Depois dela o nick não muda mais." : "Você ainda pode trocar 2 vezes. Depois disso o nick não muda mais.");
-    const count = account2.friends.reduce((n2, f) => n2 + (f.accepted ? f.unread : f.mine ? 0 : 1), 0);
-    $3("palCount").hidden = !count;
-    set("palCount", String(count));
-    $3("toFriends").setAttribute("aria-label", count ? `Amigos, ${count} novidades` : "Amigos");
+    const asks = account2.friends.filter((f) => !f.accepted && !f.mine).length, mail = account2.friends.reduce((n2, f) => n2 + (f.accepted ? f.unread : 0), 0);
+    const askText = `${asks} ${asks === 1 ? "pedido" : "pedidos"}`, mailText = `${mail} ${mail === 1 ? "mensagem" : "mensagens"}`;
+    $3("palCount").hidden = !asks;
+    if (asks) set("palCount", askText);
+    $3("palMail").hidden = !mail;
+    if (mail) set("palMail", String(mail));
+    $3("palMail").title = mail ? mailText : "";
+    $3("toFriends").setAttribute("aria-label", ["Amigos", asks && `${askText} de amizade`, mail && mailText].filter(Boolean).join(", "));
     item = news();
     if (!item && $3("news").contains(document.activeElement)) $3("toModes").focus({ preventScroll: true });
     $3("news").hidden = !item;
