@@ -156,6 +156,7 @@ export function createBots({ smoke = null, world, characters, player, match, bus
     characters.list.forEach((c, i) => {
       const u = { c, isPlayer: false, index: i, side: c.side, alive: c.alive, pos: c.position, vel: c.velocity, height: STAND, noisy: 0, seenT: -99 };
       units.push(u); c.seen = false; if (!c.brain || c.net) return; // c.net: gente
+      c.pace = GAME.fast.on ? GAME.fast.bots : 1;
       const b = newBrain(c, i); b.unit = u; b.taste = rnd(0.2, 9); b.yaw = c.yaw; b.sightT = i * 0.009; b.thinkT = i * 0.021; b.lastX = c.position.x; b.lastZ = c.position.z;
       brains.push(b);
     });

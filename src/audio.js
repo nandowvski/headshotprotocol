@@ -29,6 +29,8 @@ const STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48]; // embaixo da voz do narrado
 const VOICE_GAIN = 0.95;
 const AIR = 0.26; // vento gravado do ambiente, com a barra em 100%: sempre bem abaixo de um passo a 5 m
 const AIR_SYNTH = 0.05; // o vento de reserva, feito na hora
+/** Quem anda com Shift não faz barulho para os outros. Na ilha todos são 35% mais rápidos (até 5,46 m/s com Shift e energético; correndo, de 5,6 para cima) e, na água, mais lentos. */
+export const softStep = (speed, y, isle) => speed < (isle ? (y < 3.55 ? 3.4 : 5.5) : 3.7 * (CONFIG.fast.on ? CONFIG.fast.pace : 1));
 const SILENT = { unlock() {}, setVolume() {}, update() {}, stats: () => ({ state: 'none', ready: 0, voices: 0 }) };
 
 const RING = [[3950, 0.62], [3957, 0.38], [7912, 0.1]]; // zumbido: duas notas quase iguais (batimento lento) e um brilho
@@ -571,7 +573,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     for (let i = 0; i < n; i++) {
       const c = list[i], v = c.velocity; if (c.brain) leaps(c, i, dt);
       if (!c.alive || !c.brain || !c.onGround) { strides[i] = 0.5; continue; }
-      const speed = Math.hypot(v.x, v.z), gait = c.crouching || speed < 3.7 ? 'soft' : 'run'; // soft: Shift ou Ctrl
+      const speed = Math.hypot(v.x, v.z), gait = c.crouching || softStep(speed, c.position.y, isle()) ? 'soft' : 'run';
       if (speed < 0.8) { strides[i] = 0.5; continue; }
       const before = strides[i], after = before + speed * dt / (0.75 + 0.2 * speed); strides[i] = after % 2;
       if (Math.floor(after) === Math.floor(before)) continue;

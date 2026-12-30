@@ -36,6 +36,9 @@ export const CONFIG = {
     stepHeight: 0.4, coyoteTime: 0.08, jumpBuffer: 0.16,
     maxPitch: 1.54, health: 100, blend: 0.18, // blend: tempo da transição de peso ao trocar de arma
   },
+  // Movimentação um pouco mais rápida no Treino e na Destruição (contra bots e online), EM TESTE. `on: false` devolve a de antes. O Battle Royale tem os números dele em br/regras.js.
+  // pace = velocidade do jogador; leap = velocidade no pulo em relação à corrida; bots = velocidade dos bots que pensam (os alvos do Treino seguem a rota de sempre).
+  fast: { on: true, pace: 1.15, leap: 1, bots: 1.1 },
   // Peso por categoria: velocidade (m/s) e resposta. O normal é correr (run); Shift anda sem barulho (walk). air = velocidade máxima no ar: só a faca emenda com folga um pulo por caixa no treino. accel/stop = tempo até ~95% da velocidade / até parar.
   weight: {
     knife: { walk: 3.52, run: 6.74, air: 5.3, accel: 0.12, stop: 0.1, sway: 0.55, bob: 0.8, lag: 0.6, fovRun: 7, fovBase: 3 },

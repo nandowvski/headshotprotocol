@@ -4,20 +4,12 @@ import { CONFIG } from '../config.js';
 import { NADES, SUPPLIES, TIERS, VESTS, HELMETS, CALIBERS, caliber, itemName, itemTier, weigh, kilos } from './regras.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const COLORS = { mm9: '#d6c25a', c556: '#6fae5a', c762: '#cf6a3a', c50: '#e0523f' };
-export const PICTURES = { // desenhos simples, 40 × 40
-  ammo: (c) => `<rect x="6" y="14" width="28" height="19" rx="2" fill="#4d5440"/><rect x="6" y="19" width="28" height="6" fill="${c}"/><path d="M12 14V8l2-3 2 3v6zm6 0V8l2-3 2 3v6zm6 0V8l2-3 2 3v6z" fill="#d9b45c"/>`,
-  bandagem: '<rect x="7" y="11" width="26" height="18" rx="8" fill="#e6e4dc"/><path d="M18 14h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="#d23b2a"/>', avancada: '<rect x="5" y="10" width="30" height="21" rx="3" fill="#e6e4dc"/><path d="M17 13h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#2f7dd6"/>',
-  kit: '<path d="M14 11V7h12v4" fill="none" stroke="#e6e4dc" stroke-width="2.5"/><rect x="4" y="11" width="32" height="22" rx="3" fill="#c4301f"/><path d="M17 14h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#fff"/>', energetico: '<rect x="13" y="5" width="14" height="30" rx="3" fill="#2fb56a"/><path d="M22 10l-7 11h5l-2 9 8-12h-5z" fill="#ffe935"/>',
-  he: '<path d="M16 6h8v5h-8z" fill="#9aa1a7"/><path d="M23 7l8 4-2 8" fill="none" stroke="#c9ced3" stroke-width="2.5"/><circle cx="20" cy="23" r="11.5" fill="#6d8049"/><path d="M9 23h22M20 12v23M12 16q8 5 16 0M12 30q8-5 16 0" stroke="#465530" stroke-width="1.6" fill="none"/>',
-  flash: '<path d="M16 4h8v5h-8z" fill="#9aa1a7"/><path d="M23 5l7 4-1 8" fill="none" stroke="#c9ced3" stroke-width="2.5"/><rect x="13" y="9" width="14" height="26" rx="3" fill="#c9ced3"/><path d="M13 15h14v3H13zM13 27h14v3H13z" fill="#3f9bff"/>',
-  smoke: '<path d="M16 4h8v5h-8z" fill="#9aa1a7"/><path d="M23 5l7 4-1 8" fill="none" stroke="#c9ced3" stroke-width="2.5"/><rect x="12" y="9" width="16" height="26" rx="3" fill="#7d8b80"/><path d="M12 17h16v5H12z" fill="#e6e4dc"/>',
+export const PICTURES = { // silhuetas do HUD, 40 × 40; as outras figuras saem do modelo de verdade (figuras.js)
   vest: '<path d="M10 6l5 2q5 4 10 0l5-2 4 9-4 3v16H10V18l-4-3z" fill="currentColor"/><path d="M14 22h12v7H14z" fill="#0005"/>', helmet: '<path d="M5 26q0-17 15-17t15 17l-5 1v5h-4v-5H9z" fill="currentColor"/>',
 };
 
-const P = PICTURES;
 /** act: { near() → itens ao alcance, take(it, slot), wield(slot), swap(), drop(what), use(id), slots() → { primary, pistol, knife }, ammo, pool, bag, me() } */
-export function createBackpack({ bus, input, act, drawIcon, keys }) {
+export function createBackpack({ bus, input, figures, keyOf, act, drawIcon, keys }) {
   const root = el('section'); root.id = 'brPack'; root.hidden = true; root.setAttribute('aria-label', 'Mochila');
   root.innerHTML = '<div class="near" data-zone="near"><h2>Perto de você</h2><div class="list"></div></div><div class="mine" data-zone="bag"><h2>Mochila</h2><p class="kg"><span>Peso</span><b></b></p><div class="bar"><i></i></div><div class="list"></div></div><div class="worn"><h2>Em uso</h2><div class="gun" data-zone="primary"></div><div class="gun" data-zone="pistol"></div><div class="row"><div data-zone="knife"></div><div data-zone="vest"></div><div data-zone="helmet"></div></div></div><p class="how"></p><div class="menu" role="menu" hidden></div>';
   const mouse = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); mouse.setAttribute('viewBox', '0 0 24 24'); mouse.id = 'brCursor'; mouse.innerHTML = '<path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/>'; mouse.style.display = 'none';
@@ -27,20 +19,20 @@ export function createBackpack({ bus, input, act, drawIcon, keys }) {
   let open = false, x = 0, y = 0, held = null, moved = 0, was = '', again = 0;
   const icons = new Map(); // as armas são desenhadas uma vez só e copiadas
   function picture(it) {
-    if (it.kind === 'gun' || it.kind === 'knife') { let c = icons.get(it.what); if (!c || it.kind === 'knife') { c = el('canvas'); c.width = 260; c.height = 104; drawIcon(it.what, c); icons.set(it.what, c); } const d = el('canvas'); d.width = 260; d.height = 104; d.getContext('2d').drawImage(c, 0, 0); return d; }
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 40 40'); s.innerHTML = it.kind === 'ammo' ? P.ammo(COLORS[it.what]) : P[it.kind] ?? P[it.what] ?? ''; s.style.color = TIERS[itemTier(it)].color; return s;
+    if (it.kind === 'gun' || it.kind === 'knife') { let c = icons.get(it.what); if (!c || it.kind === 'knife') { c = el('canvas'); c.width = 520; c.height = 208; drawIcon(it.what, c); icons.set(it.what, c); } const d = el('canvas'); d.width = 520; d.height = 208; d.getContext('2d').drawImage(c, 0, 0); return d; }
+    return figures.of(keyOf(it));
   }
-  function card(it, from, sub = '', data = {}) {
-    const b = el('div', 'it'); b._it = it; b._from = from; Object.assign(b, data); b.style.setProperty('--tier', TIERS[itemTier(it)].color);
-    const t = el('p'); t.append(el('b', '', it.kind === 'ammo' ? `Munição ${CALIBERS[it.what]}` : itemName(it)), el('span', '', sub)); b.append(picture(it), t); return b;
+  function card(it, from, sub = '', count = 0) {
+    const b = el('div', 'it'); b._it = it; b._from = from; b.style.setProperty('--tier', TIERS[itemTier(it)].color);
+    const t = el('p'); t.append(el('b', '', it.kind === 'ammo' ? `Munição ${CALIBERS[it.what]}` : itemName(it)), el('span', '', sub)); b.append(picture(it), t); if (count) b.append(el('strong', '', String(count))); return b;
   }
-  const tag = (it) => (it.kind === 'ammo' ? `${it.n} balas, ${kilos(weigh(it))}` : it.kind === 'med' ? `${TIERS[itemTier(it)].name}, ${kilos(weigh(it))}` : it.kind === 'nade' ? `${TIERS[itemTier(it)].name}, ${kilos(weigh(it))}` : it.kind === 'gun' ? `${TIERS[itemTier(it)].name}, usa ${CALIBERS[caliber(it.what)]}` : it.kind === 'vest' && it.left ? `${Math.round(it.left / VESTS[it.what].wear * 100)}%` : TIERS[itemTier(it)].name);
+  const tag = (it) => (it.kind === 'ammo' ? kilos(weigh(it)) : it.kind === 'med' ? `${TIERS[itemTier(it)].name}, ${kilos(weigh(it))}` : it.kind === 'nade' ? `${TIERS[itemTier(it)].name}, ${kilos(weigh(it))}` : it.kind === 'gun' ? `${TIERS[itemTier(it)].name}, usa ${CALIBERS[caliber(it.what)]}` : it.kind === 'vest' && it.left ? `${Math.round(it.left / VESTS[it.what].wear * 100)}%` : TIERS[itemTier(it)].name);
   function paint(force) {
     const list = act.near(), own = act.slots(), me = act.me(), hand = act.hand();
     const key = JSON.stringify([list.map((i) => i.id), own, act.pool, act.bag, act.nades(), me.vest, me.helmet, hand, own.primary && act.ammo[own.primary].mag, own.pistol && act.ammo[own.pistol].mag]); if (!force && key === was) return; was = key;
     { const w = act.weight(), l = act.limit(); kg.textContent = `${kilos(w)} de ${kilos(l)}`; bar.style.transform = `scaleX(${Math.min(1, w / l)})`; bar.classList.toggle('full', w > l * 0.92); }
-    near.replaceChildren(...list.map((it) => card(it, 'near', tag(it)))); if (!list.length) near.append(el('p', 'none', 'Nada por perto. Chegue mais perto dos itens.'));
-    const got = [...Object.keys(act.pool).filter((k) => act.pool[k] > 0).map((k) => card({ kind: 'ammo', what: k, n: act.pool[k] }, 'bag', `${act.pool[k]} balas, ${kilos(weigh({ kind: 'ammo', what: k, n: act.pool[k] }))}`)), ...Object.keys(act.bag).filter((k) => act.bag[k] > 0).map((k) => card({ kind: 'med', what: k }, 'bag', `${act.bag[k]} de ${SUPPLIES[k].max}, ${kilos(act.bag[k] * weigh({ kind: 'med', what: k }))}`)), ...Object.entries(act.nades()).filter(([, n]) => n > 0).map(([k, n]) => card({ kind: 'nade', what: k }, 'bag', `${n} de ${NADES[k].max}, ${kilos(n * NADES[k].kg)}`))];
+    near.replaceChildren(...list.map((it) => card(it, 'near', tag(it), it.kind === 'ammo' ? it.n : 0))); if (!list.length) near.append(el('p', 'none', 'Nada por perto. Chegue mais perto dos itens.'));
+    const got = [...Object.keys(act.pool).filter((k) => act.pool[k] > 0).map((k) => card({ kind: 'ammo', what: k, n: act.pool[k] }, 'bag', kilos(weigh({ kind: 'ammo', what: k, n: act.pool[k] })), act.pool[k])), ...Object.keys(act.bag).filter((k) => act.bag[k] > 0).map((k) => card({ kind: 'med', what: k }, 'bag', `Até ${SUPPLIES[k].max}, ${kilos(act.bag[k] * weigh({ kind: 'med', what: k }))}`, act.bag[k])), ...Object.entries(act.nades()).filter(([, n]) => n > 0).map(([k, n]) => card({ kind: 'nade', what: k }, 'bag', `Até ${NADES[k].max}, ${kilos(n * NADES[k].kg)}`, n))];
     mine.replaceChildren(...got); if (!got.length) mine.append(el('p', 'none', 'Vazia. Arraste os itens para cá.'));
     const put = (z, name, it, sub) => { zones[z].classList.toggle('hand', !!it && hand === z); zones[z].replaceChildren(el('small', '', name)); if (it) zones[z].append(card(it, z, sub)); };
     for (const [z, name] of [['primary', 'Arma 1'], ['pistol', 'Arma 2']]) { const id = own[z]; put(z, name, id && { kind: 'gun', what: id }, id && `${act.ammo[id].mag} no pente, ${act.pool[caliber(id)]} de ${CALIBERS[caliber(id)]}`); }
