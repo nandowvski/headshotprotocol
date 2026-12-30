@@ -10,6 +10,8 @@ import { MODELS as GRENADES } from './grenades.js';
 import { MODELS as BOMB } from './bomb.js';
 import { MODELS as FISTS } from './fists.js';
 import { addMarks } from './marks.js';
+import { dress } from './skins.js';
+import { skinOf } from '../skins.js';
 import { key, Spring, clamp, clamp01, lerp, smooth, VIEW_MATERIALS, makeViewMaterial, makeEnvironment, mergePieces, turn, finerRounds } from './util.js';
 
 const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES, ...GRENADES, ...BOMB, ...FISTS };
@@ -405,6 +407,10 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
 
   /** 0 Baixo: Lambert liso e mãos simples; 1 Médio; 2 Alto: material rico, reflexos melhores, contraluz e gravações. */
   let detail = 1;
+  // Skins: cada faca guarda a dela. Na mão de outra pessoa (câmera da morte, assistir) aparece a original: o jogo não sabe a skin dos outros.
+  let skins = {};
+  function wear(id, skin = W === weapons.state ? skinOf(skins, id) : '') { if (CONFIG.weapons[id]?.kind === 'knife') dress(models[id].root, skin, detail); }
+  function setSkins(map) { skins = { ...map }; for (const id of CONFIG.slots.knife) wear(id); warm = true; } // compila a pedra já no menu, fora da partida
   function setQuality(q) {
     const d = clamp(Math.round(q?.detail ?? 1), 0, 2);
     if (d === detail) return;
@@ -415,6 +421,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
         if (VIEW_MATERIALS.includes(o.material)) o.material = VIEW_MATERIALS[d];
         if (o.userData.levels) o.geometry = o.userData.levels[d ? 1 : 0];
       });
+      wear(id);
       if (d === 2 && !m.marks) m.marks = addMarks(m);
       if (m.marks) m.marks.visible = d === 2;
     }
@@ -428,9 +435,9 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   const side = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10), box = new THREE.Box3(), part = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3(), clearColor = new THREE.Color();
   const icons = new Map(); // cada desenho é feito uma vez só; depois é cópia, sem parar o jogo
   /** bare: silhueta clara. Sem ele, a arma colorida. Os dois com fundo transparente. */
-  function drawIcon(renderer, id, canvas, bare = false) {
-    const key = `${id}|${bare}|${canvas.width}x${canvas.height}`; let c = icons.get(key);
-    if (!c) { c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; paintIcon(renderer, id, c, bare); icons.set(key, c); }
+  function drawIcon(renderer, id, canvas, bare = false, skin = skinOf(skins, id)) {
+    const key = `${id}|${bare ? '' : skin}|${bare}|${canvas.width}x${canvas.height}`; let c = icons.get(key);
+    if (!c) { c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; wear(id, bare ? '' : skin); paintIcon(renderer, id, c, bare); wear(id); icons.set(key, c); }
     const g = canvas.getContext('2d'); g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(c, 0, 0);
   }
   function paintIcon(renderer, id, canvas, bare) {
@@ -479,6 +486,6 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
 
   reset();
   /** Mostra a arma de outra pessoa (câmera da morte): estados no formato de weapons.state e player.state. null volta para a sua. */
-  function act(w, p) { W = w ?? weapons.state; P = w ? p : player.state; reset(); if (w && DEFS[W.id]) { show(W.id); lower = 0; } }
-  return { act, kick, muzzleWorld, update, reset, setQuality, setSun, drawIcon, models, holder, get shown() { return shown; }, get acting() { return W === weapons.state ? null : W; } };
+  function act(w, p) { W = w ?? weapons.state; P = w ? p : player.state; for (const id of CONFIG.slots.knife) wear(id); reset(); if (w && DEFS[W.id]) { show(W.id); lower = 0; } }
+  return { act, kick, muzzleWorld, update, reset, setQuality, setSkins, setSun, drawIcon, models, holder, get shown() { return shown; }, get acting() { return W === weapons.state ? null : W; } };
 }

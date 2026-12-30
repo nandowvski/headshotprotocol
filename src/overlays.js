@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { EXTRAS, allowedFor, carryMax, priceOf, refusal } from './economy.js';
 import { cash, createInfo, itemName } from './info.js';
 import { kd } from './perfil.js';
+import { SKINS, skinOf } from './skins.js';
 
 const $ = (id) => document.getElementById(id);
 const SLOTS = Object.keys(CONFIG.slots);
@@ -18,11 +19,13 @@ const slotFor = (id) => SLOTS.find((s) => CONFIG.slots[s].includes(id));
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function createOverlays({ bus, input, weapons, characters, settings, save, drawIcon, openGear, onRestart, onExit }) {
+export function createOverlays({ bus, input, weapons, characters, settings, save, drawIcon, onSkins, openGear, onRestart, onExit }) {
   // ---------- Slots e inventário ----------
   const loadout = {};
   for (const s of SLOTS) loadout[s] = CONFIG.slots[s].includes(settings.loadout?.[s]) ? settings.loadout[s] : CONFIG.slots[s][0];
   settings.loadout = loadout;
+  const skins = settings.skins = Object.fromEntries(CONFIG.slots.knife.map((id) => [id, skinOf(settings.skins, id)]));
+  onSkins(skins);
   weapons.setLoadout(loadout);
 
   function createKit(root, onPick) {
@@ -31,10 +34,17 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     bag.append(title, items); chest.append(bag, sheet); root.append(list, chest);
     const info = createInfo(sheet);
     const icon = (id) => { const c = el('canvas'); c.width = 260; c.height = 104; c.dataset.icon = id; return c; };
+    // Quadradinhos de cor das facas: aparecem ao passar o mouse, só aqui no menu. Sem id, vale a faca escolhida. O botão não cabe dentro de outro: vai ao lado, na mesma moldura.
+    const dyes = [];
+    function dyed(b, id = '') {
+      const box = el('div', 'dyed'), row = el('div', 'dyes'); row.dataset.knife = id;
+      for (const k in SKINS) { const d = el('button', '', SKINS[k].name); d.type = 'button'; d.dataset.skin = k; d.style.setProperty('--dye', `#${SKINS[k].mid.toString(16).padStart(6, '0')}`); row.append(d); }
+      box.append(b, row); dyes.push({ id, row }); return box;
+    }
     const slotEls = SLOTS.map((s, i) => {
       const b = el('button'); b.type = 'button'; b.dataset.slot = s;
       const name = el('strong'), pic = el('span', 'pic');
-      b.append(el('kbd', '', isNade(CONFIG.slots[s][0]) ? 4 : i + 1), el('small', '', NAMES[s]), name, pic); list.append(b);
+      b.append(el('kbd', '', isNade(CONFIG.slots[s][0]) ? 4 : i + 1), el('small', '', NAMES[s]), name, pic); list.append(s === 'knife' ? dyed(b) : b);
       return { s, b, name, pic, id: '' };
     });
     const itemEls = {};
@@ -42,15 +52,21 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
       const b = el('button'); b.type = 'button'; b.dataset.id = id;
       const w = CONFIG.weapons[id];
       b.append(icon(id), el('strong', '', w.name)); if (w.side) b.append(el('em', w.side, w.side.toUpperCase()));
-      items.append(b); itemEls[id] = { s, b };
+      const box = s === 'knife' ? dyed(b, id) : b; items.append(box); itemEls[id] = { s, b, box };
     });
+    /** Troca a cor da faca. Clicar na cor que já está volta para a original. */
+    function pickSkin(id, skin) {
+      skins[id] = skins[id] === skin ? '' : skin; save(); onSkins(skins);
+      drawIcon(id, itemEls[id].b.querySelector('canvas')); shop.icons(); slotEls.find((e) => e.s === 'knife').id = ''; paint();
+    }
     function paint() {
+      for (const d of dyes) { const id = d.id || loadout.knife; for (const b of d.row.children) { const on = skins[id] === b.dataset.skin; b.setAttribute('aria-pressed', on); b.title = on ? 'Clique para voltar à original' : `${CONFIG.weapons[id].name} ${b.textContent}`; } }
       for (const e of slotEls) {
         e.b.setAttribute('aria-pressed', e.s === slot);
         if (e.id !== loadout[e.s]) { e.id = loadout[e.s]; e.name.textContent = CONFIG.weapons[e.id].name; const c = icon(e.id); e.pic.replaceChildren(c); drawIcon(e.id, c); }
       }
       title.textContent = `Inventário: ${NAMES[slot].toLowerCase()}`;
-      for (const id in itemEls) { const e = itemEls[id]; e.b.hidden = e.s !== slot; e.b.setAttribute('aria-pressed', loadout[e.s] === id); }
+      for (const id in itemEls) { const e = itemEls[id]; e.box.hidden = e.s !== slot; e.b.setAttribute('aria-pressed', loadout[e.s] === id); }
       info.show(loadout[slot]);
     }
     function pickSlot(s) { slot = s; paint(); }
@@ -59,9 +75,9 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
       paint, pickSlot,
       get slot() { return slot; },
       act(target) {
-        const b = target?.closest?.('[data-slot],[data-id]');
+        const b = target?.closest?.('[data-slot],[data-id],[data-skin]');
         if (!b || !root.contains(b)) return;
-        if (b.dataset.slot) pickSlot(b.dataset.slot); else pickItem(b.dataset.id);
+        if (b.dataset.skin) pickSkin(b.parentNode.dataset.knife || loadout.knife, b.dataset.skin); else if (b.dataset.slot) pickSlot(b.dataset.slot); else pickItem(b.dataset.id);
       },
       pickItem,
       icons() { for (const c of items.querySelectorAll('canvas')) drawIcon(c.dataset.icon, c); },

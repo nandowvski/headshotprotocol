@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { buildHand, chain } from './hands.js';
 import { GRIPS } from './maos.js';
-import { piece, loft, mesh, point, key, place, setPose, fingers, loosen, smooth } from './util.js';
+import { piece, loft, point, key, place, setPose, fingers, loosen, smooth } from './util.js';
 import { soft, facets, panel, disc, block, slab, pin, hatch } from './pistols.js';
+import { coat, RIM, CORE } from './skins.js';
 
 const FLAT = 0x7f8c9b, GROUND = 0xa9bacd, EDGE = 0xe3ebf4, DARK = 0x3a3e43, BLACK = 0x1c1d1f, PI = Math.PI;
 
@@ -25,6 +26,9 @@ function blade(spine, edge, rows, colors, thick) {
   out.push(soft(facets(back, colors[0], 'steel')));
   return out;
 }
+
+/** Detalhe do cabo que só aparece com skin: faixa de f0 a f1 com pontas em bico, contorno e miolo, nos dois lados (x). */
+const stripe = (f0, f1, y, h, x, edge = 0.0009) => [[h, 0, RIM], [h - edge, 0.00012, CORE]].map(([k, up, color]) => panel([[f0 + (h - k), y], [f0 + h, y - k], [f1 - h, y - k], [f1 - (h - k), y], [f1 - h, y + k], [f0 + h, y + k]], x + up, color, 'paint'));
 
 /** Mão esquerda livre: palma para baixo, dedos soltos, à esquerda da tela. Posição a partir da câmera, igual nas três facas. */
 const LEFT = [-0.2, -0.11, -0.38, 0.5, -0.6, -1.35, 0.1, 0.38, 0.55, 0.3, 0.02, 0.46, 0.6, 0.35, -0.05, 0.52, 0.66, 0.36, -0.13, 0.6, 0.66, 0.36, 0.62, 0.32, 0.8, 0.2, 0.28];
@@ -51,13 +55,14 @@ function buildM9() {
     slab(-0.0665, -0.0545, 0.0135, 0.0185, 0.009, GROUND, 'steel', 0, 0.001), pin(-0.061, 0, 0.0036, 0.0242, FLAT, 'steel', 0, 8),
     block([[0.0515, -0.0255], [0.0545, -0.0285], [0.0585, -0.027], [0.0585, 0.0215], [0.0515, 0.0215]], 0.0175, DARK, 'metal', 0.0016), // guarda e anel do cano
     piece(new THREE.TorusGeometry(0.0098, 0.0026, 6, 14), DARK, [0, 0.0305, -0.055], undefined, [1, 1, 1.35], 'metal'),
+  ], steel = [
     ...blade(
       [[0.056, 0.0155], [0.168, 0.0155], [0.18, 0.0132], [0.19, 0.0098], [0.204, 0.0078], [0.218, 0.0066], [0.233, 0.0052]],
       [[0.056, -0.0165], [0.168, -0.0165], [0.184, -0.0161], [0.198, -0.0137], [0.211, -0.0092], [0.222, -0.0036], [0.233, 0.0052]],
       [[0, 0.0031], [0.17, 0.0031], [0.24, 0.0019], [0.31, 0.0031], [0.6, 0.0031], [0.95, 0.0007], [1, 0.0001]], [FLAT, 0x4a5460, 0x657180, FLAT, GROUND, EDGE], [1, 1, 0.95, 0.85, 0.68, 0.42, 0.05]),
   ];
-  for (let i = 0; i < 12; i++) p.push(block([[0.0655 + i * 0.0082, 0.0148], [0.0735 + i * 0.0082, 0.0148], [0.0665 + i * 0.0082, 0.0186]], 0.0056, FLAT, 'steel', 0)); // serra
-  const body = mesh(p), knife = new THREE.Group(); body.rotation.z = PI; knife.add(body); const b = base('m9', [knife]); // serrilha para baixo, como na foto do Nando
+  for (let i = 0; i < 12; i++) steel.push(block([[0.0655 + i * 0.0082, 0.0148], [0.0735 + i * 0.0082, 0.0148], [0.0665 + i * 0.0082, 0.0186]], 0.0056, FLAT, 'steel', 0)); // serra
+  const body = coat(steel, p, stripe(-0.044, 0.044, 0, 0.0034, 0.0124)), knife = new THREE.Group(); body.rotation.z = PI; knife.add(body); const b = base('m9', [knife]); // serrilha para baixo, como na foto do Nando
   const tip = point(0, 0, -0.225); b.swing.add(tip);
   return { root: b.root, parts: { swing: b.swing, knife }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }
@@ -68,20 +73,22 @@ function buildKarambit() {
   const o = RING, s = (pts) => pts.map(([f, y]) => [f + o, y]);
   const knife = new THREE.Group();
   const scale = s([[-0.036, -0.0065], [-0.03, -0.0115], [-0.017, -0.0145], [-0.002, -0.0128], [0.01, -0.0155], [0.024, -0.0142], [0.034, -0.0098], [0.036, 0.011], [0.018, 0.0088], [0.0, 0.0072], [-0.02, 0.0082], [-0.034, 0.0092]]);
-  knife.add(mesh([
-    piece(new THREE.TorusGeometry(0.0152, 0.0034, 6, 18), FLAT, undefined, [0, PI / 2, 0], [1, 1, 1.15], 'steel'),
-    // espiga de aço à vista entre as talas de G10
-    block(s([[-0.041, -0.008], [-0.03, -0.0132], [-0.017, -0.0162], [-0.002, -0.0145], [0.01, -0.0172], [0.024, -0.0158], [0.036, -0.0125], [0.038, 0.0135], [0.018, 0.0106], [0.0, 0.009], [-0.02, 0.01], [-0.041, 0.0095]]), 0.0052, FLAT, 'steel', 0.0008),
-    block(scale, 0.0185, BLACK, 'polymer', 0.004),
-    ...hatch(s([[-0.029, -0.0062], [-0.016, -0.0095], [0.024, -0.0095], [0.029, 0.005], [-0.028, 0.0035]]), 0.00932, 1.1, 0.0062, 0.0014, 0x0e0f10, 'polymer'),
-    ...[[-0.022, -0.0025], [0.002, -0.003], [0.0255, -0.001]].flatMap(([f, y]) => [disc(o + f, y, 0.0034, 0.0094, GROUND, 'steel', 10), disc(o + f, y, 0.0017, 0.0095, BLACK, 'rubber', 6)]),
+  const steel = [
     ...blade(
       s([[0.0320, 0.0128], [0.0460, 0.0139], [0.0600, 0.0135], [0.0738, 0.0115], [0.0873, 0.0076], [0.1001, 0.0021], [0.1121, -0.0052], [0.1229, -0.0141], [0.1323, -0.0245]]), // curva suave, uns 60 graus no total
       s([[0.0320, -0.0120], [0.0467, -0.0136], [0.0574, -0.0149], [0.0679, -0.0157], [0.0787, -0.0164], [0.0902, -0.0170], [0.1029, -0.0181], [0.1168, -0.0205], [0.1323, -0.0245]]),
       [[0, 0.0029], [0.52, 0.0029], [0.93, 0.0008], [1, 0.0001]], [0x3f4d68, 0xaec4ee, 0xdbe7fb], [1, 1, 1, 0.95, 0.9, 0.8, 0.65, 0.42, 0.05]),
     ...[0, 1, 2, 3].map((i) => block([[o + 0.0395 + i * 0.0036, 0.0132 + i * 0.0006], [o + 0.0416 + i * 0.0036, 0.0136 + i * 0.0006], [o + 0.0416 + i * 0.0036, 0.0156 + i * 0.0006], [o + 0.0395 + i * 0.0036, 0.0152 + i * 0.0006]], 0.0056, FLAT, 'steel', 0)), // apoio do polegar
     disc(o + 0.052, 0.0045, 0.003, 0.003, GROUND, 'steel'),
-  ]));
+  ];
+  knife.add(coat(steel, [
+    piece(new THREE.TorusGeometry(0.0152, 0.0034, 6, 18), FLAT, undefined, [0, PI / 2, 0], [1, 1, 1.15], 'steel'),
+    // espiga de aço à vista entre as talas de G10
+    block(s([[-0.041, -0.008], [-0.03, -0.0132], [-0.017, -0.0162], [-0.002, -0.0145], [0.01, -0.0172], [0.024, -0.0158], [0.036, -0.0125], [0.038, 0.0135], [0.018, 0.0106], [0.0, 0.009], [-0.02, 0.01], [-0.041, 0.0095]]), 0.0052, FLAT, 'steel', 0.0008),
+    block(scale, 0.0185, BLACK, 'polymer', 0.004),
+    ...hatch(s([[-0.029, -0.0062], [-0.016, -0.0095], [0.024, -0.0095], [0.029, 0.005], [-0.028, 0.0035]]), 0.00932, 1.1, 0.0062, 0.0014, 0x0e0f10, 'polymer'),
+    ...[[-0.022, -0.0025], [0.002, -0.003], [0.0255, -0.001]].flatMap(([f, y]) => [disc(o + f, y, 0.0034, 0.0094, GROUND, 'steel', 10), disc(o + f, y, 0.0017, 0.0095, BLACK, 'rubber', 6)]),
+  ], [...stripe(o - 0.019, o - 0.001, -0.0028, 0.0026, 0.0099), ...stripe(o + 0.005, o + 0.0225, -0.0028, 0.0026, 0.0099)]));
   knife.position.set(0, 0, RING);
   const b = base('karambit', [knife]);
   return { root: b.root, parts: { swing: b.swing, knife }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
@@ -100,22 +107,23 @@ function halfHandle(dir) { // meia-empunhadura vazada, pino na origem
   g.translate(0, 0, b - w / 2).rotateY(PI / 2);
   return [soft(piece(g, 0x8e9bab, undefined, undefined, undefined, 'steel')), pin(0, 0, 0.0036, 0.0142, DARK, 'steel', 0, 8), pin(0, 0, 0.0018, 0.0146, EDGE, 'steel', 0, 6)];
 }
+const INLAY = stripe(-0.0985, -0.0148, 0, 0.0043, 0.00636, 0.0011); // cobre os rasgos do cabo
 function buildButterfly() {
-  const A = mesh([...halfHandle(1), slab(-0.1185, -0.1105, -0.0125, 0.0035, 0.0062, FLAT, 'steel', 0, 0.001), pin(-0.1075, 0.0028, 0.002, 0.0136, DARK, 'steel', 0, 6)]); // cabo seguro + trava
+  const A = coat([], [...halfHandle(1), slab(-0.1185, -0.1105, -0.0125, 0.0035, 0.0062, FLAT, 'steel', 0, 0.001), pin(-0.1075, 0.0028, 0.002, 0.0136, DARK, 'steel', 0, 6)], INLAY); // cabo seguro + trava
   A.position.set(0, PIN, -PIVOT);
   const steel = new THREE.Group(), B = new THREE.Group();
   steel.position.copy(A.position);
   const c = -PIN, at = (pts) => pts.map(([f, y]) => [f, y + c]); // c: centro da lâmina em relação ao pino A
-  steel.add(mesh([
+  steel.add(coat([
     block(at([[-0.0065, -0.011], [-0.0035, -0.0135], [0.0145, -0.0135], [0.0185, -0.0105], [0.0185, 0.0118], [-0.0035, 0.0125], [-0.0065, 0.01]]), 0.006, FLAT, 'steel', 0.0008), // talão
     ...blade(
       at([[0.0165, 0.0112], [0.088, 0.0112], [0.1, 0.0102], [0.112, 0.0072], [0.123, 0.0045], [0.138, 0.0022]]),
       at([[0.0165, -0.0142], [0.088, -0.0136], [0.103, -0.0118], [0.117, -0.0082], [0.128, -0.0038], [0.138, 0.0022]]),
       [[0, 0.0021], [0.12, 0.0028], [0.48, 0.0028], [0.94, 0.0006], [1, 0.0001]], [GROUND, 0x8c9aab, GROUND, EDGE], [1, 1, 0.92, 0.75, 0.5, 0.05]),
     panel(at([[0.026, 0.0045], [0.08, 0.0045], [0.083, 0.0035], [0.08, 0.0025], [0.026, 0.0025]]), 0.00285, DARK, 'steel'), // canaleta
-  ]), B);
+  ], []), B);
   B.position.set(0, -2 * PIN, 0);
-  B.add(mesh(halfHandle(-1)));
+  B.add(coat([], halfHandle(-1), INLAY));
   const b = base('butterfly', [A, steel]); // costas da mão para cima
   return { root: b.root, parts: { swing: b.swing, blade: steel, B }, handR: b.handR, handL: b.handL, muzzle: null, eject: null };
 }

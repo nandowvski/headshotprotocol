@@ -27,7 +27,7 @@ export function createBackpack({ bus, input, act, drawIcon, keys }) {
   let open = false, x = 0, y = 0, held = null, moved = 0, was = '', again = 0;
   const icons = new Map(); // as armas são desenhadas uma vez só e copiadas
   function picture(it) {
-    if (it.kind === 'gun' || it.kind === 'knife') { let c = icons.get(it.what); if (!c) { c = el('canvas'); c.width = 260; c.height = 104; drawIcon(it.what, c); icons.set(it.what, c); } const d = el('canvas'); d.width = 260; d.height = 104; d.getContext('2d').drawImage(c, 0, 0); return d; }
+    if (it.kind === 'gun' || it.kind === 'knife') { let c = icons.get(it.what); if (!c || it.kind === 'knife') { c = el('canvas'); c.width = 260; c.height = 104; drawIcon(it.what, c); icons.set(it.what, c); } const d = el('canvas'); d.width = 260; d.height = 104; d.getContext('2d').drawImage(c, 0, 0); return d; }
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 40 40'); s.innerHTML = it.kind === 'ammo' ? P.ammo(COLORS[it.what]) : P[it.kind] ?? P[it.what] ?? ''; s.style.color = TIERS[itemTier(it)].color; return s;
   }
   function card(it, from, sub = '', data = {}) {
