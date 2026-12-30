@@ -442,12 +442,15 @@ export function createWorld({ scene, renderer }) {
   group.name = 'mundo';
   const noise = buildNoise();
   noise.anisotropy = Math.min(4, renderer?.capabilities.getMaxAnisotropy() ?? 1);
+  const sun = new THREE.DirectionalLight(0xffe6c0, 4.25);
+  sun.position.set(-27, 44, 25); // o alvo é a origem
+  const hemi = new THREE.HemisphereLight(0xcfe0f5, 0xc2ad8c, 2.7);
   const cache = {}; // mapas já montados
   let cur = null;   // mapa em uso
   function build(name) {
     const data = MAPS[name](), rec = { name, data, solids: buildSolids(data), ground: buildGroundMap(data) };
     // Um material do cenário por nível de detalhe (0 Baixo, 1 Médio, 2 Alto), todos sobre a mesma malha; 0 e 2 nascem no primeiro uso.
-    rec.looks = [null, mapMaterial(noise, rec.ground, data), null];
+    rec.looks = [null, mapMaterial(noise, rec.ground, sun, hemi, data), null];
     rec.mesh = new THREE.Mesh(buildGeometry(data.chunks ? { ...data, ...data.chunks[0] } : data), rec.looks[1]);
     rec.mesh.name = 'cenario';
     rec.mesh.castShadow = rec.mesh.receiveShadow = true;
@@ -455,6 +458,8 @@ export function createWorld({ scene, renderer }) {
     rec.pieces = [rec.mesh]; // mapa em pedaços: a placa só desenha os que aparecem
     for (const c of data.chunks?.slice(1) ?? []) { const m = new THREE.Mesh(buildGeometry({ ...data, ...c }), rec.looks[1]); m.name = 'cenario'; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; rec.mesh.add(m); rec.pieces.push(m); }
     if (data.terrain) { rec.scenery = createScenery(data, { sun, hemi, sunDir, noise, renderer }); rec.mesh.add(rec.scenery.group); }
+    // Alto: a profundidade vai primeiro, sem cor; assim o material caro só pinta o que aparece na tela.
+    rec.depth = rec.pieces.map((m) => { const p = new THREE.Mesh(m.geometry, DEPTH_ONLY); p.name = 'fundo'; p.renderOrder = -10; p.matrixAutoUpdate = false; p.visible = false; m.add(p); return p; });
     rec.glass = buildGlass(data);
     if (rec.glass) rec.glass.matrixAutoUpdate = false;
     return rec;
@@ -467,9 +472,6 @@ export function createWorld({ scene, renderer }) {
     HALF = rec.data.half; BOUNDS = rec.data.BOUNDS; floors = rec.data.floors; terrain = rec.data.terrain ?? null;
   }
   use(cache.treino = build('treino'));
-  const sun = new THREE.DirectionalLight(0xffe6c0, 4.25);
-  sun.position.set(-27, 44, 25); // o alvo é a origem
-  const hemi = new THREE.HemisphereLight(0xcfe0f5, 0xc2ad8c, 2.7);
   const sunDir = sun.position.clone().normalize();
   const sky = buildSky(sunDir), hills = buildBackdrop(sunDir), trees = buildTrees();
   const skies = [null, sky.material, null], leaves = [null, trees.material, null];
@@ -529,6 +531,7 @@ export function createWorld({ scene, renderer }) {
   function show() {
     const d = detail === 2 && !richReady ? 1 : detail;
     for (const m of cur.pieces) m.material = lookOf(d);
+    for (const p of cur.depth) p.visible = d === 2;
     cur.scenery?.setDetail(d);
     if (d > 0) { sky.material = skies[d]; trees.material = leaves[d]; }
     sky.visible = d > 0; hills.visible = d > 0 && !cur.scenery;
@@ -860,140 +863,120 @@ const SHADOW_FN = (rich) => `#include <shadowmap_pars_fragment>
 const SHADOW_CALL = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \], [^;]*;/,
   'gSun = sunShadow( directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ); directLight.color *= gSun;');
 
-// Médio: Lambert com materiais pintados no shader: areia, concreto, reboco, madeira e chapa. Duas leituras de textura por pixel na parede e três no chão.
-function mapMaterial(noise, ground, { BOUNDS, concrete = PALETTE.concrete }) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, {
-      tNoise: { value: noise }, tGround: { value: ground }, uConcrete: { value: new THREE.Color(concrete) },
+// Médio: luz do sol e do céu prontas por vértice (as faces são planas), sombra projetada e desenho simples por cima:
+// veios, tábuas, chapa ondulada, placas do chão. Uma leitura de textura por pixel na parede e duas no chão.
+function mapMaterial(noise, ground, sun, hemi, { BOUNDS, concrete = PALETTE.concrete }) {
+  return new THREE.ShaderMaterial({
+    lights: true, fog: true,
+    uniforms: Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]), {
+      tNoise: { value: noise }, tGround: { value: ground }, uConcrete: { value: new THREE.Color(concrete) }, receiveShadow: { value: true },
       uField: { value: new THREE.Vector4(BOUNDS.minX, BOUNDS.minZ, BOUNDS.maxX - BOUNDS.minX, BOUNDS.maxZ - BOUNDS.minZ) },
-    });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aEdge; attribute float aKind;
-      varying vec4 vEdge; varying vec3 vW; varying vec3 vN; flat varying float vKind;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vEdge = aEdge; vKind = aKind; vW = position; vN = normal;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D tNoise, tGround; uniform vec3 uConcrete; uniform vec4 uField;
-      varying vec4 vEdge; varying vec3 vW; varying vec3 vN; flat varying float vKind;
-      vec3 bump = vec3(0.0); // inclinação da superfície, em eixos do mundo
-      // 1 em cima da linha, 0 fora, com a borda do tamanho do pixel; linha mais fina que o pixel perde força
-      float line(float d, float w, float a) { return (1.0 - smoothstep(w - a, w + a, d)) * min(1.0, w / a); }
-      float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-      {
-        float kind = floor(vKind), seed = kind == 11.0 ? 0.5 : fract(vKind);
-        bool flatUp = abs(vN.y) > 0.5;
-        vec3 T = flatUp ? vec3(1.0, 0.0, 0.0) : vec3(vN.z, 0.0, -vN.x), B = flatUp ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
-        vec2 uv = vec2(dot(vW, T), dot(vW, B)); // metros sobre a face
-        vec2 fw = fwidth(uv);
-        float a = clamp(max(fw.x, fw.y), 0.0015, 0.5);
-        float W = vEdge.x + vEdge.y, H = vEdge.z + vEdge.w;
-        float e = min(min(vEdge.x, vEdge.y), min(vEdge.z, vEdge.w));
-        bool wood = kind == 1.0 || kind == 9.0;
-        // Madeira: tábuas de uns 18 cm ao longo do lado maior
-        bool lying = W >= H - (kind == 9.0 ? 0.01 : 0.0); // caixa quadrada não muda de sentido no meio da face
-        float along = lying ? vEdge.x : vEdge.z, over = lying ? vEdge.z : vEdge.x, span = min(W, H);
-        float count = max(1.0, floor(span / 0.18 + 0.5)), pw = span / count, plank = floor(over / pw), inPlank = over - plank * pw;
-        float tone = rnd(vec2(plank + 3.0, floor(seed * 91.0)));
-        float hug = 0.0, rim = 0.0;
-        float ribs = 0.0; // caixa de carga: moldura de tábuas e travessa em diagonal, um dedo à frente do miolo
-        if (kind == 9.0) {
-          float fr = clamp(min(W, H) * 0.12, 0.05, 0.15), dg = flatUp ? 9.0 : abs(vEdge.x / W - vEdge.z / H) * min(W, H) * 0.7071 - fr * 0.42, m = min(e - fr, dg);
-          ribs = 1.0 - smoothstep(-a, a, m);
-          hug = smoothstep(0.045, 0.0, m) * (1.0 - ribs); rim = line(abs(m), 0.006, a);
-        }
-        vec4 fine = texture2D(tNoise, wood ? vec2(along * 0.42 + tone * 7.0, over * 0.9 + tone * 3.0 + seed) : uv * 0.31 + seed);
-        vec4 wide = texture2D(tNoise, uv.yx * 0.043 + seed * 0.7);
-        vec3 col = diffuseColor.rgb;
-        float grain = fine.r - 0.5, blot = fine.g - 0.5, big = wide.g - 0.5;
+      uSunDir: { value: sun.position.clone().normalize() }, uSun: { value: sun.color.clone().multiplyScalar(sun.intensity / Math.PI) },
+      uAbove: { value: hemi.color.clone().multiplyScalar(hemi.intensity / Math.PI) }, uBelow: { value: hemi.groundColor.clone().multiplyScalar(hemi.intensity / Math.PI) },
+    }),
+    vertexShader: `attribute vec3 color; attribute vec4 aEdge; attribute float aKind;
+      uniform vec4 uField; uniform vec3 uSunDir, uSun, uAbove, uBelow;
+      varying vec4 vEdge; varying vec4 vUv; varying float vY; flat varying vec3 vC, vSun, vSky; flat varying vec2 vKind;
+      #include <common>
+      #include <fog_pars_vertex>
+      #include <shadowmap_pars_vertex>
+      void main() {
+        float kind = floor(aKind), seed = kind == 11.0 ? 0.5 : fract(aKind), W = aEdge.x + aEdge.y, H = aEdge.z + aEdge.w;
+        bool flatUp = abs(normal.y) > 0.5;
+        vec2 uv = flatUp ? vec2(position.x, -position.z) : vec2(dot(position, vec3(normal.z, 0.0, -normal.x)), position.y);
+        vUv = vec4(uv, uv * 0.31 + seed);
+        if (kind == 1.0 || kind == 9.0) { // madeira: tábuas ao longo do lado maior
+          bool lying = W >= H - (kind == 9.0 ? 0.01 : 0.0);
+          vec2 g = lying ? aEdge.xz : aEdge.zx; float span = min(W, H), n = max(1.0, floor(span / 0.18 + 0.5));
+          vUv = vec4(g.y / span * n, n, g.x * 0.42 + seed * 7.0, g.y * 0.9 + seed);
+        } else if (kind == 3.0 || kind == 6.0) vUv.x = kind == 3.0 ? (flatUp || W >= 3.0 ? uv.x / 0.28 : 0.0) : (flatUp && abs(normal.x) > 0.05 ? uv.y : uv.x) / 0.45;
+        else if (kind == 4.0) vUv.xy = (position.xz - uField.xy) / uField.zw;
+        vKind = vec2(kind, flatUp ? 1.0 : 0.0); vY = flatUp ? 9.0 : position.y; vEdge = aEdge; vC = color;
+        vSun = uSun * max(dot(normal, uSunDir), 0.0); vSky = mix(uBelow, uAbove, 0.5 * normal.y + 0.5);
+        vec3 transformedNormal = normalMatrix * normal;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0), mvPosition = viewMatrix * worldPosition;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <shadowmap_vertex>
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D tNoise, tGround; uniform vec3 uConcrete; uniform vec4 uField;
+      varying vec4 vEdge; varying vec4 vUv; varying float vY; flat varying vec3 vC, vSun, vSky; flat varying vec2 vKind;
+      #include <common>
+      #include <packing>
+      #include <fog_pars_fragment>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      float line(float d, float w, float a) { return clamp((w + a - d) / (2.0 * a), 0.0, 1.0) * min(1.0, w / a); }
+      float sunAt() {
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          DirectionalLightShadow l = directionalLightShadows[0]; vec3 p = vDirectionalShadowCoord[0].xyz; p.z += l.shadowBias;
+          if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+          // quatro vizinhos numa leitura cada, misturados pela posição: borda macia de um texel
+          vec2 t = p.xy * l.shadowMapSize - 0.5, c = floor(t) + 0.5, f = t - c + 0.5, s = 1.0 / l.shadowMapSize; c *= s;
+          #define LIT(x, y) step(p.z, unpackRGBAToDepth(textureLod(directionalShadowMap[0], c + vec2(x, y) * s, 0.0)))
+          return mix(mix(LIT(0, 0), LIT(1, 0), f.x), mix(LIT(0, 1), LIT(1, 1), f.x), f.y);
+        #else
+          return 1.0;
+        #endif
+      }
+      void main() {
+        float kind = vKind.x; vec4 fine = texture2D(tNoise, vUv.zw); vec3 col = vC;
+        float grain = fine.r - 0.5, blot = fine.g - 0.5, W = vEdge.x + vEdge.y, H = vEdge.z + vEdge.w;
+        vec2 near = min(vEdge.xz, vEdge.yw); float e = min(near.x, near.y);
+        float a = clamp(max(fwidth(vEdge.x), fwidth(vEdge.z)), 0.0015, 0.5);
         if (kind == 4.0) {
-          vec2 g = (vW.xz - uField.xy) / uField.zw;
-          vec4 gm = texture2D(tGround, g);
-          bool inside = all(greaterThan(g, vec2(0.0))) && all(lessThan(g, vec2(1.0)));
-          float sd = inside ? gm.g * 2.0 - 1.0 : -1.0;
-          // areia batida
-          vec3 sand = col * vec3(0.95, 0.965, 1.05) * (1.0 + 0.50 * grain + 0.26 * blot + 0.36 * big);
-          sand = mix(sand, sand * vec3(0.86, 0.86, 0.90), smoothstep(0.55, 0.8, wide.b));
-          sand *= 1.0 + (0.20 * smoothstep(0.74, 0.82, fine.r) - 0.26 * smoothstep(0.26, 0.18, fine.r)) * smoothstep(0.03, 0.004, a); // pedrinhas
-          // concreto em placas de 3,2 m
-          vec2 q = vW.xz / 3.2, c = abs(fract(q + 0.5) - 0.5) * 3.2;
-          float j = min(c.x, c.y);
-          vec3 conc = uConcrete * (0.95 + 0.10 * rnd(floor(q) + 5.0)) * (1.0 + 0.30 * grain + 0.18 * blot + 0.28 * big);
-          conc *= 1.0 - 0.16 * smoothstep(0.52, 0.75, wide.b);
-          conc = mix(conc, sand, 0.3 * smoothstep(0.08, 0.0, j + blot * 0.3)); // areia juntada na emenda
-          conc *= 1.0 - 0.5 * line(j, 0.012, a);
-          float t = smoothstep(-0.05, 0.10, sd - 0.16 + blot * 0.55 + grain * 0.12);
-          col = mix(sand * (1.0 - 0.18 * smoothstep(-0.35, 0.1, sd)), conc, t);
+          vec4 gm = texture2D(tGround, vUv.xy); bool inside = vUv.x > 0.0 && vUv.y > 0.0 && vUv.x < 1.0 && vUv.y < 1.0;
+          vec3 sand = col * vec3(0.95, 0.965, 1.05) * (1.0 + 0.5 * grain + 0.4 * blot);
+          vec2 m = uField.xy + vUv.xy * uField.zw, c = abs(fract(m / 3.2 + 0.5) - 0.5) * 3.2; // placas de 3,2 m
+          vec3 conc = uConcrete * (1.0 + 0.3 * grain + 0.3 * blot) * (1.0 - 0.45 * line(min(c.x, c.y), 0.014, clamp(fwidth(m.x) + fwidth(m.y), 0.0015, 0.5)));
+          col = mix(sand, conc, inside ? smoothstep(-0.05, 0.1, gm.g * 2.0 - 1.16 + blot * 0.55) : 0.0);
           if (inside) col *= mix(vec3(0.50, 0.47, 0.48), vec3(1.0), gm.r);
-        } else if (kind == 5.0) {
-          col *= 1.0 + 0.10 * grain + 0.12 * blot;
-          if (flatUp) col = mix(col, uConcrete * 0.95, 0.62 * smoothstep(0.56, 0.74, fine.g + grain * 0.25)); // tinta gasta de pisar
-          col *= 1.0 + 0.2 * big;
         } else {
-          float contact = flatUp ? 1.0 : smoothstep(-0.25, 0.75, vW.y);
-          if (wood) {
-            col *= 0.80 + 0.36 * tone;
-            col *= 1.0 + 0.62 * (fine.a - 0.5) + 0.12 * grain;
-            col = mix(col, col * vec3(0.80, 0.80, 0.84), smoothstep(0.5, 0.8, wide.g) * 0.7); // cinza de sol
-            float gap = min(inPlank, pw - inPlank);
-            if (count > 1.0) col *= 1.0 - (1.0 - (1.0 - 0.75 * line(gap, 0.006, a)) * (1.0 - 0.16 * smoothstep(0.03, 0.0, gap))) * (1.0 - ribs);
-            if (kind == 9.0) col *= mix(0.80, 1.22, ribs) * (1.0 - 0.45 * hug) * (1.0 - 0.55 * rim);
-          } else if (kind == 2.0) {
-            col *= 1.0 + 0.20 * grain + 0.14 * blot + 0.22 * big;
-            col = mix(col, uConcrete * vec3(0.92, 0.88, 0.82), 0.5 * smoothstep(0.80, 0.86, fine.g * 0.5 + wide.b * 0.5 + grain * 0.06)); // reboco solto
-            float j = abs(fract(uv.x / 4.0) - 0.5) * 4.0; // juntas a cada 4 m
-            if (W > 5.0) { col *= 1.0 - 0.45 * line(j, 0.012, a); bump += T * line(abs(j - 0.02), 0.012, a) * 0.3; }
-            float dirt = smoothstep(0.85, 0.0, vW.y - blot * 0.7);
-            col = mix(col, vec3(0.16, 0.125, 0.085), 0.42 * dirt);
-          } else if (kind == 3.0 || kind == 6.0) {
-            float pitch = kind == 3.0 ? 0.28 : 0.45, u = flatUp && kind == 6.0 ? (abs(vN.x) > 0.05 ? uv.y : uv.x) : uv.x, ph = abs(fract(u / pitch) - 0.5) * 2.0;
-            float side = fract(u / pitch) < 0.5 ? -1.0 : 1.0, fade = clamp(pitch * 0.25 / a, 0.0, 1.0);
-            bool door = kind == 3.0 && !flatUp && W < 3.0; // ponta do contêiner
-            if (!door) { bump += (flatUp && abs(vN.x) > 0.05 ? B : T) * side * (smoothstep(0.30, 0.36, ph) - smoothstep(0.62, 0.68, ph)) * 0.9 * fade; col *= 1.0 - 0.20 * smoothstep(0.5, 0.7, ph) * fade; }
-            else col *= 1.0 - 0.7 * line(abs(vEdge.x - W * 0.5), 0.012, a);
-            col *= 1.0 + 0.10 * grain + 0.20 * blot + 0.28 * big;
-            if (kind == 3.0) {
-              col = mix(col, vec3(0.17, 0.075, 0.04), 0.75 * smoothstep(0.74, 0.82, fine.g + 0.14 * (1.0 - contact) + grain * 0.12));
-            } else col = mix(col, vec3(0.62, 0.66, 0.68), 0.22); // galpões: névoa leve
-          } else if (kind == 11.0 && flatUp) { // calçada de pedra clara, em fiadas desencontradas
-            float row = floor(uv.y / 0.5), off = rnd(vec2(row, 3.0)) * 0.8, bx = (uv.x + off) / 0.8, stone = floor(bx);
-            vec2 q = vec2(abs(fract(bx) - 0.5) * 0.8, abs(fract(uv.y / 0.5) - 0.5) * 0.5); float j = min(0.4 - q.x, 0.25 - q.y), tn = rnd(vec2(stone, row + 17.0));
-            col *= 1.0 + 0.10 * grain + 0.08 * blot + 0.12 * big;
-            col *= (0.93 + 0.13 * tn) * (1.0 - 0.30 * line(j, 0.010, a)) * (1.0 - 0.07 * smoothstep(0.06, 0.01, j));
-          } else if (kind >= 11.0) { // cal: reboco pintado de branco
-            col *= 1.0 + 0.05 * grain + 0.06 * blot + 0.08 * big;
-          } else {
-            col *= 1.0 + 0.16 * grain + 0.18 * blot + 0.22 * big;
-            if (kind == 10.0) { // encomenda: fita no meio e etiqueta
-              float tape = abs((flatUp && W < H ? vEdge.z - H * 0.5 : vEdge.x - W * 0.5)) - 0.03;
-              if (flatUp || vEdge.w < min(H * 0.22, 0.14)) col = mix(col, vec3(0.62, 0.50, 0.32), 0.7 * (1.0 - smoothstep(-a, a, tape)));
-              vec2 lb = abs(vec2(vEdge.y - W * 0.24, vEdge.z - H * 0.42)) - vec2(W * 0.13, H * 0.15); float lab = flatUp || W < 0.35 ? 1.0 : max(lb.x, lb.y);
-              float bars = step(0.45, fract(vEdge.y * 55.0)) * step(lb.y, -H * 0.17 + 0.0) * smoothstep(0.012, 0.004, a);
-              col = mix(col, vec3(0.70, 0.69, 0.64) * (1.0 - 0.75 * bars), 1.0 - smoothstep(-a, a, lab));
+          if (kind == 1.0 || kind == 9.0) {
+            float plank = floor(vUv.x), g = fract(vUv.x), rib = 0.0;
+            if (kind == 9.0) { // moldura e travessa da caixa de carga
+              float s = min(W, H), fr = clamp(s * 0.12, 0.05, 0.15);
+              rib = 1.0 - smoothstep(-a, a, min(e - fr, vKind.y > 0.5 ? 9.0 : abs(vEdge.x / W - vEdge.z / H) * s * 0.7071 - fr * 0.42));
+              col *= mix(0.76, 1.2, rib);
             }
-            col = mix(col, vec3(0.16, 0.125, 0.085), 0.30 * smoothstep(0.45, 0.0, vW.y - blot * 0.5) * (flatUp ? 0.0 : 1.0));
+            col *= (0.84 + 0.28 * fract(plank * 0.618 + 0.31)) * (0.96 + 0.62 * (fine.a - 0.5));
+            if (vUv.y > 1.0) col *= 1.0 - 0.65 * line(min(g, 1.0 - g) * 0.18, 0.006, a) * (1.0 - rib);
+          } else if (kind == 3.0 || kind == 6.0) { // chapa ondulada: faixas claras e escuras
+            float u = fract(vUv.x), w = clamp(0.07 / a, 0.0, 1.0);
+            if (vUv.x != 0.0) col *= 1.0 + w * 0.3 * (smoothstep(0.1, 0.2, u) - smoothstep(0.3, 0.4, u) - smoothstep(0.6, 0.7, u) + smoothstep(0.8, 0.9, u));
+            else col *= 1.0 - 0.7 * line(abs(vEdge.x - W * 0.5), 0.012, a);
+            col *= 1.0 + 0.1 * grain + 0.3 * blot;
+            col = kind == 3.0 ? mix(col, vec3(0.17, 0.075, 0.04), 0.6 * smoothstep(0.80, 0.90, fine.g)) : mix(col, vec3(0.62, 0.66, 0.68), 0.22);
+          } else if (kind == 11.0 && vKind.y > 0.5) { // calçada
+            vec2 q = vec2(vUv.x / 0.8 + 0.5 * mod(floor(vUv.y / 0.5), 2.0), vUv.y / 0.5), d = 0.5 - abs(fract(q) - 0.5);
+            col *= (1.0 + 0.1 * grain + 0.1 * blot) * (1.0 - 0.28 * line(min(d.x * 0.8, d.y * 0.5), 0.01, a));
+          } else if (kind >= 11.0) col *= 1.0 + 0.05 * grain + 0.08 * blot;
+          else {
+            col *= 1.0 + 0.18 * grain + 0.26 * blot;
+            if (kind == 10.0) { // encomenda: fita e etiqueta lisa
+              float tape = abs(vKind.y > 0.5 && W < H ? vEdge.z - H * 0.5 : vEdge.x - W * 0.5) - 0.03;
+              if (vKind.y > 0.5 || vEdge.w < min(H * 0.22, 0.14)) col = mix(col, vec3(0.62, 0.50, 0.32), 0.7 * (1.0 - smoothstep(-a, a, tape)));
+              vec2 lb = abs(vec2(vEdge.y - W * 0.24, vEdge.z - H * 0.42)) - vec2(W * 0.13, H * 0.15);
+              if (vKind.y < 0.5 && W > 0.35) col = mix(col, vec3(0.62, 0.61, 0.57), 1.0 - smoothstep(-a, a, max(lb.x, lb.y)));
+            }
+            if (kind == 2.0 && W > 5.0) col *= 1.0 - 0.4 * line(abs(fract(vUv.x / 4.0) - 0.5) * 4.0, 0.012, a);
           }
-          // Quina: chanfro que pega luz, gasto em alguns pontos, e leve sujeira logo depois
-          if (kind != 6.0 && kind != 11.0) {
-            float bw = 0.016, near = 1.0 - smoothstep(bw - min(a, bw), bw + a, e), k = near * min(1.0, 1.6 * bw / a);
-            vec3 out3 = e == vEdge.x ? -T : e == vEdge.y ? T : e == vEdge.z ? -B : B;
-            bump += out3 * 0.7 * k;
-            col *= 1.0 + k * (0.16 + 0.5 * smoothstep(0.45, 0.7, fine.g));
-            col *= 1.0 - 0.10 * smoothstep(0.10, 0.02, e) * (1.0 - k);
+          if (kind != 5.0) {
+            if (kind != 6.0 && kind != 11.0) col *= 1.0 + 0.3 * line(e, 0.016, a); // quina clara
+            col *= mix(vec3(0.52, 0.49, 0.48), vec3(1.0), smoothstep(-0.25, 0.75, vY)); // pé da parede
           }
-          col *= mix(vec3(0.60, 0.57, 0.57), vec3(1.0), contact);
         }
-        diffuseColor.rgb = max(col, vec3(0.0));
-      }`)
-      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-      normal = normalize(normal + mat3(viewMatrix) * bump);`)
-      .replace('#include <shadowmap_pars_fragment>', SHADOW_FN(false))
-      .replace('#include <lights_fragment_begin>', SHADOW_CALL);
-  };
-  m.customProgramCacheKey = () => 'hp-mapa';
-  return m;
+        float lit = vSun.r > 0.0 && receiveShadow ? sunAt() : 1.0;
+        gl_FragColor = vec4(col * (vSky + vSun * lit), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
 }
+
+// Um tico mais longe que a superfície, para nunca brigar com ela.
+const DEPTH_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 
 // ---------- Baixo ----------
 // Cor final (luz + tom de filme + sRGB) calculada por vértice; o pixel só lê o mapa do chão e escurece as quinas.

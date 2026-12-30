@@ -57,7 +57,7 @@ await A.evaluate(async (id) => { await account.call('leave_room'); await account
 await click(A, '#toFriends'); await A.fill('#addName', 'nao_existe_xyz'); await A.press('#addName', 'Enter'); await has(A, '#friendsSay', /Não existe jogador/, 'nome que não existe');
 await A.fill('#addName', who[1].name); await A.press('#addName', 'Enter'); await has(A, '#friendsSay', /Pedido enviado/, 'pedido de amizade');
 await has(B, '#palCount', /1/, 'pedido chega na hora');
-await click(B, '#toFriends'); await click(B, '#palList .ask button.go'); await has(B, '#palList .pal', new RegExp(who[0].name), 'pedido aceito');
+await click(B, '#toFriends'); await click(B, '#palList .ask button.go'); await has(B, '#palList .pal', new RegExp(who[0].name), 'pedido aceito'); ok(await B.locator('#palCount').isHidden(), 'etiqueta some ao aceitar');
 await has(A, '#palList .pal.on', new RegExp(who[1].name), 'aceite chega na hora, online');
 await click(A, '#palList .pal'); await A.fill('#talkText', '<img src=x onerror=alert(1)> oi'); await A.press('#talkText', 'Enter'); await has(A, '#talkLog', /oi/, 'mensagem enviada');
 await has(B, '#palList .pal em', /^1$/, 'mensagem não lida chega na hora');
@@ -82,7 +82,7 @@ await click(B, '#toModes'); await has(B, '#newsText', /chamou você/, 'convite a
 await click(A, '#callList button'); await has(B, '#newsText', /chamou você/, 'segundo convite'); await click(B, '#newsYes'); await has(B, '#roomCode', new RegExp(code), 'convite aceito'); ok(!(await B.isVisible('#news')), 'convite some');
 await B.waitForTimeout(3000);
 ok(await B.isDisabled('#roomPrivate') && !(await B.isVisible('#startRoom')), 'só o dono mexe na sala');
-await click(A, '.team.ct button'); await has(B, '#ctList', new RegExp(who[0].name), 'troca de lado ao vivo'); ok(await A.isDisabled('#startRoom'), 'dois no mesmo lado não começa'); await click(A, '.team.tr button'); await has(A, '#trList', new RegExp(who[0].name), 'volta para o TR');
+await click(A, '.team.ct button'); await has(B, '#ctList', new RegExp(who[0].name), 'troca de lado ao vivo'); await has(A, '#ctList', new RegExp(who[0].name), 'dono vê a troca'); ok(await A.isDisabled('#startRoom'), 'dois no mesmo lado não começa'); await click(A, '.team.tr button'); await has(A, '#trList', new RegExp(who[0].name), 'volta para o TR');
 await click(A, 'input[value=paraiso][name=roomPlace] + span'); ok(await B.waitForFunction(() => document.querySelector('input[name=roomPlace]:checked')?.value === 'paraiso' && document.querySelector('input[name=roomPlace]').disabled, null, { timeout: 9000 }).then(() => true, () => false), 'mapa trocado pelo dono aparece ao vivo e só ele troca');
 await click(A, '#roomPrivate'); await has(B, '#privateRule', /qualquer um da sala/, 'sala aberta ao vivo');
 await click(B, '#ready'); await has(A, '#ctList', /Pronto/, 'pronto ao vivo'); await layout(A, 'sala');
