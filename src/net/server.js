@@ -12,7 +12,7 @@ export const SLOTS = Object.keys(CONFIG.slots);
 const PARTS = new Set(['head', 'torso', 'thigh', 'arm', 'leg']);
 const HEIGHTS = [1.05, 1.6, 0.4]; // pontos do corpo que a explosão precisa enxergar
 const SITE_HIGH = 1.7, EPS = 1e-9;
-const GRACE = 0.35; // s: tiro dado antes de saber que morreu ainda vale (é o que a pessoa viu)
+const GRACE = 0.35; // s: granada que saiu da mão antes de saber que morreu ainda voa. Tiro e facada, não: dois jogadores não se matam ao mesmo tempo (Nando, 30/12)
 const LATE_BUY = 0.4; // s: compra que saiu a tempo e chegou atrasada
 const EMPTY = 30, FIRST = 60; // s esperando um lado vazio; FIRST: ninguém desse lado chegou a entrar
 const TEAM = 5, HOLD = 60; // completar com bots: vagas por lado; s que a vaga de quem ainda não entrou, ou caiu, espera por ele
@@ -274,7 +274,7 @@ export function createServer({ world, send, random = Math.random, bots = false }
     const no = () => { if (num(m.n, 1, 1e9)) tell(p, { k: 'no', n: m.n }); };
     const v = str(m.v, 80) && people.get(m.v), cfg = weapon(m.w), n = num(m.n, 1, 1e9), s = num(m.s, 0, 1e9), part = PARTS.has(m.p) ? m.p : null;
     if (!v || v === p || !cfg || n === null || s === null || !part || (phase === 'freeze' || phase === 'end')) return no();
-    if (!p.in || (!p.alive && clock - p.deadAt > GRACE) || !v.in || !v.alive) return no();
+    if (!p.in || !p.alive || !v.in || !v.alive) return no(); // quem morreu primeiro não acerta mais ninguém
     if (!Object.values(p.inv).includes(m.w) && !p.loose.has(m.w) && !p.loose.has(`shot:${m.w}`)) return no();
     const knife = cfg.kind === 'knife'; if (!knife && cfg.kind !== 'gun') return no();
     const gap = p.pos.distanceTo(v.pos), d = num(m.d, 0, 220);

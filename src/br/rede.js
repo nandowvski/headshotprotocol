@@ -58,7 +58,7 @@ const PARTS_OF = ['head', 'torso', 'arm', 'thigh', 'leg'], ASK = {
   heal: (m) => (typeof m.what === 'string' && hasOwn(R.SUPPLIES, m.what) ? { what: m.what } : null),
   help: (m) => (str(m.to, 80) ? { to: m.to, on: m.on === true } : null), device: (m) => ({ to: str(m.to, 80) ?? undefined }),
   ping(m) { const q = xyz(m); return q && { ...q, kind: ['lugar', 'inimigo', 'item'].includes(m.kind) ? m.kind : 'lugar', name: clean(m.name, 40) }; },
-  panel: (m) => ({ code: str(m.code, 4) ?? '' }), nuke: (m) => ({ code: str(m.code, 4) ?? '' }),
+  panel: (m) => ({ pit: int(m.pit, 40) ?? -1, code: str(m.code, 4) ?? '' }), nuke: (m) => ({ code: str(m.code, 4) ?? '' }),
 };
 /** Pedido limpo, ou null. */
 export function cleanAsk(m, p) { if (!isObject(m) || typeof m.type !== 'string' || !hasOwn(ASK, m.type)) return null; const a = ASK[m.type](m, p); return a && { ...a, type: m.type }; }
@@ -83,13 +83,13 @@ export function createHost({ transport, self, server, slots, serial, meta, poseO
   const each = (fn) => { for (const g of guests.values()) if (g.live) fn(g); };
   function wants(e, g) {
     const p = server.actors.get(g.id), mate = (id) => server.actors.get(id)?.team === p.team;
-    if (e.type === 'hurt') { const v = server.actors.get(e.id); return e.by === g.id || mate(e.id) || flat(v.pos, p.pos) < 120; } if (e.type === 'ping') return e.team === p.team; if (e.type === 'heal' || e.type === 'gear') return mate(e.id); return e.type !== 'land';
+    if (e.type === 'hurt') { const v = server.actors.get(e.id); return e.by === g.id || mate(e.id) || flat(v.pos, (p.state === 'out' && server.actors.get(g.eye)?.pos) || p.pos) < 120; } if (e.type === 'ping') return e.team === p.team; if (e.type === 'heal' || e.type === 'gear') return mate(e.id); return e.type !== 'land';
   }
   const word = (e) => (e.type === 'items' ? { type: 'items', from: e.from, list: e.list.map(short) } : e.type === 'taken' ? { type: 'taken', item: e.item, by: e.by, part: e.part, n: e.it.n, vest: vests(e.vest), helmet: e.helmet, device: e.device } : e.type === 'hurt' ? { ...e, amount: r2(e.amount), vest: vests(e.vest) } : e);
   function start(g) {
     const p = server.actors.get(g.id), f = server.plane;
     transport.send(g.id, { k: 'go', n: serial, ...meta, size: server.modeId, people: server.list.map((q) => [q.id, q.name, q.team, q.bot ? 1 : 0, STATES.indexOf(q.state), Math.round(q.hp), q.kills, q.assists, Math.round(q.damage), q.place, vests(q.vest), q.helmet, r2(q.pos.x), r2(q.pos.y), r2(q.pos.z)]),
-      time: r2(server.time), warm: r2(server.warm), phase: server.phase, last: server.last, plane: { x: f.x, z: f.z, dx: f.dx, dz: f.dz, speed: f.speed, y: f.y, long: f.long }, secret: server.secret, computer: server.computer, code: server.code, open: server.panel.open, chests: server.chests.map((c) => [c.tier, c.open ? 1 : 0]), crates: server.crates,
+      time: r2(server.time), warm: r2(server.warm), phase: server.phase, last: server.last, plane: { x: f.x, z: f.z, dx: f.dx, dz: f.dz, speed: f.speed, y: f.y, long: f.long }, vaults: server.panels.map((v) => (v ? (v.open ? 2 : 1) : 0)), computer: server.computer, code: server.code, chests: server.chests.map((c) => [c.tier, c.open ? 1 : 0]), crates: server.crates,
       me: { ...mine(p), state: p.state, sky: !!(g.last && g.last.flags & FL.sky), pos: g.last ? { x: g.last.x, y: g.last.y, z: g.last.z, yaw: g.last.yaw } : null, save: g.save } }, false);
     const all = [...server.items.values()]; for (let i = 0; i < all.length; i += 150) transport.send(g.id, { k: 'it', n: serial, l: all.slice(i, i + 150).map(short), end: i + 150 >= all.length }, false);
     g.live = true; g.off = 0; g.sent.clear(); g.acts.clear(); told.delete(g.id);
@@ -98,7 +98,7 @@ export function createHost({ transport, self, server, slots, serial, meta, poseO
   function poses() {
     beat++; const now = performance.now(), all = slots.map((id, slot) => ({ slot, id, pose: poseOf(id, now), p: server.actors.get(id) }));
     each((g) => {
-      const p = server.actors.get(g.id), eyes = p.state === 'out' ? server.list.filter((q) => q.team === p.team && q.state !== 'out').map((q) => q.pos) : [p.pos]; let list = [], size = 3;
+      const p = server.actors.get(g.id), eye = p.state === 'out' ? server.actors.get(g.eye) : null, eyes = p.state === 'out' ? [...server.list.filter((q) => q.team === p.team && q.state !== 'out').map((q) => q.pos), ...(eye ? [eye.pos] : [])] : [p.pos]; let list = [], size = 3;
       for (const e of all) {
         if (e.id === g.id || !e.pose || e.p.state === 'out' || e.p.state === 'wait') continue; const o = guests.get(e.id); if (o && g.sent.get(e.id) === o.seen) continue; // posição de gente: só quando chegou uma nova
         const close = eyes.some((q) => flat(q, e.pose) < NEAR); if (!close && (beat + e.slot) % 5) continue; if (o) g.sent.set(e.id, o.seen);
@@ -138,7 +138,7 @@ export function createMirror({ m, info, me, place, send, emit }) {
   for (const r of m.people.slice(0, 40)) { const [id, name, team, bot, st, hp, kills, assists, damage, at, vest, helmet, x, y, z] = r; const pos = place(id); pos.set(num(x) ?? 0, num(y) ?? 0, num(z) ?? 0); actors.set(id, { id, name: clean(name, 24) || 'Jogador', team, bot: !!bot, pos, state: STATES[st] ?? 'air', hp: num(hp, 0, 100) ?? 100, kills, assists, damage, place: at, vest: gear(vest), helmet: helm(helmet), device: 0, boost: 0, lived: 0, left: 0, full: 0, helper: null, helped: 0, shield: 0, ping: null }); }
   function gear(v) { return isObject(v) && hasOwn(R.VESTS, v.kind) ? { kind: v.kind, left: num(v.left, 0, 999) ?? 0 } : null; } function helm(h) { return typeof h === 'string' && hasOwn(R.HELMETS, h) ? h : ''; }
   let computer = xyz(m.computer);
-  const list = [...actors.values()], own = actors.get(me), chests = info.chests.map((c, i) => ({ ...c, i, tier: clamp(m.chests?.[i]?.[0] ?? 0, 0, 2), open: !!m.chests?.[i]?.[1] })).slice(0, m.chests?.length ?? 0), crates = (m.crates ?? []).map((c) => ({ ...c })), panel = { open: !!m.open };
+  const list = [...actors.values()], own = actors.get(me), chests = info.chests.map((c, i) => ({ ...c, i, tier: clamp(m.chests?.[i]?.[0] ?? 0, 0, 2), open: !!m.chests?.[i]?.[1] })).slice(0, m.chests?.length ?? 0), crates = (m.crates ?? []).map((c) => ({ ...c })), panels = info.pits.map((_, i) => (m.vaults?.[i] ? { open: m.vaults[i] === 2 } : null));
   function private_(q) { own.hp = num(q.hp, 0, 100) ?? own.hp; own.boost = num(q.boost, 0, 999) ?? 0; own.left = num(q.left, 0, 999) ?? 0; own.full = num(q.full, 0, 99) ?? 0; own.vest = gear(q.vest); own.helmet = helm(q.helmet); own.device = int(q.device, 20) ?? 0; }
   private_(m.me ?? {}); own.state = STATES.includes(m.me?.state) ? m.me.state : own.state;
   const add = (l) => l.map(long).filter((it) => it.kind && typeof it.what === 'string').map((it) => { items.set(it.id, it); return it; });
@@ -153,12 +153,12 @@ export function createMirror({ m, info, me, place, send, emit }) {
     kill(e) { const k = actors.get(e.killer); if (k) k.kills++; return actors.has(e.victim); },
     dead(e) { const p = actors.get(e.id); if (!p) return false; p.state = e.back ? 'wait' : 'out'; p.left = 4; p.hp = 0; p.vest = null; p.helmet = ''; p.device = 0; p.boost = 0; p.helper = null; if (!e.back) p.lived = time; },
     back(e) { const p = actors.get(e.id); if (!p) return false; p.state = 'air'; p.hp = 100; },
-    panel(e) { if (e.ok) panel.open = true; }, heal(e) { const p = actors.get(e.id); if (!p) return false; p.hp = e.hp; p.boost = e.boost; }, gear(e) { const p = actors.get(e.id); if (p) p.device = e.device; },
+    panel(e) { const v = panels[e.pit]; if (!v) return false; if (e.ok) v.open = true; }, heal(e) { const p = actors.get(e.id); if (!p) return false; p.hp = e.hp; p.boost = e.boost; }, gear(e) { const p = actors.get(e.id); if (p) p.device = e.device; },
     takeoff() { phase = 'play'; warm = 0; }, nuke() {}, ping() {}, computer(e) { computer = xyz(e); if (!computer) return false; },
     end(e) { phase = 'end'; for (const r of e.table) { const p = actors.get(r.id); if (p) { p.place = r.place; p.kills = r.kills; p.assists = r.assists; p.damage = r.damage; p.lived = r.lived; } } },
   };
   return {
-    actors, list, items, chests, crates, panel, zone, last, plane: { ...m.plane, t: time }, code: String(m.code ?? '').slice(0, 4), secret: int(m.secret, 20) ?? -1, get computer() { return computer; }, mode, mirror: true, add,
+    actors, list, items, chests, crates, panels, zone, last, plane: { ...m.plane, t: time }, code: String(m.code ?? '').slice(0, 4), get computer() { return computer; }, mode, mirror: true, add,
     get time() { return time; }, get phase() { return phase; }, get warm() { return warm; }, get free() { return time < R.FREE_TIME; },
     get alive() { let n = 0; for (const p of list) if (p.state !== 'out') n++; return n; }, get teamsAlive() { return new Set(list.filter((p) => p.state !== 'out').map((p) => p.team)).size; },
     handle(id, q) {

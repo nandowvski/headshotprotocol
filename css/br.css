@@ -11,3 +11,6 @@
 body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 @media (max-width:700px){#brEnd header{grid-template-columns:1fr;padding:14px 16px 12px}#brEnd header .row{width:auto;grid-template-columns:1fr 1fr}#brEnd dl{padding:10px 16px}#brEnd .list{padding:0 8px 10px}#brEnd dd{font-size:28px}}
 @media (max-height:520px){#brEnd header{padding:10px 20px}#brEnd dl{padding:6px 20px}#brEnd dd{font-size:24px}}
+
+/* ---------- Menu do Battle Royale: ninguém começa com arma, então o quadro das armas some e o painel usa a altura toda ---------- */
+[data-mode=menu][data-screen=royale] #menu .slots{display:none}#royaleMenu.board{bottom:28px;max-height:none;gap:12px}#royaleMenu .sizes span{padding-block:9px}#royaleMenu .brLevel b,.brOpts .brLevel b{font-size:22px}

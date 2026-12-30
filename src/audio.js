@@ -445,6 +445,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
 
   // ---------- Battle Royale ----------
   /** Som avulso: { name, position?, gain, near, rate, air, solid }. */
+  on('calar', ({ tag, time = 0.06 }) => fadeTag(tag, time));
   on('som', ({ name, position, ...o }) => (position ? playAt(name, position, o) : play(name, o)));
 
   // Som contínuo (motor, vento, zumbido): quem quer ouvir repete o pedido a cada quadro; sem pedido, some sozinho.

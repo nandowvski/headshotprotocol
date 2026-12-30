@@ -162,8 +162,8 @@ export function createOverlays({ bus, input, weapons, characters, settings, save
     box.hidden = !tr || !!card?.id; if (box.hidden) return;
     const { id, name } = tipFor, who = id !== 'bot' && people ? people.ask(id, () => { if (tipFor?.id === id && !box.hidden) write(); }) : null;
     function write() {
-      const c = who?.card; box.replaceChildren(el('b', '', c?.name ?? name), c ? `KD ${kd(c)}` : who && !who.error ? 'Carregando...' : 'Indisponível');
-      if (c) box.append(el('small', '', `${c.kills} kills, ${c.deaths} mortes`));
+      const c = who?.card; box.replaceChildren(el('b', '', c?.name ?? name), c ? `KD geral ${kd(c)}` : who && !who.error ? 'Carregando...' : 'Indisponível');
+      if (c) box.append(el('small', '', `${c.kills} kills e ${c.deaths} mortes em ${c.matches} ${c.matches === 1 ? 'partida' : 'partidas'}`));
       const w = box.offsetWidth, h = box.offsetHeight; box.style.transform = `translate(${Math.min(pointer.x + 22, innerWidth - w - 8)}px,${Math.min(pointer.y + 14, innerHeight - h - 8)}px)`;
     }
     write();

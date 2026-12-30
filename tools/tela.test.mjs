@@ -11,7 +11,7 @@ const inside = (list) => page.evaluate((list) => { // quem aparece não pode sai
   for (const [s, a] of r) { if (a.left < 0 || a.top < 0 || a.right > innerWidth + 0.5 || a.bottom > innerHeight + 0.5) bad.push(`${s} fora`); for (const [q, b] of r) if (s < q && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(`${s} sobre ${q}`); }
   return bad.join(', ');
 }, list);
-const PARTS = ['#match', '#feed', '#work', '#prompt', '#watch', '#c4', '#map', '#life', '#ammo', '#kills', '#fps', '#banner', '#hint', '#chat', '#cash', '#wait'];
+const PARTS = ['#match', '#feed', '#work', '#prompt', '#watch', '#c4', '#map', '#life', '#ammo', '#kills', '#fps', '#banner', '#hint', '#chat', '#cash', '#wait', '#dano'];
 await page.waitForTimeout(500);
 
 // ---------- Lobby ----------
@@ -111,7 +111,7 @@ await page.evaluate(() => { __game.set({ hint: 'plant' }); }); await step(); ok(
 await page.evaluate(() => { __game.hud.settings.keys.use = 'KeyJ'; __game.hud.showScreen('home'); }); await step(); ok(await text('#promptKey') === 'J', 'dica segue a tecla escolhida'); await page.evaluate(() => { __game.hud.settings.keys.use = 'KeyE'; }); await shot('dica');
 await page.evaluate(() => __game.set({ action: { kind: 'plant', who: 'player', progress: 0.4 } })); await step(); ok(await seen('#work') && await text('#workTime') === '2,4 s' && !await seen('#prompt'), 'barra: ' + await text('#workTime')); await shot('plantando');
 await page.evaluate(() => { const g = __game; g.set({ action: null, hint: null, phase: 'planted' }, { state: 'planted', carrier: null, site: 'A', left: 23.6 }); g.set({}, { position: Object.assign(new g.THREE.Vector3(), g.at(1090, 170)) }); g.bus.emit('planted', { who: 'player', site: 'A' }); });
-await step(); ok(!await seen('#work') && await text('#clock') === '0:24' && await text('#phase') === 'C4 no bomb A', 'relógio vira o da C4'); await shot('plantada');
+await step(); ok(!await seen('#work') && await text('#clock') === '0:24' && await text('#phase') === 'C4 plantada' && await text('#bannerTitle') === 'C4 plantada', 'relógio vira o da C4, sem dizer a bomb'); await shot('plantada');
 // CT desarma
 await page.evaluate(() => { __game.set({ side: 'ct', hint: 'defuse' }, { left: 8.2 }); }); await step(4); ok(await text('#promptText') === 'Segure para desarmar a C4' && !await seen('#c4') && await text('#usSide') === 'CT', 'CT: dica de desarmar, sem saber da C4');
 await page.evaluate(() => __game.set({ action: { kind: 'defuse', who: 'player', progress: 0.5 } })); await step(); ok(await text('#workTime') === '4,0 s', 'desarmando'); await shot('desarmando');

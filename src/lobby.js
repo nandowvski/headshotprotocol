@@ -304,7 +304,7 @@ export function createLobby({ account, people, gate = false, onMatch = () => {},
   }
   /** Sala do Battle Royale: opções do dono e equipes. */
   function paintRoyale(mine, lobby, owner) {
-    const o = optsOf(room), cap = SQUAD[o.team]; for (const [name, v] of [['roomSize', o.size], ['roomTeam', o.team], ['roomGames', String(o.games)]]) for (const el of document.querySelectorAll(`input[name=${name}]`)) { el.checked = el.value === v; el.disabled = !owner || !lobby; }
+    $('roomBrBots').hidden = !owner; const o = optsOf(room), cap = SQUAD[o.team]; for (const [name, v] of [['roomSize', o.size], ['roomTeam', o.team], ['roomGames', String(o.games)]]) for (const el of document.querySelectorAll(`input[name=${name}]`)) { el.checked = el.value === v; el.disabled = !owner || !lobby; }
     const card = (m) => { const li = make('li', undefined, m ? '' : 'free'); if (!m) { li.textContent = cap > 1 ? 'Vaga livre, ou bot' : 'Vaga livre'; return li; } li.append(make('b', m.name)); if (m.id === mine?.id) li.append(make('span', 'você')); if (m.id === room.owner) li.append(make('span', 'dono')); li.append(make('em', m.ready ? 'Pronto' : 'Esperando', m.ready ? 'yes' : '')); return li; };
     fill($('squads'), [room.members, room.owner, cap, lobby, mine?.id], () => {
       if (cap === 1) { const ul = make('ul'), box = make('section', undefined, 'squad all'); ul.append(...Array.from({ length: 8 }, (_, i) => card(room.members[i]))); box.append(make('h3', 'Jogadores'), ul); return [box]; }

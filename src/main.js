@@ -23,6 +23,7 @@ import { createLocal, createRtc, createSfu, localSignal, openTransport } from '.
 import { createAccount } from './net/account.js';
 import { createProfiles } from './perfil.js';
 import { createKillcam } from './killcam.js';
+import { createNames } from './nomes.js';
 import { createUpdater } from './update.js';
 import { createLobby } from './lobby.js';
 import { ACTIONS_BR } from './keys.js';
@@ -97,6 +98,7 @@ let mode = 'menu'; // menu | playing | paused
 let menuTime = 0;
 let entering = false;
 const killcam = createKillcam({ scene, camera, characters, player, weapons, view, input, bus });
+const names = createNames({ camera, world, characters, player, smoke, match, hidden: () => hud.blinded || killcam.on });
 let game = 'treino', side = 'tr', place; // o que está sendo jogado
 
 /** kind e side vêm do menu; "Continuar" chama sem nada. */
@@ -285,6 +287,7 @@ function step(dt) {
     characters.update(dt);
   }
   camera.updateMatrixWorld();
+  names.update(dt, mode === 'playing');
   audio.update(dt);
   hud.update(dt, weapons.state, player.state);
   if (running()) gearbar.update();

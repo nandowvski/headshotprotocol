@@ -264,7 +264,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
       bus.emit('noBuy', { reason: ['time', 'side', 'pistol', 'have', 'money', 'sell', 'used'].includes(m.why) ? m.why : 'time', id });
     },
     hurt: onHurt,
-    no(m) { const p = pending.get(m.n); if (!p) return; pending.delete(m.n); if (p.c.alive) p.c.health = Math.min(100, p.c.health + p.d); },
+    no(m) { const p = pending.get(m.n); if (!p) return; pending.delete(m.n); if (p.c.alive) p.c.health = Math.min(100, p.c.health + p.d); if (p.dead && p.c.alive) bus.emit('killDenied'); }, // eu já tinha morrido: o aviso de kill não valeu
     left(m) { const c = chars.get(m.id); if (c) hide(c); else if (m.id === self.id && player.state.alive) { playing = false; player.state.alive = false; player.state.health = 0; weapons.setInventory({}); } },
     item: lay,
     gone(m) { for (const it of drops.items) if (it.live && ((m.u && it.uid === m.u) || (m.t && it.tag === m.t && !it.uid))) drops.remove(it); },
@@ -311,6 +311,7 @@ export function createOnline({ bus, world, player, weapons, characters, drops, i
     const v = who(m.v), by = m.by === null ? null : who(m.by), d = num(m.d, 0, 1000), hp = num(m.hp, 0, 100), gun = weapon(m.w) ? m.w : '', part = str(m.p, 8) ?? 'torso'; if (!v || d === null || hp === null) return;
     const n = v1.set(...(vec(m.dir, 1.01) ?? [0, 0, 0])).clone(), dead = m.x === 1, blast = num(m.bl, 0, 100) ?? 0, way = { part, how: num(m.h, 0, 7) ?? 0, blast: blast > 0 || gun === 'c4', assist: who(m.as) };
     const p = by === 'player' ? pending.get(m.n) : null; if (p) pending.delete(m.n);
+    bus.emit('wound', { victim: v, by, part, amount: d, weapon: gun, blast: way.blast });
     if (v === 'player') {
       if (!player.state.alive) return;
       state.vest = num(m.vs, 0, 100) ?? 0;

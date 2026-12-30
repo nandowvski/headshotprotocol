@@ -410,8 +410,10 @@ export function createMatch({ bus, world, player, weapons, characters, drops, in
     let m = dealt.get(victim); if (!m) dealt.set(victim, m = new Map());
     m.set(by, (m.get(by) ?? 0) + amount);
   }
-  bus.on('hit', (e) => note(e.character, e.by === undefined ? 'player' : e.by, e.damage));
-  bus.on('playerHurt', (e) => note('player', e.by, e.amount));
+  const evWound = { victim: null, by: null, part: '', amount: 0, weapon: '', blast: false }; // golpe que valeu, para o resumo da rodada (dano.js)
+  function wound(victim, by, e, amount) { if (!active) return; note(victim, by, amount); evWound.victim = victim; evWound.by = by; evWound.part = e.part; evWound.amount = amount; evWound.weapon = e.weapon ?? ''; evWound.blast = !!e.blast; bus.emit('wound', evWound); }
+  bus.on('hit', (e) => wound(e.character, e.by === undefined ? 'player' : e.by, e, e.damage));
+  bus.on('playerHurt', (e) => wound('player', e.by, e, e.amount));
   function credit(killer, victim, e) {
     const weapon = e.weapon, head = e.part === 'head';
     if (killer && killer !== victim) {
