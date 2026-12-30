@@ -10,7 +10,7 @@ import { MODELS as GRENADES } from './grenades.js';
 import { MODELS as BOMB } from './bomb.js';
 import { MODELS as FISTS } from './fists.js';
 import { addMarks } from './marks.js';
-import { key, Spring, clamp, clamp01, lerp, smooth, VIEW_MATERIALS, makeViewMaterial, makeEnvironment, mergePieces, turn } from './util.js';
+import { key, Spring, clamp, clamp01, lerp, smooth, VIEW_MATERIALS, makeViewMaterial, makeEnvironment, mergePieces, turn, finerRounds } from './util.js';
 
 const DEFS = { ...RIFLES, ...PISTOLS, ...KNIVES, ...GRENADES, ...BOMB, ...FISTS };
 const BLEND = 0.17; // s para desfazer a diferença quando uma ação é interrompida
@@ -60,15 +60,15 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
   const envs = [null, makeEnvironment(), null]; // por nível; o de Alto nasce na primeira vez que for escolhido
   viewScene.environment = envs[1];
   viewScene.environmentIntensity = 1;
-  // Baixo não usa ambiente: uma luz de céu e chão faz o preenchimento. Alto ganha um contraluz frio que recorta as arestas.
-  const fill = new THREE.HemisphereLight(0xdfe9f2, 0x9a8a70, 2.1), rim = new THREE.DirectionalLight(0xbfd8ff, 2.4);
+  // Baixo e Médio não usam ambiente: uma luz de céu e chão faz o preenchimento. Alto ganha um contraluz frio que recorta as arestas.
+  const fill = new THREE.HemisphereLight(0xdfe9f2, 0x9a8a70, 2.1), rim = new THREE.DirectionalLight(0xd4e2fb, 2.2);
   rim.position.set(-0.75, 0.55, -0.6);
-  fill.visible = rim.visible = false;
+  fill.visible = true; rim.visible = false; // começa no Médio
   viewScene.add(fill, rim);
 
   const models = {};
   for (const id in DEFS) {
-    const def = DEFS[id], b = def.build();
+    const def = DEFS[id]; finerRounds(id in RIFLES); const b = def.build(); finerRounds(false);
     const m = { id, def, ...b, out: zero(), prev: zero(), err: zero(), nodes: [], hands: [], t: 1, fresh: true, action: 'idle', progress: 0, throwKind: '' };
     const seen = new Set();
     const track = (o) => { if (o?.isObject3D && o !== b.root && !seen.has(o)) { seen.add(o); m.nodes.push(new Tracked(o)); } };
@@ -421,7 +421,7 @@ export function createView({ viewScene, viewCamera, camera, player, weapons, bus
     cases.material = caseMaterials[d];
     if (d) viewScene.environment = envs[d] ??= makeEnvironment(true);
     viewScene.environmentIntensity = d === 2 ? 1.28 : 1;
-    fill.visible = d === 0; rim.visible = d === 2;
+    fill.visible = d < 2; rim.visible = d === 2;
     warm = true; // o próximo quadro compila e envia tudo deste nível de uma vez: nada engasga no primeiro tiro ou na recarga
   }
   /** Desenha a arma de lado, sem as mãos, num canvas 2D (cartões do inventário). */

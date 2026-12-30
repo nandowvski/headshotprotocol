@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="0b04854b5e09">
+<meta name="versao" content="d635a843e4f5">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -932,7 +932,7 @@ var CONFIG = {
   quality: {
     // detail = nível das texturas e dos modelos; pr = teto da resolução interna; shadows = mapa de sombra estático (desenhado uma vez)
     baixo: { detail: 0, pr: 0.7, shadows: false, shadowSize: 512, particles: 0.4 },
-    medio: { detail: 1, pr: 1, shadows: true, shadowSize: 1024, particles: 0.8 },
+    medio: { detail: 1, pr: 0.9, shadows: true, shadowSize: 1024, particles: 0.8 },
     alto: { detail: 2, pr: 1.5, shadows: true, shadowSize: 2048, particles: 1 }
   }
 };
@@ -3964,7 +3964,7 @@ function build(flats) {
     container(100, 2, 0);
     container(100, 5, 0, C2.yellow, null, true);
     container(100, 2, 0, C2.red, ground(100, 2) + 2.5);
-    container(82, 38, 0, C2.teal);
+    container(90, 47, 0, C2.teal);
     container(56, 10, 90, C2.blue);
     for (let i = 0; i < 5; i++) crate2(P6.at(80 + i % 3 * 1.3, 9 + Math.floor(i / 3) * 1.3, 0, ground(80, 9)), 0, 0, 1.3);
     cottages(6, { top: C2.slate, colors: [C2.metal, C2.plaster] });
@@ -5828,10 +5828,10 @@ function buildGeometry({ solids: MAP, floors: floors2, decals: decals2, meshes, 
         const v = (p, yy, u) => [open ? FAR : u, open ? FAR : len - u, yy - s.y0, s.y1 - yy];
         poly([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], yb, b[1]], [a[0], yb, a[1]]], N2, color, [v(a, y, 0), v(b, y, len), v(b, yb, len), v(a, yb, 0)], K9);
         if (s.smooth) {
-          const round2 = ([x, z]) => {
+          const round3 = ([x, z]) => {
             const l = hyp([x, z], mid);
             return [(x - mid[0]) / l, 0, (z - mid[1]) / l];
-          }, A3 = round2(a), B = round2(b);
+          }, A3 = round3(a), B = round3(b);
           nor.splice(nor.length - 18, 18, ...A3, ...B, ...B, ...A3, ...B, ...A3);
         }
         y = yb;
@@ -6859,8 +6859,8 @@ function roundPay(winner, reason, losses) {
   out[loser] = M2.money.loss[Math.min(losses[loser], M2.money.loss.length) - 1];
   return out;
 }
-function freezeTime(round2, score, need) {
-  if (M2.pistolRounds.includes(round2)) return M2.freezeFirst;
+function freezeTime(round3, score, need) {
+  if (M2.pistolRounds.includes(round3)) return M2.freezeFirst;
   return score.tr === need - 1 && score.ct === need - 1 ? M2.freezeLast : M2.freeze;
 }
 function armored(weapon2, part, amount, gear) {
@@ -7911,6 +7911,62 @@ function camoTexture(tones) {
   t.needsUpdate = true;
   return t;
 }
+var camoMasks = null;
+function camoRich(tones) {
+  const N2 = 512, fresh = !camoMasks, masks = camoMasks ??= [], data = new Uint8Array(N2 * N2 * 4), v = new Float32Array(N2 * N2), w = new Float32Array(N2 * N2);
+  const layer = (out, cx, cy, seed, amp) => {
+    const g = new Float32Array(cx * cy);
+    for (let i = 0; i < g.length; i++) {
+      const s = Math.sin((i + 1) * 127.1 + seed * 311.7) * 43758.5453;
+      g[i] = s - Math.floor(s);
+    }
+    for (let y = 0; y < N2; y++) {
+      const b0 = y / N2 * cy, j = Math.floor(b0), b = ss(0, 1, b0 - j), r0 = j * cx, r1 = (j + 1) % cy * cx;
+      for (let x = 0; x < N2; x++) {
+        const u = x / N2 * cx, i = Math.floor(u), k = (i + 1) % cx, a = ss(0, 1, u - i);
+        out[y * N2 + x] += amp * lerp2(lerp2(g[r0 + i], g[r0 + k], a), lerp2(g[r1 + i], g[r1 + k], a), b);
+      }
+    }
+  };
+  const col2 = new Float32Array(N2 * N2 * 3).fill(1);
+  let step2 = 0;
+  const paint = (cx, cy, seed, limit, tone2) => {
+    if (fresh) {
+      v.fill(0);
+      layer(v, cx, cy, seed, 0.56);
+      layer(v, cx * 2 + 1, cy * 2 + 1, seed + 5, 0.26);
+      layer(v, cx * 5, cy * 5, seed + 11, 0.18);
+      masks.push(Uint8Array.from(v, (x) => x <= limit - 0.012 ? 0 : 255 * ss(limit - 0.012, limit + 0.012, x)));
+    }
+    const k = masks[step2++];
+    for (let i = 0; i < k.length; i++) {
+      const m = k[i] / 255;
+      if (m) for (let q = 0; q < 3; q++) col2[i * 3 + q] = lerp2(col2[i * 3 + q], tone2[q], m);
+    }
+  };
+  const mix3 = (a, b, t2) => a.map((x, q) => lerp2(x, b[q], t2)), light = [1.08, 1.07, 1.04];
+  paint(6, 9, 3, 0.52, mix3([1, 1, 1], tones[0], 0.55));
+  paint(7, 10, 1, 0.55, tones[0]);
+  paint(9, 13, 21, 0.585, tones[1]);
+  paint(8, 26, 40, 0.62, tones[2]);
+  paint(22, 9, 52, 0.655, tones[2]);
+  paint(24, 30, 63, 0.69, light);
+  layer(w, 160, 160, 71, 1);
+  for (let i = 0; i < w.length; i++) {
+    const k = 0.94 + 0.12 * w[i];
+    for (let q = 0; q < 3; q++) data[i * 4 + q] = Math.min(255, Math.round(col2[i * 3 + q] * k * 235));
+    data[i * 4 + 3] = 255;
+  }
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) data.fill(255, (y * N2 + x) * 4, (y * N2 + x) * 4 + 3);
+  const t = new THREE6.DataTexture(data, N2, N2);
+  t.wrapS = t.wrapT = THREE6.RepeatWrapping;
+  t.magFilter = THREE6.LinearFilter;
+  t.minFilter = THREE6.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
 var shared = null;
 function byKind(from2, indexes) {
   const out = {};
@@ -8210,13 +8266,13 @@ function highLook(g, team) {
   }
   geo.setAttribute("color", new THREE6.BufferAttribute(col2, 3));
   geo.setAttribute("surf", g.surf);
-  const m = new THREE6.MeshPhongMaterial({ vertexColors: true, map: team.material.map, specular: 16777215, transparent: true, blending: THREE6.NoBlending });
+  const m = new THREE6.MeshPhongMaterial({ vertexColors: true, map: camoRich(team.kit.camo), specular: 16777215, transparent: true, blending: THREE6.NoBlending });
   m.onBeforeCompile = (s) => {
     s.uniforms.uDetail = { value: detailTexture() };
     s.vertexShader = `attribute vec4 surf; varying vec3 vSurf; flat varying float vKind;
 ${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurf = surf.xyz; vKind = surf.w;");
     s.fragmentShader = `uniform sampler2D uDetail; varying vec3 vSurf; flat varying float vKind;
-      const float FOLD[8] = float[8](0.0125, 0.006, 0.0016, 0.0014, 0.0016, 0.0, 0.0, 0.0);
+      const float FOLD[8] = float[8](0.0165, 0.008, 0.0020, 0.0014, 0.0016, 0.0, 0.0, 0.0);
       const float FINE[8] = float[8](0.00022, 0.0004, 0.0003, 0.0003, 0.00016, 0.00005, 0.00002, 0.0);
       const float GLOSS[8] = float[8](0.02, 0.015, 0.035, 0.03, 0.10, 0.20, 0.45, 0.16);
       const float SHINE[8] = float[8](8.0, 6.0, 12.0, 12.0, 22.0, 34.0, 50.0, 40.0);
@@ -12147,7 +12203,7 @@ import * as THREE12 from "three";
 // src/view/util.js
 import * as THREE11 from "three";
 var FINISH = {
-  metal: [0.6, 0.45, 0, 0.4, 1.9],
+  metal: [0.6, 0.42, 0, 0.4, 1.9],
   steel: [0.92, 0.3, 0, 0.35, 1.1],
   brass: [0.95, 0.3, 0, 0.3, 1.15],
   polymer: [0, 0.55, 0, 0.25, 1.5],
@@ -12244,8 +12300,14 @@ var COLOR = [
       // camuflagem discreta na manga (só no verde-oliva da farda; a luva não é verde)
       float farda = cloth * smoothstep(0.02, 0.05, base.g - base.b);
       float mancha = vNoise(vP * vec3(34.0, 34.0, 25.0)) * 0.75 + broad * 0.25;
-      base = mix(base, base * vec3(0.5, 0.52, 0.55), farda * smoothstep(0.55, 0.59, mancha));
-      base = mix(base, base * vec3(1.55, 1.3, 1.25), farda * smoothstep(0.37, 0.33, mancha));
+      float recorte = fine * 0.16 + broad * 0.2, galho = vNoise(vP * vec3(30.0, 30.0, 150.0) + 5.0) * 0.8 + fine * 0.2, folha = vNoise(vP * vec3(70.0, 70.0, 52.0) + 3.0);
+      base = mix(base, base * vec3(1.6, 1.3, 1.15), farda * smoothstep(0.40, 0.37, mancha * 0.72 + recorte * 0.8));
+      base = mix(base, base * vec3(0.55, 0.56, 0.56), farda * smoothstep(0.50, 0.53, mancha * 0.72 + recorte));
+      base = mix(base, vec3(0.055, 0.042, 0.028), farda * 0.85 * smoothstep(0.62, 0.65, galho * 0.7 + folha * 0.3));
+      // aço e polímero: escovado no sentido do cano; tinta: salpico fino e fosco
+      float brush = vNoise(vP * vec3(900.0, 900.0, 26.0)), paint = hard * step(0.02, vFin.x) * step(vFin.x, 0.1); metal -= paint;
+      base *= 1.0 + metal * (0.34 * (brush - 0.5) - 0.16) * mix(0.5, 1.0, near);
+      base = mix(base, base * (0.62 + 0.42 * smoothstep(0.35, 0.65, grain)) * (0.86 + 0.28 * smear), paint);
       base *= mix(1.0, (0.62 + 0.6 * weave) * (0.84 + 0.3 * smear), cloth);
       base *= 1.0 - 0.22 * hard * smoothstep(0.55, 0.85, smear); // óleo e fuligem em manchas largas
       float edge = vFin.w * smoothstep(0.34, 0.6, broad * 0.5 + fine * 0.3 + grain * 0.28);
@@ -12259,11 +12321,32 @@ var COLOR = [
 var ROUGH = [
   null,
   "float roughnessFactor = clamp(vFin.y + (broad - 0.5) * 0.16 - wear * 0.12, 0.05, 1.0);",
-  "float roughnessFactor = clamp(vFin.y * mix(1.0, 0.72, max(metal, wood)) + (smear - 0.5) * 0.24 * (1.0 - cloth) + (fine - 0.5) * 0.12 + pore * 0.3 - wear * 0.1, 0.06, 1.0);"
+  "float roughnessFactor = clamp(vFin.y * mix(1.0, 0.72, max(metal, wood)) + (smear - 0.5) * 0.24 * (1.0 - cloth) + (fine - 0.5) * 0.12 + (brush - 0.5) * 0.3 * metal + paint * 0.2 + pore * 0.3 - wear * 0.1, 0.06, 1.0);"
 ];
 var METAL = [null, "float metalnessFactor = vFin.x;", "float metalnessFactor = mix(vFin.x, 0.95, wear * metal);"];
+function mediumViewMaterial() {
+  const m = new THREE11.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 finish; varying vec4 vFin; varying vec3 vObj, vEye;").replace("#include <project_vertex>", "#include <project_vertex>\nvFin = finish; vObj = position; vEye = -mvPosition.xyz;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>" + NOISE + " varying vec3 vEye;").replace("#include <color_fragment>", `#include <color_fragment>
+      float wood = step(0.5, vFin.z) * step(vFin.z, 1.5);
+      float fine = vNoise(vObj * (wood > 0.5 ? vec3(300.0, 380.0, 14.0) : vec3(260.0, 260.0, 150.0)) + 7.0);
+      diffuseColor.rgb *= mix(0.88 + 0.2 * fine, 0.62 + 0.7 * fine, wood);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.09, vFin.w * smoothstep(0.3, 0.6, fine));
+      vec3 tint = diffuseColor.rgb; diffuseColor.rgb *= 1.0 - 0.75 * vFin.x;`).replace("#include <opaque_fragment>", `{
+        vec3 eye = normalize(vEye), up = viewMatrix[1].xyz, ray = reflect(-eye, normal); float h = dot(ray, up), gloss = 1.0 - vFin.y;
+        vec3 air = mix(vec3(0.5, 0.45, 0.38), mix(vec3(1.05, 1.02, 0.96), vec3(0.62, 0.72, 0.84), clamp(h, 0.0, 1.0)), smoothstep(-0.5 * vFin.y - 0.05, 0.5 * vFin.y + 0.05, h));
+        float rim = 1.0 - max(dot(eye, normal), 0.0); rim *= rim; rim *= rim;
+        outgoingLight += air * (tint * vFin.x + (0.04 + 0.5 * rim * gloss) * gloss);
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => "viewGun1";
+  return m;
+}
 function makeViewMaterial(detail = 1) {
   if (!detail) return new THREE11.MeshLambertMaterial({ vertexColors: true });
+  if (detail === 1) return mediumViewMaterial();
   const m = new THREE11.MeshStandardMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 finish; varying vec4 vFin; varying vec3 vObj;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFin = finish; vObj = position;");
@@ -12274,6 +12357,7 @@ function makeViewMaterial(detail = 1) {
         float det = dot(sx, r1) * faceDirection;
         vec3 g = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2);
         normal = normalize(abs(det) * normal - g);
+        diffuseColor.rgb *= 0.5 + 0.5 * smoothstep(-0.9, 0.3, dot(normal, viewMatrix[1].xyz)); // por baixo chega menos luz
       }`);
   };
   m.customProgramCacheKey = () => "viewGun" + detail;
@@ -12316,6 +12400,30 @@ var _q = new THREE11.Quaternion();
 var _e = new THREE11.Euler();
 var _p = new THREE11.Vector3();
 var _s = new THREE11.Vector3();
+function roundBevel(g, fin, ax, ay, az) {
+  const P6 = g.attributes.position, N2 = g.attributes.normal, at = (i) => P6.getX(i) * ax + P6.getY(i) * ay + P6.getZ(i) * az;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < P6.count; i++) {
+    const t = at(i);
+    if (t < lo) lo = t;
+    if (t > hi) hi = t;
+  }
+  for (let i = 0; i < P6.count; i++) {
+    const nx = N2.getX(i), ny = N2.getY(i), nz = N2.getZ(i), d = nx * ax + ny * ay + nz * az;
+    if (Math.abs(d) <= 0.15 || Math.abs(d) >= 0.95) continue;
+    const t = at(i), s = Math.sign(d);
+    if (Math.min(t - lo, hi - t) < 1e-6) N2.setXYZ(i, ax * s, ay * s, az * s);
+    else {
+      const x = nx - d * ax, y = ny - d * ay, z = nz - d * az, l = Math.hypot(x, y, z) || 1;
+      N2.setXYZ(i, x / l, y / l, z / l);
+    }
+  }
+}
+var finer = false;
+var finerRounds = (on) => {
+  finer = on;
+};
+var round = (seg) => finer && seg >= 8 ? Math.min(28, Math.round(seg * 0.8) * 2) : seg;
 function piece(geo, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], finish) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   const N0 = geo.attributes.normal, ax = N0.getX(0), ay = N0.getY(0), az = N0.getZ(0);
@@ -12334,12 +12442,13 @@ function piece(geo, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], 
       if (d > 0.15 && d < 0.95) fin[i * 4 + 3] = f[3];
     }
   }
+  if (bevel2) roundBevel(g, fin, ax, ay, az);
   g.applyMatrix4(_m.compose(_p.set(...pos), _q.setFromEuler(_e.set(rot[0], rot[1], rot[2])), _s.set(...scale)));
   return { position: g.attributes.position.array, normal: g.attributes.normal.array, color: col2, finish: fin, count: n2 };
 }
 var box3 = (w, h, d, color, pos, rot, finish) => piece(new THREE11.BoxGeometry(w, h, d), color, pos, rot, void 0, finish);
 function cyl(r1, r22, len, color, pos, rot, seg = 8, finish) {
-  const g = new THREE11.CylinderGeometry(r1, r22, len, seg);
+  const g = new THREE11.CylinderGeometry(r1, r22, len, round(seg));
   g.rotateX(-Math.PI / 2);
   return piece(g, color, pos, rot, void 0, finish);
 }
@@ -12357,6 +12466,7 @@ function beam(points, f0, f1, color, bevel2 = 2e-3, finish) {
   return piece(g, color, void 0, void 0, void 0, finish);
 }
 function turn(profile, color, pos, rot, seg = 10, finish) {
+  seg = round(seg);
   const P6 = [], N2 = [];
   const put3 = (f, r, a, nr, nz) => {
     const c = Math.cos(a), s = Math.sin(a);
@@ -12893,19 +13003,19 @@ function handGeometry(light, side3) {
   return g;
 }
 function armGeometry(side3, light) {
-  const round2 = light ? 7 : 14, folded = light ? 4 : 12, folds = [];
+  const round3 = light ? 7 : 14, folded = light ? 4 : 12, folds = [];
   for (let i = 0; i <= folded; i++) {
     const u = i / folded, r = 0.031 + 0.019 * Math.min(1, u * 1.7) + (i % 2 ? 22e-4 : -12e-4) * (1 - u * 0.5);
     folds.push([Math.sin(i * 2.1) * 16e-4, Math.cos(i * 1.7) * 16e-4, 0.07 + u * 0.43, r, r * 0.95]);
   }
   return mesh([
-    loft2([[0, 0, -4e-3, 0.017, 0.018], [0, 0, 4e-3, 0.0212, 0.0225], [0, 0, 0.02, 0.0232, 0.025], [0, 0, 0.055, 0.0268, 0.028], [0, 0, 0.078, 0.0282, 0.0285]], KNIT, void 0, void 0, round2, "cloth"),
-    ...light ? [] : [turn([[-0.04, 0.0245], [-0.038, 0.0278], [-0.021, 0.0262], [-0.019, 0.0225]], SHELL, void 0, void 0, round2, "rubber")],
+    loft2([[0, 0, -4e-3, 0.017, 0.018], [0, 0, 4e-3, 0.0212, 0.0225], [0, 0, 0.02, 0.0232, 0.025], [0, 0, 0.055, 0.0268, 0.028], [0, 0, 0.078, 0.0282, 0.0285]], KNIT, void 0, void 0, round3, "cloth"),
+    ...light ? [] : [turn([[-0.04, 0.0245], [-0.038, 0.0278], [-0.021, 0.0262], [-0.019, 0.0225]], SHELL, void 0, void 0, round3, "rubber")],
     // tira de velcro
     piece(new THREE12.BoxGeometry(4e-3, 0.015, 0.012), LEATHER, [0.0262 * side3, 4e-3, 0.029], void 0, void 0, "polymer"),
-    turn([[-0.086, 0.031], [-0.084, light ? 0.037 : 0.0345], [-0.068, light ? 0.0355 : 0.0335], [-0.065, 0.027]], CUFF, void 0, void 0, round2, "cloth"),
+    turn([[-0.086, 0.031], [-0.084, light ? 0.037 : 0.0345], [-0.068, light ? 0.0355 : 0.0335], [-0.065, 0.027]], CUFF, void 0, void 0, round3, "cloth"),
     // punho da manga
-    loft2(folds, SLEEVE, void 0, void 0, round2, "cloth")
+    loft2(folds, SLEEVE, void 0, void 0, round3, "cloth")
   ]).geometry;
 }
 var arms = {};
@@ -13335,10 +13445,10 @@ var HOLD2 = { go: 0.032, back: 0.07, axis: [0, -0.985, 0.17] };
 var GL = { ...HOLD2, go: 0.028, back: 0.06, travel: 0.034 };
 var US = { ...HOLD2, travel: 0.036 };
 var FS = { ...HOLD2, go: 0.03, back: 0.066, travel: 0.036 };
-var magBody = (w, f, depth, base3, round2) => mesh([
+var magBody = (w, f, depth, base3, round3) => mesh([
   block([[f - depth, 0.02], [f, 0.02], [f - 0.012, -0.066], [f - depth - 0.01, -0.066]], w, STEELD, "steel", 1e-3),
   block([[f - depth - 0.02, -0.067], [f - 6e-3, -0.069], [f - 5e-3, base3], [f - depth - 0.02, base3 + 5e-4]], w + 9e-3, POLY, "polymer", 2e-3),
-  tube2(round2, f - depth * 0.85, f - 3e-3, 0.0222, BRASS, "brass", 0, 7)
+  tube2(round3, f - depth * 0.85, f - 3e-3, 0.0222, BRASS, "brass", 0, 7)
 ]);
 function autoModel(frame2, slideParts, mag, id, muzzleF, axis, ejectAt) {
   const root = new THREE13.Group(), slide = mesh(slideParts);
@@ -13939,7 +14049,7 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
   }
   let net = null;
   const from2 = new THREE15.Vector3(), way = new THREE15.Vector3(), push = new THREE15.Vector3();
-  const round2 = (v) => v.set(Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3, Math.round(v.z * 1e3) / 1e3);
+  const round3 = (v) => v.set(Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3, Math.round(v.z * 1e3) / 1e3);
   function throwOne(id, origin, direction, kind, by = "player", velocity = null) {
     let g = null;
     for (const p of pool) if (p.id === id && !p.live) {
@@ -13949,14 +14059,14 @@ function createGrenades({ scene: scene2, camera: camera2, world: world2, charact
     if (!g) return;
     push.copy(velocity ?? (by === "player" ? player2.state.velocity : by.velocity));
     if (net && by === "player") {
-      origin = round2(from2.copy(origin));
-      direction = round2(way.copy(direction));
-      g.tag = net.thrown(id, origin, direction, kind, round2(push));
+      origin = round3(from2.copy(origin));
+      direction = round3(way.copy(direction));
+      g.tag = net.thrown(id, origin, direction, kind, round3(push));
     }
     if (mode2?.thrown && by === "player") {
-      origin = round2(from2.copy(origin));
-      direction = round2(way.copy(direction));
-      mode2.thrown(id, origin, direction, kind, round2(push));
+      origin = round3(from2.copy(origin));
+      direction = round3(way.copy(direction));
+      mode2.thrown(id, origin, direction, kind, round3(push));
     }
     const cfg = CONFIG.weapons[id], t = mode2 && kind === "long" ? mode2 : cfg[kind];
     const room = world2.raycast(origin, direction, 0.6 + RADIUS, ray) ? Math.max(ray.distance - RADIUS * 2, 0) : 0.6;
@@ -15358,13 +15468,13 @@ var bow = (R, top2, d, a0, a1, n2) => {
   }
   return e;
 };
-function bowMag({ R, top: top2, half, sweep, w, color, rib, finish = "metal", ribs = 3, base: base3 = K6, round: round2 = 45e-4 }) {
+function bowMag({ R, top: top2, half, sweep, w, color, rib, finish = "metal", ribs = 3, base: base3 = K6, round: round3 = 45e-4 }) {
   const strip = (d0, d12, a0, a1, n2) => [...bow(R, top2, d0, a0, a1, n2), ...bow(R, top2, d12, a0, a1, n2).reverse()], out = [prism(strip(-half, half, 0, sweep, 5), w, color, void 0, void 0, 3e-3, finish)];
   for (let i = 0; i < ribs; i++) {
     const d = half * (ribs > 1 ? -0.55 + 1.1 * i / (ribs - 1) : 0);
     out.push(prism(strip(d - 32e-4, d + 32e-4, sweep * 0.22, sweep * 0.93, 4), w + 3e-3, rib, void 0, void 0, 0, finish));
   }
-  out.push(prism(strip(-half - 25e-4, half + 25e-4, sweep, sweep + 9e-3 / R, 1), w + 45e-4, base3, void 0, void 0, 15e-4), tube3(round2, -half * 0.65, half * 0.75, top2 + 3e-3, PALETTE.brass, 0, 7));
+  out.push(prism(strip(-half - 25e-4, half + 25e-4, sweep, sweep + 9e-3 / R, 1), w + 45e-4, base3, void 0, void 0, 15e-4), tube3(round3, -half * 0.65, half * 0.75, top2 + 3e-3, PALETTE.brass, 0, 7));
   return out;
 }
 var redDot = (f, y, r = 7e-4) => piece(new THREE17.CircleGeometry(r, 10), 16722452, [0, y, -f], void 0, void 0, "glow");
@@ -16754,13 +16864,17 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
   const envs = [null, makeEnvironment(), null];
   viewScene2.environment = envs[1];
   viewScene2.environmentIntensity = 1;
-  const fill2 = new THREE24.HemisphereLight(14674418, 10127984, 2.1), rim = new THREE24.DirectionalLight(12572927, 2.4);
+  const fill2 = new THREE24.HemisphereLight(14674418, 10127984, 2.1), rim = new THREE24.DirectionalLight(13951739, 2.2);
   rim.position.set(-0.75, 0.55, -0.6);
-  fill2.visible = rim.visible = false;
+  fill2.visible = true;
+  rim.visible = false;
   viewScene2.add(fill2, rim);
   const models = {};
   for (const id in DEFS) {
-    const def = DEFS[id], b = def.build();
+    const def = DEFS[id];
+    finerRounds(id in MODELS4);
+    const b = def.build();
+    finerRounds(false);
     const m = { id, def, ...b, out: zero(), prev: zero(), err: zero(), nodes: [], hands: [], t: 1, fresh: true, action: "idle", progress: 0, throwKind: "" };
     const seen = /* @__PURE__ */ new Set();
     const track = (o) => {
@@ -17191,7 +17305,7 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
     cases.material = caseMaterials[d];
     if (d) viewScene2.environment = envs[d] ??= makeEnvironment(true);
     viewScene2.environmentIntensity = d === 2 ? 1.28 : 1;
-    fill2.visible = d === 0;
+    fill2.visible = d < 2;
     rim.visible = d === 2;
     warm = true;
   }
@@ -19206,7 +19320,7 @@ add("bau.abre", 0.95, 2, function* (t) {
   t.cloth(0.5, 0.3, 0.12);
   return t.finish(0.6, 0.06);
 });
-var round = (t) => {
+var round2 = (t) => {
   for (const c of t.ch) for (let i = 0; i < c.length; i++) c[i] *= Math.sin(Math.PI * i / c.length) ** 2;
 };
 function hiss(t, g, lo, hi, rate = 0.8, depth = 0.4) {
@@ -19244,7 +19358,7 @@ add("voo.motor", 5, 1, function* (t) {
   hiss(t, 0.12, 900, 3800, 2, 0.4);
   yield;
   t.drive(1.3, 0.05);
-  round(t);
+  round2(t);
   return t.finish(0.6, 0);
 }, 2);
 add("voo.vento", 6, 1, function* (t) {
@@ -19254,7 +19368,7 @@ add("voo.vento", 6, 1, function* (t) {
   yield;
   hiss(t, 0.16, 2600, 9e3, 4, 0.7);
   yield;
-  round(t);
+  round2(t);
   return t.finish(0.7, 0);
 }, 2);
 add("voo.vela", 5, 1, function* (t) {
@@ -19265,7 +19379,7 @@ add("voo.vela", 5, 1, function* (t) {
   }
   yield;
   hiss(t, 0.1, 1400, 5e3, 6, 0.9);
-  round(t);
+  round2(t);
   return t.finish(0.55, 0);
 }, 2);
 add("br.morte", 2.6, 1, function* (t) {
@@ -19305,7 +19419,7 @@ add("sala.zumbido", 4, 1, function* (t) {
   drone(t, [[55, 0.5, 0.4], [82.4, 0.3, 0.6], [110.4, 0.28, 0.9], [220.8, 0.08, 1.4], [659, 0.012, 0.8]]);
   yield;
   hiss(t, 0.1, 120, 500, 1, 0.6);
-  round(t);
+  round2(t);
   return t.finish(0.5, 0);
 });
 add("voo.abre", 1.5, 2, function* (t) {
@@ -25848,10 +25962,10 @@ function read(d, o, len, out) {
   return o;
 }
 var view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
-function packUp(round2, pose3) {
+function packUp(round3, pose3) {
   const b = new Uint8Array(2 + sizeOf(pose3));
   b[0] = 1;
-  b[1] = round2;
+  b[1] = round3;
   write(view(b), 2, pose3);
   return b;
 }
@@ -25860,12 +25974,12 @@ function readUp(b) {
   const out = {};
   return read(view(b), 2, b.length, out) === b.length ? { round: b[1], pose: out.pose } : null;
 }
-function packDown(round2, list2) {
+function packDown(round3, list2) {
   let n2 = 3;
   for (const e of list2) n2 += 1 + sizeOf(e.pose);
   const b = new Uint8Array(n2), d = view(b);
   b[0] = 2;
-  b[1] = round2;
+  b[1] = round3;
   b[2] = list2.length;
   let o = 3;
   for (const e of list2) {
@@ -25917,7 +26031,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
   const items = /* @__PURE__ */ new Map();
   const score = { tr: 0, ct: 0 }, losses = { tr: 0, ct: 0 };
   const bomb = { state: "carried", carrier: null, pos: new THREE31.Vector3(), yaw: 0, site: null, left: 0, item: 0 };
-  let phase = "end", time = 0, round2 = 0, need = M5.need, overtime = false, pistol = false, flipped = false, winner = null, reason = null;
+  let phase = "end", time = 0, round3 = 0, need = M5.need, overtime = false, pistol = false, flipped = false, winner = null, reason = null;
   let buyLeft = 0, tail = 0, clock2 = 0, vacant = 0, vacantSide = null, lastUid = 0, planter = null;
   let action = null;
   let dirty = false, statsIn = 0, syncIn = SYNC, started = false, saved = null;
@@ -26069,7 +26183,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
   function supply() {
     for (const side3 of ["tr", "ct"]) {
       const team = all().filter((p) => p.bot && p.in && p.side === side3).map((p) => Object.create(p, { guns: { value: p.inv }, self: { value: p } }));
-      botShop(team, { pistol, all: overtime || round2 === M5.swapAfter || score[other2(side3)] === need - 1, random: random2 }, ({ self: p }, id) => {
+      botShop(team, { pistol, all: overtime || round3 === M5.swapAfter || score[other2(side3)] === need - 1, random: random2 }, ({ self: p }, id) => {
         const slot = slotOf(id);
         if (slot && p.inv[slot] === id || refusal(id, p, pistol)) return false;
         charge(p, id);
@@ -26113,7 +26227,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
   function freeSpot(side3) {
     const used = new Set(all().filter((p) => p.in && p.side === side3).map((p) => p.spot));
     for (let i = 0; i < 5; i++) {
-      const s = (round2 - 1 + i) % 5;
+      const s = (round3 - 1 + i) % 5;
       if (!used.has(s)) return s;
     }
     return 0;
@@ -26168,7 +26282,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
     ph: phase,
     tm: r3(time),
     bl: r3(buyLeft),
-    rd: round2,
+    rd: round3,
     sc: { ...score },
     nd: need,
     ot: overtime,
@@ -26195,13 +26309,13 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
   function start2() {
     if (started) return;
     started = true;
-    round2 = 0;
+    round3 = 0;
     nextOpen();
   }
   function nextOpen() {
-    round2++;
-    pistol = M5.pistolRounds.includes(round2);
-    const swap = round2 === M5.swapAfter + 1 || overtime;
+    round3++;
+    pistol = M5.pistolRounds.includes(round3);
+    const swap = round3 === M5.swapAfter + 1 || overtime;
     if (swap) {
       const t = score.tr;
       score.tr = score.ct;
@@ -26231,9 +26345,9 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
     bomb.left = 0;
     bomb.item = 0;
     phase = "freeze";
-    time = freezeTime(round2, score, need);
+    time = freezeTime(round3, score, need);
     buyLeft = M5.buy;
-    const at = { tr: round2 - 1, ct: round2 - 1 };
+    const at = { tr: round3 - 1, ct: round3 - 1 };
     for (const p of people2.values()) {
       p.in = p.alive = false;
       if (p.on && !p.kicked) place3(p, at[p.side]++ % 5);
@@ -26731,7 +26845,7 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
   }
   function pose3(p, b) {
     const m = readUp(b);
-    if (!m || !p.in || !p.alive || m.round !== (round2 & 255)) return;
+    if (!m || !p.in || !p.alive || m.round !== (round3 & 255)) return;
     const q = m.pose;
     if (p.poseAt >= 0 && !newer(q.time, p.poseAt)) return;
     p.poseAt = q.time;
@@ -26785,20 +26899,20 @@ function createServer({ world: world2, send, random: random2 = Math.random, bots
       p.fresh = false;
       if (p.in && p.alive) list2.push({ slot: p.slot, pose: p.pose });
     }
-    if (list2.length) send(null, packDown(round2 & 255, list2), true);
+    if (list2.length) send(null, packDown(round3 & 255, list2), true);
     return list2.length;
   }
   const KEEP2 = ["id", "name", "slot", "side", "money", "vest", "helmet", "kit", "knife", "kills", "deaths", "assists", "teamKills", "owed", "kicked", "bot"];
   function snapshot() {
-    return { v: 1, done: phase === "over", round: round2, need, overtime, flipped, score: { ...score }, losses: { ...losses }, people: all().map((p) => ({ ...Object.fromEntries(KEEP2.map((k) => [k, p[k]])), inv: { ...p.inv, bomb: null }, left: { ...p.left }, up: p.in && p.alive })) };
+    return { v: 1, done: phase === "over", round: round3, need, overtime, flipped, score: { ...score }, losses: { ...losses }, people: all().map((p) => ({ ...Object.fromEntries(KEEP2.map((k) => [k, p[k]])), inv: { ...p.inv, bomb: null }, left: { ...p.left }, up: p.in && p.alive })) };
   }
   function restore(s) {
     if (started || !isObject(s) || s.v !== 1 || !num(s.round, 1, 99) || !num(s.need, 1, 99) || !isObject(s.score) || !Array.isArray(s.people)) return false;
-    round2 = s.round;
+    round3 = s.round;
     need = s.need;
     overtime = s.overtime === true;
     flipped = s.flipped === true;
-    pistol = M5.pistolRounds.includes(round2);
+    pistol = M5.pistolRounds.includes(round3);
     for (const k of ["tr", "ct"]) {
       score[k] = num(s.score[k], 0, 99) ?? 0;
       losses[k] = num(s.losses?.[k], 0, 99) ?? 0;
@@ -56445,7 +56559,15 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
 
 // src/main.js
 var canvas = document.getElementById("game");
-var renderer = new THREE40.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
+var savedQuality = () => {
+  try {
+    return JSON.parse(localStorage.getItem("headshot-protocol-settings"))?.quality;
+  } catch {
+    return null;
+  }
+};
+var smoothEdges = savedQuality() !== "baixo";
+var renderer = new THREE40.WebGLRenderer({ canvas, antialias: smoothEdges, powerPreference: "high-performance", stencil: false });
 renderer.shadowMap.type = THREE40.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE40.ACESFilmicToneMapping;
@@ -56648,6 +56770,7 @@ function home() {
   hud.setMode(mode);
   bus.emit("ui", { kind: "menu" });
   updater?.check();
+  matchEdges();
 }
 bus.on("releaseInput", pause);
 var session = null;
@@ -56916,6 +57039,16 @@ function resize() {
   viewCamera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
+function matchEdges() {
+  const saved = savedQuality();
+  if (testing || !saved || saved !== quality || saved !== "baixo" === smoothEdges) return;
+  setTimeout(() => {
+    if (mode === "menu" && !session && !lobby.room && document.body.dataset.screen === "home") location.reload();
+  }, 60);
+}
+document.addEventListener("screen", ({ detail }) => {
+  if (detail.name === "home") matchEdges();
+});
 var testing = new URLSearchParams(location.search).has("test");
 var last = performance.now();
 function frame(now3) {
