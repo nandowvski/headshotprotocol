@@ -40,6 +40,16 @@ for (const s of spots) {
   if (!search(got, (p) => Math.hypot(p.x - from.x, p.z - from.z), (p) => Math.hypot(p.x - from.x, p.z - from.z) < 2.5)) badOut.push(place(s));
 }
 check(`entra em todos os ${spots.length} lugares de loot e cantos do computador`, !badIn.length, badIn.join('; ')); check('e sai de todos', !badOut.length, badOut.join('; '));
+{ // cada bunker: porta aberta, da sala até 9 m além do topo da escada, andando; e nada por cima da escada nem nos 4 m da saída
+  const stuck = [], covered = [], doors = [];
+  I.pits.forEach((q, i) => {
+    world.toggle(`door${i}`, false); const top = { x: q.x + 12, z: q.z + 2 }, from = V(q.room.x, 0.1, q.room.z);
+    if (!search(from, (p) => Math.hypot(top.x + 9 - p.x, top.z - p.z), (p) => p.y > q.y - 0.5 && Math.hypot(top.x + 9 - p.x, top.z - p.z) < 1.5)) stuck.push(I.regions[q.region].name); world.toggle(`door${i}`, true);
+    for (let x = q.x + 0.5; x < q.x + 16; x += 0.5) for (const z of [-0.7, 0, 0.7]) { const g = x < q.x + 2.2 ? 0.06 : x < q.x + 11.8 ? 0.06 + (x - q.x - 2.2) / 9.6 * q.y : floor(x, top.z + z), h = {}; if (world.raycast(V(x, g + 0.3, top.z + z), V(0, 1, 0), 14, h)) { covered.push(`${I.regions[q.region].name} ${x.toFixed(0)}`); break; } }
+  });
+  for (const [[x, z], w, d, deg] of I.foot) { const a = deg * Math.PI / 180, p = V(x + Math.sin(a) * (d / 2 + 0.75), 0, z + Math.cos(a) * (d / 2 + 0.75)); p.y = floor(p.x, p.z) + 0.05; if (![0, 0.35, -0.35].some((u) => world.canStand(V(p.x + Math.cos(a) * u, p.y, p.z - Math.sin(a) * u)))) doors.push(place(p)); }
+  check(`sai andando dos ${I.pits.length} bunkers`, !stuck.length, stuck.join(', ')); check('nada em cima das escadas e saídas dos bunkers', !covered.length, covered.join(', ')); check('frente das portas livre', !doors.length, doors.join('; '));
+}
 // Presilhas: larga o corpo por cima e ao lado de tudo e confere que ele sempre consegue ir embora
 import { buildIlha } from '../src/maps/ilha.js';
 const solids = buildIlha().solids, within = (p) => solids.some((s) => { if (p.x < s.x0 || p.x > s.x1 || p.z < s.z0 || p.z > s.z1 || p.y + 1 < s.y0) return false; const k = s.axis === 'x' ? (p.x - s.x0) / (s.x1 - s.x0) : (p.z - s.z0) / (s.z1 - s.z0); return p.y < (s.axis ? s.h0 + (s.h1 - s.h0) * k : s.y1) - 0.05; }); // largado dentro de um telhado: não vale, ninguém chega lá

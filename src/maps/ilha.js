@@ -239,7 +239,7 @@ function build(flats) {
   // Depósito
   chunk(2); pit(2); {
     shed(74, 0, 0, { w: 22, d: 12, color: C.blue }); shed(92, 22, 90, { w: 22, d: 12, color: C.metal, top: C.rust }); shed(70, 22, 0, { w: 18, d: 11, h: 5.6, color: C.rust });
-    container(100, 2, 0); container(100, 5, 0, C.yellow, null, true); container(100, 2, 0, C.red, ground(100, 2) + 2.5); container(82, 38, 0, C.teal); container(56, 10, 90, C.blue);
+    container(100, 2, 0); container(100, 5, 0, C.yellow, null, true); container(100, 2, 0, C.red, ground(100, 2) + 2.5); container(90, 47, 0, C.teal); container(56, 10, 90, C.blue);
     for (let i = 0; i < 5; i++) crate(P.at(80 + (i % 3) * 1.3, 9 + Math.floor(i / 3) * 1.3, 0, ground(80, 9)), 0, 0, 1.3);
     cottages(6, { top: C.slate, colors: [C.metal, C.plaster] });
   }

@@ -515,7 +515,9 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   }
   /** Dono: pedidos dos outros. */
   function serve(from, m) {
-    const h = net.host; if (!h) return; if (m instanceof Uint8Array) { const r = h.pose(from, m), c = by.get(from), p = server.actors.get(from); if (!r || !c || p.state === 'out' || p.state === 'wait') return; p.pos.set(r.pose.x, r.pose.y, r.pose.z); p.low = !!(r.pose.flags & FL.crouch); p.prone = lying(r.pose.flags); p.speed = c.velocity.length(); moved(c, r.pose, r.acts); for (const a of r.acts) h.act(from, a); return; }
+    const h = net.host; if (!h) return;
+    { const g = h.guests.get(from); if (g && !g.live && !g.gone && m?.k !== 'hi') { const now = performance.now(); if (now - (g.askedAt ?? -9999) > 1000) { g.askedAt = now; net.transport.send(from, { k: 'oi' }); } return; } } // travou uns segundos e voltou a falar sem saber que caiu: pede para entrar de novo, com tudo em dia
+    if (m instanceof Uint8Array) { const r = h.pose(from, m), c = by.get(from), p = server.actors.get(from); if (!r || !c || p.state === 'out' || p.state === 'wait') return; p.pos.set(r.pose.x, r.pose.y, r.pose.z); p.low = !!(r.pose.flags & FL.crouch); p.prone = lying(r.pose.flags); p.speed = c.velocity.length(); moved(c, r.pose, r.acts); for (const a of r.acts) h.act(from, a); return; }
     if (!isObject(m)) return; const g = h.guests.get(from);
     if (m.k === 'hi') { (net.ready ??= new Set()).add(from); if (!g || g.gone) { net.transport.send(from, { k: 'no', gone: !!g }); return; } if (m.save && m.n === net.serial) g.save = cleanSave(m.save); h.start(g); return; }
     if (!g?.live) return; const p = server.actors.get(from);
@@ -527,7 +529,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   /** Convidado: o que o dono conta. */
   function receive(from, m) {
     if (m instanceof Uint8Array) { const l = net.linked && readPoses(m, 4, net.serial); if (l) for (const { slot, pose, acts: did } of l) { const c = by.get(slots[slot]); if (!c?.alive) continue; if (!c.net.n) c.position.set(pose.x, pose.y, pose.z); moved(c, pose, did); } return; }
-    if (!isObject(m)) return; if (m.k === 'go') { enter(m); return; }
+    if (!isObject(m)) return; if (m.k === 'go') { enter(m); return; } if (m.k === 'oi') { if (net.linked) { net.linked = false; helloIn = 0; } return; }
     if (m.k === 'no') { if (!net.said++) bus.emit('net', { kind: 'fail', text: m.gone ? 'Você ficou mais de 2 minutos fora e saiu desta partida. Entre na próxima.' : 'Esta partida já começou sem você. Espere na sala: na próxima você entra.' }); helloIn = 5; return; }
     if (!net.linked || m.n !== undefined && m.n !== net.serial) return;
     if (m.k === 'nade') { lobbed(m.by, m, null); return; }

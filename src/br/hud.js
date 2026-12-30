@@ -24,7 +24,7 @@ export function createRoyaleHud({ settings, onAgain, onExit }) {
   const codeBox = add('brCode', '<span>Código desta partida</span><b></b><small>Decore: ele some quando você pular</small>'), glare = add('brGlare'), fallen = add('brFallen', '<b>Caído</b><span></span><div><i></i></div>'), team = add('brTeam'), marksBox = add('brMarks'), eye = add('brWatch'), tips = add('brTips', '<small></small><strong></strong><span></span><div><i></i></div>'), nuclear = add('brNuke', '<h2>VITÓRIA NUCLEAR</h2><p></p>');
   const table = add('brTable', '<h2>Placar</h2><table><thead><tr><th>Jogador</th><th>Abates</th><th>Assist.</th><th>Dano</th><th>Situação</th><th>Ping</th></tr></thead><tbody></tbody></table>');
   const end = el('section'); end.id = 'brEnd'; end.hidden = true; end.setAttribute('aria-label', 'Fim da partida');
-  end.innerHTML = '<h2></h2><p class="sub"></p><dl></dl><table><thead><tr><th>Pos.</th><th>Jogador</th><th>Abates</th><th>Dano</th><th>Sobreviveu</th><th>Pontos</th></tr></thead><tbody></tbody></table><p class="wait"></p><div class="row"><button type="button" class="go">Jogar de novo</button><button type="button">Sair para a tela inicial</button></div>';
+  end.innerHTML = '<header><div><h2></h2><p class="sub"></p></div><div class="row"><button type="button" class="go">Jogar de novo</button><button type="button">Sair para a tela inicial</button></div><p class="wait"></p></header><dl></dl><div class="list" tabindex="-1"><table><thead><tr></tr></thead><tbody></tbody></table></div>'; // só a lista rola: resultado e botões ficam sempre à vista
   document.body.append(end); const [again, leave] = end.querySelectorAll('button'); again.addEventListener('click', onAgain); leave.addEventListener('click', onExit);
   const T = Object.fromEntries([...root.querySelectorAll('[data-t]')].map((e) => [e.dataset.t, e])), old = new Map();
   const set = (e, v) => { if (old.get(e) !== v) { old.set(e, v); e.textContent = v; } }, on = (e, v) => { v = !!v; if (e._on !== v) { e._on = v; e.classList.toggle('on', v); } };
@@ -116,13 +116,14 @@ export function createRoyaleHud({ settings, onAgain, onExit }) {
       const z = r.series?.games === 2 ? r.series : null, last = z?.game === 2, champ = last && z.rows[0], net = r.online; end.hidden = false; end.querySelector('h2').textContent = champ ? `Campeão dos campeões: ${champ.names.join(' e ')}` : r.place === 1 ? 'Vitória!' : `Você ficou em ${r.place}º lugar`; end.querySelector('.sub').textContent = z ? `${r.sub} ${last ? 'Soma das 2 partidas.' : 'Fim da partida 1 de 2.'}`.trim() : r.sub;
       end.querySelector('dl').replaceChildren(...[['Abates', r.kills], ['Dano', Math.round(r.damage)], ['Sobreviveu', clock(r.lived)], ['Pontos', (POINTS[r.place - 1] ?? 1) + r.kills]].flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)]));
       const row = (cells, me) => { const t = el('tr', me ? 'me' : ''); t.append(...cells.map((x) => el('td', '', x))); return t; }, head = (l) => end.querySelector('thead tr').replaceChildren(...l.map((x) => el('th', '', x)));
-      end.querySelector('table').hidden = !r.table;
+      end.querySelector('.list').hidden = !r.table;
       if (r.table && z) { // série: pontos por colocação mais abates
         head(['Pos.', 'Jogador ou equipe', 'Partida 1', 'Partida 2', 'Abates', 'Soma']); const cell = (g) => (g ? `${g.place}º, ${g.points} pts` : ''), rows = z.rows.map((t, i) => row([`${i + 1}º`, t.names.join(', '), cell(t.games[0]), cell(t.games[1]), t.kills, t.points], t.ids.includes(r.id)));
         end.querySelector('tbody').replaceChildren(...rows);
       } else if (r.table) { head(['Pos.', 'Jogador', 'Abates', 'Assist.', 'Dano', 'Sobreviveu', 'Pontos']); end.querySelector('tbody').replaceChildren(...[...r.table].sort((a, b) => a.place - b.place || b.kills - a.kills).map((p) => row([`${p.place}º`, p.name, p.kills, p.assists, p.damage, clock(p.lived), p.points], p.id === r.id))); }
       const wait = end.querySelector('.wait'); again.hidden = !!net && !(net.boss && net.over); again.textContent = z && !last ? 'Começar a 2ª partida' : 'Jogar de novo'; leave.textContent = !net ? 'Sair para a tela inicial' : net.boss ? 'Encerrar e voltar para a sala' : 'Sair da partida';
       wait.hidden = !net || (net.boss && net.over); wait.textContent = !net ? '' : !net.over ? 'A partida ainda está rolando para os outros. O resultado aparece aqui no fim.' : `Esperando ${net.owner} começar a próxima.`; (again.hidden ? leave : again).focus({ preventScroll: true });
+      { const list = end.querySelector('.list'), mine = list.querySelector('.me'); list.scrollTop = mine ? Math.max(0, mine.offsetTop - list.clientHeight / 2) : 0; } // abre a lista na minha linha
     },
     closeEnd() { end.hidden = true; },
     get ended() { return !end.hidden; },
