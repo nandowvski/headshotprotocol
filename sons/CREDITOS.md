@@ -60,3 +60,12 @@ Montados por `tools/sons/ambiente.py`, só com gravações CC0.
 - Vento, de felix.blume: https://freesound.org/people/felix.blume/sounds/217506/ (cópia editada por Porrumentzio, no projeto Blanket)
 - Pássaros, de kvgarlic: https://freesound.org/people/kvgarlic/sounds/156826/ (cópia editada por Porrumentzio, no projeto Blanket)
 - Turbina: ronco do Sci-fi Sounds, de Kenney (https://kenney.nl), com o assobio das pás feito por síntese
+
+## Zona do Battle Royale
+
+Montados por `tools/sons/zona.py`, só com gravações CC0.
+
+- Buzina de nevoeiro, de exuberate: https://freesound.org/s/140898/ (recorte do projeto Atmospherics)
+- Trovão, de Emulius: https://freesound.org/s/744723/ (recorte do projeto Atmospherics)
+- Batida fora da zona: "distant explosions", de Kostrava, https://freesound.org/people/Kostrava/sounds/320788/ (recorte do projeto Shadow Six)
+- Parede da zona: o vento de felix.blume, acima, e "Furnace Fan", do pacote CC0 "Fans and Drones" reunido em lavender-cc0-sounds

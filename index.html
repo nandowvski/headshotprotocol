@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="b4a37957ba59">
+<meta name="versao" content="53e7e1084657">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -18915,47 +18915,6 @@ add("br.caiu", 2, 1, function* (t) {
     out[i] += Math.sin(TAU3 * 2650 * u) * 0.045 * Math.min(1, u * 14) * Math.exp(-u * 2.2);
   }
   return t.finish(0.75, 0.2);
-}, 2);
-var horn = (t, at, d, f0, f1, g) => {
-  for (const [c, out] of t.ch.entries()) {
-    let a = 0;
-    for (let i = Math.floor(at * RATE), e = Math.min(t.n, Math.floor((at + d) * RATE)), s = i; i < e; i++) {
-      const u = (i - s) / RATE, k = u / d;
-      a += TAU3 * (f0 + (f1 - f0) * Math.min(1, k * 1.6) + c * 0.8) / RATE;
-      out[i] += g * (Math.sin(a) + 0.5 * Math.sin(2 * a) + 0.32 * Math.sin(3 * a) + 0.18 * Math.sin(5 * a)) * Math.min(1, u * 16) * Math.min(1, (d - u) * 7);
-    }
-  }
-};
-add("zona.sirene", 3.8, 1, function* (t) {
-  for (let i = 0; i < 3; i++) {
-    horn(t, i * 1.2, 0.62, 196, 247, 0.42);
-    horn(t, i * 1.2 + 0.58, 0.6, 247, 175, 0.42);
-    yield;
-  }
-  hiss(t, 0.18, 200, 1400, 3, 0.6);
-  t.drive(1.3, 0.06);
-  return t.finish(0.65, 0.2);
-}, 2);
-add("zona.aviso", 1.3, 1, function* (t) {
-  horn(t, 0, 0.5, 220, 220, 0.4);
-  yield;
-  horn(t, 0.55, 0.65, 175, 165, 0.4);
-  return t.finish(0.55, 0.15);
-}, 2);
-add("zona.fora", 0.6, 1, function* (t) {
-  horn(t, 0, 0.14, 620, 620, 0.3);
-  yield;
-  horn(t, 0.2, 0.2, 520, 520, 0.3);
-  return t.finish(0.45, 0.05);
-});
-add("zona.campo", 4, 1, function* (t) {
-  drone(t, [[70, 0.4, 0.7], [140.6, 0.3, 1.1], [281, 0.12, 2.6]]);
-  yield;
-  hiss(t, 0.3, 300, 1800, 9, 0.9);
-  yield;
-  t.grains({ dur: 3.8, n: 46, g: 0.3, f0: 1800, f1: 7e3, bias: 1 });
-  round(t);
-  return t.finish(0.5, 0);
 }, 2);
 add("sala.zumbido", 4, 1, function* (t) {
   drone(t, [[55, 0.5, 0.4], [82.4, 0.3, 0.6], [110.4, 0.28, 0.9], [220.8, 0.08, 1.4], [659, 0.012, 0.8]]);
@@ -54144,6 +54103,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     nuke = null;
     audio2?.fetch("voz.nuclear", "sons/vitoria-nuclear.mp3");
     audio2?.fetch("voo.turbina", "sons/turbina.mp3");
+    for (const [k, v] of [["sirene", "fecha"], ["aviso", "aviso"], ["fora", "fora"], ["campo", "parede"]]) audio2?.fetch(`zona.${k}`, `sons/zona-${v}.mp3`);
     for (let i = 0; i < world2.info.pits.length; i++) world2.toggle(`door${i}`, true);
     const c = server.computer;
     let yaw = 0, far3 = 0;
@@ -54247,15 +54207,15 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     const z = server.zone, x = camera2.position.x - z.x, w = camera2.position.z - z.z, d = Math.hypot(x, w) || 1, off = d - z.r;
     const alarm = (name, gain) => bus2.emit("som", { name, gain, group: "feedback", priority: 3, wobble: 0 }), t = server.time, q = server.mode.zone;
     if (!warming && !nuke && t >= q.wait && t < q.close) {
-      if ((pulseT += dt) >= 30) {
+      if ((pulseT += dt) >= 60) {
         pulseT = 0;
-        alarm("zona.aviso", 0.4);
+        alarm("zona.aviso", 0.22);
       }
     }
     if (!mine2 && off > 0 && me.state === "play") {
       if ((outT -= dt) <= 0) {
         outT = 2.4;
-        alarm("zona.fora", 0.5);
+        alarm("zona.fora", 0.35);
       }
     } else outT = 0;
     if (!mine2 && off > -55) {
@@ -55599,11 +55559,11 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     } else if (warned === "" && t >= w.wait - 10 && t < w.wait && calm) {
       calm = false;
       hud2.note("A zona fecha em 10 segundos", "Veja o círculo azul no mapa.", 4);
-      bus2.emit("som", { name: "zona.aviso", gain: 0.55, group: "feedback", priority: 3, wobble: 0 });
+      bus2.emit("som", { name: "zona.aviso", gain: 0.32, group: "feedback", priority: 3, wobble: 0 });
     } else if (warned === "" && t >= w.wait) {
       warned = "zone";
       pulseT = 0;
-      bus2.emit("som", { name: "zona.sirene", gain: 0.7, group: "feedback", priority: 4, wobble: 0 });
+      bus2.emit("som", { name: "zona.sirene", gain: 0.4, group: "feedback", priority: 4, wobble: 0 });
       hud2.note("A zona começou a fechar", "Fique dentro do círculo azul do mapa.", 5);
     } else if (warned === "zone" && !free) {
       warned = "real";
