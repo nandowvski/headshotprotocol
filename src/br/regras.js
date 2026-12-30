@@ -79,8 +79,8 @@ export const PC_TIME = 120; // s até o computador nuclear surgir, já ligado, n
 export const POINTS = [10, 7, 5, 3, 2]; export const pointsFor = (place) => POINTS[place - 1] ?? 1;
 /** big: até 32; mini: 5 a 10. Tempos em segundos desde que o avião decola. */
 export const MODES = {
-  big: { name: 'Você e 32 bots', players: 33, red: { r: 44, start: 55, every: 0.85 }, zone: { wait: 45, close: 300 }, drops: [70, 130, 190, 245] },
-  mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, red: { r: 32, start: 45, every: 1.1 }, zone: { wait: 30, close: 215 }, drops: [60, 130] },
+  big: { name: 'Você e 32 bots', players: 33, red: { r: 44, start: 55, every: 0.85 }, zone: { wait: 50, close: 390 }, drops: [75, 155, 235, 315] },
+  mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, red: { r: 32, start: 45, every: 1.1 }, zone: { wait: 35, close: 280 }, drops: [65, 160] },
 };
 export const DEVICES = 10; // aparelhos de ressurreição espalhados, fora os dos drops
 export const TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
@@ -91,7 +91,7 @@ export const BOLT = 80; // dano do raio, com ou sem colete (Nando, 30/12)
 export const fallDamage = (h) => (h < 9 ? 0 : Math.round(Math.min(10, 5 + (h - 9) * 0.5)));
 export const PUNCH_VEST = 0.65; // com qualquer colete, uns 8 socos em vez de 5
 const START = 396, END = 5;
-/** Círculo seguro no instante t. Fecha sem parar (Nando, 30/12: 5 minutos na partida grande e 3 e meio na curta), do tamanho da ilha até 5 m, escorregando para o ponto final. */
+/** Círculo seguro no instante t. Fecha sem parar (Nando, 30/12: 6 e meio na partida grande e uns 4 e meio na curta; eram 5 e 3 e meio), do tamanho da ilha até 5 m, escorregando para o ponto final. */
 export function zoneAt(t, mode, last, out = {}) {
   const { wait, close } = mode.zone, u = Math.min(Math.max((t - wait) / (close - wait), 0), 1), k = 1 - (1 - u) ** 1.35;
   out.r = START + (END - START) * k; const m = Math.min(1, k * 1.25); out.x = last.x * m; out.z = last.z * m; return out;
