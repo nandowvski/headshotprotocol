@@ -77,6 +77,15 @@ and render only the frames you look at. Other modules may not exist yet: test yo
 LOOK at your screenshots (Read tool) in `shots/<module>-*.png` and fix what looks bad. Browser and CPU are shared by 7 agents: keep runs short. Always await close().
 Report briefly: done, verified (with numbers), known gaps, problems in others' files. Do not start agents, publish, use git, or message anyone.
 
+## Vidro que quebra (pedido do dono, 2026-12-30)
+Todo vidro de janela com `pane: true` no mapa quebra inteiro no primeiro contato e volta no `roundStart` ou quando o mapa é montado. Hoje: a janela do meio do Paraíso e as janelas das casas da ilha.
+- `world.breakGlass(ponto, raio)`: quebra todos os vidros inteiros no raio que o ponto enxerga (parede protege); devolve quantos. É a função para fogo e granada. Funciona online sozinha: chame em UM computador só, o de quem causou, ou em todos, tanto faz.
+- `explode` (6 m), `bombExplode` (22 m) e `bombaCaiu` (7 m) já quebram vidro sem chamar nada.
+- `world.smash(hit, dir)`: quebra se o `raycast` acertou vidro (`hit.pane >= 0`). `world.smashLine(origem, dir, metros)`: tudo no caminho. `world.breakPane(id, {point, direction, quiet, remote})`, `world.mendGlass()`, `world.panes`, `world.broken`.
+- Eventos: `glassBreak {id, pane, point, direction, quiet, remote}` e `glassMend`. Quem recebe pela rede usa `remote: true`, para não reenviar. Cacos: src/glass.js. Som: `vidro` em audio.js.
+- Bala atravessa sem perder dano. Vidro inteiro segura o corpo; pular nele quebra.
+- Testes: tools/vidro.test.mjs, tools/vidro.net.test.mjs; prints: tools/vidro.shots.mjs.
+
 ## Publicar e número da versão (pedido do dono, 2026-12-30)
 O menu mostra a versão no canto (`#version`). Começou em 0.020 e cada atualização publicada soma 10: 0.030, 0.040... Ninguém escreve o número à mão:
 `node tools/build.mjs` lê o último publicado em `origin/main` (numero.txt e versao.txt) e soma 10 se o jogo mudou.

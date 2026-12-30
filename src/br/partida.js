@@ -550,12 +550,12 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   /** Dono: pedidos dos outros. */
   function serve(from, m) {
     const h = net.host; if (!h) return;
+    if (isObject(m) && m.k === 'vidro') { const g = h.guests.get(from); if (g && !g.gone && m.n === net.serial) crash(m); return; } // vale até para quem está terminando de entrar
     { const g = h.guests.get(from); if (g && !g.live && !g.gone && m?.k !== 'hi') { const now = performance.now(); if (now - (g.askedAt ?? -9999) > 1000) { g.askedAt = now; net.transport.send(from, { k: 'oi' }); } return; } } // travou uns segundos e voltou a falar sem saber que caiu: pede para entrar de novo, com tudo em dia
     if (m instanceof Uint8Array) { const r = h.pose(from, m), c = by.get(from), p = server.actors.get(from); if (!r || !c || p.state === 'out' || p.state === 'wait') return; p.pos.set(r.pose.x, r.pose.y, r.pose.z); p.low = !!(r.pose.flags & FL.crouch); p.prone = lying(r.pose.flags); p.speed = c.velocity.length(); moved(c, r.pose, r.acts); for (const a of r.acts) h.act(from, a); return; }
     if (!isObject(m)) return; const g = h.guests.get(from);
     if (m.k === 'hi') { (net.ready ??= new Set()).add(from); if (!g || g.gone) { net.transport.send(from, { k: 'no', gone: !!g }); return; } if (m.save && m.n === net.serial) g.save = cleanSave(m.save); h.start(g); if (world.broken.size) net.transport.send(from, { k: 'vidro', n: net.serial, l: [...world.broken] }, false); return; }
     if (!g?.live) return; const p = server.actors.get(from);
-    if (m.k === 'vidro') { crash(m); return; }
     if (m.k === 'olho') { g.eye = typeof m.id === 'string' && server.actors.has(m.id) ? m.id : ''; return; }
     if (m.k === 'nade') { const now = performance.now(); if (p.state !== 'play' || now - (g.lobAt ?? -999) < 400) return; const o = lobbed(from, m, p.pos); if (o) { g.lobAt = now; h.all(o); } return; }
     if (m.k === 'a') { const q = cleanAsk(m.m, p); if (q) server.handle(from, q); } else if (m.k === 'save') { if (p.state === 'play') g.save = cleanSave(m.d); } else if (m.k === 'chat') { const x = clean(typeof m.x === 'string' ? m.x.slice(0, 400) : '', 120); if (x) { h.all({ k: 'chat', id: from, x }); chatIn(from, x); } }
@@ -574,8 +574,8 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   }
   /** Começou (ou voltei para) a partida que roda no computador do dono. */
   function enter(m) {
-    if (!Array.isArray(m.people) || !m.people.every(Array.isArray) || !m.people.some((p) => p[0] === ME) || !isObject(m.plane)) return; const ended = hud.ended; net.serial = m.n; net.game = m.game; net.linked = true; net.down = false; size = R.MODES[m.size] ? m.size : 'big'; squad = [1, 2, 4].includes(m.squad) ? m.squad : 1; savedAs = ''; player.setFrozen(false);
-    stage(m.people.slice(0, 40).map(([id, name, team, bot]) => ({ id, name: clean(name, 24) || 'Jogador', team, bot: !!bot })));
+    if (!Array.isArray(m.people) || !m.people.every(Array.isArray) || !m.people.some((p) => p[0] === ME) || !isObject(m.plane)) return; const ended = hud.ended, holes = m.n === net.serial && world.name === 'ilha' ? [...world.broken] : []; net.serial = m.n; net.game = m.game; net.linked = true; net.down = false; size = R.MODES[m.size] ? m.size : 'big'; squad = [1, 2, 4].includes(m.squad) ? m.squad : 1; savedAs = ''; player.setFrozen(false);
+    stage(m.people.slice(0, 40).map(([id, name, team, bot]) => ({ id, name: clean(name, 24) || 'Jogador', team, bot: !!bot }))); for (const i of holes) world.breakPane(i, { quiet: true, remote: true }); // montar a ilha de novo conserta os vidros
     server = createMirror({ m, info: world.info, me: ME, place: (id) => (id === ME ? player.state.position : by.get(id).position), send: (q) => net.transport.send(net.owner, { k: 'a', m: q }), emit: (e) => hear(e) }); me = server.actors.get(ME); bots = null; dress();
     for (const c of characters.list) { const q = server.actors.get(c.id); if (q.state === 'out' || q.state === 'wait') { c.alive = false; c.state = 'gone'; c.body.active = false; } else c.health = q.hp || 100; }
     if (server.phase === 'warm') gather(); else back(m.me ?? {}); if (ended) onNeedClick();
