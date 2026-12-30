@@ -77,6 +77,13 @@ and render only the frames you look at. Other modules may not exist yet: test yo
 LOOK at your screenshots (Read tool) in `shots/<module>-*.png` and fix what looks bad. Browser and CPU are shared by 7 agents: keep runs short. Always await close().
 Report briefly: done, verified (with numbers), known gaps, problems in others' files. Do not start agents, publish, use git, or message anyone.
 
+## Publicar e número da versão (pedido do dono, 2026-12-30)
+O menu mostra a versão no canto (`#version`). Começou em 0.020 e cada atualização publicada soma 10: 0.030, 0.040... Ninguém escreve o número à mão:
+`node tools/build.mjs` lê o último publicado em `origin/main` (numero.txt e versao.txt) e soma 10 se o jogo mudou.
+1. `git fetch && git merge origin/main`. Conflito em index.html, versao.txt ou numero.txt: aceite qualquer lado, o passo 2 refaz os três.
+2. `node tools/build.mjs`, sempre depois de juntar a main; teste, `git add -A` e commit.
+3. `git push origin HEAD:main HEAD:gh-pages`. Se for recusado, alguém publicou antes: volte ao passo 1. Nunca force o push.
+
 ## Second update (owner's words on 2026-12-28; wins over anything older above)
 Slots: 1 primary, 2 pistol, 3 knife, 4 explosive grenade (`he`), 5 flashbang (`flash`). weapons.state also has `slot` and, for grenades, `kind:'grenade'`, `mag` = how many are left, `throwKind:'long'|'short'`.
 Grenade actions in state.action: 'equip', 'pull' (progress 0..1 over cfg.pull: pin comes out, arm goes back), 'hold' (armed, waiting for the button to be released; may last forever, progress 1),
