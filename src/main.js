@@ -29,7 +29,10 @@ import { ACTIONS_BR } from './keys.js';
 import { createRoyale } from './br/partida.js';
 
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+// Baixo abre sem suavização de bordas, que pesa muito em placa fraca. O navegador só aceita essa escolha ao abrir a página.
+const savedQuality = () => { try { return JSON.parse(localStorage.getItem('headshot-protocol-settings'))?.quality; } catch { return null; } };
+const smoothEdges = savedQuality() !== 'baixo';
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: smoothEdges, powerPreference: 'high-performance', stencil: false });
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false; // sombras do cenário: desenhadas só quando algo muda
 renderer.toneMapping = THREE.ACESFilmicToneMapping; // cores de foto; o contorno de time usa toneMapped: false
@@ -138,7 +141,7 @@ function exit() {
   if (session) { backToRoom(); return; }
   home();
 }
-function home() { match.stop(); if (current === royale) { current = botMatch; bindKeys(hud.settings); } resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); updater?.check(); }
+function home() { match.stop(); if (current === royale) { current = botMatch; bindKeys(hud.settings); } resetGame(); mode = 'menu'; input.exitFullscreen(); hud.setMode(mode); bus.emit('ui', { kind: 'menu' }); updater?.check(); matchEdges(); }
 bus.on('releaseInput', pause); // Esc, perda do mouse ou da janela
 
 // ---------- Partida online ----------
@@ -313,6 +316,13 @@ function resize() {
   viewCamera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+/** Entrou ou saiu do Baixo: reabre a página, já no menu inicial e fora de sala, para valer a escolha das bordas. */
+function matchEdges() {
+  const saved = savedQuality();
+  if (testing || !saved || saved !== quality || (saved !== 'baixo') === smoothEdges) return;
+  setTimeout(() => { if (mode === 'menu' && !session && !lobby.room && document.body.dataset.screen === 'home') location.reload(); }, 60);
+}
+document.addEventListener('screen', ({ detail }) => { if (detail.name === 'home') matchEdges(); });
 
 // ?test: sem laço automático; os testes chamam __game.step(dt) e __game.render().
 const testing = new URLSearchParams(location.search).has('test');

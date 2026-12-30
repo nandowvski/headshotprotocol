@@ -24,7 +24,7 @@ import { PALETTE } from '../look.js';
 
 // Acabamento por vértice: [metal, aspereza, tipo de grão (0 liso, 1 madeira, 2 tecido), quanto o chanfro clareia, ganho da cor]
 const FINISH = {
-  metal: [0.6, 0.45, 0, 0.4, 1.9], steel: [0.92, 0.3, 0, 0.35, 1.1], brass: [0.95, 0.3, 0, 0.3, 1.15], polymer: [0, 0.55, 0, 0.25, 1.5], paint: [0.05, 0.5, 0, 0.3, 1],
+  metal: [0.6, 0.42, 0, 0.4, 1.9], steel: [0.92, 0.3, 0, 0.35, 1.1], brass: [0.95, 0.3, 0, 0.3, 1.15], polymer: [0, 0.55, 0, 0.25, 1.5], paint: [0.05, 0.5, 0, 0.3, 1],
   wood: [0, 0.42, 1, 0.25, 0.8], cloth: [0, 0.95, 2, 0.12, 0.78], rubber: [0, 0.8, 0, 0.12, 1.3], glass: [0.3, 0.06, 0, 0, 1],
   glow: [0, 1, 0, 0, 5], // ponto das miras: cor acima de 1, parece aceso
 };
@@ -91,8 +91,14 @@ const COLOR = [null, /* Médio */ `
       // camuflagem discreta na manga (só no verde-oliva da farda; a luva não é verde)
       float farda = cloth * smoothstep(0.02, 0.05, base.g - base.b);
       float mancha = vNoise(vP * vec3(34.0, 34.0, 25.0)) * 0.75 + broad * 0.25;
-      base = mix(base, base * vec3(0.5, 0.52, 0.55), farda * smoothstep(0.55, 0.59, mancha));
-      base = mix(base, base * vec3(1.55, 1.3, 1.25), farda * smoothstep(0.37, 0.33, mancha));
+      float recorte = fine * 0.16 + broad * 0.2, galho = vNoise(vP * vec3(30.0, 30.0, 150.0) + 5.0) * 0.8 + fine * 0.2, folha = vNoise(vP * vec3(70.0, 70.0, 52.0) + 3.0);
+      base = mix(base, base * vec3(1.6, 1.3, 1.15), farda * smoothstep(0.40, 0.37, mancha * 0.72 + recorte * 0.8));
+      base = mix(base, base * vec3(0.55, 0.56, 0.56), farda * smoothstep(0.50, 0.53, mancha * 0.72 + recorte));
+      base = mix(base, vec3(0.055, 0.042, 0.028), farda * 0.85 * smoothstep(0.62, 0.65, galho * 0.7 + folha * 0.3));
+      // aço e polímero: escovado no sentido do cano; tinta: salpico fino e fosco
+      float brush = vNoise(vP * vec3(900.0, 900.0, 26.0)), paint = hard * step(0.02, vFin.x) * step(vFin.x, 0.1); metal -= paint;
+      base *= 1.0 + metal * (0.34 * (brush - 0.5) - 0.16) * mix(0.5, 1.0, near);
+      base = mix(base, base * (0.62 + 0.42 * smoothstep(0.35, 0.65, grain)) * (0.86 + 0.28 * smear), paint);
       base *= mix(1.0, (0.62 + 0.6 * weave) * (0.84 + 0.3 * smear), cloth);
       base *= 1.0 - 0.22 * hard * smoothstep(0.55, 0.85, smear); // óleo e fuligem em manchas largas
       float edge = vFin.w * smoothstep(0.34, 0.6, broad * 0.5 + fine * 0.3 + grain * 0.28);
@@ -103,12 +109,37 @@ const COLOR = [null, /* Médio */ `
       float wear = max(bare, scratch * 0.8);
       float relief = hard * (grain * mix(0.00009, 0.00005, metal) - scratch * 0.00006) + wood * (fine * 0.00008 - pore * 0.00016) + cloth * weave * 0.00022 * th;`];
 const ROUGH = [null, 'float roughnessFactor = clamp(vFin.y + (broad - 0.5) * 0.16 - wear * 0.12, 0.05, 1.0);',
-  'float roughnessFactor = clamp(vFin.y * mix(1.0, 0.72, max(metal, wood)) + (smear - 0.5) * 0.24 * (1.0 - cloth) + (fine - 0.5) * 0.12 + pore * 0.3 - wear * 0.1, 0.06, 1.0);'];
+  'float roughnessFactor = clamp(vFin.y * mix(1.0, 0.72, max(metal, wood)) + (smear - 0.5) * 0.24 * (1.0 - cloth) + (fine - 0.5) * 0.12 + (brush - 0.5) * 0.3 * metal + paint * 0.2 + pore * 0.3 - wear * 0.1, 0.06, 1.0);'];
 const METAL = [null, 'float metalnessFactor = vFin.x;', 'float metalnessFactor = mix(vFin.x, 0.95, wear * metal);'];
 
+/** Médio: luz simples, um ruído só e um reflexo de céu e chão calculado na hora, sem ler o ambiente. */
+function mediumViewMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 finish; varying vec4 vFin; varying vec3 vObj, vEye;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvFin = finish; vObj = position; vEye = -mvPosition.xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + NOISE + ' varying vec3 vEye;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float wood = step(0.5, vFin.z) * step(vFin.z, 1.5);
+      float fine = vNoise(vObj * (wood > 0.5 ? vec3(300.0, 380.0, 14.0) : vec3(260.0, 260.0, 150.0)) + 7.0);
+      diffuseColor.rgb *= mix(0.88 + 0.2 * fine, 0.62 + 0.7 * fine, wood);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.09, vFin.w * smoothstep(0.3, 0.6, fine));
+      vec3 tint = diffuseColor.rgb; diffuseColor.rgb *= 1.0 - 0.75 * vFin.x;`)
+      .replace('#include <opaque_fragment>', `{
+        vec3 eye = normalize(vEye), up = viewMatrix[1].xyz, ray = reflect(-eye, normal); float h = dot(ray, up), gloss = 1.0 - vFin.y;
+        vec3 air = mix(vec3(0.5, 0.45, 0.38), mix(vec3(1.05, 1.02, 0.96), vec3(0.62, 0.72, 0.84), clamp(h, 0.0, 1.0)), smoothstep(-0.5 * vFin.y - 0.05, 0.5 * vFin.y + 0.05, h));
+        float rim = 1.0 - max(dot(eye, normal), 0.0); rim *= rim; rim *= rim;
+        outgoingLight += air * (tint * vFin.x + (0.04 + 0.5 * rim * gloss) * gloss);
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'viewGun1';
+  return m;
+}
 /** Material das armas e mãos por nível: 0 Lambert simples, 1 padrão, 2 rico. Nunca use no cenário (luzes diferentes forçariam troca de shader). */
 export function makeViewMaterial(detail = 1) {
   if (!detail) return new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (detail === 1) return mediumViewMaterial();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 finish; varying vec4 vFin; varying vec3 vObj;')
@@ -123,6 +154,7 @@ export function makeViewMaterial(detail = 1) {
         float det = dot(sx, r1) * faceDirection;
         vec3 g = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2);
         normal = normalize(abs(det) * normal - g);
+        diffuseColor.rgb *= 0.5 + 0.5 * smoothstep(-0.9, 0.3, dot(normal, viewMatrix[1].xyz)); // por baixo chega menos luz
       }`);
   };
   m.customProgramCacheKey = () => 'viewGun' + detail;
@@ -158,6 +190,24 @@ export function makeEnvironment(rich = false) {
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
+/** Chanfro com luz de quina arredondada: a normal vai da tampa até a lateral, sem um triângulo a mais. */
+function roundBevel(g, fin, ax, ay, az) {
+  const P = g.attributes.position, N = g.attributes.normal, at = (i) => P.getX(i) * ax + P.getY(i) * ay + P.getZ(i) * az;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < P.count; i++) { const t = at(i); if (t < lo) lo = t; if (t > hi) hi = t; }
+  for (let i = 0; i < P.count; i++) {
+    const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), d = nx * ax + ny * ay + nz * az;
+    if (Math.abs(d) <= 0.15 || Math.abs(d) >= 0.95) continue; // só as faces do chanfro
+    const t = at(i), s = Math.sign(d);
+    if (Math.min(t - lo, hi - t) < 1e-6) N.setXYZ(i, ax * s, ay * s, az * s);
+    else { const x = nx - d * ax, y = ny - d * ay, z = nz - d * az, l = Math.hypot(x, y, z) || 1; N.setXYZ(i, x / l, y / l, z / l); }
+  }
+}
+/** Armas longas (a luneta fica colada na tela): peças redondas com mais lados, para o contorno sair liso. O resto fica como foi desenhado. */
+let finer = false;
+export const finerRounds = (on) => { finer = on; };
+const round = (seg) => (finer && seg >= 8 ? Math.min(28, Math.round(seg * 0.8) * 2) : seg);
+
 /** Assa posição, normal, cor e acabamento de uma peça. */
 export function piece(geo, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], finish) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -170,12 +220,13 @@ export function piece(geo, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 
     fin[i * 4] = f[0]; fin[i * 4 + 1] = f[1]; fin[i * 4 + 2] = f[2];
     if (bevel) { const d = Math.abs(N0.getX(i) * ax + N0.getY(i) * ay + N0.getZ(i) * az); if (d > 0.15 && d < 0.95) fin[i * 4 + 3] = f[3]; }
   }
+  if (bevel) roundBevel(g, fin, ax, ay, az);
   g.applyMatrix4(_m.compose(_p.set(...pos), _q.setFromEuler(_e.set(rot[0], rot[1], rot[2])), _s.set(...scale)));
   return { position: g.attributes.position.array, normal: g.attributes.normal.array, color: col, finish: fin, count: n };
 }
 export const box = (w, h, d, color, pos, rot, finish) => piece(new THREE.BoxGeometry(w, h, d), color, pos, rot, undefined, finish);
 export function cyl(r1, r2, len, color, pos, rot, seg = 8, finish) {
-  const g = new THREE.CylinderGeometry(r1, r2, len, seg);
+  const g = new THREE.CylinderGeometry(r1, r2, len, round(seg));
   g.rotateX(-Math.PI / 2); // topo vira -Z (frente)
   return piece(g, color, pos, rot, undefined, finish);
 }
@@ -193,6 +244,7 @@ export function beam(points, f0, f1, color, bevel = 0.002, finish) {
   return piece(g, color, undefined, undefined, undefined, finish);
 }
 export function turn(profile, color, pos, rot, seg = 10, finish) {
+  seg = round(seg);
   const P = [], N = [];
   const put = (f, r, a, nr, nz) => { const c = Math.cos(a), s = Math.sin(a); P.push(c * r, s * r, -f); N.push(c * nr, s * nr, nz); };
   for (let k = 0; k + 1 < profile.length; k++) {

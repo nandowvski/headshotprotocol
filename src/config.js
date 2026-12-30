@@ -100,7 +100,7 @@ export const CONFIG = {
   },
   quality: { // detail = nível das texturas e dos modelos; pr = teto da resolução interna; shadows = mapa de sombra estático (desenhado uma vez)
     baixo: { detail: 0, pr: 0.7, shadows: false, shadowSize: 512, particles: 0.4 },
-    medio: { detail: 1, pr: 1, shadows: true, shadowSize: 1024, particles: 0.8 },
+    medio: { detail: 1, pr: 0.9, shadows: true, shadowSize: 1024, particles: 0.8 },
     alto: { detail: 2, pr: 1.5, shadows: true, shadowSize: 2048, particles: 1 },
   },
 };

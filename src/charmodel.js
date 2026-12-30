@@ -365,6 +365,32 @@ function camoTexture(tones) {
   return t;
 }
 
+/** Estampa do Alto: mais fina, com manchas recortadas, gravetos escuros e salpicos claros, como farda impressa. Mesmas cores do time. */
+let camoMasks = null; // os dois times usam o mesmo recorte; só as cores mudam
+function camoRich(tones) {
+  const N = 512, fresh = !camoMasks, masks = camoMasks ??= [], data = new Uint8Array(N * N * 4), v = new Float32Array(N * N), w = new Float32Array(N * N);
+  const layer = (out, cx, cy, seed, amp) => { // ruído de valor repetível, somado linha a linha
+    const g = new Float32Array(cx * cy); for (let i = 0; i < g.length; i++) { const s = Math.sin((i + 1) * 127.1 + seed * 311.7) * 43758.5453; g[i] = s - Math.floor(s); }
+    for (let y = 0; y < N; y++) { const b0 = y / N * cy, j = Math.floor(b0), b = ss(0, 1, b0 - j), r0 = j * cx, r1 = (j + 1) % cy * cx; for (let x = 0; x < N; x++) { const u = x / N * cx, i = Math.floor(u), k = (i + 1) % cx, a = ss(0, 1, u - i); out[y * N + x] += amp * lerp(lerp(g[r0 + i], g[r0 + k], a), lerp(g[r1 + i], g[r1 + k], a), b); } }
+  };
+  const col = new Float32Array(N * N * 3).fill(1);
+  let step = 0;
+  const paint = (cx, cy, seed, limit, tone) => {
+    if (fresh) { v.fill(0); layer(v, cx, cy, seed, 0.56); layer(v, cx * 2 + 1, cy * 2 + 1, seed + 5, 0.26); layer(v, cx * 5, cy * 5, seed + 11, 0.18); masks.push(Uint8Array.from(v, (x) => (x <= limit - 0.012 ? 0 : 255 * ss(limit - 0.012, limit + 0.012, x)))); }
+    const k = masks[step++];
+    for (let i = 0; i < k.length; i++) { const m = k[i] / 255; if (m) for (let q = 0; q < 3; q++) col[i * 3 + q] = lerp(col[i * 3 + q], tone[q], m); }
+  };
+  const mix = (a, b, t) => a.map((x, q) => lerp(x, b[q], t)), light = [1.08, 1.07, 1.04];
+  paint(6, 9, 3, 0.52, mix([1, 1, 1], tones[0], 0.55)); paint(7, 10, 1, 0.55, tones[0]); paint(9, 13, 21, 0.585, tones[1]);
+  paint(8, 26, 40, 0.62, tones[2]); paint(22, 9, 52, 0.655, tones[2]); paint(24, 30, 63, 0.69, light); // gravetos nos dois sentidos e salpicos
+  layer(w, 160, 160, 71, 1);
+  for (let i = 0; i < w.length; i++) { const k = 0.94 + 0.12 * w[i]; for (let q = 0; q < 3; q++) data[i * 4 + q] = Math.min(255, Math.round(col[i * 3 + q] * k * 235)); data[i * 4 + 3] = 255; }
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) data.fill(255, (y * N + x) * 4, (y * N + x) * 4 + 3); // canto branco: peças lisas
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+
 let shared = null;
 /** Uma geometria por tipo de arma: mesmos atributos (um envio só para a placa), índice próprio. Trocar de arma é trocar a referência. */
 function byKind(from, indexes) {
@@ -564,12 +590,12 @@ function highLook(g, team) {
     col[i * 3] = lerp(col[i * 3], dust.r * 0.8, k); col[i * 3 + 1] = lerp(col[i * 3 + 1], dust.g * 0.8, k); col[i * 3 + 2] = lerp(col[i * 3 + 2], dust.b * 0.8, k);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('surf', g.surf);
-  const m = new THREE.MeshPhongMaterial({ vertexColors: true, map: team.material.map, specular: 0xffffff, transparent: true, blending: THREE.NoBlending });
+  const m = new THREE.MeshPhongMaterial({ vertexColors: true, map: camoRich(team.kit.camo), specular: 0xffffff, transparent: true, blending: THREE.NoBlending });
   m.onBeforeCompile = (s) => {
     s.uniforms.uDetail = { value: detailTexture() };
     s.vertexShader = `attribute vec4 surf; varying vec3 vSurf; flat varying float vKind;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf.xyz; vKind = surf.w;');
     s.fragmentShader = `uniform sampler2D uDetail; varying vec3 vSurf; flat varying float vKind;
-      const float FOLD[8] = float[8](0.0125, 0.006, 0.0016, 0.0014, 0.0016, 0.0, 0.0, 0.0);
+      const float FOLD[8] = float[8](0.0165, 0.008, 0.0020, 0.0014, 0.0016, 0.0, 0.0, 0.0);
       const float FINE[8] = float[8](0.00022, 0.0004, 0.0003, 0.0003, 0.00016, 0.00005, 0.00002, 0.0);
       const float GLOSS[8] = float[8](0.02, 0.015, 0.035, 0.03, 0.10, 0.20, 0.45, 0.16);
       const float SHINE[8] = float[8](8.0, 6.0, 12.0, 12.0, 22.0, 34.0, 50.0, 40.0);
