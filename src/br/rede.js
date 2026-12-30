@@ -48,7 +48,7 @@ export function cleanGoods(list) {
   }
   return out;
 }
-const PARTS_OF = ['head', 'torso', 'arm', 'leg'], ASK = {
+const PARTS_OF = ['head', 'torso', 'arm', 'thigh', 'leg'], ASK = {
   ground: () => ({}), skip: () => null,
   hit(m) { const w = weapon(m.weapon); if (!w || !str(m.to, 80) || !PARTS_OF.includes(m.part)) return null; const most = w.kind === 'gun' ? (m.part === 'head' ? 200 : R.bodyDamage(m.weapon, m.part, 0)) : 200; return { to: m.to, weapon: m.weapon, part: m.part, amount: clamp(num(m.amount) ?? 0, 0, most), distance: num(m.distance, 0, 1000) ?? 0, how: num(m.how, 0, 9) ?? 0, walls: num(m.walls, 0, 9) ?? 0, point: xyz(m.point), direction: xyz(m.direction), n: int(m.n) ?? 0 }; },
   take: (m) => (int(m.item) === null ? null : { item: m.item, swap: m.swap === true, n: int(m.n) ?? undefined }),
