@@ -4,7 +4,10 @@ import { CONFIG } from '../config.js';
 
 export const GUNS = Object.keys(CONFIG.weapons); // a posição na lista é o número da arma no pacote
 const gunAt = new Map(GUNS.map((id, i) => [id, i]));
-export const F = { crouch: 1, ground: 2, aim: 4, alive: 8 };
+export const F = { crouch: 1, ground: 2, aim: 4, alive: 8, scope: 256, left: 512 }; // scope: luneta aberta; left: canhoto. Os mesmos números em br/rede.js
+/** O que esta pessoa mostra aos outros além da pose: luneta aberta e mão da arma. */
+export const hasScope = (id) => !!(CONFIG.weapons[id]?.scope || CONFIG.weapons[id]?.optic); // snipers, Galil e Parafal; SG 553 e AUG miram pela óptica
+export const seen = (player, weapons) => (weapons.scoped || (weapons.ads > 0.6 && hasScope(weapons.id)) ? F.scope : 0) | (player.lefty ? F.left : 0);
 export const ACT = { miss: 0, world: 1, body: 2, reload: 3, quick: 4, heavy: 5 }; // tiro (até onde foi), recarga e golpes de faca
 const MAX_ACTS = 6, HEAD = 14, SPOT = 256; // SPOT: partes por metro
 const TAU = Math.PI * 2;
@@ -34,7 +37,7 @@ const far = (v) => clamp(Math.round(v * SPOT), -32768, 32767);
 function write(d, o, p) {
   d.setUint16(o, p.time & 0xffff); d.setInt16(o + 2, far(p.x)); d.setInt16(o + 4, far(p.y)); d.setInt16(o + 6, far(p.z));
   d.setInt16(o + 8, Math.round((p.yaw - TAU * Math.round(p.yaw / TAU)) / Math.PI * 32767)); d.setInt8(o + 10, clamp(Math.round(p.pitch * 80), -127, 127));
-  d.setUint8(o + 11, p.flags); d.setUint8(o + 12, gunAt.get(p.gun) ?? 0);
+  d.setUint8(o + 11, (p.flags & 15) | (p.flags >> 4 & 48)); d.setUint8(o + 12, gunAt.get(p.gun) ?? 0);
   const n = Math.min(p.acts?.length ?? 0, MAX_ACTS); d.setUint8(o + 13, n); o += HEAD;
   for (let i = 0; i < n; i++, o += 8) { const a = p.acts[i]; d.setUint8(o, a.kind); d.setUint8(o + 1, gunAt.get(a.gun) ?? 0); d.setInt16(o + 2, far(a.x)); d.setInt16(o + 4, far(a.y)); d.setInt16(o + 6, far(a.z)); }
   return o;
@@ -43,7 +46,7 @@ function read(d, o, len, out) {
   if (o + HEAD > len) return -1;
   const gun = d.getUint8(o + 12), n = d.getUint8(o + 13);
   if (gun >= GUNS.length || n > MAX_ACTS || o + HEAD + n * 8 > len) return -1;
-  const p = { time: d.getUint16(o), x: d.getInt16(o + 2) / SPOT, y: d.getInt16(o + 4) / SPOT, z: d.getInt16(o + 6) / SPOT, yaw: d.getInt16(o + 8) / 32767 * Math.PI, pitch: d.getInt8(o + 10) / 80, flags: d.getUint8(o + 11), gun: GUNS[gun], acts: null };
+  const p = { time: d.getUint16(o), x: d.getInt16(o + 2) / SPOT, y: d.getInt16(o + 4) / SPOT, z: d.getInt16(o + 6) / SPOT, yaw: d.getInt16(o + 8) / 32767 * Math.PI, pitch: d.getInt8(o + 10) / 80, flags: (d.getUint8(o + 11) & 15) | (d.getUint8(o + 11) & 48) << 4, gun: GUNS[gun], acts: null };
   o += HEAD;
   if (n) p.acts = [];
   for (let i = 0; i < n; i++, o += 8) { const g = d.getUint8(o + 1), kind = d.getUint8(o); if (g >= GUNS.length || kind > 5) return -1; p.acts.push({ kind, gun: GUNS[g], x: d.getInt16(o + 2) / SPOT, y: d.getInt16(o + 4) / SPOT, z: d.getInt16(o + 6) / SPOT }); }
