@@ -12,6 +12,8 @@ Os arquivos foram recortados, misturados e equalizados por `tools/sons/montar.py
 
 Voz feita por computador com o Piper (https://github.com/rhasspy/piper) e o modelo "John", treinado só com gravações de domínio público do LibriVox. Falas em `tools/sons/voz/`, geradas por `tools/sons/vozes.py`.
 
+A fala "Collateral shot" (`sons/voz-colateral.mp3`) usa a mesma voz e o mesmo tratamento (`tools/sons/colateral.py`).
+
 A fala "Vitória nuclear" (`sons/vitoria-nuclear.mp3`) foi gerada com o espeak-ng (https://github.com/espeak-ng/espeak-ng) e tratada para ficar grave.
 
 ## Efeitos

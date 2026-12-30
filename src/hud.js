@@ -7,6 +7,7 @@ import { cash } from './info.js';
 import { createMapDemo, createMinimap } from './minimap.js';
 import { HOW } from './ballistics.js';
 import { createDamageReport } from './dano.js';
+import { createCollateral } from './colateral.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'headshot-protocol-settings';
@@ -166,10 +167,15 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     markT = h.part === 'head' ? 0.42 : h.killed ? 0.28 : 0.15;
     if (h.character.team === 'ally') return;
     if (!h.killed || document.body.dataset.game === 'royale') return; // Battle Royale: sem aviso de headshot nem de sequência. Aviso só para quem morreu: acertar a cabeça sem matar não é headshot
+    if (!h.waiting) downed(h); // online, a kill só é minha quando o servidor confirma (killSure)
+  });
+  bus.on('killSure', (h) => { if (document.body.dataset.game !== 'royale') downed(h); });
+  /** Inimigo que EU matei: aviso, caveira e narrador. Kill dos outros nunca passa por aqui. */
+  function downed(h) {
     if (h.part === 'head' && !h.blast) { heads++; $('headshotText').textContent = heads > 1 ? `Headshot x${heads}` : 'Headshot'; notice(true); }
     else { downs++; if (!heads) { $('headshotText').textContent = downs > 1 ? `Kill x${downs}` : 'Kill'; notice(false); } }
-    countKill(h.part === 'head' && !h.blast);
-  });
+    countKill(h.part === 'head' && !h.blast, h.blast ? 0 : h.shot);
+  }
 
   // ---------- Caveiras: uma por inimigo abatido, vermelha quando foi na cabeça ----------
   let heads = 0; // mortos na cabeça neste quadro: uma bala pode atravessar mais de uma
@@ -178,9 +184,9 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   let kills = 0, killAge = 99;
   function replay(el) { el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
   function clearKills() { kills = 0; $('skulls').replaceChildren(); flag('kills', 'any', false); text('killCount', 0); }
-  bus.on('killDenied', () => { if (!kills) return; kills--; $('skulls').lastElementChild?.remove(); text('killCount', kills); if (!kills) flag('kills', 'any', false); $('headshot').classList.remove('go'); });
-  function countKill(head) {
-    kills++; killAge = 0;
+  const streaks = createCollateral();
+  function countKill(head, shot) {
+    kills++; killAge = 0; const both = streaks.hit(shot);
     const s = $('skull').content.firstElementChild.cloneNode(true);
     if (head) s.classList.add('head');
     $('skulls').append(s);
@@ -189,6 +195,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     bus.emit('streak', { count: kills });
     chain = chainAge < 10 ? chain + 1 : 1; chainAge = 0; // no treino não há rodada: a contagem da voz recomeça depois de 10 s sem abater
     if (game.ace(kills)) { $('headshot').classList.remove('go'); replay($('ace')); say('ace', 4); return; }
+    if (both) { if (!blooded || firstNow) firstBlood(); say('colateral', 3.5); return; } // depois do First Blood, a fala espera a vez
     if (!blooded || firstNow) firstBlood(); else if (head) say('headshot', 2); else { const n = document.body.dataset.game === 'destruicao' ? kills : chain; if (n > 1) say(String(Math.min(n, 9)), 1); }
   }
 
@@ -226,7 +233,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       banner('round', s.overtime ? `Desempate, rodada ${s.round}` : s.pistol ? `Rodada ${s.round}, só de pistola` : `Rodada ${s.round}`, now + (s.side === 'tr' ? 'plante a C4 no bomb A ou B.' : 'defenda os bombs A e B.'), 4);
     }
     const when = (name, fn) => bus.on(name, (e) => { if (match?.active) fn(e); });
-    when('roundStart', () => { clearKills(); blooded = firstNow = false; wipe(); damage.reset(); orders(); swapped = false; });
+    when('roundStart', () => { clearKills(); blooded = firstNow = false; wipe(); damage.next(); orders(); swapped = false; });
     when('sideSwap', () => { if (bannerIs === 'round' && bannerT > 0) { swapped = true; orders(); swapped = false; } else swapped = true; });
     when('roundLive', (e) => banner('live', 'Valendo!', e?.penalty ? `Você matou um aliado: ${e.penalty} segundos parado.` : match.state.side === 'tr' ? 'A rodada começou. Leve a C4 até um bomb.' : 'A rodada começou. Vá para a sua posição.', 3));
     when('teamKill', (e) => banner('lose', 'Você matou um aliado', `Na próxima rodada você começa ${e.time} segundos parado.`, 4));
@@ -309,6 +316,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
       update(dt, pl) {
         const active = !!match?.active;
         if (active !== on) { on = active; document.body.dataset.game = on ? 'destruicao' : match?.royale ? 'royale' : 'treino'; if (!on) { flag('hud', 'dead', false); flag('life', 'low', false); } }
+        damage.update(dt);
         if (!on) return;
         const s = match.state, bomb = s.bomb, tr = s.side === 'tr', planted = s.phase === 'planted', alive = pl.alive !== false, over = s.phase === 'over' || s.phase === 'end';
         minimap.update(dt);

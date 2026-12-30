@@ -125,7 +125,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
   const evOne = { weapon: '' }, evThrow = { weapon: '', kind: '' }, evSwing = { weapon: '', heavy: false };
   const evImpact = { point: null, normal: null, surface: '' };
   const evKnife = { weapon: '', heavy: false, target: '', point: null, normal: null, surface: '' };
-  const hitInfo = { by: 'player', weapon: '', part: '', point: null, direction: shot.direction, distance: 0, walls: 0, moving: false, how: 0 };
+  const hitInfo = { by: 'player', weapon: '', part: '', point: null, direction: shot.direction, distance: 0, walls: 0, moving: false, how: 0, shot: 0 }; let bullet = 0; // shot: número da bala, para saber quem morreu com a mesma
 
   function reloadEvent(phase) { evReload.weapon = state.id; evReload.phase = phase; bus.emit('reload', evReload); }
   function boltEvent(phase) { evBolt.weapon = state.id; evBolt.phase = phase; bus.emit('bolt', evBolt); }
@@ -388,7 +388,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
     evShot.moving = !p.onGround || p.speed > CONFIG.moving.speed;
     const pace = evShot.moving ? CONFIG.moving.factor : 1; // em movimento, 25% menos dano
     let left = 1, gone = 0, walls = 0, inside = 0, corner = true; // dano que sobra, metros já percorridos até shot.origin, obstáculos varados, metros por dentro deles, se varou só perto de bordas
-    const range = rules.range || MAX_RANGE; shot.travel = 0;
+    const range = rules.range || MAX_RANGE; shot.travel = 0; shot.passed.clear(); hitInfo.shot = ++bullet;
     for (;;) {
       BALLISTICS[rules.ballistics || cfg.ballistics](env, shot, range - gone, cfg); gone += shot.travel;
       if (first) { evShot.weapon = id; evShot.hit = shot.hit; bus.emit('shot', evShot); first = false; }
@@ -400,7 +400,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
         const killed = hurt(b, rules.damage ? rules.damage(id, b.part, b.distance, left * (b.part === 'head' ? 1 : pace)) : shotDamage(cfg, b.part, b.distance, rest * k), walls, k < 1);
         // Cabeça de quem morreu não segura a bala: ela segue e pega quem está atrás (morto já não conta na próxima busca).
         // De sniper, o corpo inteiro: mata quem está na frente e quem está atrás com o mesmo dano.
-        if (killed && (b.part === 'head' || cfg.category === 'sniper')) continue;
+        if (killed && (b.part === 'head' || cfg.category === 'sniper')) { shot.passed.add(b.character); continue; } // online ele só cai quando o servidor confirma: a bala não pode bater nele de novo
       } else if (shot.hit === 'world') {
         const w = shot.world, at = w.distance;
         mark(w);
@@ -418,7 +418,7 @@ export function createWeapons({ camera, world, characters, player, grenades, inp
       }
       break;
     }
-    shot.origin.copy(camera.position);
+    shot.origin.copy(camera.position); shot.passed.clear(); hitInfo.shot = 0;
   }
   function mark(w) { evImpact.point = w.point; evImpact.normal = w.normal; evImpact.surface = w.surface; bus.emit('impact', evImpact); }
 

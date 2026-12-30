@@ -117,6 +117,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
         voices.push({ filter, gain, pan, out: pan || gain, group: null, source: null, start: 0, end: 0, fading: false, priority: 0, tag: '', tail: false });
       }
       setEcho();
+      if (!context) api.fetch('voz.colateral', 'sons/voz-colateral.mp3');
     } catch (e) { console.warn('Áudio indisponível', e); ctx = null; voices.length = 0; }
   }
   let working = false;

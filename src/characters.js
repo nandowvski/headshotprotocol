@@ -337,7 +337,7 @@ export function createCharacters({ scene, world, player, bus }) {
   /** Contorno de time em volta de todos. Ligado sempre, menos no Battle Royale. */
   function setOutline(on) { lined = !!on; for (const c of list) c.rig.setOutline(lined); }
 
-  const evHit = { character: null, by: 'player', part: '', damage: 0, killed: false, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, helmet: false };
+  const evHit = { character: null, by: 'player', part: '', damage: 0, killed: false, waiting: false, shot: 0, blast: false, weapon: undefined, walls: 0, moving: false, point: new THREE.Vector3(), direction: new THREE.Vector3(), distance: 0, helmet: false };
   const evDeath = { character: null, by: 'player', part: '', weapon: undefined, how: 0, blast: false, position: new THREE.Vector3() }, evRespawn = { character: null };
 
   /** Granada de luz. Repetir vale o maior tempo restante; morte e reinício limpam. */
@@ -348,10 +348,10 @@ export function createCharacters({ scene, world, player, bus }) {
 
   let remote = null; // online: quem decide é o servidor, por aqui passa todo golpe local
   /** O golpe na tela: pano, número, marcador e som. Não tira vida. */
-  function announce(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false, by = 'player', helmet = c.helmet } = {}, killed = false, quiet = false) {
+  function announce(c, amount, { part = 'torso', point, direction, distance = 0, blast = false, weapon, walls = 0, moving = false, by = 'player', helmet = c.helmet, shot = 0, waiting = false } = {}, killed = false, quiet = false) {
     if (direction) evHit.direction.copy(direction); else evHit.direction.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     if (point) evHit.point.copy(point); else evHit.point.copy(c.position).setY(c.position.y + 1.2);
-    evHit.character = c; evHit.by = by; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon; evHit.walls = walls; evHit.moving = moving; evHit.helmet = part === 'head' && !!helmet;
+    evHit.character = c; evHit.shot = shot; evHit.waiting = waiting; evHit.by = by; evHit.part = part; evHit.damage = amount; evHit.killed = killed; evHit.distance = distance; evHit.blast = !!blast; evHit.weapon = weapon; evHit.walls = walls; evHit.moving = moving; evHit.helmet = part === 'head' && !!helmet;
     if (!quiet) { wound(c, killed); bus.emit('hit', evHit); }
   }
   /** Sangue no corpo, com o golpe que está em evHit. O capacete que segurou sangra pouco; o golpe que mata mancha mais. */
@@ -413,13 +413,13 @@ export function createCharacters({ scene, world, player, bus }) {
   }
 
   const out0 = { distance: 0, normal: new THREE.Vector3(), bone: -1 };
-  /** ignore: personagem que atirou (ele não acerta a si mesmo). */
+  /** ignore: personagem que atirou (ele não acerta a si mesmo), ou um Set com os que a bala já atravessou. */
   function raycast(origin, direction, maxDist, out, ignore) {
     let best = maxDist, found = null;
     const dl = direction.lengthSq() || 1;
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
-      if (!c.alive || c === ignore) continue;
+      if (!c.alive || c === ignore || ignore?.has?.(c)) continue;
       const x = c.position.x - origin.x, y = c.position.y + (c.drive.prone ? 0.3 : 0.9) - origin.y, z = c.position.z - origin.z; // esfera larga que contém qualquer pose
       const t = Math.max(0, (x * direction.x + y * direction.y + z * direction.z) / dl), ex = x - direction.x * t, ey = y - direction.y * t, ez = z - direction.z * t;
       if (ex * ex + ey * ey + ez * ez > 1.7) continue;

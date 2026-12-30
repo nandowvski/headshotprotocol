@@ -10,7 +10,7 @@ export const HOW = { air: 1, wall: 2, noscope: 4 };
 export function createShot() {
   const v = () => new THREE.Vector3();
   return {
-    origin: v(), direction: v(), end: v(), hit: null, travel: 0, // hit: 'world' | 'character' | null
+    origin: v(), direction: v(), end: v(), hit: null, travel: 0, passed: new Set(), // passed: quem esta bala já atravessou; hit: 'world' | 'character' | null
     world: { distance: 0, point: v(), normal: v(), surface: 'concrete' },
     body: { character: null, part: 'torso', distance: 0, point: v(), normal: v() },
   };
@@ -21,7 +21,7 @@ function hitscan(env, shot, maxDist = MAX_RANGE) {
   let limit = maxDist;
   shot.hit = null;
   if (env.world.raycast(shot.origin, shot.direction, limit, shot.world)) { shot.hit = 'world'; limit = shot.world.distance; }
-  if (env.characters.raycast(shot.origin, shot.direction, limit, shot.body) && shot.body.distance <= limit) shot.hit = 'character';
+  if (env.characters.raycast(shot.origin, shot.direction, limit, shot.body, shot.passed) && shot.body.distance <= limit) shot.hit = 'character';
   if (shot.hit) shot.end.copy(shot.hit === 'character' ? shot.body.point : shot.world.point);
   else shot.end.copy(shot.origin).addScaledVector(shot.direction, maxDist);
   return shot;

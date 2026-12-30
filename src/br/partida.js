@@ -13,6 +13,7 @@ import { createFigures } from './figuras.js';
 import { createRoyaleHud } from './hud.js';
 import { createBackpack } from './mochila.js';
 import { createScore } from './trilha.js';
+import { createCollateral } from '../colateral.js';
 import { createKeypad } from './teclado.js';
 import { botLevel, wireLevel } from './nivel.js';
 import { createFinder } from './acha-pc.js'; // finder: ajuda temporária de teste
@@ -38,7 +39,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   const pool = {}, bag = {}, by = new Map(), fliers = []; // by: id → personagem; fliers: quem está no avião ou caindo
   let squad = 1, watching = null, pings = [], callT = 0, eyeLow = 0;
   let mapOn = false, want = null, warming = false, net = null, slots = [], names = null; // net: a partida pela rede; slots: ids na ordem das vagas
-  const pend = new Set(), asks = new Map(), acts = []; let hitN = 0, poseIn = 0, helloIn = 0, saveIn = 0, savedAs = '';
+  const shots = new Map(), pend = new Set(), asks = new Map(), acts = []; let hitN = 0, poseIn = 0, helloIn = 0, saveIn = 0, savedAs = '';
   let mine = null, work = null, aimed = null, look = 0, endIn = 0, result = null, warned = '', nextZone = {}, self = null, prompt = null;
   const ray = { distance: 0, point: v3(), normal: v3(), surface: '' }, a = v3(), b = v3(), DOWN = v3(0, -1, 0), pos = v3();
   const fit = { radius: 0.36, height: 1.8, stepHeight: 0.4, wasOnGround: false };
@@ -82,7 +83,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     for (const k in R.CALIBERS) pool[k] = 0; for (const k in R.SUPPLIES) bag[k] = 0; weapons.share(pool, R.caliber); weapons.setInventory({});
     by.clear(); for (const c of characters.list) { by.set(c.id, c); c.bits = FL.hide; c.puppet = !c.net; c.rig.root.visible = false; } slots = people.map((p) => p.id);
     lens ??= [camera.near, camera.far]; camera.near = 0.08; camera.far = 1100; camera.updateProjectionMatrix(); fliers.length = 0; mine = null;
-    left.clear(); pend.clear(); asks.clear(); acts.length = 0; pings.length = 0; watching = null; watcher.reset(); watcher.restart(); eyeLow = 0; player.limit.low = false; mapOn = false; want = null; work = aimed = result = null; endIn = 0; warned = ''; blooded = false; calm = true; chain = 0; chainAt = -99; pulseT = outT = 0; heard.table = heard.series = null;
+    left.clear(); blooded = false; chain = 0; chainAt = -99; both.reset(); blow.id = null; shots.clear(); pend.clear(); asks.clear(); acts.length = 0; pings.length = 0; watching = null; watcher.reset(); watcher.restart(); eyeLow = 0; player.limit.low = false; mapOn = false; want = null; work = aimed = result = null; endIn = 0; warned = ''; blooded = false; calm = true; chain = 0; chainAt = -99; pulseT = outT = 0; heard.table = heard.series = null;
   }
   function dress() {
     scene.fog = HAZE; visual ??= createVisual({ scene, camera, info: world.info, ground, nature: () => world.scenery?.nature }); figures.paint(FIGURES); visual.weather.set(server); visual.weather.setDetail(CONFIG.quality[settings.quality]?.detail ?? 1); falling.length = 0; redSaid = false; visual.bombs.reset(server.craters); visual.root.visible = true; visual.dirty(); visual.chests(server.chests); setSecrets(); hud.setMap(world.scenery.mapImage());
@@ -199,9 +200,12 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
 
   // ---------- O que o servidor conta ----------
   /** Carimbo e narrador, só em som: First Blood é do primeiro abate feito por uma pessoa; Headshot vence a contagem; abates em até 20 s contam juntos. */
-  let blooded = false, chain = 0, chainAt = -99;
-  function praise(head, kill) {
+  let blooded = false, chain = 0, chainAt = -99, shotNow = 0; const both = createCollateral(), blow = { id: null, t: -9, shot: 0 }; // blow: meu último golpe que valeu, e a bala dele
+  /** A kill saiu agora, da minha mão? Ponto que vem de quem eu tinha derrubado antes (o amigo acabou com a equipe, a zona, o sangue) não fala nada. */
+  const mineNow = (e) => e.killer === ME && blow.id === e.victim && Math.abs(server.time - blow.t) < 0.5;
+  function praise(head, kill, shot = 0) {
     if (kill) { chain = server.time - chainAt < 20 ? chain + 1 : 1; chainAt = server.time; bus.emit('streak', { count: chain }); }
+    if (kill && both.hit(shot)) { bus.emit('voice', { name: 'colateral' }); return; }
     const name = kill && !blooded ? 'first' : head ? 'headshot' : kill && chain > 1 ? String(Math.min(chain, 9)) : ''; if (name) bus.emit('voice', { name });
   }
   function hear(e) { if (net?.host) { if (e.type === 'end') e.series = tally(e.table); if (e.type === 'dead') { const g = net.host.guests.get(e.id); if (g) g.save = null; } net.host.tell(e); } const f = heard[e.type]; if (f) f(e); }
@@ -233,6 +237,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     chest(e) { const c = server.chests[e.i]; visual.chests(server.chests); visual.dirty(); bus.emit('som', { name: 'bau.abre', position: c, gain: 0.8, near: 4 }); },
     hurt(e) {
       const who = e.by === ME ? 'player' : by.get(e.by) ?? null;
+      if (e.by === ME) { blow.id = e.id; blow.t = server.time; blow.shot = net && !net.host ? shots.get(e.n) ?? 0 : shotNow; } else if (e.id === blow.id) blow.id = null;
       if (e.id === ME) { if (work) cancel(); player.state.health = e.hp + e.amount; player.damage(e.amount, { by: who, part: e.part, weapon: e.weapon, direction: e.direction, helmet: !!me.helmet, how: e.how ?? 0 }); return; }
       const c = by.get(e.id); if (c?.alive) characters.damage(c, e.amount, { sure: true, health: e.hp, by: who, part: e.part, weapon: e.weapon, point: e.point, direction: e.direction, distance: e.distance, walls: e.walls, how: e.how, helmet: !!server.actors.get(e.id).helmet, quiet: (e.by !== ME && !close(c)) || (e.by === ME && pend.delete(e.n)) });
     },
@@ -246,7 +251,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
     up(e) { const c = by.get(e.id); if (c) c.health = e.hp; else { player.state.health = e.hp; hud.note('De pé', e.how === 'device' ? 'O aparelho salvou você.' : `${nameOf(e.by)} levantou você.`, 2.5); } bus.emit('som', { name: 'reviver', position: c ? c.position : null, gain: 0.8, near: 6 }); },
     help(e) { if (e.id === ME && e.on) hud.note(`${nameOf(e.by)} está levantando você`, 'Fique parado.', 2.5); },
     ping(e) { if (e.team !== me.team) return; const i = pings.findIndex((q) => q.id === e.id); if (i >= 0) pings.splice(i, 1); pings.push({ ...e, t: 9 }); bus.emit('som', { name: 'marca', gain: 0.5, rate: e.kind === 'inimigo' ? 0.8 : 1 }); },
-    kill(e) { if (e.killer === ME) praise(e.part === 'head', true); if (e.killer && !server.actors.get(e.killer)?.bot) blooded = true; hud.kill(e.killer ? nameOf(e.killer) : '', GUN(e.weapon), nameOf(e.victim), e.killer === ME || e.victim === ME); if (e.killer === ME) hud.note(`Você derrubou ${nameOf(e.victim)}`, server.free ? `Ele volta de paraquedas: a partida de verdade começa aos ${R.FREE_TIME / 60} minutos.` : '', 3); },
+    kill(e) { if (mineNow(e)) { praise(e.part === 'head', true, blow.shot); blow.id = null; } if (e.killer && !server.actors.get(e.killer)?.bot) blooded = true; hud.kill(e.killer ? nameOf(e.killer) : '', GUN(e.weapon), nameOf(e.victim), e.killer === ME || e.victim === ME); if (e.killer === ME) hud.note(`Você derrubou ${nameOf(e.victim)}`, server.free ? `Ele volta de paraquedas: a partida de verdade começa aos ${R.FREE_TIME / 60} minutos.` : '', 3); },
     dead(e) {
       if (nuke && nuke.t < FALL_TIME) { nuke.dead.push(e); return; } // morrem quando o míssil chega
       if (e.id !== ME) { const c = by.get(e.id); if (c?.alive) characters.damage(c, 999, { sure: true, health: 0, by: null, part: 'torso', weapon: 'none', quiet: true }); if (c) c.gone = e.back ? 0 : 20; return; }
@@ -276,12 +281,14 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
   function show() { const place = me.place || 1; hud.finish({ id: ME, live: server.phase === 'play' && me.state === 'out', place, kills: me.kills, damage: me.damage, lived: me.lived || server.time, sub: result ?? '', table: server.phase === 'end' ? heard.table : null, series: server.phase === 'end' ? heard.series : null, online: net && { boss: hosting(), owner: nameOf(net.owner), over: server.phase === 'end' } }); }
   /** Golpe do jogador num corpo: quem decide é o servidor. */
   function strike(c, amount, info) {
+    let dead = false;
     const m = { type: 'hit', to: c.id, weapon: info.weapon, part: info.part, amount, distance: info.distance, point: info.point, direction: info.direction, how: info.how, walls: info.walls };
     if (server.mirror) { // mostra na hora, com o colete dele na conta; vida e morte só valem quando o dono confirma
       const q = server.actors.get(c.id); if (server.phase !== 'play' || me.state !== 'play' || q.team === me.team || (q.state !== 'play' && q.state !== 'down')) return false;
-      m.n = ++hitN; if (pend.size > 60) pend.clear(); pend.add(m.n); const d = R.settle(info.weapon, info.part, amount, { vest: q.state === 'down' || !q.vest ? null : { ...q.vest }, helmet: q.helmet }); characters.announce(c, Math.min(d, 100), { ...info, helmet: !!q.helmet }, false);
+      m.n = ++hitN; if (pend.size > 60) pend.clear(); pend.add(m.n); if (shots.size > 60) shots.clear(); shots.set(m.n, info.shot ?? 0); const d = R.settle(info.weapon, info.part, amount, { vest: q.state === 'down' || !q.vest ? null : { ...q.vest }, helmet: q.helmet }); characters.announce(c, Math.min(d, 100), { ...info, helmet: !!q.helmet }, false); dead = q.hp - d < 0.5;
     }
-    server.handle(ME, m); return !c.alive;
+    const q = server.actors.get(c.id), was = q.state, mirror = server.mirror && dead; shotNow = info.shot ?? 0; server.handle(ME, m); shotNow = 0;
+    return mirror || !c.alive || (was === 'play' && q.state !== 'play'); // caiu: a bala que vara segue para quem está atrás
   }
 
   // ---------- Mochila ----------

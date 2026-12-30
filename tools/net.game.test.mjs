@@ -18,7 +18,7 @@ try {
     const members = [{ id: 'a', name: 'Ana', side: 'tr' }, { id: 'b', name: 'Bia', side: 'ct' }];
     const transport = KIND === 'rtc' ? T.createRtc({ self: id, host: 'a', signal: T.localSignal('T1'), ice: async () => [], relay: false }) : T.createLocal({ code: 'T1', self: id, host: 'a', lag: 0.03, jitter: 0.015, loss: 0.02 });
     g.log = []; g.count = {};
-    for (const e of ['roundStart', 'roundLive', 'roundEnd', 'matchEnd', 'sideSwap', 'planted', 'defused', 'bombExplode', 'kill', 'hit', 'playerHurt', 'botShot', 'playerDeath', 'pick', 'drop', 'explode', 'chatIn', 'noBuy', 'botReload', 'net', 'plantStart', 'defuseStart', 'bombTick']) g.bus.on(e, (d) => { g.count[e] = (g.count[e] || 0) + 1; if (e !== 'bombTick') g.log.push([e, { ...d, killer: d.killer?.name ?? d.killer, victim: d.victim?.name ?? d.victim, by: d.by?.name ?? d.by, who: d.who?.name ?? d.who, character: d.character?.name }]); });
+    for (const e of ['roundStart', 'roundLive', 'roundEnd', 'matchEnd', 'sideSwap', 'planted', 'defused', 'bombExplode', 'kill', 'hit', 'playerHurt', 'botShot', 'playerDeath', 'pick', 'drop', 'explode', 'chatIn', 'noBuy', 'botReload', 'net', 'plantStart', 'defuseStart', 'bombTick', 'voice']) g.bus.on(e, (d) => { g.count[e] = (g.count[e] || 0) + 1; if (e !== 'bombTick') g.log.push([e, { ...d, killer: d.killer?.name ?? d.killer, victim: d.victim?.name ?? d.victim, by: d.by?.name ?? d.by, who: d.who?.name ?? d.who, character: d.character?.name }]); });
     await g.enterOnline({ code: 'T1', matchNo: 1, self: members.find((m) => m.id === id), owner: 'a', members, transport });
     let last = performance.now(); g.cost = []; // laço dos testes: tempo de verdade, com passo de até 50 ms
     const loop = () => { const now = performance.now(); let left = Math.min((now - last) / 1000, 0.5) * (g.fast ?? 1); last = now; while (left > 1e-6) { const dt = Math.min(left, 0.05); const t0 = performance.now(); g.step(dt); g.cost.push(performance.now() - t0); left -= dt; } };
@@ -62,6 +62,7 @@ try {
   const la = await pages.a.evaluate(() => __game.log), lb = await pages.b.evaluate(() => __game.log), n = (l, e) => l.filter((x) => x[0] === e).length;
   ok(killed && !b.alive && a.me.kills === 1 && b.me.deaths === 1 && b.foe.kills === 1, 'A mata B e os dois concordam', JSON.stringify([a.me, b.me]));
   ok(n(la, 'kill') === 1 && n(lb, 'kill') === 1 && la.filter((x) => x[0] === 'hit' && x[1].killed).length === 1, 'morte contada uma vez só');
+  const falas = [la, lb].map((l) => l.filter((x) => x[0] === 'voice').map((x) => x[1].name).join()); ok(falas[0] === 'first' && falas[1] === '', 'narrador: só quem matou ouve', falas.join(' | '));
   const dirB = lb.find((x) => x[0] === 'playerHurt')?.[1].direction; ok(n(lb, 'botShot') > 0 && dirB && Math.hypot(dirB.x, dirB.z) > 0.9, 'B vê o tiro e sabe de onde veio', JSON.stringify(dirB));
   ok(a.score.tr === 1 && b.score.tr === 1 && a.money === 800 + 300 + 3500 && b.money === 800 - 650 + 1400, 'placar e dinheiro iguais', `${a.money} ${b.money} fase ${a.phase}/${b.phase}`);
   // rodada 2: comprar, plantar, explodir
