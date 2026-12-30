@@ -1,3 +1,4 @@
+import { createSlowNotice } from './avisofps.js';
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { ACTIONS, ACTIONS_BR, DEFAULTS, DEFAULTS_BR, allowed, assign, cleanKeys, keyName, moveKeysBR, table } from './keys.js';
@@ -23,6 +24,8 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
   if (!['cruz', 'ambos', 'ponto'].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
   if (settings.crossMove !== 'fixa') settings.crossMove = 'abre';
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
+  // Todos começam no Alto. O Médio antigo podia ser só o padrão, gravado sem a pessoa escolher: sobe uma vez. Depois vale a escolha dela.
+  if (!settings.qualityPicked && settings.quality === 'medio') settings.quality = CONFIG.settings.quality;
 
   if (settings.crossSize) { // versão antiga: um tamanho só para tudo
     const k = settings.crossSize; delete settings.crossSize;
@@ -59,6 +62,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     for (const k in checks) checks[k].checked = settings[k];
     $('fps').hidden = !settings.fps;
   }
+  const slow = createSlowNotice($('slow'), { active: () => document.body.dataset.mode === 'playing', quality: () => settings.quality });
   function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* sem armazenamento */ } }
   function changed() {
     paintSettings();
@@ -66,7 +70,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     save();
   }
   for (const k in fields) fields[k].addEventListener('input', () => { settings[k] = Number(fields[k].value); changed(); });
-  document.querySelectorAll('input[name=quality]').forEach((r) => r.addEventListener('change', () => { settings.quality = r.value; changed(); }));
+  document.querySelectorAll('input[name=quality]').forEach((r) => r.addEventListener('change', () => { settings.quality = r.value; settings.qualityPicked = true; changed(); }));
   document.querySelectorAll('input[name=crossColor]').forEach((r) => r.addEventListener('change', () => { settings.crossColor = r.value; changed(); }));
   document.querySelectorAll('input[name=crossStyle]').forEach((r) => r.addEventListener('change', () => { settings.crossStyle = r.value; changed(); }));
   document.querySelectorAll('input[name=crossMove]').forEach((r) => r.addEventListener('change', () => { settings.crossMove = r.value; changed(); }));
@@ -436,7 +440,7 @@ export function createHud({ bus, camera, onPlay, onRestart, onExit, onSettings }
     },
     // Contador: quadros por segundo e quanto o jogo gasta por quadro (o navegador trava o FPS no Hz do monitor).
     frame(now, ms) {
-      mapDemo.update(now);
+      mapDemo.update(now); slow.frame(now);
       frames++; busy += ms;
       if (now - since < 500) return;
       if (settings.fps) text('fps', `${Math.round(frames * 1000 / (now - since))} FPS · ${(busy / frames).toFixed(1).replace('.', ',')} ms`);

@@ -134,6 +134,9 @@ body[data-game=destruicao] #gearbar{bottom:164px}#c4{right:20px;bottom:122px;bor
 @media(max-height:760px){.shop{min-height:0;height:calc(94vh - 122px)}#shopSheet{overflow:hidden}.sheet{padding:7px 13px}.sheet dl{gap:2px;font-size:12.5px}.sheet h3{font-size:24px}#money{font-size:42px}#buy header{padding-block:6px;margin-bottom:9px}#buy .how{margin-top:5px;font-size:13px}.wares{gap:4px}.wares button{min-height:54px}.colShop{gap:9px}}
 /* Treino mostra os dois lados: sem o preço, que é sempre grátis, tudo cabe na tela */
 body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destruicao]) .wares button{min-height:52px}body:not([data-game=destruicao]) .wares small{grid-area:2/2}
+/* Aviso de FPS baixo: uma linha pequena ao lado do contador */
+#slow{position:fixed;top:6px;right:128px;margin:0;padding:2px 9px;font-size:12px;line-height:1.5;color:var(--paper);background:rgb(10 13 18/.55);border-right:2px solid var(--ouro);border-radius:2px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}#slow.on{opacity:.9;visibility:visible;transition:opacity .6s}#fps[hidden]+#slow{right:10px}body:not([data-mode=playing]) #slow{display:none}
+body:not([data-map=direita]) #brTop{top:34px}body:not([data-map=direita]) #brFeed{top:80px} /* abaixo do contador de FPS e do aviso */
 
 /* ---------- Nomes, pouca vida e resumo do dano (30/12) ---------- */
 #aimName{position:absolute;left:calc(50% + 20px);top:calc(50% + 9px);font:600 13px/1 var(--text);color:#ffb3aa;white-space:nowrap;opacity:0;text-shadow:0 0 2px #000,0 1px 2px #000}#aimName.on{opacity:.95}

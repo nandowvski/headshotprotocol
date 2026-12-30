@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="1a0e342f4d80">
+<meta name="versao" content="abaab6554443">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -463,6 +463,9 @@ body[data-game=destruicao] #gearbar{bottom:164px}#c4{right:20px;bottom:122px;bor
 @media(max-height:760px){.shop{min-height:0;height:calc(94vh - 122px)}#shopSheet{overflow:hidden}.sheet{padding:7px 13px}.sheet dl{gap:2px;font-size:12.5px}.sheet h3{font-size:24px}#money{font-size:42px}#buy header{padding-block:6px;margin-bottom:9px}#buy .how{margin-top:5px;font-size:13px}.wares{gap:4px}.wares button{min-height:54px}.colShop{gap:9px}}
 /* Treino mostra os dois lados: sem o preço, que é sempre grátis, tudo cabe na tela */
 body:not([data-game=destruicao]) .wares b{display:none}body:not([data-game=destruicao]) .wares button{min-height:52px}body:not([data-game=destruicao]) .wares small{grid-area:2/2}
+/* Aviso de FPS baixo: uma linha pequena ao lado do contador */
+#slow{position:fixed;top:6px;right:128px;margin:0;padding:2px 9px;font-size:12px;line-height:1.5;color:var(--paper);background:rgb(10 13 18/.55);border-right:2px solid var(--ouro);border-radius:2px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}#slow.on{opacity:.9;visibility:visible;transition:opacity .6s}#fps[hidden]+#slow{right:10px}body:not([data-mode=playing]) #slow{display:none}
+body:not([data-map=direita]) #brTop{top:34px}body:not([data-map=direita]) #brFeed{top:80px} /* abaixo do contador de FPS e do aviso */
 
 /* ---------- Nomes, pouca vida e resumo do dano (30/12) ---------- */
 #aimName{position:absolute;left:calc(50% + 20px);top:calc(50% + 9px);font:600 13px/1 var(--text);color:#ffb3aa;white-space:nowrap;opacity:0;text-shadow:0 0 2px #000,0 1px 2px #000}#aimName.on{opacity:.95}
@@ -490,6 +493,9 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 
 /* ---------- Menu do Battle Royale: ninguém começa com arma, então o quadro das armas some e o painel usa a altura toda ---------- */
 [data-mode=menu][data-screen=royale] #menu .slots{display:none}#royaleMenu.board{bottom:28px;max-height:none;gap:12px}#royaleMenu .sizes span{padding-block:9px}#royaleMenu .brLevel b,.brOpts .brLevel b{font-size:22px}
+
+/* ---------- Placar com cursor: KD geral de cada pessoa ---------- */
+#brTable.on{pointer-events:auto}#brTable .how{margin:0 0 8px;color:var(--mute);font-size:14px}#brTable tbody tr.hover{background:rgb(255 255 255/.18);outline:2px solid #fff;outline-offset:-2px}#hud>.perfil{pointer-events:auto}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","@supabase/supabase-js":"./tools/social.supabase.js"}}</script>
 </head>
@@ -629,6 +635,7 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 </section>
 <svg id="cursor" viewBox="0 0 24 24" hidden><path d="M2 1v18l5-4.6L10.4 22l3.4-1.5-3.4-7.3H17z"/></svg>
 <div id="fps"></div>
+<p id="slow" role="status">FPS baixo. Diminua a qualidade em Configurações (Esc).</p>
 
 <main id="menu">
   <div id="news" role="status" hidden><p id="newsText"></p><button id="newsYes" type="button" class="go"></button><button id="newsNo" type="button"></button></div>
@@ -766,7 +773,7 @@ var __export = (target, all) => {
 };
 
 // src/main.js
-import * as THREE42 from "three";
+import * as THREE43 from "three";
 
 // src/config.js
 var gun = (o) => ({ kind: "gun", inspect: 3, ballistics: "hitscan", pellets: 1, head: 100, ...o });
@@ -883,7 +890,7 @@ var CONFIG = {
   mouse: { radPerCount: 11e-4 },
   // vezes a sensibilidade do menu (padrão 1)
   // Campo de visão HORIZONTAL em tela 16:9, em graus, como no menu.
-  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, ambient: 0.6, quality: "medio", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossMove: "abre", crossColor: "#f4f4f0" },
+  settings: { sens: 1, fov: 90, hand: "destro", volume: 0.7, music: 0.7, ambient: 0.6, quality: "alto", fps: true, autoReload: true, crouchToggle: false, scopeToggle: true, scopeRifle: true, crossW: 9, crossH: 9, crossThick: 2, crossGap: 1, crossEdge: true, crossStyle: "cruz", crossMove: "abre", crossColor: "#f4f4f0" },
   character: { health: 100, corpseTime: 3, respawn: 4, radius: 0.36, height: 1.8 },
   training: { infinite: true },
   // campo de treino: munição reserva e granadas não acabam (o pente gasta normalmente)
@@ -1145,7 +1152,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
   let raw = false, rawWorks = true, skipMoves = 0, recent = 0;
   let ui = null;
   const evMove = { x: 0, y: 0 }, evDigit = { n: 0, ctrl: false }, evClick = { right: false, ctrl: false }, evEsc = { handled: false };
-  let soft5 = 0;
+  let soft6 = 0;
   let crouchToggle = false, low = false;
   let wheel = 0, wheelAt = 0, pulseAt = -1e9;
   const held = (a) => (counts[a] || 0) > 0;
@@ -1276,7 +1283,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
   }
   function release() {
     token++;
-    soft5 = 0;
+    soft6 = 0;
     pending = null;
     captured = false;
     ui = null;
@@ -1300,22 +1307,22 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     return evEsc.handled;
   }
   function dropped() {
-    if (!captured || isLocked() || soft5) return;
+    if (!captured || isLocked() || soft6) return;
     if (!closeOver()) {
       lose();
       return;
     }
     wasFullscreen = false;
-    const until = soft5 = performance.now() + 5e3;
+    const until = soft6 = performance.now() + 5e3;
     const again = () => {
-      if (soft5 !== until || !captured) return;
+      if (soft6 !== until || !captured) return;
       if (isLocked()) {
-        soft5 = 0;
+        soft6 = 0;
         skipMoves = 1;
         return;
       }
       if (performance.now() > until) {
-        soft5 = 0;
+        soft6 = 0;
         lose();
         return;
       }
@@ -1356,7 +1363,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
       if (!e.repeat && !closeOver()) lose();
       return;
     }
-    if (soft5) attempt(raw);
+    if (soft6) attempt(raw);
     if (ui === "typing") {
       const shortcut = (e.ctrlKey || e.metaKey) && !altGr(e) && !/^Key[ACVXZ]$/.test(e.code);
       if (shortcut || e.code === "Tab" || /^F\d/.test(e.code)) e.preventDefault();
@@ -1406,7 +1413,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
       }
       return;
     }
-    if (soft5) attempt(raw);
+    if (soft6) attempt(raw);
     if (e.button === 2 && held("score")) {
       bus2.emit("scoreCursor");
       return;
@@ -1424,7 +1431,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     }
   });
   listen(win, "mousemove", (e) => {
-    if (!captured || !isLocked() && !soft5) return;
+    if (!captured || !isLocked() && !soft6) return;
     reconcileButtons(e);
     if (skipMoves > 0) {
       skipMoves--;
@@ -1459,7 +1466,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
   });
   for (const n2 of ["click", "dblclick", "auxclick", "contextmenu", "dragstart", "selectstart"]) listen(win, n2, eat);
   doc.addEventListener("pointerlockchange", () => {
-    if (isLocked()) soft5 = 0;
+    if (isLocked()) soft6 = 0;
     dropped();
   });
   doc.addEventListener("fullscreenchange", () => {
@@ -1467,7 +1474,7 @@ function createInput({ canvas: canvas2, bus: bus2 }) {
     if (doc.fullscreenElement) wasFullscreen = true;
     else if (wasFullscreen) {
       if (ui) dropped();
-      else if (!soft5) lose();
+      else if (!soft6) lose();
     }
   });
   win.addEventListener("blur", lose);
@@ -1861,10 +1868,10 @@ function createParts() {
     const pos = [], nor = [], c = Math.cos(a), s = Math.sin(a), N2 = 12, W3 = (u, v, q) => [x + u * c + q * s, y + v, z - u * s + q * c], D = (u, v, q) => [u * c + q * s, v, -u * s + q * c];
     for (let i = 0; i < N2; i++) {
       const t0 = i / N2 * 6.28319, t1 = (i + 1) / N2 * 6.28319, A3 = [Math.cos(t0), Math.sin(t0)], B = [Math.cos(t1), Math.sin(t1)], h = w / 2;
-      const quad = [[A3, -h], [A3, h], [B, h], [B, -h]].map(([d, q]) => [W3(d[0] * r, d[1] * r, q), D(d[0], d[1], 0)]);
+      const quad2 = [[A3, -h], [A3, h], [B, h], [B, -h]].map(([d, q]) => [W3(d[0] * r, d[1] * r, q), D(d[0], d[1], 0)]);
       for (const e of [0, 2, 1, 0, 3, 2]) {
-        pos.push(...quad[e][0]);
-        nor.push(...quad[e][1]);
+        pos.push(...quad2[e][0]);
+        nor.push(...quad2[e][1]);
       }
       for (const side3 of [1, -1]) for (const q of side3 > 0 ? [[0, 0], A3, B] : [[0, 0], B, A3]) {
         pos.push(...W3(q[0] * r, q[1] * r, side3 * h));
@@ -4283,7 +4290,7 @@ function build(flats) {
     spawn: { x: 0, y: ground(0, 60), z: 60, yaw: 0 },
     bots: [],
     menuCamera: { position: [70, 38, 118], target: [0, 8, 20] },
-    info: { bushes, ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } }
+    info: { trees, solids: solids2, bushes, ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } }
   };
 }
 var DECOR = { move: false, ray: false, surface: "wood" };
@@ -4445,7 +4452,7 @@ function tuft(blades) {
   }
   return S2.build();
 }
-function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial }) {
+function createNature(data, { noise: noise3, paint, PX: PX2, simple, plainMaterial }) {
   const { terrain, trees, solids: solids2 } = data, group = new THREE2.Group(), time = { value: 0 };
   function leaves(grass) {
     const m = new THREE2.MeshLambertMaterial({ vertexColors: true, side: THREE2.DoubleSide, shadowSide: THREE2.DoubleSide });
@@ -4468,7 +4475,7 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
   const kinds = [["pine", pine], ["leaf", leafy], ["palm", palm], ["bush", () => bush(false)], ["moita", () => bush(true)]].map(([kind, shape]) => {
     const all = (kind === "bush" || kind === "moita" ? data.bushes.filter((b) => b.s > 1.6 === (kind === "moita")) : trees.filter((t) => t.kind === kind)).map((t) => {
       const k = 0.86 + t.turn * 7 % 1 * 0.26;
-      return { x: t.x, y: t.y, z: t.z, m: new THREE2.Matrix4().compose(p.set(t.x, t.y - (kind === "bush" ? 0.03 : kind === "moita" ? 0.12 : 0.1), t.z), Q2.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)), c: [k * (0.95 + t.turn * 3 % 1 * 0.14), k, k * 0.95] };
+      return { id: trees.indexOf(t), gone: false, x: t.x, y: t.y, z: t.z, m: new THREE2.Matrix4().compose(p.set(t.x, t.y - (kind === "bush" ? 0.03 : kind === "moita" ? 0.12 : 0.1), t.z), Q2.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)), c: [k * (0.95 + t.turn * 3 % 1 * 0.14), k, k * 0.95] };
     });
     const mesh2 = (cast) => {
       const m = new THREE2.InstancedMesh(new THREE2.BufferGeometry(), null, Math.max(1, all.length));
@@ -4496,6 +4503,7 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
       let a = 0, b = 0;
       const reach = k.kind === "bush" ? R * 0.8 : k.kind === "moita" ? R * 0.7 : R;
       for (const t of k.all) {
+        if (t.gone) continue;
         const close = Math.hypot(t.x - x, t.z - z) < reach, m = close ? k.near : k.far, i = close ? a++ : b++;
         m.setMatrixAt(i, t.m);
         m.setColorAt(i, c.setRGB(...t.c));
@@ -4508,12 +4516,24 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
       }
     }
   }
-  const cell = HALF * 2 / PX, built = new Uint8Array(PX * PX);
+  function fell(i) {
+    for (const k of kinds) for (const t of k.all) if (t.id === i && i >= 0) {
+      t.gone = true;
+      lx = 1e9;
+    }
+  }
+  function grow() {
+    for (const k of kinds) for (const t of k.all) if (t.gone) {
+      t.gone = false;
+      lx = 1e9;
+    }
+  }
+  const cell = HALF * 2 / PX2, built = new Uint8Array(PX2 * PX2);
   for (const o of solids2) {
     if (o.draw === false || o.move === false || o.y1 - o.y0 > 50) continue;
-    const i0 = Math.max(0, Math.floor((o.x0 - 0.25 + HALF) / cell)), i1 = Math.min(PX - 1, Math.floor((o.x1 + 0.25 + HALF) / cell)), k0 = Math.max(0, Math.floor((o.z0 - 0.25 + HALF) / cell)), k1 = Math.min(PX - 1, Math.floor((o.z1 + 0.25 + HALF) / cell));
+    const i0 = Math.max(0, Math.floor((o.x0 - 0.25 + HALF) / cell)), i1 = Math.min(PX2 - 1, Math.floor((o.x1 + 0.25 + HALF) / cell)), k0 = Math.max(0, Math.floor((o.z0 - 0.25 + HALF) / cell)), k1 = Math.min(PX2 - 1, Math.floor((o.z1 + 0.25 + HALF) / cell));
     if (o.y0 > terrain.height((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2) + 1.2) continue;
-    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) built[k * PX + i] = 1;
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) built[k * PX2 + i] = 1;
   }
   const SIDE2 = 9, CELLS = SIDE2 * SIDE2;
   let lawn = null;
@@ -4538,9 +4558,9 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
     const { m, per, tile } = L5, rnd2 = roll((Math.imul(tx + 500, 73856093) ^ Math.imul(tz + 500, 19349663)) >>> 0), arr = m.instanceMatrix.array, cols = m.instanceColor.array;
     rnd2();
     for (let i = 0; i < per; i++) {
-      const x = (tx + rnd2()) * tile, z = (tz + rnd2()) * tile, turn2 = rnd2() * TAU, big = 0.7 + rnd2() * 0.75, o = slot * per + i, a = Math.floor((x + HALF) / cell), b = Math.floor((z + HALF) / cell), q = b * PX + a;
+      const x = (tx + rnd2()) * tile, z = (tz + rnd2()) * tile, turn2 = rnd2() * TAU, big = 0.7 + rnd2() * 0.75, o = slot * per + i, a = Math.floor((x + HALF) / cell), b = Math.floor((z + HALF) / cell), q = b * PX2 + a;
       let size = 0, r = 0, g = 0, e = 0;
-      if (a >= 0 && b >= 0 && a < PX && b < PX && !built[q]) {
+      if (a >= 0 && b >= 0 && a < PX2 && b < PX2 && !built[q]) {
         r = paint[q * 3];
         g = paint[q * 3 + 1];
         e = paint[q * 3 + 2];
@@ -4575,9 +4595,9 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
   }
   const lawns = {}, burnt = [];
   function burn2(x, z, r = 1.7) {
-    for (let k = Math.floor((z - r + HALF) / cell); k <= Math.floor((z + r + HALF) / cell); k++) for (let i = Math.floor((x - r + HALF) / cell); i <= Math.floor((x + r + HALF) / cell); i++) if (i >= 0 && k >= 0 && i < PX && k < PX && !built[k * PX + i] && Math.hypot((i + 0.5) * cell - HALF - x, (k + 0.5) * cell - HALF - z) < r + cell * 0.5) {
-      built[k * PX + i] = 1;
-      burnt.push(k * PX + i);
+    for (let k = Math.floor((z - r + HALF) / cell); k <= Math.floor((z + r + HALF) / cell); k++) for (let i = Math.floor((x - r + HALF) / cell); i <= Math.floor((x + r + HALF) / cell); i++) if (i >= 0 && k >= 0 && i < PX2 && k < PX2 && !built[k * PX2 + i] && Math.hypot((i + 0.5) * cell - HALF - x, (k + 0.5) * cell - HALF - z) < r + cell * 0.5) {
+      built[k * PX2 + i] = 1;
+      burnt.push(k * PX2 + i);
     }
     for (const d in lawns) {
       const L5 = lawns[d];
@@ -4589,6 +4609,8 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
   }
   return {
     group,
+    fell,
+    grow,
     burn: burn2,
     /** Partida nova: o capim volta. */
     heal() {
@@ -4676,14 +4698,14 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
     out[2] = ray.b * d + up3[1].b + (up3[0].b - up3[1].b) * k;
     return out;
   };
-  const PX = 1232, cell = W3 / PX, paint = new Float32Array(PX * PX * 3), shade2 = new Uint8Array(PX * PX);
+  const PX2 = 1232, cell = W3 / PX2, paint = new Float32Array(PX2 * PX2 * 3), shade2 = new Uint8Array(PX2 * PX2);
   {
     const roadNear = new Float32Array(S2 * S2), hard = info.regions.filter((r) => ["fabrica", "militar", "deposito", "porto"].includes(r.id)), woods = info.regions.find((r) => r.id === "floresta");
     for (let k = 0; k < S2; k++) for (let i = 0; i < S2; i++) roadNear[k * S2 + i] = terrain.road(i * T3 - HALF, k * T3 - HALF);
     const c = [0, 0, 0], mix3 = (to, t) => {
       for (let i = 0; i < 3; i++) c[i] += (to[i] - c[i]) * t;
     };
-    for (let k = 0; k < PX; k++) for (let i = 0; i < PX; i++) {
+    for (let k = 0; k < PX2; k++) for (let i = 0; i < PX2; i++) {
       const x = (i + 0.5) * cell - HALF, z = (k + 0.5) * cell - HALF, y = terrain.height(x, z) || 5, n12 = noise(x * 0.05, z * 0.05), n2 = noise(x * 0.33 + 40, z * 0.33), n3 = noise(x * 1.3, z * 1.3 + 9);
       const a = clamp3(Math.floor((x + HALF) / T3), 0, N - 1), b = clamp3(Math.floor((z + HALF) / T3), 0, N - 1), o = b * S2 + a, sx = (h[o + 1] - h[o]) / T3, sz = (h[o + S2] - h[o]) / T3, steep = Math.hypot(sx, sz);
       c[0] = G2.grass[0];
@@ -4697,7 +4719,7 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
       mix3(G2.sand, soft2(6, 5.15, y + (n2 - 0.5) * 0.9));
       mix3(G2.wet, soft2(SEA + 0.45, SEA + 0.1, y));
       mix3(G2.bed, soft2(SEA - 0.1, SEA - 0.8, y));
-      const m = 0.86 + n3 * 0.16 + n2 * 0.12, q = (k * PX + i) * 3;
+      const m = 0.86 + n3 * 0.16 + n2 * 0.12, q = (k * PX2 + i) * 3;
       paint[q] = c[0] * m;
       paint[q + 1] = c[1] * m;
       paint[q + 2] = c[2] * m;
@@ -4706,15 +4728,15 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
       if (!s.move || s.draw === false && !s.ray) continue;
       const g = terrain.height((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2);
       if (s.y0 > g + 0.3 || s.y1 < g + 0.4) continue;
-      const R = 0.9, i0 = Math.max(0, Math.floor((s.x0 - R + HALF) / cell)), i1 = Math.min(PX - 1, Math.ceil((s.x1 + R + HALF) / cell)), k0 = Math.max(0, Math.floor((s.z0 - R + HALF) / cell)), k1 = Math.min(PX - 1, Math.ceil((s.z1 + R + HALF) / cell));
+      const R = 0.9, i0 = Math.max(0, Math.floor((s.x0 - R + HALF) / cell)), i1 = Math.min(PX2 - 1, Math.ceil((s.x1 + R + HALF) / cell)), k0 = Math.max(0, Math.floor((s.z0 - R + HALF) / cell)), k1 = Math.min(PX2 - 1, Math.ceil((s.z1 + R + HALF) / cell));
       for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
         const x = (i + 0.5) * cell - HALF, z = (k + 0.5) * cell - HALF, d = Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.z0 - z, 0, z - s.z1));
-        if (d < R) shade2[k * PX + i] = Math.max(shade2[k * PX + i], (1 - d / R) * 105);
+        if (d < R) shade2[k * PX2 + i] = Math.max(shade2[k * PX2 + i], (1 - d / R) * 105);
       }
     }
   }
   const texture = (bytes) => {
-    const t = new THREE3.DataTexture(bytes, PX, PX, THREE3.RGBAFormat);
+    const t = new THREE3.DataTexture(bytes, PX2, PX2, THREE3.RGBAFormat);
     t.colorSpace = THREE3.NoColorSpace;
     t.magFilter = THREE3.LinearFilter;
     t.minFilter = THREE3.LinearMipmapLinearFilter;
@@ -4724,8 +4746,8 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
     return t;
   };
   function dayTexture() {
-    const d = new Uint8Array(PX * PX * 4);
-    for (let i = 0; i < PX * PX; i++) {
+    const d = new Uint8Array(PX2 * PX2 * 4);
+    for (let i = 0; i < PX2 * PX2; i++) {
       const m = 1 - shade2[i] / 255;
       for (let j = 0; j < 3; j++) d[i * 4 + j] = srgb(clamp3(paint[i * 3 + j] * m, 0, 1));
       d[i * 4 + 3] = 255;
@@ -4735,9 +4757,9 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
     return t;
   }
   function bakedTexture() {
-    const d = new Uint8Array(PX * PX * 4), l = [0, 0, 0], o = [0, 0, 0];
-    for (let k = 0; k < PX; k++) for (let i = 0; i < PX; i++) {
-      const x = (i + 0.5) * cell - HALF, z = (k + 0.5) * cell - HALF, gx = (terrain.height(x + 2, z) - terrain.height(x - 2, z)) / 4, gz = (terrain.height(x, z + 2) - terrain.height(x, z - 2)) / 4, n2 = 1 / Math.hypot(gx, 1, gz), q = k * PX + i, m = 1 - shade2[q] / 255;
+    const d = new Uint8Array(PX2 * PX2 * 4), l = [0, 0, 0], o = [0, 0, 0];
+    for (let k = 0; k < PX2; k++) for (let i = 0; i < PX2; i++) {
+      const x = (i + 0.5) * cell - HALF, z = (k + 0.5) * cell - HALF, gx = (terrain.height(x + 2, z) - terrain.height(x - 2, z)) / 4, gz = (terrain.height(x, z + 2) - terrain.height(x, z - 2)) / 4, n2 = 1 / Math.hypot(gx, 1, gz), q = k * PX2 + i, m = 1 - shade2[q] / 255;
       light(-gx * n2, n2, -gz * n2, l);
       film(paint[q * 3] * l[0] * m, paint[q * 3 + 1] * l[1] * m, paint[q * 3 + 2] * l[2] * m, o);
       d[q * 4] = o[0];
@@ -4791,16 +4813,16 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
     return m;
   }
   const sea = { p: [], d: [] };
-  const quad = (x0, x1, z0, z1, d) => {
+  const quad2 = (x0, x1, z0, z1, d) => {
     sea.p.push(x0, SEA, z0, x0, SEA, z1, x1, SEA, z0, x1, SEA, z0, x0, SEA, z1, x1, SEA, z1);
     sea.d.push(d[0], d[2], d[1], d[1], d[2], d[3]);
   };
   for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) {
     const o = k * S2 + i, q = [h[o], h[o + 1], h[o + S2], h[o + S2 + 1]];
-    if (Math.min(...q) < SEA + 0.02) quad(i * T3 - HALF, (i + 1) * T3 - HALF, k * T3 - HALF, (k + 1) * T3 - HALF, q.map((v) => SEA - v));
+    if (Math.min(...q) < SEA + 0.02) quad2(i * T3 - HALF, (i + 1) * T3 - HALF, k * T3 - HALF, (k + 1) * T3 - HALF, q.map((v) => SEA - v));
   }
   const FAR5 = 1800, deep = [1.05, 1.05, 1.05, 1.05];
-  for (const [a, b, c, d] of [[-FAR5, FAR5, -FAR5, -HALF], [-FAR5, FAR5, HALF, FAR5], [-FAR5, -HALF, -HALF, HALF], [HALF, FAR5, -HALF, HALF]]) quad(a, b, c, d, deep);
+  for (const [a, b, c, d] of [[-FAR5, FAR5, -FAR5, -HALF], [-FAR5, FAR5, HALF, FAR5], [-FAR5, -HALF, -HALF, HALF], [HALF, FAR5, -HALF, HALF]]) quad2(a, b, c, d, deep);
   const wave = new THREE3.BufferGeometry();
   wave.setAttribute("position", new THREE3.Float32BufferAttribute(sea.p, 3));
   wave.setAttribute("aDeep", new THREE3.Float32BufferAttribute(sea.d, 1));
@@ -4897,7 +4919,7 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
   };
   leafMaterials[1].customProgramCacheKey = () => "hp-folha-longe";
   leafMaterials[2] = leafMaterials[1];
-  const shapes = {}, nature = createNature(data, { noise: noise3, paint, PX, plainMaterial: (d) => leafMaterials[d], simple: (kind, d) => shapes[`${kind}${d ? 1 : 0}`] ??= treeShape(kind, d ? 1 : 0) });
+  const shapes = {}, nature = createNature(data, { noise: noise3, paint, PX: PX2, plainMaterial: (d) => leafMaterials[d], simple: (kind, d) => shapes[`${kind}${d ? 1 : 0}`] ??= treeShape(kind, d ? 1 : 0) });
   group.add(nature.group);
   const dome2 = new THREE3.SphereGeometry(100, 16, 16), dc = new Float32Array(dome2.attributes.position.count * 3), low = new THREE3.Color(PALETTE.horizon).multiplyScalar(1.25), high = new THREE3.Color(PALETTE.sky), cc = new THREE3.Color(), o3 = [0, 0, 0];
   high.r *= 0.85;
@@ -4931,10 +4953,10 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
   function mapImage() {
     if (sheet) return sheet;
     sheet = document.createElement("canvas");
-    sheet.width = sheet.height = PX;
-    const g = sheet.getContext("2d"), im = g.createImageData(PX, PX), d = im.data;
-    for (let k = 0; k < PX; k++) for (let i = 0; i < PX; i++) {
-      const x = (i + 0.5) * cell - HALF, z = (k + 0.5) * cell - HALF, y = terrain.height(x, z) || 7, q = k * PX + i, slope2 = terrain.height(x - 2, z - 2) - (terrain.height(x + 2, z + 2) || y), m = 1.15 + clamp3(slope2 * 0.12, -0.4, 0.4);
+    sheet.width = sheet.height = PX2;
+    const g = sheet.getContext("2d"), im = g.createImageData(PX2, PX2), d = im.data;
+    for (let k = 0; k < PX2; k++) for (let i = 0; i < PX2; i++) {
+      const x = (i + 0.5) * cell - HALF, z = (k + 0.5) * cell - HALF, y = terrain.height(x, z) || 7, q = k * PX2 + i, slope2 = terrain.height(x - 2, z - 2) - (terrain.height(x + 2, z + 2) || y), m = 1.15 + clamp3(slope2 * 0.12, -0.4, 0.4);
       if (y < SEA) {
         const t = clamp3((SEA - y) / 1.05, 0, 1);
         d[q * 4] = 118 - 62 * t;
@@ -6421,16 +6443,16 @@ void main() { gl_FragColor = mat(vUv); }`));
         float lit = clamp(0.62 + (v - away) * 3.0 - 0.55 * smoothstep(0.62, 0.85, v), 0.0, 1.0);
         gl_FragColor = vec4(k, lit, 0.0, 1.0);
       }`, { uSunAt: { value: new THREE4.Vector2(-S2.x * l * 1.15 + 40, S2.z * l * 1.9 + 40) } });
-    const scene2 = new THREE4.Scene(), cam = new THREE4.Camera(), quad = new THREE4.Mesh(new THREE4.PlaneGeometry(2, 2));
-    quad.frustumCulled = false;
-    scene2.add(quad);
+    const scene2 = new THREE4.Scene(), cam = new THREE4.Camera(), quad2 = new THREE4.Mesh(new THREE4.PlaneGeometry(2, 2));
+    quad2.frustumCulled = false;
+    scene2.add(quad2);
     const all = [...paint, relief, cloud];
     await Promise.all(all.map((m) => {
-      quad.material = m;
+      quad2.material = m;
       return renderer2.compileAsync(scene2, cam);
     }));
     const draw2 = (m, target, layer) => {
-      quad.material = m;
+      quad2.material = m;
       renderer2.setRenderTarget(target, layer);
       renderer2.render(scene2, cam);
       renderer2.setRenderTarget(null);
@@ -6450,7 +6472,7 @@ void main() { gl_FragColor = mat(vUv); }`));
     await breathe();
     draw2(cloud, clouds);
     raw.dispose();
-    quad.geometry.dispose();
+    quad2.geometry.dispose();
     for (const m of all) m.dispose();
   }
   return { surfaces: surfaces2.texture, clouds: clouds.texture, build: build5, lost() {
@@ -7689,14 +7711,14 @@ function chamfer(w, h, d, r) {
     const A0 = get2(a), n2 = get2(b).sub(A0).cross(get2(c).sub(A0));
     idx.push(a, ...n2.dot(A0.add(get2(b)).add(get2(c))) > 0 ? [b, c] : [c, b]);
   };
-  const quad = (a, b, c, e) => {
+  const quad2 = (a, b, c, e) => {
     tri(a, b, c);
     tri(a, c, e);
   };
   for (let a = 0; a < 3; a++) {
     const u = 1 << (a + 1) % 3, v = 1 << (a + 2) % 3, bit = 1 << a, b = (a + 1) % 3;
-    for (const f of [0, bit]) quad(at(f, a), at(f | u, a), at(f | u | v, a), at(f | v, a));
-    for (const e of [0, bit, u, bit | u]) quad(at(e, a), at(e | v, a), at(e | v, b), at(e, b));
+    for (const f of [0, bit]) quad2(at(f, a), at(f | u, a), at(f | u | v, a), at(f | v, a));
+    for (const e of [0, bit, u, bit | u]) quad2(at(e, a), at(e | v, a), at(e | v, b), at(e, b));
   }
   for (let c = 0; c < 8; c++) tri(at(c, 0), at(c, 1), at(c, 2));
   const g = geometry(pos, uv, idx);
@@ -10615,17 +10637,17 @@ vMapUv = (vMapUv + cell.xy) * vec2(${1 / COLUMNS}, ${1 / ROWS});`);
     scene2.add(mesh2);
     return mesh2;
   }
-  const quad = () => new THREE8.PlaneGeometry(2, 2);
+  const quad2 = () => new THREE8.PlaneGeometry(2, 2);
   const meshes = {
-    holes: batch(quad(), onWall, DECALS, 1),
-    slashes: batch(quad(), onWall, SLASHES, 1),
-    stains: batch(quad(), onWall, STAINS, 1),
-    puffs: batch(quad(), cloud, PUFFS, 2),
+    holes: batch(quad2(), onWall, DECALS, 1),
+    slashes: batch(quad2(), onWall, SLASHES, 1),
+    stains: batch(quad2(), onWall, STAINS, 1),
+    puffs: batch(quad2(), cloud, PUFFS, 2),
     bits: batch(new THREE8.IcosahedronGeometry(0.6, 0), matte(16777215, { flatShading: true }), BITS),
     sparks: batch(streak, new THREE8.MeshBasicMaterial({ ...glow, blending: THREE8.AdditiveBlending }), SPARKS, 3),
     tracers: batch(streak, new THREE8.MeshBasicMaterial(glow), TRACERS, 4)
   };
-  const heavy2 = { scorch: batch(quad(), soot, SCORCHES, 0), clouds: batch(quad(), fumes, CLOUDS + FLASHES, 2.5) };
+  const heavy2 = { scorch: batch(quad2(), soot, SCORCHES, 0), clouds: batch(quad2(), fumes, CLOUDS + FLASHES, 2.5) };
   const all = { ...meshes, ...heavy2 };
   let warm = 3;
   let muzzle = null;
@@ -16973,14 +16995,14 @@ function createView({ viewScene: viewScene2, viewCamera: viewCamera2, camera: ca
   });
   const flashGeo = new THREE24.BufferGeometry();
   {
-    const P7 = [], U2 = [], T5 = [], quad = (a, b, c, d, t) => {
+    const P7 = [], U2 = [], T5 = [], quad2 = (a, b, c, d, t) => {
       P7.push(...a, ...b, ...c, ...a, ...c, ...d);
       U2.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
       T5.push(t, t, t, t, t, t);
     };
-    quad([-1.25, -1.25, 0], [1.25, -1.25, 0], [1.25, 1.25, 0], [-1.25, 1.25, 0], 0);
-    quad([0, -0.5, 0.05], [0, -0.5, -2.3], [0, 0.5, -2.3], [0, 0.5, 0.05], 1);
-    quad([-0.5, 0, 0.05], [-0.5, 0, -2.3], [0.5, 0, -2.3], [0.5, 0, 0.05], 1);
+    quad2([-1.25, -1.25, 0], [1.25, -1.25, 0], [1.25, 1.25, 0], [-1.25, 1.25, 0], 0);
+    quad2([0, -0.5, 0.05], [0, -0.5, -2.3], [0, 0.5, -2.3], [0, 0.5, 0.05], 1);
+    quad2([-0.5, 0, 0.05], [-0.5, 0, -2.3], [0.5, 0, -2.3], [0.5, 0, 0.05], 1);
     flashGeo.setAttribute("position", new THREE24.Float32BufferAttribute(P7, 3));
     flashGeo.setAttribute("uv", new THREE24.Float32BufferAttribute(U2, 2));
     flashGeo.setAttribute("tongue", new THREE24.Float32BufferAttribute(T5, 1));
@@ -20373,13 +20395,13 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
       force = Math.max(force, deafForce * left / deafSpan);
       time = Math.max(time, left);
     }
-    const { muffle, duck, ring: ring2 } = master, ear2 = openEar(ctx), low = 420 + (1 - force) * 3500, soft5 = 1 - 0.8 * force;
+    const { muffle, duck, ring: ring2 } = master, ear2 = openEar(ctx), low = 420 + (1 - force) * 3500, soft6 = 1 - 0.8 * force;
     for (const p of [muffle.frequency, duck.gain, ring2.gain]) p.cancelScheduledValues(t);
     muffle.frequency.setTargetAtTime(low, t + wait2, 0.03);
-    duck.gain.setTargetAtTime(soft5, t + wait2, 0.03);
+    duck.gain.setTargetAtTime(soft6, t + wait2, 0.03);
     for (const [at, back2] of RECOVER) {
       muffle.frequency.setTargetAtTime(low * (ear2 / low) ** back2, t + at * time, time * 0.06);
-      duck.gain.setTargetAtTime(soft5 + (1 - soft5) * Math.sqrt(back2), t + at * time, time * 0.06);
+      duck.gain.setTargetAtTime(soft6 + (1 - soft6) * Math.sqrt(back2), t + at * time, time * 0.06);
     }
     if (left <= 0 || !ringing.length) {
       ringing = RING3.map(([hz2, g]) => {
@@ -21005,6 +21027,59 @@ function createMusic({ bus: bus2, base: base3 = "", Player = globalThis.Audio } 
       run();
     },
     state: () => ({ playing: !!el8 && !el8.paused, volume: el8 ? el8.volume : 0, track, target })
+  };
+}
+
+// src/avisofps.js
+var LOW = 50;
+var SETTLE = 8;
+var WINDOW = 6;
+var SHOW = 10;
+var AGAIN = 180;
+function createSlowNotice(el8, { active, quality: quality2 }) {
+  let playing2 = 0, frames = 0, sum = 0, left = 0, wait2 = 0, last2 = 0, seen = "";
+  const clear = () => {
+    frames = 0;
+    sum = 0;
+  };
+  const show = (on) => {
+    left = on ? SHOW : 0;
+    el8.classList.toggle("on", on);
+  };
+  return {
+    /** Uma vez por quadro, com o relógio em ms. */
+    frame(now4) {
+      const dt = (now4 - last2) / 1e3;
+      last2 = now4;
+      if (seen !== quality2()) {
+        seen = quality2();
+        playing2 = 0;
+        clear();
+        if (left) show(false);
+      }
+      if (dt > 1 || dt <= 0) {
+        clear();
+        return;
+      }
+      if (wait2 > 0) wait2 -= dt;
+      if (left > 0 && (left -= dt) <= 0) show(false);
+      if (!active()) {
+        playing2 = 0;
+        clear();
+        if (left) show(false);
+        return;
+      }
+      playing2 += dt;
+      if (playing2 < SETTLE || wait2 > 0 || seen === "baixo") return;
+      frames++;
+      sum += dt;
+      if (sum < WINDOW) return;
+      if (frames / sum < LOW) {
+        show(true);
+        wait2 = AGAIN;
+      }
+      clear();
+    }
   };
 }
 
@@ -21770,7 +21845,7 @@ var $ = (id) => document.getElementById(id);
 var KEY2 = "headshot-protocol-settings";
 var PARTS2 = { head: "Cabeça", torso: "Tronco", thigh: "Coxa", arm: "Braço", leg: "Perna" };
 var LATER = { use: "KeyE", drop: "KeyG" };
-var LOW = 35;
+var LOW2 = 35;
 var SIDES = { tr: "TR", ct: "CT" };
 var mine = (h) => h.by === void 0 || h.by === "player";
 function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSettings }) {
@@ -21783,6 +21858,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   if (!["cruz", "ambos", "ponto"].includes(settings.crossStyle)) settings.crossStyle = CONFIG.settings.crossStyle;
   if (settings.crossMove !== "fixa") settings.crossMove = "abre";
   if (!CONFIG.quality[settings.quality]) settings.quality = CONFIG.settings.quality;
+  if (!settings.qualityPicked && settings.quality === "medio") settings.quality = CONFIG.settings.quality;
   if (settings.crossSize) {
     const k = settings.crossSize;
     delete settings.crossSize;
@@ -21839,6 +21915,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     for (const k in checks) checks[k].checked = settings[k];
     $("fps").hidden = !settings.fps;
   }
+  const slow = createSlowNotice($("slow"), { active: () => document.body.dataset.mode === "playing", quality: () => settings.quality });
   function save() {
     try {
       localStorage.setItem(KEY2, JSON.stringify(settings));
@@ -21856,6 +21933,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
   });
   document.querySelectorAll("input[name=quality]").forEach((r) => r.addEventListener("change", () => {
     settings.quality = r.value;
+    settings.qualityPicked = true;
     changed();
   }));
   document.querySelectorAll("input[name=crossColor]").forEach((r) => r.addEventListener("change", () => {
@@ -22572,7 +22650,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
       text4("hp", Math.ceil(pl.health));
       bar2("hpBar", pl.health / 100);
       game2.update(dt, pl);
-      const faint = pl.alive !== false && pl.health > 0 && pl.health <= LOW ? Math.round((0.55 + 0.45 * (1 - pl.health / LOW)) * 20) / 20 : 0;
+      const faint = pl.alive !== false && pl.health > 0 && pl.health <= LOW2 ? Math.round((0.55 + 0.45 * (1 - pl.health / LOW2)) * 20) / 20 : 0;
       if (shown.get("lowLife") !== faint) {
         shown.set("lowLife", faint);
         $("lowLife").style.opacity = faint;
@@ -22614,6 +22692,7 @@ function createHud({ bus: bus2, camera: camera2, onPlay, onRestart, onExit, onSe
     // Contador: quadros por segundo e quanto o jogo gasta por quadro (o navegador trava o FPS no Hz do monitor).
     frame(now4, ms) {
       mapDemo.update(now4);
+      slow.frame(now4);
       frames++;
       busy += ms;
       if (now4 - since < 500) return;
@@ -23016,7 +23095,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     pointer.x = Math.min(Math.max(pointer.x + dx, 0), innerWidth - 1);
     pointer.y = Math.min(Math.max(pointer.y + dy, 0), innerHeight - 1);
     cursor.style.transform = `translate(${pointer.x}px,${pointer.y}px)`;
-    const b = document.elementFromPoint(pointer.x, pointer.y)?.closest("#shopCols button,#end button,#scoreCard button,#scoreTables tr[data-who]") ?? null;
+    const b = document.elementFromPoint(pointer.x, pointer.y)?.closest("#shopCols button,#end button,#scoreCard button,#scoreTables tr[data-who],#brTable tr[data-who]") ?? null;
     if (shown === "score" || shown === "end") tip(b?.dataset.who ? b : null);
     if (b === hovered) return;
     hovered?.classList.remove("hover");
@@ -23026,9 +23105,10 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     if (b && !b.dataset.who) bus2.emit("button", { el: b, click: false });
   }
   let tipFor = null;
+  const idOf = (tr) => tr.dataset.who === "eu" ? people2?.self?.() ?? "bot" : tr.dataset.who;
   function tip(tr) {
     const box4 = $2("scoreTip");
-    tipFor = tr ? { id: tr.dataset.who, name: tr.dataset.name } : null;
+    tipFor = tr ? { id: idOf(tr), name: tr.dataset.name } : null;
     box4.hidden = !tr || !!card?.id;
     if (box4.hidden) return;
     const { id, name } = tipFor, who = id !== "bot" && people2 ? people2.ask(id, () => {
@@ -23045,10 +23125,10 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
   }
   function clickRow(at) {
     if (card?.act(at)) return;
-    const tr = at?.closest("#scoreTables tr[data-who]");
-    if (!tr || tr.dataset.who === "bot" || !card) return;
-    $2(shown).append($2("scoreCard"));
-    card.open(tr.dataset.who, tr.dataset.name);
+    const tr = at?.closest("#scoreTables tr[data-who],#brTable tr[data-who]");
+    if (!tr || idOf(tr) === "bot" || !card) return;
+    $2(match2?.royale ? "hud" : shown).append($2("scoreCard"));
+    card.open(idOf(tr), tr.dataset.name);
     tip(null);
     bus2.emit("button", { el: tr, click: true });
   }
@@ -23064,10 +23144,11 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
     openCursor("buy");
   }
   const cover2 = (name, on) => $2("hud").classList.toggle(name, on);
+  const panel2 = (what) => what === "score" && match2?.royale ? "brTable" : what;
   function openCursor(what) {
     shown = what;
     cover2(what === "end" ? "ended" : "covered", true);
-    $2(what).hidden = false;
+    $2(panel2(what)).hidden = false;
     cursor.removeAttribute("hidden");
     pointer.x = innerWidth / 2;
     pointer.y = innerHeight / 2;
@@ -23095,7 +23176,7 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
       $2("chatForm").hidden = true;
       $2("chat").classList.remove("on");
     } else {
-      $2(shown).hidden = true;
+      if (panel2(shown) === shown) $2(shown).hidden = true;
       cover2("covered", false);
       cover2("ended", false);
       cursor.setAttribute("hidden", "");
@@ -23261,6 +23342,9 @@ function createOverlays({ bus: bus2, input: input2, weapons: weapons2, character
       }
       if (shown === "end") return;
       if (match2?.royale) {
+        if (shown === "score" && (input2.pressed("score") || !$2("brEnd").hidden)) close();
+        scoreOn = shown === "score" || input2.isDown("score") && !shown;
+        if (shown === "score" && hovered && !hovered.isConnected) movePointer(0, 0);
         if (!shown && input2.pressed("chatAll")) openChat(false);
         fade(dt);
         return;
@@ -23362,7 +23446,7 @@ var MAX2 = 28;
 var WALL2 = 0.16;
 var WAIT = 0.6;
 var HIGH = 2.2;
-var LOW2 = -0.8;
+var LOW3 = -0.8;
 function createDrops({ scene: scene2, world: world2, bus: bus2 }) {
   const ray = { distance: 0, point: new THREE27.Vector3(), normal: new THREE27.Vector3(), surface: "" };
   const dir = new THREE27.Vector3(), from2 = new THREE27.Vector3(), axisY = new THREE27.Vector3(0, 1, 0), tilt = new THREE27.Quaternion(), turn2 = new THREE27.Quaternion(), goal = new THREE27.Quaternion();
@@ -23463,7 +23547,7 @@ function createDrops({ scene: scene2, world: world2, bus: bus2 }) {
       const it = items[i];
       if (!it.live || it.planted || it.age < WAIT) continue;
       const x = it.position.x - position.x, y = it.position.y - position.y, z = it.position.z - position.z, d = x * x + z * z;
-      if (d > far3 || y > HIGH || y < LOW2 || test && !test(it) || !clear(position, it)) continue;
+      if (d > far3 || y > HIGH || y < LOW3 || test && !test(it) || !clear(position, it)) continue;
       far3 = d;
       best = it;
     }
@@ -51586,7 +51670,7 @@ function createLobby({ account: account2, people: people2, gate = false, onMatch
 }
 
 // src/br/partida.js
-import * as THREE41 from "three";
+import * as THREE42 from "three";
 
 // src/br/regras.js
 var RARE = 0;
@@ -51821,6 +51905,54 @@ function lottery(seed) {
   };
 }
 
+// src/br/tempo.js
+var soft5 = (a, b, v) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+var RAMP = 14;
+var BURN = 26;
+function forecast(seed, mode2) {
+  const rnd2 = lottery((seed ^ 1540483477) >>> 0), long2 = mode2.zone.close, luck = rnd2(), out = [], turn2 = () => rnd2() * 6.2832;
+  const add2 = (kind, from2, last2, r, speed, hard) => {
+    const a = turn2(), miss2 = kind === "nuvem" ? rnd2() * 150 - 75 : rnd2() * 80 - 40, half = speed * last2 / 2;
+    out.push({ kind, from: from2, to: from2 + last2, r, dx: Math.cos(a) * speed, dz: Math.sin(a) * speed, x: -Math.cos(a) * half - Math.sin(a) * miss2, z: -Math.sin(a) * half + Math.cos(a) * miss2, hard });
+  };
+  const span = (rnd2() * 0.5 + 0.75) * Math.min(120, long2 * 0.42);
+  if (luck < 0.2) return out;
+  if (luck < 0.45) {
+    const n2 = 1 + Math.floor(rnd2() * 3);
+    for (let i = 0; i < n2; i++) add2("nuvem", 35 + rnd2() * long2 * 0.5, 60 + rnd2() * 50, 60 + rnd2() * 45, 2.2 + rnd2() * 2, 0.55 + rnd2() * 0.2);
+    return out;
+  }
+  add2(luck < 0.74 ? "chuva" : "tempestade", 35 + rnd2() * long2 * 0.32, span, 285, 0.5, luck < 0.74 ? 0.75 : 1);
+  if (rnd2() < 0.4) add2("nuvem", Math.min(long2 * 0.8, out[0].to + 15), 50, 70, 3, 0.55);
+  return out;
+}
+function rainAt(list2, t, out = []) {
+  out.length = 0;
+  for (const f of list2) {
+    if (t < f.from || t > f.to) continue;
+    const u = t - f.from;
+    out.push({ x: f.x + f.dx * u, z: f.z + f.dz * u, r: f.r, k: f.hard * soft5(0, RAMP, u) * soft5(0, RAMP, f.to - t), storm: f.kind === "tempestade" });
+  }
+  return out;
+}
+function rainOn(now4, x, z) {
+  let k = 0;
+  for (const c of now4) k = Math.max(k, c.k * (1 - soft5(c.r * 0.86, c.r, Math.hypot(x - c.x, z - c.z))));
+  return k;
+}
+function wetness(list2, x, z, t, step2 = 4) {
+  let w = 0;
+  const now4 = [];
+  for (let s = 0; s < t; s += step2) {
+    const k = rainOn(rainAt(list2, s, now4), x, z);
+    w = Math.min(1, Math.max(0, w + step2 * (k > 0.05 ? k / 40 : -1 / 420)));
+  }
+  return w;
+}
+
 // src/br/servidor.js
 var REACH3 = 3.2;
 var dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -51869,6 +52001,33 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
       if (d > BOMB3.reach || ground.covered?.(p.pos)) continue;
       hurt(p, null, "bomba", "torso", d < BOMB3.kill ? 999 : BOMB3.hurt * (1 - (d - BOMB3.kill) / (BOMB3.reach - BOMB3.kill)), { direction: { x: (p.pos.x - b.x) / (d || 1), y: 0.3, z: (p.pos.z - b.z) / (d || 1) } });
     }
+  }
+  const weather = forecast(seed, mode2), rain = [], burnt = [], bolts = { wait: 4, hits: 1 + Math.floor(rnd2() * 3), last: -99 };
+  function thunder(dt) {
+    rainAt(weather, time, rain);
+    const s = rain.find((c) => c.storm && c.k > 0.55);
+    if (!s || (bolts.wait -= dt) > 0) return;
+    bolts.wait = 3.5 + rnd2() * 7;
+    const luck = rnd2();
+    if (bolts.hits > 0 && luck < 0.16 && time - bolts.last > 20) {
+      const l = list2.filter((p2) => p2.state === "play" && rainOn(rain, p2.pos.x, p2.pos.z) > 0.4 && !ground.covered?.(p2.pos)), p = l[Math.floor(rnd2() * l.length)];
+      if (p) {
+        bolts.hits--;
+        bolts.last = time;
+        say2("bolt", { x: p.pos.x, y: p.pos.y, z: p.pos.z, tree: -1 });
+        hurt(p, null, "raio", "torso", 999, {});
+        return;
+      }
+    }
+    if (luck < 0.5 && burnt.length < 9 && info.trees) for (let k = 0; k < 40; k++) {
+      const i = Math.floor(rnd2() * info.trees.length), t = info.trees[i];
+      if (t.kind === "palm" && k < 30 || rainOn(rain, t.x, t.z) < 0.4 || burnt.some((b) => b[0] === i)) continue;
+      burnt.push([i, time]);
+      say2("bolt", { x: t.x, y: t.y + 5 * t.s, z: t.z, tree: i });
+      return;
+    }
+    const q = rnd2() * 6.283, d = s.r * Math.sqrt(rnd2());
+    say2("bolt", { x: s.x + Math.cos(q) * d, y: 90 + rnd2() * 25, z: s.z + Math.sin(q) * d, tree: -1 });
   }
   function put3(it, x, y, z, spread2 = 0) {
     const id = next2++;
@@ -52211,6 +52370,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
       say2("computer", { ...computer });
     }
     raid(dt);
+    thunder(dt);
     if (phase !== "play") return;
     const burn2 = zoneDamage(time, mode2);
     for (const p of list2) {
@@ -52271,8 +52431,11 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
     panels,
     zone,
     red,
+    bombs,
     craters,
     inRed,
+    weather,
+    burnt,
     last: last2,
     plane,
     code,
@@ -52455,16 +52618,16 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
     dir.multiplyScalar(1 / l);
     return !world2.raycast(from2, dir, l - 0.3, ray) && !hidden(l) && !smoke3?.blocks(from2, to.copy(from2).addScaledVector(dir, l));
   }
-  const patch2 = /* @__PURE__ */ new Map(), CELL6 = 8;
+  const patch2 = /* @__PURE__ */ new Map(), CELL7 = 8;
   for (const b of info.bushes ?? []) {
-    const k = `${Math.floor(b.x / CELL6)},${Math.floor(b.z / CELL6)}`;
+    const k = `${Math.floor(b.x / CELL7)},${Math.floor(b.z / CELL7)}`;
     patch2.has(k) ? patch2.get(k).push(b) : patch2.set(k, [b]);
   }
   function hidden(l) {
     if (l < 3) return false;
     let last2 = "";
     for (let d = 2; d < l + 4; d += 4) {
-      const x = from2.x + dir.x * Math.min(d, l), z = from2.z + dir.z * Math.min(d, l), i = Math.floor(x / CELL6 - 0.5), k = Math.floor(z / CELL6 - 0.5), id = `${i},${k}`;
+      const x = from2.x + dir.x * Math.min(d, l), z = from2.z + dir.z * Math.min(d, l), i = Math.floor(x / CELL7 - 0.5), k = Math.floor(z / CELL7 - 0.5), id = `${i},${k}`;
       if (id === last2) continue;
       last2 = id;
       for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) for (const b of patch2.get(`${i + u},${k + v}`) ?? []) {
@@ -52884,16 +53047,386 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
 }
 
 // src/br/visual.js
-import * as THREE39 from "three";
+import * as THREE40 from "three";
+
+// src/br/clima.js
+import * as THREE37 from "three";
+var DROPS = [900, 2200, 4e3];
+var PX = 1024;
+var CELL6 = HALF * 2 / PX;
+var HIGH2 = 135;
+var POOLS = 230;
+var FIRES = 10;
+var OUT = "#include <colorspace_fragment>\n";
+var NOISE2 = "float h(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }\nfloat n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }\nfloat fbm(vec2 p) { return n(p) * 0.55 + n(p * 2.3 + 7.0) * 0.3 + n(p * 5.1 + 3.0) * 0.15; }\n";
+var quad = () => {
+  const g = new THREE37.InstancedBufferGeometry();
+  g.setAttribute("position", new THREE37.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  return g;
+};
+function createWeather({ root, scene: scene2, camera: camera2, info, solids: solids2, ground, blocks: blocks2, nature }) {
+  const uTime = { value: 0 }, put3 = (o, name, order) => {
+    o.name = name;
+    o.frustumCulled = false;
+    o.raycast = () => {
+    };
+    o.renderOrder = order;
+    o.visible = false;
+    root.add(o);
+    return o;
+  };
+  const shader = (o) => new THREE37.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE37.DoubleSide, ...o });
+  const roof = (() => {
+    const d = new Float32Array(PX * PX), at = (v) => Math.floor((v + HALF) / CELL6);
+    for (const o of solids2) {
+      if (o.draw === false || o.move === false && !o.poly || o.y1 > 58 || (o.x1 - o.x0) * (o.z1 - o.z0) < 0.6) continue;
+      for (let k = Math.max(0, at(o.z0)); k <= Math.min(PX - 1, at(o.z1)); k++) for (let i = Math.max(0, at(o.x0)); i <= Math.min(PX - 1, at(o.x1)); i++) {
+        if (o.poly) {
+          const x = (i + 0.5) * CELL6 - HALF, z = (k + 0.5) * CELL6 - HALF;
+          let inside = false;
+          for (let a = 0, b = o.poly.length - 1; a < o.poly.length; b = a++) {
+            const [ax, az] = o.poly[a], [bx, bz] = o.poly[b];
+            if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
+          }
+          if (!inside) continue;
+        }
+        if (o.y1 > d[k * PX + i]) d[k * PX + i] = o.y1;
+      }
+    }
+    const t = new THREE37.DataTexture(d, PX, PX, THREE37.RedFormat, THREE37.FloatType);
+    t.needsUpdate = true;
+    return { t, d, top: (x, z) => d[Math.min(PX - 1, Math.max(0, at(z))) * PX + Math.min(PX - 1, Math.max(0, at(x)))] };
+  })();
+  const dropGeo = quad(), seat = new Float32Array(DROPS[2] * 4);
+  for (let i = 0; i < seat.length; i++) {
+    const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
+    seat[i] = v - Math.floor(v);
+  }
+  dropGeo.setAttribute("seat", new THREE37.InstancedBufferAttribute(seat, 4));
+  dropGeo.instanceCount = DROPS[1];
+  const drops3 = put3(new THREE37.Mesh(dropGeo, shader({
+    uniforms: { t: uTime, k: { value: 0 }, roof: { value: roof.t }, half_: { value: HALF } },
+    vertexShader: `attribute vec4 seat; uniform float t, k, half_; uniform sampler2D roof; varying float vA; varying vec2 vAt;
+      void main() { vec3 box = vec3(30.0, 18.0, 30.0), wind = vec3(2.6, -23.0 - seat.w * 6.0, 1.4); vec3 at = mod(seat.xyz * box + wind * t - cameraPosition, box) - box * 0.5 + cameraPosition;
+        vec3 way = normalize(wind); float long_ = 0.42 + seat.w * 0.5, d = distance(at, cameraPosition); vec3 side = normalize(cross(way, at - cameraPosition));
+        float top = texture2D(roof, (at.xz + half_) / (half_ * 2.0)).r; vec3 w = at + side * position.x * (0.006 + d * 0.0011) - way * position.y * long_;
+        vA = seat.w > 0.0 && fract(seat.w * 7.31) < k * 1.05 ? (0.26 + 0.3 * k) * smoothstep(0.7, 2.5, d) * (1.0 - smoothstep(11.0, 16.0, d)) : 0.0; vAt = position.xy;
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); if (vA < 0.004 || at.y < top) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `varying float vA; varying vec2 vAt; void main() { gl_FragColor = vec4(0.78, 0.85, 0.92, vA * (1.0 - abs(vAt.x)) * smoothstep(0.0, 0.35, vAt.y) * (1.0 - vAt.y * 0.6) * 1.7); ${OUT}}`.replace(OUT, `
+${OUT}`)
+  })), "chuva", 6);
+  const clouds = [0, 1, 2].map((i) => {
+    const u = { t: uTime, k: { value: 0 }, r: { value: 1 }, off: { value: i * 17 }, flash: { value: 0 } };
+    const lid = put3(new THREE37.Mesh(new THREE37.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), shader({
+      uniforms: u,
+      vertexShader: "varying vec2 at; varying vec3 w; void main() { at = position.xz; vec4 q = modelMatrix * vec4(position, 1.0); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }",
+      fragmentShader: `uniform float t, k, r, off, flash; varying vec2 at; varying vec3 w; ${NOISE2}
+        void main() { float d = length(at), f = fbm(w.xz * 0.012 + vec2(off + t * 0.012, t * 0.007)), a = smoothstep(1.0, 0.62, d + (0.5 - f) * 0.45) * k; if (a < 0.01) discard; float s = fbm(w.xz * 0.03 - t * 0.01); vec3 c = mix(vec3(0.16, 0.19, 0.23), vec3(0.47, 0.52, 0.57), smoothstep(0.25, 0.8, f * 0.6 + s * 0.4)); c += flash * vec3(0.55, 0.6, 0.75) * smoothstep(0.35, 0.8, s); gl_FragColor = vec4(c, min(0.96, a * 1.25)); ${OUT}}`.replace(OUT, `
+${OUT}`)
+    })), "nuvem", 11);
+    const veil = put3(new THREE37.Mesh(new THREE37.CylinderGeometry(1, 0.97, 1, 48, 1, true).translate(0, 0.5, 0), shader({
+      uniforms: u,
+      side: THREE37.BackSide,
+      vertexShader: "varying vec2 vUv; varying float far; void main() { vUv = uv; vec4 q = modelMatrix * vec4(position, 1.0); far = distance(q.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * q; }",
+      fragmentShader: `uniform float t, k, r, off; varying vec2 vUv; varying float far; ${NOISE2}
+        void main() { float x = vUv.x * r * 0.35, s = n(vec2(x, vUv.y * 3.0 + t * 1.6)) * 0.5 + n(vec2(x * 3.7, vUv.y * 5.0 + t * 2.4)) * 0.5, a = (0.24 + 0.42 * s) * k * smoothstep(20.0, 90.0, far) * smoothstep(0.0, 0.06, vUv.y); gl_FragColor = vec4(0.52, 0.58, 0.64, a); ${OUT}}`.replace(OUT, `
+${OUT}`)
+    })), "cortina", 7);
+    return { lid, veil, u };
+  });
+  const tone2 = put3(new THREE37.Mesh(new THREE37.PlaneGeometry(2, 2), shader({ uniforms: { add: { value: new THREE37.Color(0) }, keep: { value: 1 } }, depthTest: false, blending: THREE37.CustomBlending, blendSrc: THREE37.OneFactor, blendDst: THREE37.SrcAlphaFactor, blendSrcAlpha: THREE37.ZeroFactor, blendDstAlpha: THREE37.OneFactor, vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform vec3 add; uniform float keep; void main() { gl_FragColor = vec4(add, keep); }" })), "luz-da-chuva", 60);
+  const pools = [];
+  for (let i = 0; i < 9e3 && pools.length < POOLS; i++) {
+    const q = (k) => {
+      const v = Math.sin(i * 91.7 + k * 217.3) * 43758.5453;
+      return v - Math.floor(v);
+    }, x = (q(1) * 2 - 1) * 300, z = (q(2) * 2 - 1) * 285, y = ground(x, z), s = 0.9 + q(3) * 1.5;
+    if (y < SEA + 1.2) continue;
+    let flat4 = true;
+    for (let a = 0; a < 6.2; a += 0.785) {
+      const X4 = x + Math.cos(a) * s * 1.3, Z3 = z + Math.sin(a) * s * 1.3;
+      if (Math.abs(ground(X4, Z3) - y) > 0.075 * s || roof.top(X4, Z3) > y - 0.3) {
+        flat4 = false;
+        break;
+      }
+    }
+    if (!flat4 || roof.top(x, z) > y - 0.3 || pools.some((p) => Math.hypot(p.x - x, p.z - z) < 6)) continue;
+    pools.push({ x, y, z, s, turn: q(4) * 6.28, w: 0, nx: ground(x - 1, z) - ground(x + 1, z), nz: ground(x, z - 1) - ground(x, z + 1) });
+  }
+  const poolGeo = new THREE37.InstancedBufferGeometry(), disc2 = new THREE37.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
+  poolGeo.index = disc2.index;
+  poolGeo.setAttribute("position", disc2.attributes.position);
+  poolGeo.setAttribute("spot", new THREE37.InstancedBufferAttribute(Float32Array.from(pools.flatMap((p) => [p.x, p.y, p.z, p.s])), 4));
+  poolGeo.setAttribute("lean", new THREE37.InstancedBufferAttribute(Float32Array.from(pools.flatMap((p) => [p.nx, p.nz, p.turn])), 3));
+  const wet = new THREE37.InstancedBufferAttribute(new Float32Array(pools.length), 1);
+  poolGeo.setAttribute("wet", wet);
+  poolGeo.instanceCount = pools.length;
+  const water = put3(new THREE37.Mesh(poolGeo, shader({
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+    uniforms: { t: uTime, k: { value: 0 } },
+    vertexShader: `attribute vec4 spot; attribute vec3 lean; attribute float wet; varying vec2 at; varying vec3 w; varying float vWet, vSeed;
+      void main() { float c = cos(lean.z), s = sin(lean.z); vec2 p = mat2(c, s, -s, c) * (position.xz * vec2(1.0, 0.72)) * spot.w; at = position.xz; vWet = wet; vSeed = lean.z; w = vec3(spot.x + p.x, spot.y + 0.02 - (lean.x * p.x + lean.y * p.y) * 0.5, spot.z + p.y); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); if (wet < 0.03) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `uniform float t, k; varying vec2 at; varying vec3 w; varying float vWet, vSeed; ${NOISE2}
+      float ring(vec2 p) { vec2 c = floor(p), f = fract(p) - 0.5; float o = h(c), g = fract(t * 0.9 + o * 7.0); float d = length(f - (vec2(h(c + 3.1), h(c + 5.7)) - 0.5) * 0.4); return sin((d - g * 0.5) * 60.0) * smoothstep(0.09, 0.0, abs(d - g * 0.5)) * (1.0 - g); }
+      void main() { float edge = length(at) + (fbm(at * 2.2 + vSeed) - 0.5) * 0.75, size = 0.25 + 0.72 * vWet, a = smoothstep(size, size - 0.1, edge); if (a < 0.02) discard;
+        vec3 see = normalize(cameraPosition - w); float r = (ring(w.xz * 2.6) + ring(w.xz * 3.7 + 9.0)) * k, fres = pow(1.0 - clamp(see.y + r * 0.15, 0.0, 1.0), 1.7), cl = fbm((w.xz + see.xz * 6.0 / max(see.y, 0.15)) * 0.09 + r * 0.05); vec3 sky = mix(mix(vec3(0.36, 0.58, 0.86), vec3(0.95, 0.97, 1.0), smoothstep(0.35, 0.7, cl)), mix(vec3(0.5, 0.56, 0.62), vec3(0.85, 0.89, 0.93), smoothstep(0.3, 0.75, cl)), k), c = mix(vec3(0.075, 0.065, 0.05), sky, 0.08 + 0.95 * fres) + r * 0.22; c = mix(vec3(0.1, 0.08, 0.055), c, smoothstep(size, size - 0.22, edge));
+        c += pow(max(dot(reflect(-see, vec3(0.0, 1.0, 0.0)), normalize(vec3(-0.47, 0.76, 0.43))), 0.0), 220.0) * (1.0 - k); gl_FragColor = vec4(c, a * (0.72 + 0.28 * fres)); ${OUT}}`.replace(OUT, `
+${OUT}`)
+  })), "pocas", 1);
+  const BOLTS = 3, SEG2 = 26, bolts = Array.from({ length: BOLTS }, () => {
+    const g = new THREE37.BufferGeometry();
+    g.setAttribute("position", new THREE37.BufferAttribute(new Float32Array(SEG2 * 3 * 4 * 3), 3));
+    const idx = [];
+    for (let i = 0; i < SEG2 * 3; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    g.setIndex(idx);
+    return { age: 9, mesh: put3(new THREE37.Mesh(g, new THREE37.MeshBasicMaterial({ color: 15133951, transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE37.DoubleSide, blending: THREE37.AdditiveBlending })), "raio", 12) };
+  });
+  let flash2 = 0, nextBolt = 0;
+  const A3 = new THREE37.Vector3(), B = new THREE37.Vector3(), S2 = new THREE37.Vector3(), D = new THREE37.Vector3();
+  function strike(e) {
+    const b = bolts[nextBolt = (nextBolt + 1) % BOLTS], pos = b.mesh.geometry.attributes.position;
+    b.age = 0;
+    let o = 0;
+    const far3 = Math.hypot(e.x - camera2.position.x, e.z - camera2.position.z), wide = Math.max(0.07, far3 * 24e-4);
+    const line2 = (from2, to, steps, w0, w1, rough) => {
+      A3.copy(from2);
+      for (let i = 1; i <= steps && o < SEG2 * 3; i++, o++) {
+        const u = i / steps;
+        B.lerpVectors(from2, to, u);
+        if (i < steps) {
+          B.x += (Math.random() - 0.5) * rough;
+          B.y += (Math.random() - 0.5) * rough * 0.4;
+          B.z += (Math.random() - 0.5) * rough;
+        }
+        S2.subVectors(camera2.position, A3).cross(D.subVectors(B, A3)).normalize();
+        const a = w0 + (w1 - w0) * (u - 1 / steps), c = w0 + (w1 - w0) * u;
+        pos.setXYZ(o * 4, A3.x - S2.x * a, A3.y - S2.y * a, A3.z - S2.z * a);
+        pos.setXYZ(o * 4 + 1, A3.x + S2.x * a, A3.y + S2.y * a, A3.z + S2.z * a);
+        pos.setXYZ(o * 4 + 2, B.x + S2.x * c, B.y + S2.y * c, B.z + S2.z * c);
+        pos.setXYZ(o * 4 + 3, B.x - S2.x * c, B.y - S2.y * c, B.z - S2.z * c);
+        A3.copy(B);
+      }
+    };
+    const top2 = new THREE37.Vector3(e.x + (Math.random() - 0.5) * 50, HIGH2, e.z + (Math.random() - 0.5) * 50), end = new THREE37.Vector3(e.x, e.y, e.z);
+    if (e.y > 60) {
+      end.x += 90 * (Math.random() < 0.5 ? -1 : 1);
+      end.z += (Math.random() - 0.5) * 120;
+    }
+    line2(top2, end, SEG2, wide * 1.3, wide * 0.8, 9);
+    for (const u of [0.25, 0.5, 0.65]) {
+      const f = top2.clone().lerp(end, u), g = f.clone().add(new THREE37.Vector3((Math.random() - 0.5) * 55, -18 - Math.random() * 22, (Math.random() - 0.5) * 55));
+      line2(f, g, 9, wide * 0.6, wide * 0.15, 6);
+    }
+    b.mesh.geometry.setDrawRange(0, o * 6);
+    pos.needsUpdate = true;
+    b.mesh.visible = true;
+    flash2 = Math.max(flash2, far3 < 60 ? 1 : 1 / (1 + far3 / 170));
+  }
+  const fires = [], fireGeo = quad(), PER = 44;
+  fireGeo.setAttribute("seat", new THREE37.InstancedBufferAttribute(Float32Array.from({ length: PER * 2 }, (_, i) => {
+    const v = Math.sin(i * 7.77 + 1.3) * 43758.5453;
+    return v - Math.floor(v);
+  }), 2));
+  fireGeo.instanceCount = PER;
+  const flame = () => put3(new THREE37.Mesh(fireGeo, shader({
+    uniforms: { t: uTime, on: { value: 1 }, tall: { value: 5 } },
+    vertexShader: `attribute vec2 seat; uniform float t, on, tall; varying vec2 vAt; varying float vAge, vA, vSmoke, vLuck;
+      void main() { vSmoke = step(0.68, fract(seat.x * 5.3)); float life = vSmoke > 0.5 ? 3.4 : 0.9 + seat.y * 0.5, age = fract(t / life + seat.x), size = (vSmoke > 0.5 ? 0.9 + age * 2.6 : (1.35 + seat.y * 0.9) * (1.0 - age * 0.65)) * (0.45 + 0.55 * on); vAge = age; vLuck = seat.y; vAt = position.xy * vec2(1.0, 2.0) - vec2(0.0, 1.0);
+        vec3 at = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz + vec3((seat.y - 0.5) * tall * 0.34 * (1.0 - age * 0.4), tall * (vSmoke > 0.5 ? 0.75 + age * 1.3 : fract(seat.x * 3.7) * 0.85 + age * 0.28), (fract(seat.y * 9.1) - 0.5) * tall * 0.34); at.x += vSmoke * age * 2.4;
+        vec4 v = viewMatrix * vec4(at, 1.0); v.xyz *= 1.0 - min(0.3, 1.5 / max(1.0, -v.z)); v.xy += vAt * vec2(0.62, 1.0) * size; vA = on * 1.25 * smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.55, 1.0, age)); gl_Position = projectionMatrix * v; if (vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `uniform float t; varying vec2 vAt; varying float vAge, vA, vSmoke, vLuck; ${NOISE2}
+      void main() { float w = fbm(vAt * 1.6 + vec2(vLuck * 30.0, -t * (vSmoke > 0.5 ? 0.4 : 2.6))), r = length(vAt * vec2(1.0 + 0.5 * max(vAt.y, 0.0), 1.0)), a = smoothstep(0.95, 0.2, r + (0.5 - w) * 1.1) * vA; if (a < 0.02) discard;
+        if (vSmoke > 0.5) { gl_FragColor = vec4(vec3(0.07, 0.065, 0.06) + w * 0.07, a * 0.5); } else { float hot = clamp(1.25 - r - vAge * 0.7 + (w - 0.5) * 0.7, 0.0, 1.0); gl_FragColor = vec4(mix(vec3(0.85, 0.12, 0.02), mix(vec3(1.0, 0.48, 0.06), vec3(1.0, 0.93, 0.55), smoothstep(0.55, 1.0, hot)), smoothstep(0.1, 0.6, hot)), a); } ${OUT}}`.replace(OUT, `
+${OUT}`)
+  })), "fogo", 61);
+  const cyl2 = (r, r22, l, at, turn2) => ({ g: new THREE37.CylinderGeometry(r22, r, l, 7), at, turn: turn2, c: 1512207 });
+  const char = new THREE37.InstancedMesh(blocks2([cyl2(0.24, 0.13, 2.5, [0, 1.2, 0]), cyl2(0.13, 0.04, 1.5, [0.05, 3.1, 0.03], [0.06, 0, -0.07]), cyl2(0.06, 0.02, 1, [0.36, 2.2, 0], [0, 0, -0.9]), cyl2(0.055, 0.02, 0.8, [-0.28, 2.7, 0.08], [0.2, 0, 0.8]), cyl2(0.05, 0.015, 0.7, [0.02, 1.8, -0.3], [-1, 0, 0]), { g: new THREE37.CircleGeometry(1.25, 14).rotateX(-Math.PI / 2), at: [0, 0.03, 0], c: 1709843 }]), matte(16777215, { vertexColors: true }), 24);
+  char.count = 0;
+  put3(char, "tronco-queimado", 0);
+  char.castShadow = true;
+  const M7 = new THREE37.Matrix4(), Q2 = new THREE37.Quaternion(), UP4 = new THREE37.Vector3(0, 1, 0);
+  function ignite(i, t0) {
+    const t = info.trees[i];
+    if (!t || fires.some((f) => f.i === i)) return;
+    const m = fires.filter((f) => f.mesh).length < FIRES ? flame() : null;
+    if (m) {
+      m.position.set(t.x, t.y, t.z);
+      m.material.uniforms.tall.value = 4.6 * t.s;
+    }
+    fires.push({ i, t, t0, mesh: m, done: false });
+  }
+  const drop = (m) => {
+    root.remove(m);
+    m.material.dispose();
+  };
+  let list2 = [], now4 = [], clock2 = 9, local = 0, seen = -1;
+  const calm = { color: new THREE37.Color(), near: 0, far: 0, fog: null }, grey = new THREE37.Color(8227475), add2 = tone2.material.uniforms.add.value;
+  function release() {
+    if (calm.fog) {
+      calm.fog.color.copy(calm.color);
+      calm.fog.near = calm.near;
+      calm.fog.far = calm.far;
+      calm.fog = null;
+    }
+  }
+  return {
+    /** Partida nova ou volta para uma em andamento. burnt: [[árvore, instante do raio]]. */
+    set(server) {
+      release();
+      for (const f of fires) if (f.mesh) drop(f.mesh);
+      fires.length = 0;
+      char.count = 0;
+      char.visible = false;
+      nature()?.grow();
+      list2 = server.weather ?? forecast(server.seed, server.mode);
+      for (const [i, t] of server.burnt ?? []) ignite(i, t);
+      for (const b of bolts) {
+        b.age = 9;
+        b.mesh.visible = false;
+      }
+      flash2 = 0;
+      clock2 = 9;
+      seen = -1;
+    },
+    stop: release,
+    strike,
+    ignite,
+    setDetail(d) {
+      dropGeo.instanceCount = DROPS[d];
+    },
+    /** Força da chuva onde a câmera está, e o fogo mais perto: para os sons. */
+    get rain() {
+      return local;
+    },
+    get list() {
+      return list2;
+    },
+    get pools() {
+      let c = 0;
+      for (let i = 0; i < pools.length; i++) if (wet.array[i] > 0.03) c++;
+      return c;
+    },
+    get charred() {
+      return char.count;
+    },
+    get fire() {
+      let b = null, d0 = 45;
+      for (const f of fires) {
+        if (f.done) continue;
+        const d = Math.hypot(f.t.x - camera2.position.x, f.t.z - camera2.position.z);
+        if (d < d0) {
+          d0 = d;
+          b = f.t;
+        }
+      }
+      return b;
+    },
+    at: (x, z) => rainOn(now4, x, z),
+    update(dt, time) {
+      uTime.value = (uTime.value + dt) % 3600;
+      rainAt(list2, time, now4);
+      const e = camera2.position, target = rainOn(now4, e.x, e.z);
+      local = target;
+      drops3.visible = local > 0.02 && e.y < HIGH2;
+      drops3.material.uniforms.k.value = local;
+      flash2 *= Math.exp(-dt * 7);
+      const lit = flash2 * (Math.random() < 0.25 ? 0.55 : 1);
+      clouds.forEach((c, i) => {
+        const q = now4[i];
+        c.lid.visible = c.veil.visible = !!q && q.k > 0.01;
+        if (!q) return;
+        c.u.k.value = Math.min(1, q.k * 1.5);
+        c.u.r.value = q.r;
+        c.u.flash.value = q.storm ? lit : 0;
+        c.lid.position.set(q.x, HIGH2, q.z);
+        {
+          const w = q.r > 200 ? 900 : q.r * 1.25;
+          c.lid.scale.set(w, 1, w);
+        }
+        ;
+        c.veil.position.set(q.x, SEA - 1, q.z);
+        c.veil.scale.set(q.r, HIGH2 - SEA, q.r);
+      });
+      const dark = 0.5 * local;
+      tone2.visible = dark > 0.01 || lit > 0.01;
+      add2.setRGB(0.045 * local + lit * 0.26, 0.055 * local + lit * 0.29, 0.066 * local + lit * 0.37);
+      tone2.material.uniforms.keep.value = 1 - dark;
+      if (scene2.fog && local > 0.01) {
+        if (calm.fog !== scene2.fog) {
+          release();
+          calm.fog = scene2.fog;
+          calm.color.copy(scene2.fog.color);
+          calm.near = scene2.fog.near;
+          calm.far = scene2.fog.far;
+        }
+        scene2.fog.color.copy(calm.color).lerp(grey, local * 0.85);
+        scene2.fog.near = calm.near + (25 - calm.near) * local;
+        scene2.fog.far = calm.far + (430 - calm.far) * local;
+      } else release();
+      if ((clock2 += dt) > 1) {
+        clock2 = 0;
+        let any = false;
+        const jump = seen < 0 || time < seen || time - seen > 3;
+        pools.forEach((p, i) => {
+          if (jump) p.w = list2.length ? wetness(list2, p.x, p.z, time) : 0;
+          else {
+            const k = rainOn(now4, p.x, p.z);
+            p.w = Math.min(1, Math.max(0, p.w + (time - seen) * (k > 0.05 ? k / 40 : -1 / 420)));
+          }
+          wet.array[i] = p.w;
+          any ||= p.w > 0.03;
+        });
+        wet.needsUpdate = true;
+        water.visible = any;
+        seen = time;
+      }
+      water.material.uniforms.k.value = local;
+      for (const b of bolts) if (b.mesh.visible) {
+        b.age += dt;
+        b.mesh.material.opacity = b.age < 0.07 ? 1 : b.age < 0.12 ? 0.25 : b.age < 0.2 ? 0.95 : Math.max(0, 0.7 - (b.age - 0.2) * 3);
+        if (b.age > 0.45) b.mesh.visible = false;
+      }
+      for (const f of fires) {
+        if (f.done) continue;
+        const u = time - f.t0;
+        if (f.mesh) {
+          f.mesh.visible = Math.hypot(f.t.x - e.x, f.t.z - e.z) < 330;
+          f.mesh.material.uniforms.on.value = Math.min(1, u / 2.5) * Math.min(1, Math.max(0, (BURN + 9 - u) / 9));
+        }
+        if (u > BURN * 0.72 && !f.bare) {
+          f.bare = true;
+          nature()?.fell(f.i);
+          if (char.count < 24) {
+            Q2.setFromAxisAngle(UP4, f.t.turn);
+            M7.compose(A3.set(f.t.x, f.t.y - 0.05, f.t.z), Q2, B.setScalar(f.t.s));
+            char.setMatrixAt(char.count++, M7);
+            char.instanceMatrix.needsUpdate = true;
+            char.visible = true;
+          }
+        }
+        if (u > BURN + 9) {
+          f.done = true;
+          if (f.mesh) {
+            drop(f.mesh);
+            f.mesh = null;
+          }
+        }
+      }
+    }
+  };
+}
 
 // src/br/bombas.js
-import * as THREE37 from "three";
+import * as THREE38 from "three";
 var MAX4 = 700;
 var AIR2 = 12;
-var UP2 = new THREE37.Vector3(0, 1, 0);
+var UP2 = new THREE38.Vector3(0, 1, 0);
 function createBombs({ root, blocks: blocks2, ground, nature }) {
   const geo = (() => {
-    const N2 = 18, rings = [[0, 0.035, 1380621], [0.55, 0.04, 1840656], [1.05, 0.1, 2760984], [1.45, 0.24, 4864810], [1.8, 0.16, 5522735], [2.45, -0.05, 4143650]], pos = [], col2 = [], c = new THREE37.Color(), idx = [];
+    const N2 = 18, rings = [[0, 0.035, 1380621], [0.55, 0.04, 1840656], [1.05, 0.1, 2760984], [1.45, 0.24, 4864810], [1.8, 0.16, 5522735], [2.45, -0.05, 4143650]], pos = [], col2 = [], c = new THREE38.Color(), idx = [];
     const wob = (i, r) => r === 0 ? 0 : 1 + 0.13 * Math.sin(i * 2.1 + r * 1.7) + 0.09 * Math.sin(i * 4.7 + r * 5);
     rings.forEach(([r, y, hex], k) => {
       for (let i = 0; i < N2; i++) {
@@ -52907,9 +53440,9 @@ function createBombs({ root, blocks: blocks2, ground, nature }) {
       const a = k * N2 + i, b = k * N2 + (i + 1) % N2, d = a + N2, e = b + N2;
       idx.push(a, b, d, b, e, d);
     }
-    const g = new THREE37.BufferGeometry();
-    g.setAttribute("position", new THREE37.Float32BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE37.Float32BufferAttribute(col2, 3));
+    const g = new THREE38.BufferGeometry();
+    g.setAttribute("position", new THREE38.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE38.Float32BufferAttribute(col2, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
@@ -52918,9 +53451,9 @@ function createBombs({ root, blocks: blocks2, ground, nature }) {
   skin.polygonOffset = true;
   skin.polygonOffsetFactor = -2;
   skin.polygonOffsetUnits = -2;
-  skin.side = THREE37.DoubleSide;
+  skin.side = THREE38.DoubleSide;
   const inst = (g, m, n3) => {
-    const o = new THREE37.InstancedMesh(g, m, n3);
+    const o = new THREE38.InstancedMesh(g, m, n3);
     o.count = 0;
     o.visible = false;
     o.frustumCulled = false;
@@ -52929,10 +53462,10 @@ function createBombs({ root, blocks: blocks2, ground, nature }) {
     root.add(o);
     return o;
   };
-  const pits = inst(geo, skin, MAX4), shells = inst(blocks2([{ g: new THREE37.CylinderGeometry(0.2, 0.2, 1.1, 10), at: [0, 0, 0], c: 3949114 }, { g: new THREE37.SphereGeometry(0.2, 10, 6), at: [0, -0.55, 0], c: 3949114 }, { g: new THREE37.CylinderGeometry(0.205, 0.205, 0.1, 10), at: [0, -0.3, 0], c: 13213738 }, [0.6, 0.34, 0.03, 0, 0.62, 0, 2764328], [0.03, 0.34, 0.6, 0, 0.62, 0, 2764328]]), matte(16777215, { vertexColors: true }), AIR2);
+  const pits = inst(geo, skin, MAX4), shells = inst(blocks2([{ g: new THREE38.CylinderGeometry(0.2, 0.2, 1.1, 10), at: [0, 0, 0], c: 3949114 }, { g: new THREE38.SphereGeometry(0.2, 10, 6), at: [0, -0.55, 0], c: 3949114 }, { g: new THREE38.CylinderGeometry(0.205, 0.205, 0.1, 10), at: [0, -0.3, 0], c: 13213738 }, [0.6, 0.34, 0.03, 0, 0.62, 0, 2764328], [0.03, 0.34, 0.6, 0, 0.62, 0, 2764328]]), matte(16777215, { vertexColors: true }), AIR2);
   shells.name = "bombas";
   pits.name = "crateras";
-  const m4 = new THREE37.Matrix4(), q = new THREE37.Quaternion(), q22 = new THREE37.Quaternion(), p = new THREE37.Vector3(), s = new THREE37.Vector3(), n2 = new THREE37.Vector3();
+  const m4 = new THREE38.Matrix4(), q = new THREE38.Quaternion(), q22 = new THREE38.Quaternion(), p = new THREE38.Vector3(), s = new THREE38.Vector3(), n2 = new THREE38.Vector3();
   function crater2(x, z) {
     if (pits.count >= MAX4) return;
     const y = ground(x, z), k = Math.abs(Math.sin(x * 12.9 + z * 78.2)) % 1, e = 1.2;
@@ -52976,20 +53509,20 @@ function createBombs({ root, blocks: blocks2, ground, nature }) {
 }
 
 // src/br/segredos.js
-import * as THREE38 from "three";
-var UP3 = new THREE38.Vector3(0, 1, 0);
+import * as THREE39 from "three";
+var UP3 = new THREE39.Vector3(0, 1, 0);
 var FALL_TIME = 3.6;
 function createSecrets({ root, info, blocks: blocks2 }) {
-  const solid = matte(16777215, { vertexColors: true }), g = new THREE38.Group();
+  const solid = matte(16777215, { vertexColors: true }), g = new THREE39.Group();
   root.add(g);
   const mesh2 = (geometry2, material2 = solid, to2 = g) => {
-    const m = new THREE38.Mesh(geometry2, material2);
+    const m = new THREE39.Mesh(geometry2, material2);
     m.raycast = () => {
     };
     to2.add(m);
     return m;
   };
-  const glow = (c, a) => new THREE38.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false, blending: THREE38.AdditiveBlending });
+  const glow = (c, a) => new THREE39.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false, blending: THREE39.AdditiveBlending });
   const slab4 = ({ plug: b }) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, 10328721];
   let walls = null;
   const S2 = {
@@ -53001,16 +53534,16 @@ function createSecrets({ root, info, blocks: blocks2 }) {
       [0.09, 0.46, 0.34, -0.06, 1.3, 0.42, 1777186],
       ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((k) => [0.03, 0.06, 0.06, -0.01, 1.36 - r * 0.085, 0.34 + k * 0.08, 11449528]))
     ]),
-    screen: new THREE38.BoxGeometry(0.02, 0.06, 0.24).translate(-0.01, 1.46, 0.42),
-    crack: new THREE38.PlaneGeometry(0.5, 2.3).rotateX(-Math.PI / 2).translate(0.27, 0.02, 0),
+    screen: new THREE39.BoxGeometry(0.02, 0.06, 0.24).translate(-0.01, 1.46, 0.42),
+    crack: new THREE39.PlaneGeometry(0.5, 2.3).rotateX(-Math.PI / 2).translate(0.27, 0.02, 0),
     // Bancadas de aço nas duas laterais e um expositor no fundo, onde ficam as armas.
     room: blocks2([...[-1, 1].flatMap((k) => [[4.6, 0.1, 0.9, 0, 0.72, k * 2.85, 3817542], [4.6, 0.03, 0.06, 0, 0.785, k * 2.42, 16761415], ...[-2.1, 0, 2.1].map((x) => [0.12, 0.68, 0.7, x, 0.34, k * 2.85, 2764081]), [4.6, 1.25, 0.06, 0, 1.55, k * 3.86, 4860450]]), [0.9, 0.1, 3.3, -2.95, 0.72, 0, 3817542], [0.06, 0.03, 3.3, -2.52, 0.785, 0, 16761415], ...[-1.4, 1.4].map((z) => [0.7, 0.68, 0.12, -2.95, 0.34, z, 2764081]), [0.06, 1.3, 3.3, -3.92, 1.55, 0, 4860450]]),
     lamps: blocks2([-1, 1].flatMap((k) => [[7.4, 0.06, 0.1, 0, 2.62, k * 3.8, 16770992], [1.6, 0.05, 0.12, 0, 2.86, k * 1.2, 16774104]]))
   };
-  const lit = new THREE38.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), warm = matte(16777215, { vertexColors: true }), gleam = glow(16758062, 0.35);
+  const lit = new THREE39.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), warm = matte(16777215, { vertexColors: true }), gleam = glow(16758062, 0.35);
   warm.emissive.setHex(3812376);
   const doors = info.pits.map((p) => {
-    const g2 = new THREE38.Group(), leaf = new THREE38.Group(), room = new THREE38.Group(), led = new THREE38.MeshBasicMaterial({ color: 16758062, toneMapped: false });
+    const g2 = new THREE39.Group(), leaf = new THREE39.Group(), room = new THREE39.Group(), led = new THREE39.MeshBasicMaterial({ color: 16758062, toneMapped: false });
     g.add(g2, room);
     g2.add(leaf);
     g2.position.set(p.door.x, 0.06, p.door.z);
@@ -53023,22 +53556,22 @@ function createSecrets({ root, info, blocks: blocks2 }) {
     return { p, on: false, open: false, slide: 0, door: g2, leaf, room, led, crack };
   });
   const pc = mesh2(blocks2([[0.34, 0.28, 0.3, 0, 0.27, -0.04, 10262148], [0.27, 0.19, 0.02, 0, 0.285, 0.115, 1318938], [0.4, 0.1, 0.36, 0, 0.07, -0.04, 9077876], [0.1, 0.015, 0.01, 0.1, 0.075, 0.143, 3815990], [0.36, 0.03, 0.13, 0, 0.02, 0.25, 11051664], ...[0, 1, 2].map((r) => [0.32, 0.012, 0.025, 0, 0.038, 0.215 + r * 0.033, 7235932])]));
-  const rocket = new THREE38.Group();
+  const rocket = new THREE39.Group();
   root.add(rocket);
   rocket.visible = false;
-  mesh2(new THREE38.CylinderGeometry(1.3, 1.3, 12, 14), matte(14277852), rocket);
-  mesh2(new THREE38.ConeGeometry(1.3, 3.6, 14).translate(0, 7.8, 0), matte(12071466), rocket);
-  for (let i = 0; i < 4; i++) mesh2(new THREE38.BoxGeometry(2.6, 2.4, 0.2).translate(1.6, -5, 0).rotateY(i * Math.PI / 2), matte(12071466), rocket);
-  mesh2(new THREE38.ConeGeometry(1.1, 16, 12).rotateX(Math.PI).translate(0, -14, 0), glow(16752688, 0.7), rocket);
-  const cloud = new THREE38.Group();
+  mesh2(new THREE39.CylinderGeometry(1.3, 1.3, 12, 14), matte(14277852), rocket);
+  mesh2(new THREE39.ConeGeometry(1.3, 3.6, 14).translate(0, 7.8, 0), matte(12071466), rocket);
+  for (let i = 0; i < 4; i++) mesh2(new THREE39.BoxGeometry(2.6, 2.4, 0.2).translate(1.6, -5, 0).rotateY(i * Math.PI / 2), matte(12071466), rocket);
+  mesh2(new THREE39.ConeGeometry(1.1, 16, 12).rotateX(Math.PI).translate(0, -14, 0), glow(16752688, 0.7), rocket);
+  const cloud = new THREE39.Group();
   root.add(cloud);
   cloud.visible = false;
-  const smoke3 = new THREE38.MeshLambertMaterial({ color: 7035472, emissive: 16738848, emissiveIntensity: 1 });
-  const cap2 = mesh2(new THREE38.TorusGeometry(26, 17, 12, 24).rotateX(Math.PI / 2).translate(0, 96, 0), smoke3, cloud);
-  mesh2(new THREE38.SphereGeometry(30, 18, 12).scale(1, 0.75, 1).translate(0, 104, 0), smoke3, cloud);
-  mesh2(new THREE38.CylinderGeometry(11, 24, 96, 18, 1, true).translate(0, 46, 0), smoke3, cloud);
-  const ring2 = mesh2(new THREE38.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE38.MeshBasicMaterial({ color: 16769200, transparent: true, depthWrite: false, side: THREE38.DoubleSide }), cloud);
-  const from2 = new THREE38.Vector3(), to = new THREE38.Vector3(), dir = new THREE38.Vector3();
+  const smoke3 = new THREE39.MeshLambertMaterial({ color: 7035472, emissive: 16738848, emissiveIntensity: 1 });
+  const cap2 = mesh2(new THREE39.TorusGeometry(26, 17, 12, 24).rotateX(Math.PI / 2).translate(0, 96, 0), smoke3, cloud);
+  mesh2(new THREE39.SphereGeometry(30, 18, 12).scale(1, 0.75, 1).translate(0, 104, 0), smoke3, cloud);
+  mesh2(new THREE39.CylinderGeometry(11, 24, 96, 18, 1, true).translate(0, 46, 0), smoke3, cloud);
+  const ring2 = mesh2(new THREE39.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE39.MeshBasicMaterial({ color: 16769200, transparent: true, depthWrite: false, side: THREE39.DoubleSide }), cloud);
+  const from2 = new THREE39.Vector3(), to = new THREE39.Vector3(), dir = new THREE39.Vector3();
   return {
     /** Começo da partida: quais portas existem. */
     set(panels) {
@@ -53116,13 +53649,13 @@ function createSecrets({ root, info, blocks: blocks2 }) {
 var NEAR4 = 38;
 var MAX5 = 2400;
 var CHUTE = 0.7;
-var up2 = new THREE39.Vector3(0, 1, 0);
+var up2 = new THREE40.Vector3(0, 1, 0);
 function bevel(w, h, d, b = Math.min(w, h, d) * 0.18) {
-  const x = w / 2 - b, y = h / 2 - b, r = new THREE39.Shape([new THREE39.Vector2(-x, -y), new THREE39.Vector2(x, -y), new THREE39.Vector2(x, y), new THREE39.Vector2(-x, y)]);
-  return new THREE39.ExtrudeGeometry(r, { depth: d - b * 2, steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }).translate(0, 0, b - d / 2);
+  const x = w / 2 - b, y = h / 2 - b, r = new THREE40.Shape([new THREE40.Vector2(-x, -y), new THREE40.Vector2(x, -y), new THREE40.Vector2(x, y), new THREE40.Vector2(-x, y)]);
+  return new THREE40.ExtrudeGeometry(r, { depth: d - b * 2, steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }).translate(0, 0, b - d / 2);
 }
-function blocks(list2, soft5 = false) {
-  const pos = [], nor = [], col2 = [], c = new THREE39.Color();
+function blocks(list2, soft6 = false) {
+  const pos = [], nor = [], col2 = [], c = new THREE40.Color();
   for (const o of list2) {
     let g2;
     if (o.g) {
@@ -53132,7 +53665,7 @@ function blocks(list2, soft5 = false) {
       c.setHex(o.c);
     } else {
       const [w, h, d, x, y, z, color, rz = 0] = o;
-      g2 = (soft5 ? bevel(w, h, d) : new THREE39.BoxGeometry(w, h, d)).rotateZ(rz).translate(x, y, z);
+      g2 = (soft6 ? bevel(w, h, d) : new THREE40.BoxGeometry(w, h, d)).rotateZ(rz).translate(x, y, z);
       c.setHex(color);
     }
     if (g2.index) g2 = g2.toNonIndexed();
@@ -53140,14 +53673,14 @@ function blocks(list2, soft5 = false) {
     nor.push(...g2.attributes.normal.array);
     for (let i = 0; i < g2.attributes.position.count; i++) col2.push(c.r, c.g, c.b);
   }
-  const g = new THREE39.BufferGeometry();
-  g.setAttribute("position", new THREE39.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE39.Float32BufferAttribute(nor, 3));
-  g.setAttribute("color", new THREE39.Float32BufferAttribute(col2, 3));
+  const g = new THREE40.BufferGeometry();
+  g.setAttribute("position", new THREE40.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE40.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE40.Float32BufferAttribute(col2, 3));
   return g;
 }
-var tube4 = (r, h, at, c, turn2, r22 = r, n2 = 12) => ({ g: new THREE39.CylinderGeometry(r22, r, h, n2), at, c, turn: turn2 });
-var ball = (r, k, at, c, low = Math.PI / 2, turn2) => ({ g: new THREE39.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn: turn2 });
+var tube4 = (r, h, at, c, turn2, r22 = r, n2 = 12) => ({ g: new THREE40.CylinderGeometry(r22, r, h, n2), at, c, turn: turn2 });
+var ball = (r, k, at, c, low = Math.PI / 2, turn2) => ({ g: new THREE40.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, low).scale(...k), at, c, turn: turn2 });
 var ammo = (c, big = 1) => {
   const nx = big > 1.4 ? 4 : 6, nz = big > 1.4 ? 2 : 3, r = 0.0105 * big, long2 = 0.05 * big, l = [[0.25, 0.1, 0.15, 0, 0.05, 0, 9072458], [0.2515, 0.045, 0.1515, 0, 0.045, 0, c], [0.232, 8e-3, 0.132, 0, 0.1, 0, 2826520], [0.25, 6e-3, 0.075, 0, 0.108, 0.108, 10716506], [0.1, 0.02, 0.153, 0, 0.045, 0, 15788763]];
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
@@ -53161,8 +53694,8 @@ var ammo = (c, big = 1) => {
   return l;
 };
 var slab3 = (points, h, y, c, b = 0.018) => {
-  const sh = new THREE39.Shape(points.map(([x, z]) => new THREE39.Vector2(x, -z)));
-  return { g: new THREE39.ExtrudeGeometry(sh, { depth: Math.max(1e-3, h - b * 2), steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }).rotateX(-Math.PI / 2), at: [0, y + b, 0], c };
+  const sh = new THREE40.Shape(points.map(([x, z]) => new THREE40.Vector2(x, -z)));
+  return { g: new THREE40.ExtrudeGeometry(sh, { depth: Math.max(1e-3, h - b * 2), steps: 1, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }).rotateX(-Math.PI / 2), at: [0, y + b, 0], c };
 };
 var mirror2 = (p) => [...p, ...p.slice().reverse().map(([x, z]) => [-x, z])];
 var vest = (c, dark, trim2) => [
@@ -53198,36 +53731,36 @@ var SCALE4 = { mm9: 0.72, c556: 0.76, c762: 0.8, c50: 0.86, bandagem: 0.62, avan
 var sizeOf3 = (k) => SCALE4[k] ?? (k[0] === "v" ? 0.86 : 0.82);
 var keyOf = (it) => it.kind === "gun" || it.kind === "knife" ? it.what : it.kind === "vest" || it.kind === "helmet" ? `${it.kind}_${it.what}` : it.what;
 function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) {
-  const root = new THREE39.Group();
+  const root = new THREE40.Group();
   root.name = "battle-royale";
   scene2.add(root);
-  const m4 = new THREE39.Matrix4(), q = new THREE39.Quaternion(), p = new THREE39.Vector3(), s = new THREE39.Vector3(1, 1, 1), color = new THREE39.Color();
+  const m4 = new THREE40.Matrix4(), q = new THREE40.Quaternion(), p = new THREE40.Vector3(), s = new THREE40.Vector3(1, 1, 1), color = new THREE40.Color();
   const solid = matte(16777215, { vertexColors: true });
   const inst = (geometry2, material2, n2) => {
-    const m = new THREE39.InstancedMesh(geometry2, material2, n2);
+    const m = new THREE40.InstancedMesh(geometry2, material2, n2);
     m.count = 0;
     m.frustumCulled = false;
     m.raycast = () => {
     };
-    m.instanceMatrix.setUsage(THREE39.DynamicDrawUsage);
+    m.instanceMatrix.setUsage(THREE40.DynamicDrawUsage);
     root.add(m);
     return m;
   };
-  const kinds = {}, tint = TIERS.map((t) => new THREE39.Color(t.color));
+  const kinds = {}, tint = TIERS.map((t) => new THREE40.Color(t.color));
   const kind = (k) => kinds[k] ??= SHAPES[k] ? { mesh: inst(blocks(SHAPES[k], true), solid, 64), lift: 5e-3, size: sizeOf3(k) } : (() => {
     const w = worldItem(k);
     return { mesh: inst(w.geometry, w.material, 32), lift: NADES3[k] ? 0.09 : w.half + 0.01, size: NADES3[k] ? 1.9 : 1 };
   })();
-  const far3 = inst(new THREE39.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(16777215), MAX5);
+  const far3 = inst(new THREE40.BoxGeometry(0.42, 0.1, 0.18).translate(0, 0.06, 0), matte(16777215), MAX5);
   far3.setColorAt(0, tint[0]);
-  const beamGeo = new THREE39.BufferGeometry();
-  beamGeo.setAttribute("position", new THREE39.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
-  beamGeo.setAttribute("part", new THREE39.Float32BufferAttribute([0, 0, 0, 0, 1, 1, 1, 1], 1));
+  const beamGeo = new THREE40.BufferGeometry();
+  beamGeo.setAttribute("position", new THREE40.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
+  beamGeo.setAttribute("part", new THREE40.Float32BufferAttribute([0, 0, 0, 0, 1, 1, 1, 1], 1));
   beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]);
-  const beam2 = inst(beamGeo, new THREE39.ShaderMaterial({
+  const beam2 = inst(beamGeo, new THREE40.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE39.DoubleSide,
+    side: THREE40.DoubleSide,
     toneMapped: false,
     vertexShader: `attribute float part; varying vec2 vAt; varying vec3 vTint; varying float vPart, vFar;
       void main() { vec3 at = instanceMatrix[3].xyz; float d = distance(at, cameraPosition), wide = 0.12 * max(1.0, d / 14.0), tall = 1.0 + min(2.0, d / 16.0); vec2 side = normalize(vec2(cameraPosition.z - at.z, at.x - cameraPosition.x) + 1e-5);
@@ -53275,7 +53808,7 @@ function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) 
       m.visible = m.count > 0;
     }
   }
-  const WOOD = 8016432, PLANK = 6176034, IN = 1840144, half = (r, w, c, x = 0) => ({ g: new THREE39.CylinderGeometry(r, r, w, 14, 1, false, 0, Math.PI), at: [x, 0, -0.34], turn: [0, 0, Math.PI / 2], c });
+  const WOOD = 8016432, PLANK = 6176034, IN = 1840144, half = (r, w, c, x = 0) => ({ g: new THREE40.CylinderGeometry(r, r, w, 14, 1, false, 0, Math.PI), at: [x, 0, -0.34], turn: [0, 0, Math.PI / 2], c });
   const chestBody = blocks([[1.1, 0.06, 0.68, 0, 0.05, 0, PLANK], [1.1, 0.44, 0.07, 0, 0.27, -0.305, WOOD], [1.1, 0.44, 0.07, 0, 0.27, 0.305, WOOD], [0.07, 0.44, 0.68, -0.515, 0.27, 0, WOOD], [0.07, 0.44, 0.68, 0.515, 0.27, 0, WOOD], [1, 0.03, 0.58, 0, 0.1, 0, IN], ...[0.17, 0.32].map((y) => [1.102, 0.015, 0.684, 0, y, 0, PLANK]).map((b) => [b[0], b[1], 0.01, 0, b[4], -0.342, PLANK])], true);
   const chestMetal = blocks([...[-0.4, 0.4].flatMap((x) => [[0.09, 0.5, 0.03, x, 0.25, -0.345, 16777215], [0.09, 0.5, 0.03, x, 0.25, 0.345, 16777215]]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [0.07, 0.5, 0.07, x * 0.53, 0.25, z * 0.32, 14211288])), [1.12, 0.05, 0.03, 0, 0.47, -0.345, 16777215], [0.17, 0.15, 0.04, 0, 0.4, -0.355, 16777215], tube4(0.025, 0.05, [0, 0.4, -0.375], 1382170, [Math.PI / 2, 0, 0])], true);
   const lidWood = blocks([half(0.34, 1.08, WOOD), [1, 0.02, 0.6, 0, 5e-3, -0.34, IN]]), lidMetal = blocks([half(0.355, 0.09, 16777215, -0.4), half(0.355, 0.09, 16777215, 0.4), half(0.35, 0.05, 15263976, -0.53), half(0.35, 0.05, 15263976, 0.53), [0.12, 0.13, 0.04, 0, 0, -0.7, 16777215]]);
@@ -53288,8 +53821,8 @@ function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) 
       m4.compose(p, q, s);
       for (const m of boxes) m.setMatrixAt(i, m4);
       boxes[1].setColorAt(i, color.setHex(chestTint[c.tier]));
-      const back2 = new THREE39.Vector3(0, 0.49, 0.34).applyQuaternion(q);
-      if (c.open) q.multiply(new THREE39.Quaternion().setFromAxisAngle(new THREE39.Vector3(1, 0, 0), 1.75));
+      const back2 = new THREE40.Vector3(0, 0.49, 0.34).applyQuaternion(q);
+      if (c.open) q.multiply(new THREE40.Quaternion().setFromAxisAngle(new THREE40.Vector3(1, 0, 0), 1.75));
       m4.compose(p.add(back2), q, s);
       for (const m of lids) m.setMatrixAt(i, m4);
       lids[1].setColorAt(i, color);
@@ -53303,13 +53836,13 @@ function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) 
     }
   }
   const dropBox = blocks([[1.5, 1.1, 1.1, 0, 0.55, 0, 12071466], [1.54, 0.12, 1.14, 0, 0.3, 0, 15131868], [1.54, 0.12, 1.14, 0, 0.85, 0, 15131868], [0.14, 1.14, 1.14, -0.45, 0.56, 0, 2764081], [0.14, 1.14, 1.14, 0.45, 0.56, 0, 2764081]]), drops3 = [];
-  const PUFFS2 = 56, smokeGeo = new THREE39.InstancedBufferGeometry();
-  smokeGeo.setAttribute("position", new THREE39.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  const PUFFS2 = 56, smokeGeo = new THREE40.InstancedBufferGeometry();
+  smokeGeo.setAttribute("position", new THREE40.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   smokeGeo.setIndex([0, 1, 2, 0, 2, 3]);
   smokeGeo.instanceCount = PUFFS2;
-  smokeGeo.setAttribute("seat", new THREE39.InstancedBufferAttribute(Float32Array.from({ length: PUFFS2 * 2 }, (_, i) => i % 2 ? (i >> 1) * 0.618 % 1 : (PUFFS2 - 1 - (i >> 1)) / PUFFS2), 2));
+  smokeGeo.setAttribute("seat", new THREE40.InstancedBufferAttribute(Float32Array.from({ length: PUFFS2 * 2 }, (_, i) => i % 2 ? (i >> 1) * 0.618 % 1 : (PUFFS2 - 1 - (i >> 1)) / PUFFS2), 2));
   const smokeOf = () => {
-    const m = new THREE39.Mesh(smokeGeo, new THREE39.ShaderMaterial({
+    const m = new THREE40.Mesh(smokeGeo, new THREE40.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: { t: { value: 0 }, on: { value: 0 } },
@@ -53340,8 +53873,8 @@ function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) 
     ;
     list2.forEach((c, i) => {
       if (!drops3[i]) {
-        const g2 = drops3[i] = new THREE39.Group();
-        g2.add(new THREE39.Mesh(dropBox, solid), smokeOf());
+        const g2 = drops3[i] = new THREE40.Group();
+        g2.add(new THREE40.Mesh(dropBox, solid), smokeOf());
         g2.traverse((o) => {
           o.raycast = () => {
           };
@@ -53361,8 +53894,8 @@ function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) 
       }
     });
   }
-  const secrets = createSecrets({ root, info, blocks }), bombs = createBombs({ root, blocks, ground, nature });
-  const G6 = 6253144, D = 4146748, plane = new THREE39.Mesh(blocks([
+  const { solids: solids2 } = info, secrets = createSecrets({ root, info, blocks }), bombs = createBombs({ root, blocks, ground, nature }), weather = createWeather({ root, scene: scene2, camera: camera2, info, solids: solids2, ground, blocks, nature });
+  const G6 = 6253144, D = 4146748, plane = new THREE40.Mesh(blocks([
     [3, 3, 17, 0, 0, 0, G6],
     [2.4, 2.4, 3, 0, -0.1, -9.6, G6],
     [2.5, 0.9, 0.6, 0, 0.7, -10.6, 10470360],
@@ -53372,20 +53905,20 @@ function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) 
     [1.8, 1.2, 0.3, 0, -0.6, 8.7, 2237738],
     ...[-9, -4.5, 4.5, 9].flatMap((x) => [[1.1, 1.1, 3, x, 1.2, -2.4, G6], [0.3, 0.3, 0.6, x, 1.2, -4.1, 2237738]])
   ]), solid), props = [-9, -4.5, 4.5, 9].map((x) => {
-    const m = new THREE39.Mesh(new THREE39.BoxGeometry(3.6, 0.22, 0.08), matte(2237738));
+    const m = new THREE40.Mesh(new THREE40.BoxGeometry(3.6, 0.22, 0.08), matte(2237738));
     m.position.set(x, 1.2, -4.4);
     plane.add(m);
     return m;
   });
   plane.visible = false;
   root.add(plane);
-  const dome2 = new THREE39.SphereGeometry(2.7, 14, 5, 0, Math.PI * 2, 0, 1.15).scale(1, 0.62, 0.8).translate(0, 3.6, 0), dc = [];
+  const dome2 = new THREE40.SphereGeometry(2.7, 14, 5, 0, Math.PI * 2, 0, 1.15).scale(1, 0.62, 0.8).translate(0, 3.6, 0), dc = [];
   for (let i = 0, a = dome2.attributes.position; i < a.count; i++) {
     const k = Math.floor((Math.atan2(a.getZ(i), a.getX(i)) + Math.PI) / (Math.PI / 5)) % 2 ? 0.72 : 1;
     dc.push(k, k, k);
   }
-  dome2.setAttribute("color", new THREE39.Float32BufferAttribute(dc, 3));
-  const silk = new THREE39.MeshLambertMaterial({ vertexColors: true, side: THREE39.DoubleSide, transparent: true, depthWrite: false });
+  dome2.setAttribute("color", new THREE40.Float32BufferAttribute(dc, 3));
+  const silk = new THREE40.MeshLambertMaterial({ vertexColors: true, side: THREE40.DoubleSide, transparent: true, depthWrite: false });
   silk.onBeforeCompile = (h) => {
     h.fragmentShader = h.fragmentShader.replace("#include <opaque_fragment>", "diffuseColor.a = mix(0.3, 0.72, smoothstep(9.0, 24.0, length(vViewPosition)));\n#include <opaque_fragment>");
   };
@@ -53395,10 +53928,10 @@ function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) 
   chutes.setColorAt(0, color);
   const ropes = inst(blocks([-1, 1].flatMap((x) => [-0.28, 0.28].map((z) => [0.016, 3.5, 0.016, x * 0.95, 2.7, z, 2764081, -x * 0.5]))).scale(CHUTE, CHUTE, CHUTE).translate(0, 0.35, 0), solid, 40);
   let hung = 0;
-  const wall = new THREE39.Mesh(new THREE39.CylinderGeometry(1, 1, 170, 96, 1, true), new THREE39.ShaderMaterial({
+  const wall = new THREE40.Mesh(new THREE40.CylinderGeometry(1, 1, 170, 96, 1, true), new THREE40.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE39.DoubleSide,
+    side: THREE40.DoubleSide,
     toneMapped: false,
     uniforms: { t: { value: 0 }, r: { value: 1 } },
     vertexShader: "varying vec2 vUv; varying float h, far; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); h = w.y; far = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }",
@@ -53418,6 +53951,7 @@ function createVisual({ scene: scene2, camera: camera2, info, ground, nature }) 
     crates,
     secrets,
     bombs,
+    weather,
     dirty() {
       wait2 = 0;
     },
@@ -53791,7 +54325,7 @@ function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
   root.append(gotList);
   const gots = [];
   const codeBox = add2("brCode", "<span>Código desta partida</span><b></b><small>Decore: ele some quando você pular</small>"), glare = add2("brGlare"), fallen = add2("brFallen", "<b>Caído</b><span></span><div><i></i></div>"), team = add2("brTeam"), marksBox = add2("brMarks"), eye = add2("brWatch"), tips = add2("brTips", "<small></small><strong></strong><span></span><div><i></i></div>"), nuclear = add2("brNuke", "<h2>VITÓRIA NUCLEAR</h2><p></p>");
-  const table2 = add2("brTable", "<h2>Placar</h2><table><thead><tr><th>Jogador</th><th>Abates</th><th>Assist.</th><th>Dano</th><th>Situação</th><th>Ping</th></tr></thead><tbody></tbody></table>");
+  const table2 = add2("brTable", '<h2>Placar</h2><p class="how"></p><table><thead><tr><th>Jogador</th><th>Abates</th><th>Assist.</th><th>Dano</th><th>Situação</th><th>Ping</th></tr></thead><tbody></tbody></table>');
   const end = el6("section");
   end.id = "brEnd";
   end.hidden = true;
@@ -54060,6 +54594,8 @@ function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
   function paintTable(list2, me) {
     table2.querySelector("tbody").replaceChildren(...list2.map((p) => {
       const r = el6("tr", p.id === me ? "me" : "");
+      r.dataset.who = p.bot ? "bot" : p.id;
+      r.dataset.name = p.name;
       r.append(el6("td", "", p.name), el6("td", "", p.kills), el6("td", "", p.assists), el6("td", "", Math.round(p.damage)), el6("td", "", p.state === "down" ? "Caído" : p.state === "out" ? `${p.place || ""}º lugar` : p.state === "air" || p.state === "wait" ? "Descendo" : "Em jogo"), el6("td", "", p.bot ? "bot" : Number.isFinite(p.ping) ? `${p.ping} ms` : ""));
       return r;
     }));
@@ -54235,6 +54771,7 @@ function createRoyaleHud({ settings, onAgain, onExit, onWatch }) {
       blips = blips.filter((b) => b.t > 0);
       on(big, s.map);
       on(table2, s.table);
+      if (s.table) table2.querySelector(".how").textContent = s.pointer ? "Passe o mouse num nome para ver o KD geral e clique para abrir o perfil. Botão direito ou Esc fecha." : "Botão direito: soltar o cursor e ver o KD geral";
       if ((mapT -= dt) <= 0 && image) {
         mapT = 1 / 30;
         if (s.map) draw2(big, s, big.width / (HALF * 2), 0, 0, 0, true);
@@ -54513,13 +55050,13 @@ function createKeypad({ bus: bus2, input: input2 }) {
 }
 
 // src/br/acha-pc.js
-import * as THREE40 from "three";
+import * as THREE41 from "three";
 function createFinder({ root, camera: camera2, blocked }) {
-  const mat = new THREE40.MeshBasicMaterial({ color: 16727536, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false, fog: false }), g = new THREE40.Group();
+  const mat = new THREE41.MeshBasicMaterial({ color: 16727536, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false, fog: false }), g = new THREE41.Group();
   root.add(g);
   g.visible = false;
   for (const [w, h, d, y, z] of [[0.36, 0.3, 0.32, 0.27, -0.04], [0.42, 0.1, 0.4, 0.07, 0]]) {
-    const m = new THREE40.Mesh(new THREE40.BoxGeometry(w, h, d).translate(0, y, z), mat);
+    const m = new THREE41.Mesh(new THREE41.BoxGeometry(w, h, d).translate(0, y, z), mat);
     m.raycast = () => {
     };
     m.renderOrder = 999;
@@ -54531,7 +55068,7 @@ function createFinder({ root, camera: camera2, blocked }) {
   tag.style.cssText = 'position:fixed;left:0;top:0;z-index:30;display:none;pointer-events:none;padding:4px 10px;border-radius:4px;background:rgba(20,8,24,.82);border:1px solid #ff3df0;color:#fff;font:600 15px/1.25 "Saira Condensed",sans-serif;text-align:center;white-space:pre';
   document.body.append(tag);
   let on = false, allowed2 = false;
-  const p = new THREE40.Vector3();
+  const p = new THREE41.Vector3();
   addEventListener("keydown", (e) => {
     if (e.code === "KeyV" && !e.repeat && allowed2 && !blocked() && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? "")) on = !on;
   }, true);
@@ -54751,8 +55288,10 @@ function createHost({ transport, self: self2, server, slots: slots2, serial, met
   const word = (e) => e.type === "items" ? { type: "items", from: e.from, list: e.list.map(short) } : e.type === "taken" ? { type: "taken", item: e.item, by: e.by, part: e.part, n: e.it.n, vest: vests(e.vest), helmet: e.helmet, device: e.device } : e.type === "hurt" ? { ...e, amount: r2(e.amount), vest: vests(e.vest) } : e;
   function start2(g) {
     const p = server.actors.get(g.id), f = server.plane;
+    const burnt = server.burnt.map(([i, t]) => [i, r2(t)]);
     transport.send(g.id, {
       k: "go",
+      burnt,
       n: serial,
       ...meta,
       size: server.modeId,
@@ -54761,7 +55300,7 @@ function createHost({ transport, self: self2, server, slots: slots2, serial, met
       warm: r2(server.warm),
       phase: server.phase,
       seed: server.seed,
-      craters: server.craters.map(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]),
+      craters: [...server.craters, ...server.bombs.filter((b) => !b.roof).map((b) => [b.x, b.z])].map(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]),
       last: server.last,
       plane: { x: f.x, z: f.z, dx: f.dx, dz: f.dz, speed: f.speed, y: f.y, long: f.long },
       vaults: server.panels.map((v) => v ? v.open ? 2 : 1 : 0),
@@ -54917,7 +55456,7 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
     return typeof h === "string" && hasOwn(HELMETS, h) ? h : "";
   }
   let computer = xyz(m.computer);
-  const seed = int(m.seed, 2 ** 32) ?? 1, red = { x: 0, z: 0, r: 0, on: false }, craters = (Array.isArray(m.craters) ? m.craters.slice(0, 700) : []).filter((c) => Array.isArray(c) && num(c[0], -4e3, 4e3) !== null && num(c[1], -4e3, 4e3) !== null).map(([x, z]) => [x / 10, z / 10]);
+  const seed = int(m.seed, 2 ** 32) ?? 1, weather = forecast(seed, mode2), burnt = (Array.isArray(m.burnt) ? m.burnt.slice(0, 30) : []).filter((b) => Array.isArray(b) && info.trees?.[b[0]] && num(b[1], 0, 1e5) !== null), red = { x: 0, z: 0, r: 0, on: false }, craters = (Array.isArray(m.craters) ? m.craters.slice(0, 700) : []).filter((c) => Array.isArray(c) && num(c[0], -4e3, 4e3) !== null && num(c[1], -4e3, 4e3) !== null).map(([x, z]) => [x / 10, z / 10]);
   const list2 = [...actors.values()], own2 = actors.get(me), chests = info.chests.map((c, i) => ({ ...c, i, tier: clamp10(m.chests?.[i]?.[0] ?? 0, 0, 2), open: !!m.chests?.[i]?.[1] })).slice(0, m.chests?.length ?? 0), crates = (m.crates ?? []).map((c) => ({ ...c })), panels = info.pits.map((_, i) => m.vaults?.[i] ? { open: m.vaults[i] === 2 } : null);
   function private_(q) {
     own2.hp = num(q.hp, 0, 100) ?? own2.hp;
@@ -55040,6 +55579,12 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
       phase = "play";
       warm = 0;
     },
+    bolt(e) {
+      const q = [e.x, e.y, e.z].every((v) => num(v, -1e3, 1e3) !== null);
+      if (!q) return false;
+      e.tree = info.trees?.[e.tree] ? e.tree : -1;
+      if (e.tree >= 0) burnt.push([e.tree, time]);
+    },
     nuke() {
     },
     ping() {
@@ -55077,6 +55622,8 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
     zone,
     red,
     craters,
+    weather,
+    burnt,
     seed,
     inRed: (p) => red.on && Math.hypot(p.x - red.x, p.z - red.z) < red.r + 6,
     last: last2,
@@ -55168,7 +55715,7 @@ function createMirror({ m, info, me, place: place3, send, emit }) {
 }
 
 // src/br/partida.js
-var HAZE = new THREE41.Fog(12834528, 90, 1100);
+var HAZE = new THREE42.Fog(12834528, 90, 1100);
 var YARD2 = { x: -40, z: -160, r: 11, shown: 11 };
 var WARM2 = 14;
 var WARM_NET = 25;
@@ -55179,9 +55726,9 @@ var GLIDE = 7.5;
 var OPEN2 = 62;
 var NAMES4 = ["Sagui", "Tatu", "Onça", "Jacaré", "Carcará", "Sucuri", "Lobo-guará", "Tucano", "Capivara", "Piranha", "Gavião", "Arara", "Jaguatirica", "Quati", "Harpia", "Boto", "Tamanduá", "Caipora", "Saci", "Curupira", "Boitatá", "Cangaceiro", "Vaqueiro", "Pescador", "Garimpeiro", "Seringueiro", "Jangadeiro", "Tropeiro", "Bandeirante", "Sabiá", "Marimbondo", "Cascavel"];
 var ME = "eu";
-var v3 = (x = 0, y = 0, z = 0) => new THREE41.Vector3(x, y, z);
+var v3 = (x = 0, y = 0, z = 0) => new THREE42.Vector3(x, y, z);
 function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weapons2, characters: characters2, input: input2, camera: camera2, scene: scene2, view: view3, grenades: grenades2 = null, smoke: smoke3 = null, settings, drawIcon, audio: audio2, onAgain, onExit, onNeedClick = () => {
-} }) {
+}, scoreOpen = () => false }) {
   const state = { eyes: { on: false, scoped: false }, watching: null, phase: "end", falling: false }, hud2 = createRoyaleHud({ settings, onAgain, onExit, onWatch: async () => {
     await input2.capture();
     hud2.closeEnd();
@@ -55225,7 +55772,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     return p.y < 1.5 || world2.raycast(a, SKY2, 70, ray);
   };
   const keyOf2 = (a2) => keyName(settings.keysBR[a2]), nameOf = (id) => id === ME ? "Você" : by.get(id)?.name ?? "";
-  const GUN2 = (id) => id === "zona" ? "a zona" : id === "bomba" ? "bomba" : id === "none" ? "soco" : CONFIG.weapons[id]?.name ?? "";
+  const GUN2 = (id) => id === "zona" ? "a zona" : id === "bomba" ? "bomba" : id === "raio" ? "raio" : id === "none" ? "soco" : CONFIG.weapons[id]?.name ?? "";
   wireLevel();
   function start2(kind = "big") {
     const [k0, k1] = String(kind).split(":");
@@ -55348,6 +55895,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
   function dress() {
     scene2.fog = HAZE;
     visual ??= createVisual({ scene: scene2, camera: camera2, info: world2.info, ground, nature: () => world2.scenery?.nature });
+    visual.weather.set(server);
+    visual.weather.setDetail(CONFIG.quality[settings.quality]?.detail ?? 1);
     falling.length = 0;
     redSaid = false;
     visual.bombs.reset(server.craters);
@@ -55443,6 +55992,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     for (const [k, v] of [["sirene", "fecha"], ["aviso", "aviso"], ["fora", "fora"], ["campo", "parede"]]) audio2?.fetch(`zona.${k}`, `sons/zona-${v}.mp3`);
     for (const k of ["bandagem", "avancada", "kit", "lata"]) audio2?.fetch(`uso.${k}`, `sons/cura-${k}.mp3`);
     audio2?.fetch("br.bomba", "sons/bomba.mp3");
+    for (const [k, v] of [["chuva", "chuva"], ["temporal", "chuva-forte"], ["trovao", "trovao-perto"], ["trovoada", "trovao-longe"], ["fogo", "fogo"]]) audio2?.fetch(`br.${k}`, `sons/${v}.mp3`);
     audio2?.fetch("br.assobio", "sons/bomba-queda.mp3");
     for (let i = 0; i < world2.info.pits.length; i++) world2.toggle(`door${i}`, true);
     visual.secrets.set(server.panels);
@@ -55490,6 +56040,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     player2.limit.speed = 1;
     player2.limit.leap = 0;
     player2.limit.low = false;
+    visual?.weather.stop();
     scene2.fog = null;
     if (visual) visual.root.visible = false;
     if (self2) self2.rig.root.visible = false;
@@ -55759,7 +56310,30 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       if (d < 420) bus2.emit("som", { name: "br.bomba", position: b2.at, gain: 1.7, near: 26, group: "guns", priority: 3, travel: true, air: 0.12, solid: 0.7, wobble: 0.05 });
     }
   }
+  let shelter = false, shelterT = 0;
+  function sky(dt) {
+    const w = visual.weather;
+    w.update(dt, server.time);
+    const k = w.rain;
+    if ((shelterT -= dt) <= 0) {
+      shelterT = 0.25;
+      shelter = !!ground.covered(camera2.position);
+    }
+    if (k > 0.02) {
+      const loop = (id, gain, cut) => bus2.emit("loop", { id, name: `br.${id}`, gain: gain * (shelter ? 0.5 : 1), cutoff: shelter ? 1100 : cut });
+      loop("chuva", 0.75 * Math.min(1, k * 1.6), 9e3);
+      if (k > 0.5) loop("temporal", 0.6 * (k - 0.5) * 2, 7e3);
+    }
+    const f = w.fire;
+    if (f) bus2.emit("loop", { id: "fogo", name: "br.fogo", gain: 1, position: { x: f.x, y: f.y + 2, z: f.z }, near: 6 });
+  }
   const heard = {
+    bolt(e) {
+      visual.weather.strike(e);
+      if (e.tree >= 0) visual.weather.ignite(e.tree, server.time);
+      const d = Math.hypot(e.x - camera2.position.x, e.y - camera2.position.y, e.z - camera2.position.z), near = d < 110;
+      bus2.emit("som", { name: near ? "br.trovao" : "br.trovoada", gain: near ? 1.1 : Math.max(0.28, 0.75 - d / 900), delay: d / 340, wobble: 0.08, cutoff: shelter ? 2200 : 2e4 });
+    },
     bomb(e) {
       const b2 = { x: e.x, y: e.y, z: e.z, t: e.t, roof: !!e.roof, at: v3(e.x, e.y + 0.15, e.z) };
       falling.push(b2);
@@ -55875,7 +56449,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       cancel();
       spill();
       weapons2.setInventory({});
-      const k = by.get(e.by), why = k ? `${k.name} derrubou você com ${GUN2(e.weapon)}.` : e.weapon === "zona" ? "A zona pegou você." : e.weapon === "bomba" ? "Uma bomba da zona vermelha acertou você." : "";
+      const k = by.get(e.by), why = k ? `${k.name} derrubou você com ${GUN2(e.weapon)}.` : e.weapon === "zona" ? "A zona pegou você." : e.weapon === "raio" ? "Um raio atingiu você." : e.weapon === "bomba" ? "Uma bomba da zona vermelha acertou você." : "";
       if (e.back) hud2.note("Você caiu", `${why} Nos primeiros ${FREE_TIME / 60} minutos você volta de paraquedas.`, 4.5);
       else {
         result = why;
@@ -56319,7 +56893,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     }
   }
   const mates = () => server ? server.list.filter((q) => q !== me && q.team === me.team) : [];
-  const v4 = new THREE41.Vector3(), mark = [];
+  const v4 = new THREE42.Vector3(), mark = [];
   function marks() {
     mark.length = 0;
     const put3 = (x, y, z, o) => {
@@ -56574,6 +57148,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     finder.update(!net && !nuke && server.phase === "play", server.computer, server.code, PC_TIME - server.time);
     noises(dt);
     raid();
+    sky(dt);
     visual.zone(server.zone);
     visual.update(dt, server.items);
     world2.scenery?.update(dt, camera2.position);
@@ -57059,7 +57634,8 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
       yaw: seen ? camera2.rotation.y : player2.state.yaw,
       map: mapOn && !pack.open,
       crates: server.crates,
-      table: input2.isDown("score"),
+      table: input2.isDown("score") || scoreOpen(),
+      pointer: scoreOpen(),
       code: parts3.nuke && mine2?.stage === "plane" ? server.code : "",
       list: () => [...server.list].sort((x, y) => (x.state === "out") - (y.state === "out") || x.place - y.place || y.kills - x.kills)
     });
@@ -57134,6 +57710,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     hud: hud2,
     setQuality(q) {
       self2?.rig.setDetail(q.detail);
+      visual?.weather.setDetail(q.detail);
     }
   };
 }
@@ -57148,18 +57725,18 @@ var savedQuality = () => {
   }
 };
 var smoothEdges = savedQuality() !== "baixo";
-var renderer = new THREE42.WebGLRenderer({ canvas, antialias: smoothEdges, powerPreference: "high-performance", stencil: false });
-renderer.shadowMap.type = THREE42.PCFShadowMap;
+var renderer = new THREE43.WebGLRenderer({ canvas, antialias: smoothEdges, powerPreference: "high-performance", stencil: false });
+renderer.shadowMap.type = THREE43.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
-renderer.toneMapping = THREE42.ACESFilmicToneMapping;
+renderer.toneMapping = THREE43.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 renderer.autoClear = false;
 renderer.info.autoReset = false;
-var scene = new THREE42.Scene();
-var camera = new THREE42.PerspectiveCamera(60, 1, 0.05, 260);
+var scene = new THREE43.Scene();
+var camera = new THREE43.PerspectiveCamera(60, 1, 0.05, 260);
 camera.rotation.order = "YXZ";
-var viewScene = new THREE42.Scene();
-var viewCamera = new THREE42.PerspectiveCamera(50, 1, 0.01, 6);
+var viewScene = new THREE43.Scene();
+var viewCamera = new THREE43.PerspectiveCamera(50, 1, 0.01, 6);
 var bus = createBus();
 var input = createInput({ canvas, bus });
 var world = createWorld({ scene, renderer, bus });
@@ -57237,7 +57814,7 @@ bus.on("roundStart", () => {
   effects.reset();
   smoke2.reset();
 });
-var royale = createRoyale({ ...parts2, smoke: smoke2, scene, audio, settings: hud.settings, drawIcon: (id, c) => view2.drawIcon(renderer, id, c), onAgain: async () => {
+var royale = createRoyale({ ...parts2, scoreOpen: () => overlays.shown === "score", smoke: smoke2, scene, audio, settings: hud.settings, drawIcon: (id, c) => view2.drawIcon(renderer, id, c), onAgain: async () => {
   await input.capture();
   if (session) royale.nextGame();
   else restart();
@@ -57658,7 +58235,7 @@ resize();
 hud.setMode("menu");
 overlays.start();
 if (testing) {
-  window.__game = { music, THREE: THREE42, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, netBots, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
+  window.__game = { music, THREE: THREE43, CONFIG, scene, camera, viewScene, viewCamera, bus, input, world, player, characters, effects, grenades, smoke: smoke2, gearbar, weapons, drops: drops2, match: botMatch, facade: match, online, netBots, lobby, account, enterOnline, createLocal, createRtc, createSfu, localSignal, bots: bots2, royale, overlays, killcam, view: view2, audio, hud, renderer, step, render, play, pause, restart, exit, get mode() {
     return mode;
   } };
   step(0);
