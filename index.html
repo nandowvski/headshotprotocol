@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="19cdced79541">
+<meta name="versao" content="0eda7db3174c">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -640,7 +640,7 @@ body[data-mode=playing]:has(#brEnd:not([hidden])) #hud{visibility:hidden}
 
 <main id="menu">
   <div id="news" role="status" hidden><p id="newsText"></p><button id="newsYes" type="button" class="go"></button><button id="newsNo" type="button"></button></div>
-  <small id="version">v0.030</small>
+  <small id="version">v0.040</small>
   <header class="brand"><h1>Headshot<br>Protocol</h1><span>beta</span></header>
   <nav class="home" aria-label="Menu">
     <button id="toModes" class="main" type="button">Jogar</button>
@@ -878,6 +878,9 @@ var CONFIG = {
     blend: 0.18
     // blend: tempo da transição de peso ao trocar de arma
   },
+  // Movimentação um pouco mais rápida no Treino e na Destruição (contra bots e online), EM TESTE. `on: false` devolve a de antes. O Battle Royale tem os números dele em br/regras.js.
+  // pace = velocidade do jogador; leap = velocidade no pulo em relação à corrida; bots = velocidade dos bots que pensam (os alvos do Treino seguem a rota de sempre).
+  fast: { on: true, pace: 1.15, leap: 1, bots: 1.1 },
   // Peso por categoria: velocidade (m/s) e resposta. O normal é correr (run); Shift anda sem barulho (walk). air = velocidade máxima no ar: só a faca emenda com folga um pulo por caixa no treino. accel/stop = tempo até ~95% da velocidade / até parar.
   weight: {
     knife: { walk: 3.52, run: 6.74, air: 5.3, accel: 0.12, stop: 0.1, sway: 0.55, bob: 0.8, lag: 0.6, fovRun: 7, fovBase: 3 },
@@ -7075,7 +7078,14 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
   let turn2 = 0;
   let recoilHold = 0, recoilW = 12;
   let driver = null;
-  const limit = { speed: 1, low: false, leap: 0, prone: false }, free = { on: false, yaw: 0, pitch: 0 };
+  const limit = { speed: 1, low: false, leap: 0, prone: false };
+  basePace();
+  const free = { on: false, yaw: 0, pitch: 0 };
+  function basePace() {
+    const F2 = CONFIG.fast;
+    limit.speed = F2.on ? F2.pace : 1;
+    limit.leap = F2.on ? F2.leap : 0;
+  }
   function lookAround() {
     const l = input2.consumeLook(), k = Math.exp(zoom.x);
     let up3 = -l.y * k, left = -l.x * k;
@@ -7358,9 +7368,8 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
   function reset() {
     home2 = driver = null;
     frozen = false;
-    limit.speed = 1;
+    basePace();
     limit.low = false;
-    limit.leap = 0;
     limit.prone = false;
     free.on = false;
     free.yaw = free.pitch = 0;
@@ -7462,7 +7471,7 @@ function createPlayer({ camera: camera2, world: world2, input: input2, bus: bus2
     setFrozen(on) {
       frozen = !!on;
     },
-    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low, leap }; leap: velocidade no pulo em relação à corrida (0 = a do jogo base). */
+    /** Battle Royale. fn(dt) devolve true quando já moveu o corpo neste quadro. limit: { speed, low, leap }; leap: velocidade no pulo em relação à corrida (0 = a velocidade de voo de CONFIG.weight). */
     setDriver(fn) {
       driver = fn;
     },
@@ -20838,7 +20847,7 @@ function createAudio({ bus: bus2, camera: camera2, world: world2 = null, charact
         strides[i] = 0.5;
         continue;
       }
-      const speed = Math.hypot(v.x, v.z), gait = c.crouching || speed < 3.7 ? "soft" : "run";
+      const speed = Math.hypot(v.x, v.z), gait = c.crouching || speed < 3.7 * (CONFIG.fast.on && !isle() ? CONFIG.fast.pace : 1) ? "soft" : "run";
       if (speed < 0.8) {
         strides[i] = 0.5;
         continue;
@@ -25255,6 +25264,7 @@ function createBots({ smoke: smoke3 = null, world: world2, characters: character
       units.push(u);
       c.seen = false;
       if (!c.brain || c.net) return;
+      c.pace = CONFIG.fast.on ? CONFIG.fast.bots : 1;
       const b = newBrain(c, i);
       b.unit = u;
       b.taste = rnd(0.2, 9);
@@ -56070,8 +56080,6 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     server = bots3 = me = null;
     fliers.length = 0;
     player2.setDriver(null);
-    player2.limit.speed = 1;
-    player2.limit.leap = 0;
     player2.limit.low = false;
     visual?.weather.stop();
     scene2.fog = null;

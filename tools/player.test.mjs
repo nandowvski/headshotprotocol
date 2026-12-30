@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../src/config.js'; import { createBus } from '../src/bus.js'; import { createPlayer } from '../src/player.js';
 import { stubWorld, stubInput, box } from './player.stub.js';
+const FAST = CONFIG.fast.on; CONFIG.fast.on = false; // aqui se confere a física de base; a movimentação rápida tem um bloco no fim
 let fails = 0, n = 0;
 const ok = (c, name, info = '') => { n++; if (!c) fails++; console.log(`${c ? 'ok  ' : 'FALHA'} ${name} ${info}`); };
 const near = (a, b, e) => Math.abs(a - b) <= e;
@@ -118,4 +119,12 @@ for (const f of RATES) { // personagens
   ok(bad === 0, 'maratona aleatória de 108 mil quadros', `falhas=${bad}`);
 }
 { const g = make([]); hold(g, 'forward', 'sprint'); for (let i = 0; i < 2e5; i++) g.step(1 / 200); const t = performance.now(); for (let i = 0; i < 2e5; i++) g.step(1 / 200); console.log(`custo: ${((performance.now() - t) / 200).toFixed(2)} µs por quadro`); }
+{ // movimentação rápida: liga e desliga num lugar só, e volta depois de o Battle Royale mexer nos limites
+  const F = CONFIG.fast, dash = (cat) => { const g = make([], cat); hold(g, 'forward', 'sprint'); g.run(1, 144); const v = g.s.speed, z = g.s.position.z; hold(g, 'jump'); g.step(1 / 144); while (!g.s.onGround) g.step(1 / 144); return [v, z - g.s.position.z, g]; };
+  for (const cat of ['knife', 'rifle']) { const w = CONFIG.weight[cat];
+    F.on = false; const [v0, d0] = dash(cat); F.on = true; const [v1, d1, g] = dash(cat); ok(near(v0, w.run, 0.01) && near(v1, w.run * F.pace, 0.01) && d1 > d0 * 1.2, `rápida com ${cat}`, `${v0.toFixed(2)} -> ${v1.toFixed(2)} m/s; pulo ${d0.toFixed(1)} -> ${d1.toFixed(1)} m`);
+    g.player.limit.speed = 0.5; g.player.limit.leap = 0; g.player.reset(); ok(g.player.limit.speed === F.pace && g.player.limit.leap === F.leap, 'reset devolve o ritmo do jogo');
+    F.on = false; g.player.reset(); ok(g.player.limit.speed === 1 && g.player.limit.leap === 0, 'desligada, volta ao de antes'); }
+  F.on = FAST;
+}
 console.log(`${n - fails}/${n} testes passaram`); process.exit(fails ? 1 : 0);
