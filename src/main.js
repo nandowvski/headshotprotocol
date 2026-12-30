@@ -243,7 +243,7 @@ function applySettings(s) {
   weapons.setAutoReload(s.autoReload);
   weapons.setScopeToggle(s.scopeRifle, s.scopeToggle);
   player.setFov(s.fov);
-  audio.setVolume(s.volume); music.setVolume(s.volume, s.music);
+  audio.setVolume(s.volume); audio.setAmbient?.(s.ambient); music.setVolume(s.volume, s.music);
   if (quality !== s.quality) {
     quality = s.quality;
     const q = CONFIG.quality[quality];

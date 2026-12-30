@@ -20,11 +20,15 @@ const FALL_RATE = { awp: 0.88, deagle: 0.88, python: 0.88, galil: 1.06, sg553: 1
 const EQUIP_RATE = { m4: 1.1, parafal: 0.88, deagle: 0.85, galil: 0.94, sg553: 1.05, aug: 1.14, mac10: 0.92, mp8: 1.1, scout: 1.16, glock: 1.05, usp: 0.94, fiveseven: 1.12 };
 const SOFT = { far: 2, close: 1, low: 0.07, high: 0.16 }; // passo de quem usa Shift ou Ctrl, ouvido por outros: metros e volume
 const STEP_GAIN = { run: 0.42, walk: 0, crouch: 0.06 }; // andar com Shift é silencioso
+const MY_STEP = 0.4; // o próprio passo não pode cobrir o dos outros (Nando, 30/12)
+// Passo, pulo e queda dos outros: volume a cada distância. Na ilha some aos 18 m; nos mapas fechados, aos 32 m.
+const REACH = { ilha: 18, arena: 32 };
 const PART_GAIN = { start: 0.65, magout: 0.72, magin: 0.76, bolt: 0.78, end: 0.65 };
 const SPINS = new Set(['python', 'deagle']); // giram no dedo ao sacar
 const STREAK_GAIN = [0.34, 0.42, 0.38, 0.36, 0.48]; // embaixo da voz do narrador
 const VOICE_GAIN = 0.95;
-const AIR = 0.045; // vento do ambiente: quase imperceptível, só para o silêncio não ser digital
+const AIR = 0.26; // vento gravado do ambiente, com a barra em 100%: sempre bem abaixo de um passo a 5 m
+const AIR_SYNTH = 0.05; // o vento de reserva, feito na hora
 const SILENT = { unlock() {}, setVolume() {}, update() {}, stats: () => ({ state: 'none', ready: 0, voices: 0 }) };
 
 const RING = [[3950, 0.62], [3957, 0.38], [7912, 0.1]]; // zumbido: duas notas quase iguais (batimento lento) e um brilho
@@ -129,17 +133,20 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     master.echo.buffer = b;
   }
   // Ambiente: duas cópias do mesmo vento defasadas em meia volta (ver 'air' em sounds.js). Só existe enquanto se joga.
-  let airSources = null;
+  let airSources = null, airLevel = 0.6;
+  const airName = () => (world?.name === 'ilha' ? 'amb.ilha' : 'amb.vento'), airGain = (real) => (real ? AIR : AIR_SYNTH) * airLevel ** 1.3;
   function startAir() {
-    const buffer = bank.get('air').buffers[0];
+    const real = context ? null : bank.get(airName())?.buffers[0], buffer = real ?? bank.get('air').buffers[0];
+    if (!context && !real) api.fetch(airName(), `sons/${airName().slice(4)}.mp3`).then(() => { if (bank.get(airName())?.buffers[0]) { stopAir(); startAir(); } }); // baixa uma vez; enquanto isso, o vento feito na hora
     if (!ambience || !live() || !playing || !buffer || airSources) return;
     const t = ctx.currentTime, from = Math.random() * buffer.duration;
     airSources = [0, 0.5].map((half) => {
       const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.connect(master.air);
       s.start(t, (from + half * buffer.duration) % buffer.duration); return s;
     });
-    master.air.gain.cancelScheduledValues(t); master.air.gain.setTargetAtTime(AIR, t, 0.5);
+    master.air.gain.cancelScheduledValues(t); master.air.gain.setTargetAtTime(airGain(real), t, 1.2); airReal = !!real;
   }
+  let airReal = false;
   function stopAir() {
     if (!ctx || !airSources) return;
     const t = ctx.currentTime;
@@ -177,7 +184,22 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     return free;
   }
 
-  function play(name, { gain = 1, rate = 1, pan = 0, cutoff = 20000, delay = 0, priority = PRIORITY.normal, group = 'world', tag = '', wobble = 0.03, tail = false } = {}) {
+  // Dois ouvidos, para fone: o som chega antes e mais claro no ouvido do lado de quem faz; o outro ouve depois e abafado pela cabeça.
+  // s: -1 esquerda a 1 direita; f: 1 na frente a -1 nas costas; up: -1 andar de baixo a 1 andar de cima.
+  function makeEars() {
+    const into = ctx.createGain(), tone = ctx.createBiquadFilter(), join = ctx.createChannelMerger(2); into.channelCount = 1; into.channelCountMode = 'explicit'; into.connect(tone);
+    const ear = [0, 1].map((i) => { const late = ctx.createDelay(0.002), head = ctx.createBiquadFilter(), loud = ctx.createGain(); head.type = 'highshelf'; head.frequency.value = 1400; tone.connect(late); late.connect(head); head.connect(loud); loud.connect(join, 0, i); return { late, head, loud }; });
+    return { into, tone, ear, out: join };
+  }
+  function setEars({ tone, ear }, { s, f, up }) {
+    const t = ctx.currentTime, k = Math.abs(s), far = s > 0 ? 0 : 1;
+    ear.forEach((e, i) => { const off = i === far ? k : 0; e.late.delayTime.setValueAtTime(0.00068 * off, t); e.head.gain.setValueAtTime(-16 * off, t); e.loud.gain.setValueAtTime(1 - 0.65 * off, t); });
+    // Em cima: fino, sem grave. Embaixo: só o grave. No mesmo andar: nas costas perde a presença que tem na frente.
+    const [type, hz, q, db] = up > 0.35 ? ['highpass', 300 + 500 * up, 0.7, 0] : up < -0.35 ? ['lowpass', 1500 - 700 * -up, 0.7, 0] : ['peaking', 3200, 0.8, f > 0 ? 5 * f : 11 * f];
+    tone.type = type; tone.frequency.setValueAtTime(hz, t); tone.Q.setValueAtTime(q, t); tone.gain.setValueAtTime(db, t);
+  }
+
+  function play(name, { gain = 1, rate = 1, ears = null, pan = 0, cutoff = 20000, delay = 0, priority = PRIORITY.normal, group = 'world', tag = '', wobble = 0.03, tail = false } = {}) {
     if (!live() || (group !== 'ui' && !playing)) return;
     const sound = bank.get(name), count = sound ? sound.buffers.length : 0;
     if (!count || gain < 0.004) return;
@@ -193,6 +215,11 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     voice.gain.gain.setValueAtTime(gain * (1 + (Math.random() * 2 - 1) * wobble * 2.5), ctx.currentTime);
     voice.filter.frequency.setValueAtTime(Math.min(cutoff, ctx.sampleRate * 0.49), ctx.currentTime);
     if (voice.pan) voice.pan.pan.setValueAtTime(pan, ctx.currentTime);
+    if (!!ears !== !!voice.both) { // troca o fim do canal: panorama simples ou dois ouvidos
+      if (voice.group) voice.out.disconnect(); voice.group = null; voice.gain.disconnect(); voice.both = !!ears; const plain = voice.pan || voice.gain;
+      if (ears) { voice.ears ??= makeEars(); voice.gain.connect(voice.ears.into); voice.out = voice.ears.out; } else { if (voice.pan) voice.gain.connect(voice.pan); voice.out = plain; }
+    }
+    if (ears) setEars(voice.ears, ears);
     if (voice.group !== group) { if (voice.group) voice.out.disconnect(); voice.out.connect(master[group]); voice.group = group; }
     source.connect(voice.filter);
     source.start(t);
@@ -201,7 +228,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   }
 
   // Quanto a parede tampa: 0 livre, 0,6 só o caminho direto, 1 também por cima. Vidro não conta.
-  const isle = () => world?.name === 'ilha', HEAR = 5.6; // Battle Royale: passo só se ouve de perto (5 m), mais alto a 3 m e muito a 1 m
+  const isle = () => world?.name === 'ilha';
   const arena = () => !!world && !!world.name && world.name !== 'treino';
   const ear = { x: 0, y: 0, z: 0 }, ray = { x: 0, y: 0, z: 0 };
   function wall(x, y, z, d) {
@@ -501,18 +528,24 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   });
   on('playerDeath', () => { fadeTag('handling', 0.02); fadeTag('plant', 0.02); fadeTag('defuse', 0.02); play('die', { group: 'feedback', priority: PRIORITY.feedback, gain: 1.15, delay: 0.03 }); });
 
+  /** Corpo de outra pessoa (passo, pulo, queda) nos dois ouvidos. O lado é medido no plano do chão: o pé fica 1,6 m abaixo do ouvido e isso não pode puxar o som para o meio. */
+  function bodyAt(name, p, { gain = 1, ...o } = {}) {
+    const e = camera.matrixWorld.elements, x = p.x - e[12], y = p.y - e[13], z = p.z - e[14], d = Math.hypot(x, y + 1.6, z), most = isle() ? REACH.ilha : REACH.arena; if (!(d < most)) return;
+    const flat = Math.hypot(x, z), i = 1 / Math.max(flat, 0.05), rl = Math.hypot(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl, near = Math.min(1, flat / 0.6);
+    const s = (x * rx + z * rz) * i * near, f = (x * rz - z * rx) * i * near, level = y + 1.6, up = Math.abs(level) > 1.8 ? Math.max(-1, Math.min(1, level / 3)) : 0; // andar de cima ou de baixo, não ladeira
+    const shut = wall(x, y + 0.9, z, d), k = (1 - d / most) ** 2.2;
+    play(name, { ...o, ears: { s, f, up }, gain: gain * (isle() ? 2.3 : 1.7) * k * (1 - 0.3 * shut), cutoff: Math.min(o.cutoff ?? 20000, 20000 / (1 + d * 0.16) * (up > 0.35 ? 1 : 1 - 0.72 * shut)), priority: d < 14 ? PRIORITY.normal : PRIORITY.step });
+  }
   // Passos do próprio jogador ficam no centro; longe da câmera (outros personagens), são posicionados.
-  const feet = (name, position, o) => {
-    const e = camera.matrixWorld.elements;
-    if (!position || Math.hypot(position.x - e[12], position.z - e[14]) <= 1.5) return play(name, o);
+  const feet = (name, position, o, other = false) => {
+    const e = camera.matrixWorld.elements, flat = position ? Math.hypot(position.x - e[12], position.z - e[14]) : 0;
+    if (!position || flat <= (other ? 0.35 : 1.5)) return play(name, { ...o, gain: o.gain * MY_STEP }); // 0,35: assistindo pelos olhos de um aliado
     if (!arena()) return playAt(name, position, o);
-    const d = Math.hypot(position.x - e[12], position.y - e[13], position.z - e[14]); // no Destruição o passo dos outros é informação: mais alto, e perto ganha de um impacto qualquer
-    if (isle()) { if (d < HEAR) playAt(name, position, { ...o, gain: o.gain * (d < 1.4 ? 3 : d < 3.2 ? 2 : 1), near: 5, priority: PRIORITY.normal }); return; }
-    if (d < 30) playAt(name, position, { ...o, gain: o.gain * 1.9, near: 7.5, priority: d < 14 ? PRIORITY.normal : o.priority });
+    bodyAt(name, position, o);
   };
-  function step(position, surface, gait, foot) {
+  function step(position, surface, gait, foot, other) {
     const f = foot === 'R' ? 'R' : 'L'; if (surface === 'sand' && isle() && position?.y > 6.2 && has(`step.grama.${f}`)) surface = 'grama'; // da praia para cima o chão é mato
-    feet(`step.${surface}.${f}`, position, { gain: STEP_GAIN[gait], rate: gait === 'run' ? 0.96 : 1.02, cutoff: gait === 'crouch' ? 3200 : 20000, pan: f === 'L' ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 });
+    feet(`step.${surface}.${f}`, position, { gain: STEP_GAIN[gait], rate: gait === 'run' ? 0.96 : 1.02, cutoff: gait === 'crouch' ? 3200 : 20000, pan: f === 'L' ? -0.12 : 0.12, priority: PRIORITY.step, wobble: 0.05 }, other);
   }
   on('footstep', ({ position, surface, gait, foot }) => {
     if (!STEP_GAIN[gait]) return;
@@ -520,24 +553,31 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     step(position, ground, gait, foot);
   });
   // Bots da IA: a mesma passada do jogador, medida na velocidade real do corpo. Andar devagar é silencioso para todos.
-  const strides = new Float32Array(32), down = { x: 0, y: -1, z: 0 }, sole = { x: 0, y: 0, z: 0 }, floor = {};
-  /** De -1 (esquerda) a 1 (direita), para sons colados em quem ouve. */
-  const side = (p, e) => { const x = p.x - e[12], z = p.z - e[14], l = Math.hypot(x, z); return l > 0.05 ? ((x * e[0] + z * e[2]) / l) * 0.6 : 0; };
+  const strides = new Float32Array(48), down = { x: 0, y: -1, z: 0 }, sole = { x: 0, y: 0, z: 0 }, floor = {};
+  const airs = new Float32Array(48), falls = new Float32Array(48); // segundos no ar e a maior velocidade de queda
+  const soil = (p) => { sole.x = p.x; sole.y = p.y + 0.3; sole.z = p.z; const s = world.raycast(sole, down, 0.8, floor) ? floor.surface : 'concrete'; return s === 'sand' && isle() && p.y > 6.2 && has('step.grama.L') ? 'grama' : bank.has(`step.${s}.L`) ? s : 'concrete'; };
+  const firm = (s) => (bank.has(`land.${s}`) ? s : 'sand');
+  /** Pulo e queda dos outros: ninguém avisa, então saem do corpo deles. */
+  function leaps(c, i, dt) {
+    const v = c.velocity, was = airs[i];
+    if (!c.alive || c.drive?.sky) { airs[i] = 0; falls[i] = 0; return; }
+    if (!c.onGround) { airs[i] += dt; falls[i] = Math.max(falls[i], -v.y); if (was === 0 && v.y > 1.5) feet(`jump.${firm(soil(c.position))}`, c.position, { gain: 0.5, wobble: 0.06 }, true); return; }
+    if (was > 0.18) { const k = Math.min(1, falls[i] / 11); feet(`land.${firm(soil(c.position))}`, c.position, { gain: 0.4 + 0.45 * k, rate: 1.12 - 0.27 * k }, true); }
+    airs[i] = 0; falls[i] = 0;
+  }
   function walkers(dt) {
     const e = camera.matrixWorld.elements, list = characters.list, n = Math.min(list.length, strides.length);
     for (let i = 0; i < n; i++) {
-      const c = list[i], v = c.velocity;
+      const c = list[i], v = c.velocity; if (c.brain) leaps(c, i, dt);
       if (!c.alive || !c.brain || !c.onGround) { strides[i] = 0.5; continue; }
       const speed = Math.hypot(v.x, v.z), gait = c.crouching || speed < 3.7 ? 'soft' : 'run'; // soft: Shift ou Ctrl
       if (speed < 0.8) { strides[i] = 0.5; continue; }
       const before = strides[i], after = before + speed * dt / (0.75 + 0.2 * speed); strides[i] = after % 2;
       if (Math.floor(after) === Math.floor(before)) continue;
       const p = c.position, near = Math.hypot(p.x - e[12], p.z - e[14]); if (near > (gait === 'run' ? 30 : SOFT.far) || Math.abs(p.y + 1.6 - e[13]) > (gait === 'run' ? 30 : 1.5)) continue;
-      sole.x = p.x; sole.y = p.y + 0.3; sole.z = p.z;
-      const surface = world.raycast(sole, down, 0.8, floor) ? floor.surface : 'concrete';
-      const ground = bank.has(`step.${surface}.L`) ? surface : 'concrete', foot = Math.floor(after) % 2 ? 'L' : 'R';
-      if (gait === 'run') step(p, ground, gait, foot); // passo leve: só quem está a 2 m escuta, baixinho; a 1 m, um pouco mais
-      else play(`step.${ground}.${foot}`, { gain: SOFT.low + (SOFT.high - SOFT.low) * Math.min(Math.max((SOFT.far - near) / (SOFT.far - SOFT.close), 0), 1), pan: side(p, e), cutoff: 5000, priority: PRIORITY.normal, wobble: 0.05 });
+      const ground = soil(p), foot = Math.floor(after) % 2 ? 'L' : 'R';
+      if (gait === 'run') step(p, ground, gait, foot, true); // passo leve: só quem está a 2 m escuta, baixinho; a 1 m, um pouco mais
+      else feet(`step.${ground}.${foot}`, p, { gain: (SOFT.low + (SOFT.high - SOFT.low) * Math.min(Math.max((SOFT.far - near) / (SOFT.far - SOFT.close), 0), 1)) / 2, cutoff: 5000, priority: PRIORITY.normal, wobble: 0.05 }, true);
     }
   }
   on('jump', ({ position, surface }) => { ground = known(surface); feet(`jump.${ground}`, position, { gain: 0.24, wobble: 0.06, priority: PRIORITY.step }); });
@@ -578,7 +618,7 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
   on('button', ({ el, click }) => buttons?.touch(el, click)); // loja e fim de partida: o mouse está preso e o cursor é do jogo
   if (context) boot();
   let tick = -1;
-  return {
+  const api = {
     unlock() { // precisa ser chamado dentro de um clique
       boot();
       if (ctx && !context && ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -595,8 +635,11 @@ export function createAudio({ bus, camera, world = null, characters = null, cont
     /** Para a trilha do Battle Royale: o contexto e a saída que passa por fora do abafamento. */
     /** Som de arquivo próprio (a voz da vitória nuclear), baixado só quando o modo precisa. */
     async fetch(name, url) { if (!ctx || bank.has(name)) return; bank.set(name, { buffers: [], last: -1 }); try { bank.get(name).buffers.push(await ctx.decodeAudioData(await (await fetch(base + url)).arrayBuffer())); } catch { bank.delete(name); } },
+    ready: (name) => !!bank.get(name)?.buffers.length,
+    setAmbient(v) { v = Math.min(1, Math.max(0, Number(v) || 0)); if (v === airLevel) return; airLevel = v; if (airSources) master.air.gain.setTargetAtTime(airGain(airReal), ctx.currentTime, 0.1); },
     get deck() { return live() && !context ? { ctx, out: master.ui, playing } : null; },
     update(dt) { if (loops.size) tidy(false); if (characters && playing && live() && arena()) walkers(dt); },
     stats: () => ({ state: ctx ? ctx.state : 'locked', ready: [...bank.values()].filter((s) => s.buffers.length).length, total: bank.size, supply, heard, playing, deaf: !!ctx && deafEnd > ctx.currentTime, voices: ctx ? voices.filter((v) => v.end > ctx.currentTime).length : 0 }),
   };
+  return api;
 }

@@ -1,8 +1,8 @@
 // Testa createAudio de verdade no Chromium: mixagens offline pelo mestre + ciclo de vida com AudioContext real.
 // node tools/audio.browser.mjs                roda todas as partes em paralelo, cada uma no seu navegador
-// node tools/audio.browser.mjs tiros [pasta]  roda uma só: tiros, acoes, sessao, granadas, destruicao, vida (pasta: grava os WAVs)
+// node tools/audio.browser.mjs tiros [pasta]  roda uma só: tiros, acoes, sessao, granadas, destruicao, passos, vida (pasta: grava os WAVs)
 import fs from 'node:fs'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { open } from './browser.mjs';
-const PARTS = ['tiros', 'acoes', 'sessao', 'granadas', 'destruicao', 'vida'], part = process.argv[2], out = process.argv[3];
+const PARTS = ['tiros', 'acoes', 'sessao', 'granadas', 'destruicao', 'passos', 'vida'], part = process.argv[2], out = process.argv[3];
 if (!PARTS.includes(part)) {
   const t0 = Date.now(), me = fileURLToPath(import.meta.url), queue = [...PARTS]; let failed = 0;
   const run = (name) => new Promise((done) => { let text = ''; const p = spawn(process.execPath, [me, name, ...(part ? [part] : [])]); for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { text += d; }); p.on('close', (code) => { if (code) failed++; console.log(`---- ${name}\n${text.trim()}`); done(); }); });
@@ -24,7 +24,7 @@ try {
       audio.setVolume(volume);
       const at = new Map(); for (const [t, n, d] of [[0, 'ui', { kind: 'resume' }], ...events]) { const q = Math.round(t * 44100 / 128); if (!at.has(q)) at.set(q, []); at.get(q).push([n, d]); }
       let voices = 0;
-      for (const [q, list] of at) { const go = () => { for (const [n, d] of list) { let h = salt * 7919; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 2147483646; seed(h + q + 1); n === 'volume' ? audio.setVolume(d) : n === 'update' ? audio.update(d) : bus.emit(n, d); } voices = Math.max(voices, audio.stats().voices); }; if (!q) go(); else context.suspend(q * 128 / 44100).then(() => { go(); context.resume(); }); }
+      for (const [q, list] of at) { const go = () => { for (const [n, d] of list) { let h = salt * 7919; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 2147483646; seed(h + q + 1); n === 'solta' ? d() : n === 'volume' ? audio.setVolume(d) : n === 'update' ? audio.update(d) : bus.emit(n, d); } voices = Math.max(voices, audio.stats().voices); }; if (!q) go(); else context.suspend(q * 128 / 44100).then(() => { go(); context.resume(); }); }
       const b = await context.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1);
       const part = (a, z) => { let p = 0, e = 0, el = 0, er = 0, clip = 0, jump = 0; const i0 = Math.floor(a * 44100), i1 = Math.min(L.length, Math.floor(z * 44100)); for (let i = i0; i < i1; i++) { const m = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (!Number.isFinite(m)) return { nan: true }; p = Math.max(p, m); if (m > 0.95) clip++; el += L[i] ** 2; er += R[i] ** 2; if (i > i0) jump = Math.max(jump, Math.abs(L[i] - L[i - 1])); } const n = i1 - i0; e = (el + er) / 2; return { peak: p, rms: Math.sqrt(e / n), l: Math.sqrt(el / n), r: Math.sqrt(er / n), clip: clip / n, jump }; };
       // energia numa frequência (Goertzel) num trecho
@@ -38,6 +38,28 @@ try {
     window.far = { x: 0, y: 1, z: -15 }; window.here = here; window.CONFIG = CONFIG; window.T = 0.6;
     window.one = async (R, key, name, data, z = 0.6) => { const m = await window.render(T + 1.2, [[T, name, data]]); R.single[key] = m.part(T, T + z); return m; };
   });
+  if (part === 'passos') {
+    const R = await page.evaluate(async () => {
+      const open = { name: 'ilha', raycast: () => false }, roof = { name: 'ilha', raycast: () => true }, seen = {}; const db = (x) => 20 * Math.log10(x + 1e-9);
+      const mean = (m) => { let lo = 0, hi = 0; for (let f = 100; f <= 900; f += 50) lo += m.at1(f, T, T + 0.25) ** 2; for (let f = 2000; f <= 6000; f += 100) hi += m.at1(f, T, T + 0.25) ** 2; return 10 * Math.log10(hi / lo); };
+      const late = (m) => { let best = 0, top = -1; const a = Math.floor(T * 44100), b = a + 4000; for (let k = -45; k <= 45; k++) { let c = 0; for (let i = a; i < b; i++) c += m.L[i] * m.R[i + k]; if (c > top) { top = c; best = k; } } return best / 44.1; }; // ms que o direito atrasa
+      const hear = async (x, y, z, name = 'footstep', world = open) => { const m = await window.render(1.3, [[T, name, { position: { x, y, z }, surface: 'sand', gait: 'run', foot: 'L', impact: 0.5 }]], 1, { world }), p = m.part(T, T + 0.3); return { rms: p.rms, lado: db(p.r) - db(p.l), atraso: late(m), brilho: mean(m) }; };
+      const at = { direita: [4, 0, 0], esquerda: [-4, 0, 0], frente: [0, 0, -4], costas: [0, 0, 4], diagonal: [2.8, 0, -2.8], cima: [0.5, 3.4, -4], baixo: [0.5, -3.4, -4], perto: [0, 0, -2], cinco: [0, 0, -5], dez: [0, 0, -10], longe: [0, 0, -19] };
+      for (const k in at) seen[k] = await hear(...at[k], 'footstep', k === 'cima' || k === 'baixo' ? roof : open);
+      seen.meu = await hear(0, 0, 0); seen.pulo = await hear(3, 0, 0, 'jump'); seen.queda = await hear(3, 0, 0, 'land');
+      const body = (x, z, more) => ({ list: [{ alive: true, brain: true, onGround: true, position: { x, y: 0, z }, velocity: { x: 7, y: 0, z: 0 }, ...more }] });
+      const beside = await window.render(1.6, Array.from({ length: 30 }, (_, i) => [T + i / 60, 'update', 1 / 60]), 1, { world: open, characters: body(1, 0) }), b = beside.part(T, T + 0.8); seen.colado = { lado: db(b.r) - db(b.l) };
+      const j = body(3, 0, { onGround: true, velocity: { x: 0, y: 0, z: 0 } }), c = j.list[0]; let n = 0; const jump = await window.render(2, Array.from({ length: 50 }, (_, i) => [T + i / 60, 'update', 1 / 60]).map((e, i) => (i === 5 ? [e[0], 'solta', () => { c.onGround = false; c.velocity.y = 5; }] : i === 40 ? [e[0], 'solta', () => { c.onGround = true; c.velocity.y = 0; }] : e)), 1, { world: open, characters: j });
+      seen.botPulo = [jump.part(T, T + 0.06).rms, jump.part(T + 0.1, T + 0.35).rms, jump.part(T + 0.68, T + 0.9).rms];
+      return seen;
+    });
+    for (const [k, v] of Object.entries(R)) console.log(`  ${k.padEnd(10)}`, JSON.stringify(v, (_, x) => (typeof x === 'number' ? +x.toFixed(3) : x)));
+    check(R.direita.lado > 8 && R.esquerda.lado < -8 && Math.abs(R.frente.lado) < 1.5 && Math.abs(R.costas.lado) < 1.5, 'lado: direita e esquerda bem separadas, frente e costas no meio');
+    check(R.direita.atraso < -0.4 && R.esquerda.atraso > 0.4 && Math.abs(R.frente.atraso) < 0.1, 'chega antes no ouvido do lado certo'); check(R.diagonal.lado > 4 && R.diagonal.lado < R.direita.lado, 'na diagonal fica entre a frente e o lado');
+    check(R.colado.lado > 8, 'quem está colado do lado direito soa na direita'); check(R.frente.brilho > R.costas.brilho + 6, 'frente clara, costas abafadas'); check(R.cima.brilho > R.baixo.brilho + 15, 'andar de cima fino, de baixo grave');
+    check(R.perto.rms > R.cinco.rms * 1.3 && R.cinco.rms > R.dez.rms * 1.8 && R.dez.rms > 0.004 && R.longe.rms < 1e-4, 'perto e longe bem diferentes'); check(R.cinco.rms > R.meu.rms * 1.3, 'a 5 m o passo do outro soa mais alto que o meu');
+    check(R.botPulo[0] < 1e-3 && R.botPulo[1] > 0.004 && R.botPulo[2] > R.botPulo[1], 'pulo e queda dos outros têm som, a queda mais forte');
+  }
   if (part === 'tiros') {
   const mixes = await page.evaluate(async () => {
     const R = { guns: {}, files: {}, ding: {} };
@@ -182,7 +204,7 @@ try {
     // passos dos outros
     R.steps = []; for (const [d, w] of [[4, open], [10, open], [20, open], [40, open], [10, tall]]) R.steps.push((await window.render(1.4, [[T, 'footstep', { position: at(-d, 0, 0), surface: 'concrete', gait: 'run', foot: 'L' }]], 1, w)).part(T, T + 0.3).rms);
     // bots da IA: ninguém avisa os passos, o som mede a corrida (e fica quieto para quem anda devagar, morreu ou está no treino)
-    { const walk = async (o, w = open) => { const c = { position: at(-5, 0, 0), velocity: { x: 5.4, y: 0, z: 0 }, alive: true, brain: true, onGround: true, crouching: false, ...o }, ev = []; for (let t = T; t < T + 2; t += 0.02) ev.push([t, 'update', 0.02]); const m = await window.render(3, ev, 1, { ...w, characters: { list: [c] } }); let n = 0, quiet = 0; for (let t = T; t < T + 2.1; t += 0.01) { const p = m.part(t, t + 0.01).peak; if (p > 0.05 && quiet > 12) { n++; quiet = 0; } else if (p < 0.05) quiet++; } return [n, m.part(T, 3).peak]; };
+    { const walk = async (o, w = open) => { const c = { position: at(-5, 0, 0), velocity: { x: 5.4, y: 0, z: 0 }, alive: true, brain: true, onGround: true, crouching: false, ...o }, ev = []; for (let t = T; t < T + 2; t += 0.02) ev.push([t, 'update', 0.02]); const m = await window.render(3, ev, 1, { ...w, characters: { list: [c] } }); let n = 0, quiet = 0; const top = m.part(T, 3).peak * 0.25; for (let t = T; t < T + 2.1; t += 0.01) { const p = m.part(t, t + 0.01).peak; if (p > Math.max(top, 0.01) && quiet > 12) { n++; quiet = 0; } else if (p < top) quiet++; } return [n, m.part(T, 3).peak]; };
       R.walk = [await walk({}), await walk({ velocity: { x: 2.8, y: 0, z: 0 } }), await walk({ alive: false }), await walk({}, training), await walk({ position: at(-40) })]; }
     // nove armas ao mesmo tempo, com o jogador atirando e levando tiro no meio
     const war = (own) => { const ev = []; for (let b = 0; b < 9; b++) { const c = { position: at(0) }, w = b === 8 ? 'awp' : b % 2 ? 'm4' : 'ak47', a = b * 0.7, r = 5 + b * 2.5; for (let t = T + b * 0.013; t < T + 2; t += 60 / CONFIG.weapons[w].rpm) { const o = { x: Math.sin(a) * r, y: 1.4, z: -Math.cos(a) * r }; ev.push([t, 'botShot', { character: c, weapon: w, origin: o, direction: o, end: o }], [t, 'impact', { point: { x: o.z, y: 1, z: o.x }, surface: 'concrete' }]); } }
