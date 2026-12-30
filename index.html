@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="eab496624a10">
+<meta name="versao" content="4645eb134a13">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -51452,7 +51452,7 @@ function chestLoot(tier, rnd2) {
   return out;
 }
 var dropLoot = (parts3 = PARTS4) => [...parts3.devices ? [{ kind: "device", what: "device" }] : [], ...withAmmo("awp", 5), ...withAmmo("ak47", 2), { kind: "vest", what: "lendario" }, { kind: "helmet", what: "lendario" }, { kind: "med", what: "kit" }, { kind: "nade", what: "he" }, { kind: "nade", what: "smoke" }];
-var HOUSE = { pistol: 10, smg: 6, rifle: 3, scout: 1, awp: 0.2, vest: 6, mm9: 10, c556: 6, c762: 3, c50: 1, helmet: 5, knife: 3, bandagem: 6, energetico: 4, avancada: 3, kit: 1, he: 3, flash: 2.5, smoke: 2.5 };
+var HOUSE = { pistol: 6, smg: 5, rifle: 3, scout: 1, awp: 0.2, vest: 4.5, c556: 5, c762: 3, c50: 1, helmet: 2.5, knife: 1, bandagem: 4.5, energetico: 1.5, avancada: 2, kit: 1, he: 1.2, flash: 0.9, smoke: 0.9 };
 function spread(homes, size, rnd2) {
   const near = homes.map((h) => new Set(homes.map((o, i) => [Math.hypot(o.x - h.x, o.z - h.z), i]).sort((a, b) => a[0] - b[0]).slice(0, size).map((q) => q[1]))), out = [];
   while (near.length) {
@@ -51480,16 +51480,17 @@ function houseLoot(homes, rnd2) {
     return l;
   };
   const quota = (k) => Math.min(count, Math.ceil(HOUSE[k] / 10 * count - 1e-9)), some = (k, first = []) => [...first, ...mix3(all.filter((i) => !first.includes(i)))].slice(0, quota(k)), give = (list2, make2) => list2.forEach((h, n2) => out[h].push(make2(n2)));
-  give(all, () => withAmmo(draw(HOUSE_GUNS.pistol, rnd2), 1));
   for (const g of new Set(homes.filter((h) => h.tier === LEGEND).map((h) => h.region))) {
     const l = mix3(all.filter((i) => homes[i].region === g));
     gold.push(...l.slice(0, Math.ceil(l.length / 10)));
   }
-  const best = mix3(all.filter((i) => homes[i].tier === LEGEND && !gold.includes(i))), smg = some("smg"), rifle = some("rifle", gold), awp = best.slice(0, quota("awp")), scout = spread(homes, Math.round(10 / HOUSE.scout), rnd2);
+  const best = mix3(all.filter((i) => homes[i].tier === LEGEND && !gold.includes(i))), rifle = some("rifle", gold), smg = some("smg", mix3(all.filter((i) => !rifle.includes(i)))), awp = best.slice(0, quota("awp")), scout = spread(homes, Math.round(10 / HOUSE.scout), rnd2);
   give(smg, () => withAmmo(draw(HOUSE_GUNS.smg, rnd2), 1));
   give(rifle, (n2) => withAmmo(draw(n2 < gold.length ? HOUSE_GUNS.gold : HOUSE_GUNS.rifle, rnd2), 1));
   give(awp, () => withAmmo("awp", 1));
   give(scout, () => withAmmo("scout", 1));
+  const armed = /* @__PURE__ */ new Set([...smg, ...rifle, ...awp, ...scout]);
+  give(some("pistol", mix3(all.filter((i) => !armed.has(i)))), () => withAmmo(draw(HOUSE_GUNS.pistol, rnd2), 1));
   const loose = (c, had) => give(some(c, had).filter((h) => !had.includes(h)), () => [{ kind: "ammo", what: c, n: AMMO_PACK[c] }]);
   loose("c556", smg);
   loose("c762", rifle);
@@ -52624,7 +52625,7 @@ function createSecrets({ root, info, blocks: blocks2 }) {
 
 // src/br/visual.js
 var NEAR3 = 38;
-var MAX4 = 900;
+var MAX4 = 2400;
 var CHUTE = 0.7;
 var up2 = new THREE37.Vector3(0, 1, 0);
 function bevel(w, h, d, b = Math.min(w, h, d) * 0.18) {
@@ -52776,8 +52777,11 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
     far3.count = f;
     beam2.count = b;
     for (const m of [far3, beam2, ...Object.values(kinds).map((k) => k.mesh)]) {
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      for (const l of [m.instanceMatrix, m.instanceColor]) if (l) {
+        l.clearUpdateRanges();
+        l.addUpdateRange(0, m.count * l.itemSize);
+        l.needsUpdate = m.count > 0;
+      }
       m.visible = m.count > 0;
     }
   }
@@ -52785,7 +52789,7 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
   const chestBody = blocks([[1.1, 0.06, 0.68, 0, 0.05, 0, PLANK], [1.1, 0.44, 0.07, 0, 0.27, -0.305, WOOD], [1.1, 0.44, 0.07, 0, 0.27, 0.305, WOOD], [0.07, 0.44, 0.68, -0.515, 0.27, 0, WOOD], [0.07, 0.44, 0.68, 0.515, 0.27, 0, WOOD], [1, 0.03, 0.58, 0, 0.1, 0, IN], ...[0.17, 0.32].map((y) => [1.102, 0.015, 0.684, 0, y, 0, PLANK]).map((b) => [b[0], b[1], 0.01, 0, b[4], -0.342, PLANK])], true);
   const chestMetal = blocks([...[-0.4, 0.4].flatMap((x) => [[0.09, 0.5, 0.03, x, 0.25, -0.345, 16777215], [0.09, 0.5, 0.03, x, 0.25, 0.345, 16777215]]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [0.07, 0.5, 0.07, x * 0.53, 0.25, z * 0.32, 14211288])), [1.12, 0.05, 0.03, 0, 0.47, -0.345, 16777215], [0.17, 0.15, 0.04, 0, 0.4, -0.355, 16777215], tube4(0.025, 0.05, [0, 0.4, -0.375], 1382170, [Math.PI / 2, 0, 0])], true);
   const lidWood = blocks([half(0.34, 1.08, WOOD), [1, 0.02, 0.6, 0, 5e-3, -0.34, IN]]), lidMetal = blocks([half(0.355, 0.09, 16777215, -0.4), half(0.355, 0.09, 16777215, 0.4), half(0.35, 0.05, 15263976, -0.53), half(0.35, 0.05, 15263976, 0.53), [0.12, 0.13, 0.04, 0, 0, -0.7, 16777215]]);
-  const boxes = [chestBody, chestMetal].map((g) => inst(g, solid, 64)), lids = [lidWood, lidMetal].map((g) => inst(g, solid, 64)), chestTint = [5940970, 11562224, 16761415];
+  const boxes = [chestBody, chestMetal].map((g) => inst(g, solid, info.chests.length)), lids = [lidWood, lidMetal].map((g) => inst(g, solid, info.chests.length)), chestTint = [5940970, 11562224, 16761415];
   function chests(list2) {
     list2.forEach((c, i) => {
       q.setFromAxisAngle(up2, c.yaw);
@@ -52914,6 +52918,10 @@ function createVisual({ scene: scene2, camera: camera2, info }) {
   wall.renderOrder = 5;
   root.add(wall);
   const api = {
+    /** Para os testes: quantos itens e brilhos foram desenhados, e as malhas dos baús. */
+    get drawn() {
+      return { items: far3.count + Object.values(kinds).reduce((n2, k) => n2 + k.mesh.count, 0), beams: beam2.count, chests: [...boxes, ...lids] };
+    },
     root,
     chests,
     plane,
@@ -56495,6 +56503,9 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     redraw() {
       visual.chests(server.chests);
       visual.dirty();
+    },
+    get visual() {
+      return visual;
     },
     get bag() {
       return bag;

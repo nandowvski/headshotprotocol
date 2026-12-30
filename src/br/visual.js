@@ -6,7 +6,7 @@ import { worldItem } from '../view/world.js';
 import { NADES, TIERS } from './regras.js';
 import { createSecrets } from './segredos.js';
 
-const NEAR = 38, MAX = 900, CHUTE = 0.7;
+const NEAR = 38, MAX = 2400, CHUTE = 0.7;
 const up = new THREE.Vector3(0, 1, 0);
 
 /** Caixa de cantos chanfrados. */
@@ -87,7 +87,7 @@ export function createVisual({ scene, camera, info }) {
       if (k && k.mesh.count < k.mesh.instanceMatrix.count) k.mesh.setMatrixAt(k.mesh.count++, m4); else if (f < MAX) { far.setMatrixAt(f, m4); far.setColorAt(f++, tint[it.tier]); }
       if (b < MAX) { m4.makeTranslation(it.x, it.y + 0.02, it.z); beam.setMatrixAt(b, m4); beam.setColorAt(b++, tint[it.tier]); }
     }
-    far.count = f; beam.count = b; for (const m of [far, beam, ...Object.values(kinds).map((k) => k.mesh)]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0; }
+    far.count = f; beam.count = b; for (const m of [far, beam, ...Object.values(kinds).map((k) => k.mesh)]) { for (const l of [m.instanceMatrix, m.instanceColor]) if (l) { l.clearUpdateRanges(); l.addUpdateRange(0, m.count * l.itemSize); l.needsUpdate = m.count > 0; } m.visible = m.count > 0; } // sobe só a parte em uso
   }
 
   // ---------- Caixas ----------
@@ -95,7 +95,7 @@ export function createVisual({ scene, camera, info }) {
   const chestBody = blocks([[1.1, 0.06, 0.68, 0, 0.05, 0, PLANK], [1.1, 0.44, 0.07, 0, 0.27, -0.305, WOOD], [1.1, 0.44, 0.07, 0, 0.27, 0.305, WOOD], [0.07, 0.44, 0.68, -0.515, 0.27, 0, WOOD], [0.07, 0.44, 0.68, 0.515, 0.27, 0, WOOD], [1.0, 0.03, 0.58, 0, 0.1, 0, IN], ...[0.17, 0.32].map((y) => [1.102, 0.015, 0.684, 0, y, 0, PLANK]).map((b) => [b[0], b[1], 0.01, 0, b[4], -0.342, PLANK])], true);
   const chestMetal = blocks([...[-0.4, 0.4].flatMap((x) => [[0.09, 0.5, 0.03, x, 0.25, -0.345, 0xffffff], [0.09, 0.5, 0.03, x, 0.25, 0.345, 0xffffff]]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [0.07, 0.5, 0.07, x * 0.53, 0.25, z * 0.32, 0xd8d8d8])), [1.12, 0.05, 0.03, 0, 0.47, -0.345, 0xffffff], [0.17, 0.15, 0.04, 0, 0.4, -0.355, 0xffffff], tube(0.025, 0.05, [0, 0.4, -0.375], 0x15171a, [Math.PI / 2, 0, 0])], true);
   const lidWood = blocks([half(0.34, 1.08, WOOD), [1.0, 0.02, 0.6, 0, 0.005, -0.34, IN]]), lidMetal = blocks([half(0.355, 0.09, 0xffffff, -0.4), half(0.355, 0.09, 0xffffff, 0.4), half(0.35, 0.05, 0xe8e8e8, -0.53), half(0.35, 0.05, 0xe8e8e8, 0.53), [0.12, 0.13, 0.04, 0, 0.0, -0.7, 0xffffff]]);
-  const boxes = [chestBody, chestMetal].map((g) => inst(g, solid, 64)), lids = [lidWood, lidMetal].map((g) => inst(g, solid, 64)), chestTint = [0x5aa6ea, 0xb06cf0, 0xffc247];
+  const boxes = [chestBody, chestMetal].map((g) => inst(g, solid, info.chests.length)), lids = [lidWood, lidMetal].map((g) => inst(g, solid, info.chests.length)), chestTint = [0x5aa6ea, 0xb06cf0, 0xffc247];
   function chests(list) {
     list.forEach((c, i) => {
       q.setFromAxisAngle(up, c.yaw); s.set(1, 1, 1); p.set(c.x, c.y, c.z); m4.compose(p, q, s); for (const m of boxes) m.setMatrixAt(i, m4); boxes[1].setColorAt(i, color.setHex(chestTint[c.tier]));
@@ -154,6 +154,8 @@ export function createVisual({ scene, camera, info }) {
   wall.frustumCulled = false; wall.renderOrder = 5; root.add(wall);
 
   const api = {
+    /** Para os testes: quantos itens e brilhos foram desenhados, e as malhas dos baús. */
+    get drawn() { return { items: far.count + Object.values(kinds).reduce((n, k) => n + k.mesh.count, 0), beams: beam.count, chests: [...boxes, ...lids] }; },
     root, chests, plane, crates, secrets,
     dirty() { wait = 0; },
     zone(z) { wall.position.set(z.x, 0, z.z); wall.scale.set(z.r, 1, z.r); wall.material.uniforms.r.value = z.r * 6.283; },

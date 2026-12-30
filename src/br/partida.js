@@ -563,7 +563,7 @@ export function createRoyale({ bus, world, player, weapons, characters, input, c
 
   return {
     state, start, stop, update, join, room, nextGame, leave: closeNet, royale: true, get online() { return !!net; }, get linked() { return !net || hosting() || !!net.linked; }, get transport() { return net?.transport; }, get net() { return net; }, get me() { return ME; }, get warming() { return warming; }, active: false, closePack: () => pack.toggle(false), pack, watch(dt, busy) { if (state.watching && (me?.state !== 'out' || nuke)) state.watching = null; watcher.show(dt, busy); }, hold() {}, buy: () => false, buyKit: () => false, defuseTime: () => 8, buyLeft: 0, planter: null,
-    get on() { return on; }, get server() { return server; }, get bots() { return bots; }, get mine() { return mine; }, redraw() { visual.chests(server.chests); visual.dirty(); }, get bag() { return bag; }, get pool() { return pool; }, hud,
+    get on() { return on; }, get server() { return server; }, get bots() { return bots; }, get mine() { return mine; }, redraw() { visual.chests(server.chests); visual.dirty(); }, get visual() { return visual; }, get bag() { return bag; }, get pool() { return pool; }, hud,
     setQuality(q) { self?.rig.setDetail(q.detail); },
   };
 }
