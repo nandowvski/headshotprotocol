@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="versao" content="71225191ed33">
+<meta name="versao" content="f157dea45006">
 <title>Headshot Protocol</title>
 <meta name="description" content="FPS de navegador em Three.js. Fase 1: campo de teste.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -3322,7 +3322,7 @@ function buildParaiso() {
 
 // src/br/terreno.js
 var T3 = 4;
-var HALF = 296;
+var HALF = 356;
 var N = HALF * 2 / T3;
 var SEA = 4;
 var BED = 2.95;
@@ -3444,7 +3444,8 @@ function createTerrain(plan) {
 var K4 = KIND;
 var C2 = { plaster: 13616558, brick: 10116937, white: 14473420, blue: 6258580, green: 6516826, olive: 7041104, wood: 9399627, dark: 4997944, metal: 8226444, rust: 8802362, roof: 8144184, slate: 5858155, concrete: 10328721, sand: 13087106, hay: 12886864, red: 11024684, yellow: 13081140, teal: 4160890, stone: 8749948 };
 var BOXES = [C2.rust, C2.teal, C2.blue, C2.olive, C2.red, C2.yellow];
-var SCALE = 0.8;
+var SCALE = 0.96;
+var GROW = SCALE / 0.8;
 var M = (px, py) => [(px - 378) * SCALE, (py - 352) * SCALE];
 var line = (...p) => p.map(([x, y]) => M(x, y));
 var PLACES = [
@@ -3511,7 +3512,14 @@ var HILLS = [
   [446, 532, 10, 38],
   [352, 606, 8, 34],
   [560, 440, 7, 30],
-  [250, 262, 6, 34]
+  [250, 262, 6, 34],
+  [300, 262, 8, 34],
+  [394, 442, 6, 26],
+  [228, 356, 8, 30],
+  [470, 494, 8, 32],
+  [604, 332, 7, 28],
+  [286, 156, 7, 30],
+  [150, 300, 7, 30]
 ];
 function shore(x, z) {
   let d = Infinity, inside = false;
@@ -3525,7 +3533,7 @@ function shore(x, z) {
 var buildIlha = () => build(build([]).info.foot);
 function build(flats) {
   const regions = REGIONS.map((r) => ({ ...r })), chunks = [], loot = [], posts = [], chests = [], nooks = [], devices = [], trees = [], ladders = [], pits = [];
-  const pads = regions.map((r) => [r.x, r.z, r.r, r.y, r.id === "radio" ? 62 : 18]), holes = [];
+  const pads = regions.map((r) => [r.x, r.z, r.r, r.y, r.id === "radio" ? 72 : 18]), holes = [];
   for (const r of regions) {
     const x = r.pit[0] + r.dx, z = r.pit[1] + r.dz, y = r.id === "radio" || r.id === "farol" ? 7 : r.y;
     if (r.id === "radio") pads.push([r.x + 22, r.z + 20, 6, 19, 10]);
@@ -3533,8 +3541,51 @@ function build(flats) {
     holes.push({ x0: x, x1: x + 12, z0: z, z1: z + 4 });
   }
   for (const [x, z, way, l] of BRIDGES) for (const s of [-l - 2, l + 2]) pads.push([way === "x" ? x + s : x, way === "x" ? z : z + s, 5, 6.6, 7]);
-  const hill = (px, py, up3, wide) => [...M(px, py), up3, wide];
-  const lonely = [[300, 312, 0], [412, 312, 90], [322, 428, 180], [432, 432, 90], [408, 352, 0], [312, 372, 90], [430, 205, 0], [400, 178, 90], [440, 262, 180], [566, 268, 0], [610, 300, 90], [590, 330, 0], [140, 434, 180], [205, 448, 90], [112, 296, 0], [430, 598, 180], [452, 500, 0], [560, 478, 90], [278, 556, 90], [616, 402, 180], [132, 218, 0], [222, 350, 90], [262, 408, 0], [340, 520, 180], [250, 170, 0], [470, 300, 90]];
+  const hill = (px, py, up3, wide) => [...M(px, py), up3, wide * (up3 > 9 ? GROW : 1.08)];
+  const lonely = [
+    [300, 312, 0],
+    [412, 312, 90],
+    [322, 428, 180],
+    [432, 432, 90],
+    [408, 352, 0],
+    [312, 372, 90],
+    [430, 205, 0],
+    [400, 178, 90],
+    [440, 262, 180],
+    [566, 268, 0],
+    [610, 300, 90],
+    [590, 330, 0],
+    [140, 434, 180],
+    [205, 448, 90],
+    [112, 296, 0],
+    [430, 598, 180],
+    [452, 500, 0],
+    [560, 478, 90],
+    [278, 556, 90],
+    [616, 402, 180],
+    [132, 218, 0],
+    [222, 350, 90],
+    [262, 408, 0],
+    [340, 520, 180],
+    [250, 170, 0],
+    [470, 300, 90],
+    [346, 300, 180],
+    [470, 440, 0],
+    [400, 460, 90],
+    [246, 380, 90],
+    [604, 268, 0],
+    [96, 332, 90],
+    [180, 292, 180],
+    [420, 602, 0],
+    [236, 200, 90],
+    [560, 232, 180],
+    [664, 380, 270],
+    [340, 566, 90],
+    [184, 520, 0],
+    [104, 262, 90],
+    [470, 170, 180],
+    [536, 470, 0]
+  ];
   const shape = { shore, hills: HILLS.map((q) => hill(...q)), pads, rivers: RIVERS, roads: ROADS, holes, flats };
   const raw = createTerrain({ ...shape, flats: [] });
   for (const q of lonely) {
@@ -3756,21 +3807,22 @@ function build(flats) {
     }
   }
   function rock(x, z, s) {
-    const y = ground(x, z), n2 = 6, a0 = rnd2() * 6, R = Array.from({ length: n2 }, () => s * (0.75 + rnd2() * 0.4)), h = s * (0.75 + rnd2() * 0.5);
-    P6.prism(R.map((r, i) => {
-      const a = a0 + i / n2 * 6.283;
-      return [x + Math.cos(a) * r, z + Math.sin(a) * r];
-    }), y - 0.6, y + h, { color: C2.stone, draw: false, ray: true });
+    const y = ground(x, z), n2 = 6, a0 = rnd2() * 6, R = Array.from({ length: n2 }, () => s * (0.8 + rnd2() * 0.4)), h = s * (0.75 + rnd2() * 0.5), V2 = R.map((r, i) => {
+      const a = a0 + i / n2 * Math.PI * 2;
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    });
+    const deep = y - Math.min(y, ...V2.map(([u, v]) => ground(x + u, z + v))) + 0.5;
+    P6.prism(V2.map(([u, v]) => [x + u, z + v]), y - deep - 0.2, y + h, { color: C2.stone, draw: false, ray: true, hard: true });
     const at = (a) => {
-      const u = ((a - a0) / 6.283 * n2 % n2 + n2) % n2, i = Math.floor(u), t = u - i;
-      return R[i] * (1 - t) + R[(i + 1) % n2] * t;
+      const c = Math.cos(a), e = Math.sin(a), i = Math.floor(((a - a0) / (Math.PI * 2) * n2 % n2 + n2) % n2), [ax, az] = V2[i], [bx, bz] = V2[(i + 1) % n2], dx = bx - ax, dz = bz - az;
+      return (ax * dz - az * dx) / (c * dz - e * dx);
     }, g = ROCK, pos = [], nor = [], q = [];
     for (const [u, v, w] of g) {
-      const f = Math.hypot(u, w), a = Math.atan2(w, u), k = 0.94 + noise(u * 2.3 + x, w * 2.3 + v * 3 + z) * 0.22, r = at(a) * Math.min(1, f * 1.22) * k;
-      q.push([x + Math.cos(a) * r, y - 0.5 + (h + 0.5) * Math.min(1, (v * 0.5 + 0.5) * 1.12) * (0.9 + noise(u * 3 + z, w * 3 + x) * 0.16), z + Math.sin(a) * r]);
+      const f = Math.hypot(u, w), a = Math.atan2(w, u), k = 0.86 + noise(u * 2.3 + x, w * 2.3 + v * 3 + z) * 0.14, r = at(a) * Math.min(1, f * 1.22) * k;
+      q.push([x + Math.cos(a) * r, y - deep + (h + deep) * Math.min(1, (v * 0.5 + 0.5) * 1.12) * (0.9 + noise(u * 3 + z, w * 3 + x) * 0.1), z + Math.sin(a) * r]);
     }
     for (let i = 0; i < q.length; i += 3) {
-      const [a, b, c] = [q[i], q[i + 1], q[i + 2]], U2 = b.map((v, k) => v - a[k]), V2 = c.map((v, k) => v - a[k]), N2 = [U2[1] * V2[2] - U2[2] * V2[1], U2[2] * V2[0] - U2[0] * V2[2], U2[0] * V2[1] - U2[1] * V2[0]], l = Math.hypot(...N2);
+      const [a, b, c] = [q[i], q[i + 1], q[i + 2]], U2 = b.map((v, k) => v - a[k]), V4 = c.map((v, k) => v - a[k]), N2 = [U2[1] * V4[2] - U2[2] * V4[1], U2[2] * V4[0] - U2[0] * V4[2], U2[0] * V4[1] - U2[1] * V4[0]], l = Math.hypot(...N2);
       if (l < 1e-7) continue;
       pos.push(...a, ...b, ...c);
       for (let k = 0; k < 3; k++) nor.push(N2[0] / l, N2[1] / l, N2[2] / l);
@@ -3835,7 +3887,7 @@ function build(flats) {
     container(-12, -22, 0, C2.yellow, null, true);
     container(26, 0, 90, C2.blue);
     for (const [u, v, s] of [[-8, 12, 1.4], [-6.4, 12.2, 1], [16, -16, 1.5], [-18, -2, 1.2]]) crate2(P6.at(u, v, 0, ground(u, v)), 0, 0, s);
-    cottages(7, { top: C2.slate, colors: [C2.brick, C2.concrete, C2.plaster] });
+    cottages(9, { top: C2.slate, colors: [C2.brick, C2.concrete, C2.plaster] });
   }
   chunk(1);
   pit2(1);
@@ -3858,7 +3910,7 @@ function build(flats) {
     }
     container(-98, -28, 0, C2.olive, null, true);
     container(-106, 2, 90, C2.olive);
-    cottages(3, { top: C2.green, colors: [C2.olive, C2.concrete] });
+    cottages(5, { top: C2.green, colors: [C2.olive, C2.concrete] });
   }
   chunk(2);
   pit2(2);
@@ -3872,7 +3924,7 @@ function build(flats) {
     container(82, 38, 0, C2.teal);
     container(56, 10, 90, C2.blue);
     for (let i = 0; i < 5; i++) crate2(P6.at(80 + i % 3 * 1.3, 9 + Math.floor(i / 3) * 1.3, 0, ground(80, 9)), 0, 0, 1.3);
-    cottages(4, { top: C2.slate, colors: [C2.metal, C2.plaster] });
+    cottages(6, { top: C2.slate, colors: [C2.metal, C2.plaster] });
   }
   chunk(3);
   pit2(3);
@@ -3894,7 +3946,7 @@ function build(flats) {
     house(-22, -92, 0, { w: 9, d: 7, floors: 2, roof: "flat", color: C2.white, top: C2.slate });
     shed3(26, -112, 90, { w: 16, d: 10, h: 5.4, color: C2.teal });
     for (const x of [-14, 14]) P6.box(x - 2, x + 2, -168, -126, SEA + 0.7, SEA + 1.1, { color: C2.wood, kind: K4.wood, surface: "wood" }), P6.box(x - 2, x + 2, -130, -125, SEA - 1, Math.max(SEA + 1.1, ground(x, -125)), { color: C2.wood, kind: K4.wood, surface: "wood", axis: "z", h0: SEA + 1.1, h1: Math.max(SEA + 1.1, ground(x, -125)) });
-    cottages(3, { top: C2.slate, colors: [C2.white, C2.blue] });
+    cottages(5, { top: C2.slate, colors: [C2.white, C2.blue] });
   }
   chunk(4);
   pit2(4);
@@ -3911,7 +3963,7 @@ function build(flats) {
     fence(30, 98, 30, 122);
     fence(-30, 110, -30, 122);
     fence(6, 82, 28, 82);
-    cottages(3, { colors: [C2.white, C2.plaster] });
+    cottages(6, { colors: [C2.white, C2.plaster] });
   }
   chunk(5);
   pit2(5);
@@ -3983,7 +4035,7 @@ function build(flats) {
       P6.at(x, z, 0, y).drum(0, 0, 1.4, 2.1, 2.25, { color: BOXES[i % 6], kind: K4.paint, move: false }, 8);
       if (i % 2) spot2(x + 0.8, y, z + 0.5, false);
     }
-    cottages(10, { kind: K4.wood, surface: "wood", top: C2.hay, colors: [C2.wood, C2.white, C2.teal, C2.yellow, C2.blue] });
+    cottages(12, { kind: K4.wood, surface: "wood", top: C2.hay, colors: [C2.wood, C2.white, C2.teal, C2.yellow, C2.blue] });
   }
   function boat(x, z, d, color = BOXES[Math.floor(rnd2() * 6)]) {
     const p = P6.at(x, z, d, ground(x, z)), o = { color, kind: K4.wood, surface: "wood" };
@@ -4005,7 +4057,7 @@ function build(flats) {
       const a = i * 2.4, r = 12 + i * 7 % 30;
       rock(-86 + Math.cos(a) * r, 90 + Math.sin(a) * r * 0.8, 0.8 + rnd2() * 1.2);
     }
-    cottages(3, { kind: K4.wood, surface: "wood", top: C2.green, colors: [C2.wood] });
+    cottages(6, { kind: K4.wood, surface: "wood", top: C2.green, colors: [C2.wood] });
   }
   chunk(9);
   pit2(9);
@@ -4027,7 +4079,7 @@ function build(flats) {
       p(-1.5, 1.5, -0.05, 0.05, 1.6, 1.7, { color: C2.wood, ...wood, move: false });
       for (const u of [-1.5, 1.4]) p(u, u + 0.1, -0.05, 0.05, 0, 1.7, { color: C2.wood, ...wood });
     }
-    cottages(4, { kind: K4.wood, surface: "wood", colors: [C2.blue, C2.white, C2.yellow] });
+    cottages(6, { kind: K4.wood, surface: "wood", colors: [C2.blue, C2.white, C2.yellow] });
   }
   chunk(10);
   region = -1;
@@ -4043,8 +4095,24 @@ function build(flats) {
     const [px, py, d] = q, [x, z] = M(px, py);
     if (q.on) house(x, z, d, { w: 7.5, d: 6.5, color: [C2.plaster, C2.white, C2.brick][Math.floor(rnd2() * 3)], roof: rnd2() < 0.4 ? "flat" : "gable", chestAt: 0.45 });
   }
-  for (let i = 0; i < 110; i++) {
-    const a = rnd2() * 6.283, r = 40 + rnd2() * 220, x = Math.cos(a) * r, z = Math.sin(a) * r;
+  for (const [px, py, kind] of [[222, 318, 0], [300, 350, 1], [350, 330, 2], [402, 398, 0], [452, 410, 1], [420, 250, 3], [530, 268, 0], [600, 392, 1], [470, 556, 2], [420, 524, 0], [350, 520, 3], [300, 516, 1], [212, 398, 2], [180, 410, 0], [120, 300, 3], [250, 226, 1], [270, 180, 0], [440, 176, 2], [540, 430, 3], [400, 574, 1], [258, 440, 0], [96, 420, 2], [330, 190, 0], [626, 312, 1]]) {
+    const [x, z] = M(px, py);
+    if (ground(x, z) < SEA + 1 || !clear(x, z, 5, 4)) continue;
+    const turn2 = Math.floor(rnd2() * 4) * 90, p = P6.at(x, z, turn2, ground(x, z)), brick = { color: C2.brick, kind: K4.wall }, bag = { color: C2.sand, kind: K4.wall, surface: "sand" };
+    if (kind === 0) {
+      p(-4, 1.2, -0.15, 0.15, -1.4, 1.5, brick);
+      p(-4, -2.2, -0.15, 0.15, 1.5, 2.5, brick);
+      p(-4, -3.7, 0.15, 3.6, -1.4, 1.9, brick);
+      p(2.6, 4, -0.15, 0.15, -1.4, 0.9, brick);
+    } else if (kind === 1) {
+      p(-2, 2, -0.4, 0.4, -0.8, 1.05, bag);
+      p(-2.7, -2, -0.4, 1.4, -0.8, 1.05, bag);
+      p(2, 2.7, -0.4, 1.4, -0.8, 1.05, bag);
+    } else if (kind === 2) for (const [u, v, h] of [[0, 0, 1.2], [2.1, 0.3, 1.2], [0.9, 1.7, 1.2]]) p(u - 0.95, u + 0.95, v - 0.65, v + 0.65, -0.8, h, { color: C2.hay, kind: K4.wood, surface: "wood" });
+    else container(x, z, turn2, void 0, null, true);
+  }
+  for (let i = 0; i < 165; i++) {
+    const a = rnd2() * 6.283, r = 40 + rnd2() * 265, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (ground(x, z) > SEA + 0.4 && clear(x, z, 3)) {
       rock(x, z, 0.6 + rnd2() * 1.5);
       if (i % 4 === 0) spot2(x + 2.2, ground(x + 2.2, z), z, false);
@@ -4100,16 +4168,16 @@ function build(flats) {
     return true;
   }
   const grove = regions.find((q) => q.id === "floresta");
-  for (let i = 0; i < 2400 && trees.length < 470; i++) {
-    const wood = i < 520, a = rnd2() * 6.283, r = Math.sqrt(rnd2()) * (wood ? 58 : 270), x = (wood ? grove.x - 4 : 0) + Math.cos(a) * r, z = (wood ? grove.z + 6 : 0) + Math.sin(a) * r, y = ground(x, z);
+  for (let i = 0; i < 3600 && trees.length < 640; i++) {
+    const wood = i < 640, a = rnd2() * 6.283, r = Math.sqrt(rnd2()) * (wood ? 68 : 324), x = (wood ? grove.x - 4 : 0) + Math.cos(a) * r, z = (wood ? grove.z + 6 : 0) + Math.sin(a) * r, y = ground(x, z);
     if (y < SEA + 1.6 || !clear(x, z, 1.6) || regions.some((q) => !wood && q !== grove && q.id !== "radio" && Math.hypot(x - q.x, z - q.z) < q.r - 3) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6)) continue;
     tree(x, z, wood ? rnd2() < 0.7 ? "pine" : "leaf" : noise(x * 0.02, z * 0.02) > 0.5 ? "pine" : "leaf", 0.8 + rnd2() * 0.6);
   }
-  for (let i = 0; i < 9e3 && palms < 60; i++) {
-    const x = (rnd2() * 2 - 1) * 270, z = (rnd2() * 2 - 1) * 250, y = ground(x, z);
+  for (let i = 0; i < 9e3 && palms < 76; i++) {
+    const x = (rnd2() * 2 - 1) * 324, z = (rnd2() * 2 - 1) * 300, y = ground(x, z);
     if (y > SEA + 0.5 && y < SEA + 2.4 && clear(x, z, 1.5) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5)) tree(x, z, "palm", 0.85 + rnd2() * 0.4);
   }
-  for (const t of trees) P6.box(t.x - 0.22, t.x + 0.22, t.z - 0.22, t.z + 0.22, t.y - 0.4, t.y + 3.4 * t.s, { draw: false, surface: "wood", ray: true });
+  for (const t of trees) P6.box(t.x - 0.22 * t.s, t.x + 0.22 * t.s, t.z - 0.22 * t.s, t.z + 0.22 * t.s, t.y - 0.4, t.y + 3.4 * t.s, { draw: false, surface: "wood", ray: true, hard: true });
   for (const [x, z] of [M(272, 352), M(424, 316), M(484, 412), M(548, 520), M(196, 540), M(545, 205)]) devices.push({ x, y: ground(x, z), z });
   for (const r of regions) for (let i = 0; i < (r.id === "floresta" ? 14 : 6); i++) {
     const a = rnd2() * 6.283, d = r.r * (0.5 + rnd2() * 0.8), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d;
@@ -4117,12 +4185,15 @@ function build(flats) {
     if (ground(x, z) > SEA + 0.4 && !chunks[region].solids.some((s) => x > s.x0 - 0.5 && x < s.x1 + 0.5 && z > s.z0 - 0.5 && z < s.z1 + 0.5) && !holes.some((h) => x > h.x0 - 1 && x < h.x1 + 1 && z > h.z0 - 1 && z < h.z1 + 1)) spot2(x, ground(x, z), z, false);
   }
   const bushes = [];
-  for (let i = 0; i < 4e3 && bushes.length < 420; i++) {
+  for (let i = 0; i < 6e3 && bushes.length < 600; i++) {
     const q = (k) => {
       const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
       return v - Math.floor(v);
-    }, x = (q(1) * 2 - 1) * 262, z = (q(2) * 2 - 1) * 250, y = ground(x, z);
-    if (y > SEA + 1.7 && noise(x * 0.045 + 7, z * 0.045) > 0.52 && clear(x, z, 1.1)) bushes.push({ x, y, z, s: 0.8 + q(3) * 0.7, turn: q(4) * 6.283 });
+    }, x = (q(1) * 2 - 1) * 314, z = (q(2) * 2 - 1) * 300, y = ground(x, z);
+    if (y > SEA + 1.7 && noise(x * 0.045 + 7, z * 0.045) > 0.52 && !bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 0.6)) {
+      const big = q(5) < 0.4, s = big ? 1.9 + q(3) * 0.6 : 0.8 + q(3) * 0.6;
+      if (clear(x, z, s * 0.95 + 0.15, s + 1.4)) bushes.push({ x, y, z, s, turn: q(4) * 6.283 });
+    }
   }
   const E = HALF - 18, solids2 = chunks.flatMap((c) => c.solids), wallO = { draw: false, ray: false };
   for (const [a, b, c, d] of [[-E - 2, -E, -E, E], [E, E + 2, -E, E], [-E, E, -E - 2, -E], [-E, E, E, E + 2]]) solids2.push({ x0: a, x1: b, z0: c, z1: d, y0: 0, y1: 60, axis: null, h0: 60, h1: 60, surface: "sand", move: true, ...wallO });
@@ -4139,13 +4210,13 @@ function build(flats) {
     solids: solids2,
     floors: [{ x0: -HALF, x1: HALF, z0: -HALF, z1: HALF, surface: "sand" }],
     decals: [],
-    shadow: [285, 260, 340, -240],
+    shadow: [342, 312, 400, -290],
     shadowScale: 3,
     shadowBias: -7e-4,
     spawn: { x: 0, y: ground(0, 60), z: 60, yaw: 0 },
     bots: [],
     menuCamera: { position: [70, 38, 118], target: [0, 8, 20] },
-    info: { ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } }
+    info: { bushes, ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } }
   };
 }
 var DECOR = { move: false, ray: false, surface: "wood" };
@@ -4293,11 +4364,12 @@ function palm() {
   }
   return S2.build();
 }
-function bush() {
+function bush(big) {
   const S2 = sheaf(), rnd2 = roll(3), dark = lin(3493930), lit = lin(8362570);
-  for (const [x, y, z, r, n2] of [[0, 0.28, 0, 0.5, 54], [0.42, 0.2, 0.18, 0.36, 30], [-0.36, 0.2, -0.2, 0.38, 32]]) crown(S2, rnd2, [x, y, z, r], n2, dark, lit, 0.2, 0.15, 0.35);
+  for (const [x, y, z, r, n2] of [[0, 0.28, 0, 0.5, 54], [0.42, 0.2, 0.18, 0.36, 30], [-0.36, 0.2, -0.2, 0.38, 32]]) crown(S2, rnd2, [x, y, z, r], big ? Math.round(n2 * 2.6) : n2, dark, lit, 0.2, big ? 0.088 : 0.15, big ? 0.2 : 0.35);
   return S2.build();
 }
+var seeThrough = (code) => code.replace("void main() {", "void main() {\n  { float near = 1.0 / gl_FragCoord.w; if (near < 1.9 && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.00584)))) > smoothstep(0.7, 1.9, near) * 0.95 + 0.05) discard; }");
 function tuft(blades) {
   const S2 = sheaf(), rnd2 = roll(blades), up3 = [0, 1, 0];
   for (let i = 0; i < blades; i++) {
@@ -4319,17 +4391,17 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
           ${grass ? "float far = distance(at.xz, cameraPosition.xz); transformed *= 1.0 - smoothstep(uReach * 0.72, uReach, far);" : ""}
           float gust = 0.6 + 0.4 * sin(uTime * 0.37 + at.x * 0.021 + at.z * 0.017);
           transformed.xz += aSway * gust * ${grass ? "0.055" : "0.075"} * vec2(sin(uTime * 1.9 + ph + position.y * 1.3), cos(uTime * 1.55 + ph * 1.4 + position.x)); }`);
-      s2.fragmentShader = s2.fragmentShader.replace("#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
+      s2.fragmentShader = seeThrough(s2.fragmentShader).replace("#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
     };
     m.customProgramCacheKey = () => `hp-folha-${grass ? 1 : 0}`;
     return m;
   }
   const leaf = leaves(false);
   const M7 = new THREE2.Matrix4(), Q2 = new THREE2.Quaternion(), Y = new THREE2.Vector3(0, 1, 0), p = new THREE2.Vector3(), s = new THREE2.Vector3(), c = new THREE2.Color(), NEAR5 = { 1: 62, 2: 105 };
-  const kinds = [["pine", pine], ["leaf", leafy], ["palm", palm], ["bush", bush]].map(([kind, shape]) => {
-    const all = (kind === "bush" ? data.bushes : trees.filter((t) => t.kind === kind)).map((t) => {
+  const kinds = [["pine", pine], ["leaf", leafy], ["palm", palm], ["bush", () => bush(false)], ["moita", () => bush(true)]].map(([kind, shape]) => {
+    const all = (kind === "bush" || kind === "moita" ? data.bushes.filter((b) => b.s > 1.6 === (kind === "moita")) : trees.filter((t) => t.kind === kind)).map((t) => {
       const k = 0.86 + t.turn * 7 % 1 * 0.26;
-      return { x: t.x, y: t.y, z: t.z, m: new THREE2.Matrix4().compose(p.set(t.x, t.y - (kind === "bush" ? 0.03 : 0.1), t.z), Q2.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)), c: [k * (0.95 + t.turn * 3 % 1 * 0.14), k, k * 0.95] };
+      return { x: t.x, y: t.y, z: t.z, m: new THREE2.Matrix4().compose(p.set(t.x, t.y - (kind === "bush" ? 0.03 : kind === "moita" ? 0.12 : 0.1), t.z), Q2.setFromAxisAngle(Y, t.turn), s.setScalar(t.s)), c: [k * (0.95 + t.turn * 3 % 1 * 0.14), k, k * 0.95] };
     });
     const mesh2 = (cast) => {
       const m = new THREE2.InstancedMesh(new THREE2.BufferGeometry(), null, Math.max(1, all.length));
@@ -4355,7 +4427,7 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
     const R = detail ? NEAR5[detail] : -1;
     for (const k of kinds) {
       let a = 0, b = 0;
-      const reach = k.kind === "bush" ? R * 0.8 : R;
+      const reach = k.kind === "bush" ? R * 0.8 : k.kind === "moita" ? R * 0.7 : R;
       for (const t of k.all) {
         const close = Math.hypot(t.x - x, t.z - z) < reach, m = close ? k.near : k.far, i = close ? a++ : b++;
         m.setMatrixAt(i, t.m);
@@ -4442,7 +4514,7 @@ function createNature(data, { noise: noise3, paint, PX, simple, plainMaterial })
       lx = 1e9;
       for (const k of kinds) {
         if (d) k.near.geometry = k.rich ??= k.shape();
-        k.far.geometry = simple(k.kind, d);
+        k.far.geometry = simple(k.kind === "moita" ? "bush" : k.kind, d);
         k.near.material = leaf;
         k.far.material = plainMaterial(d);
       }
@@ -4517,7 +4589,7 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
     out[2] = ray.b * d + up3[1].b + (up3[0].b - up3[1].b) * k;
     return out;
   };
-  const PX = 1024, cell = W3 / PX, paint = new Float32Array(PX * PX * 3), shade2 = new Uint8Array(PX * PX);
+  const PX = 1232, cell = W3 / PX, paint = new Float32Array(PX * PX * 3), shade2 = new Uint8Array(PX * PX);
   {
     const roadNear = new Float32Array(S2 * S2), hard = info.regions.filter((r) => ["fabrica", "militar", "deposito", "porto"].includes(r.id)), woods = info.regions.find((r) => r.id === "floresta");
     for (let k = 0; k < S2; k++) for (let i = 0; i < S2; i++) roadNear[k * S2 + i] = terrain.road(i * T3 - HALF, k * T3 - HALF);
@@ -4731,8 +4803,12 @@ function createScenery(data, { sun, hemi, sunDir, noise: noise3 }) {
   }
   const leafMaterials = [new THREE3.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE3.DoubleSide }), new THREE3.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE3.DoubleSide }), null];
   leafMaterials[0].onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace("#include <colorspace_fragment>", "");
+    s.fragmentShader = seeThrough(s.fragmentShader).replace("#include <colorspace_fragment>", "");
   };
+  leafMaterials[1].onBeforeCompile = (s) => {
+    s.fragmentShader = seeThrough(s.fragmentShader);
+  };
+  leafMaterials[1].customProgramCacheKey = () => "hp-folha-longe";
   leafMaterials[2] = leafMaterials[1];
   const shapes = {}, nature = createNature(data, { noise: noise3, paint, PX, plainMaterial: (d) => leafMaterials[d], simple: (kind, d) => shapes[`${kind}${d ? 1 : 0}`] ??= treeShape(kind, d ? 1 : 0) });
   group.add(nature.group);
@@ -4844,6 +4920,8 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
       move: s.move,
       ray: s.ray,
       tag: s.tag,
+      hard: !!s.hard,
+      // hard: nenhuma bala vara
       stamp: 0,
       E: s.poly ? edgesOf(s.poly) : null
     }));
@@ -5374,7 +5452,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
         last2 = s;
       }
     }
-    if (!last2) return false;
+    if (!last2 || spans.some((s) => s.b.hard && s.a <= end)) return false;
     const x = o[0] + d[0] * end, y = o[1] + d[1] * end, z = o[2] + d[2] * end;
     if (y < 1e-3 || terrain && y < terrain.height(x, z) || x < BOUNDS2.minX || x > BOUNDS2.maxX || z < BOUNDS2.minZ || z > BOUNDS2.maxZ) return false;
     out.distance = end;
@@ -5531,7 +5609,7 @@ function createWorld({ scene: scene2, renderer: renderer2 }) {
     }
     sky.visible = d > 0;
     hills.visible = d > 0 && !cur.scenery;
-    trees.visible = d > 0 && !!cur.data.trees;
+    trees.visible = d > 0 && cur.data.trees === true;
     if (plain) plain.visible = d === 0 && !cur.scenery;
   }
   let richReady = false, preparing = null;
@@ -19092,47 +19170,6 @@ add("br.caiu", 2, 1, function* (t) {
     out[i] += Math.sin(TAU3 * 2650 * u) * 0.045 * Math.min(1, u * 14) * Math.exp(-u * 2.2);
   }
   return t.finish(0.75, 0.2);
-}, 2);
-var horn = (t, at, d, f0, f1, g) => {
-  for (const [c, out] of t.ch.entries()) {
-    let a = 0;
-    for (let i = Math.floor(at * RATE), e = Math.min(t.n, Math.floor((at + d) * RATE)), s = i; i < e; i++) {
-      const u = (i - s) / RATE, k = u / d;
-      a += TAU3 * (f0 + (f1 - f0) * Math.min(1, k * 1.6) + c * 0.8) / RATE;
-      out[i] += g * (Math.sin(a) + 0.5 * Math.sin(2 * a) + 0.32 * Math.sin(3 * a) + 0.18 * Math.sin(5 * a)) * Math.min(1, u * 16) * Math.min(1, (d - u) * 7);
-    }
-  }
-};
-add("zona.sirene", 3.8, 1, function* (t) {
-  for (let i = 0; i < 3; i++) {
-    horn(t, i * 1.2, 0.62, 196, 247, 0.42);
-    horn(t, i * 1.2 + 0.58, 0.6, 247, 175, 0.42);
-    yield;
-  }
-  hiss(t, 0.18, 200, 1400, 3, 0.6);
-  t.drive(1.3, 0.06);
-  return t.finish(0.65, 0.2);
-}, 2);
-add("zona.aviso", 1.3, 1, function* (t) {
-  horn(t, 0, 0.5, 220, 220, 0.4);
-  yield;
-  horn(t, 0.55, 0.65, 175, 165, 0.4);
-  return t.finish(0.55, 0.15);
-}, 2);
-add("zona.fora", 0.6, 1, function* (t) {
-  horn(t, 0, 0.14, 620, 620, 0.3);
-  yield;
-  horn(t, 0.2, 0.2, 520, 520, 0.3);
-  return t.finish(0.45, 0.05);
-});
-add("zona.campo", 4, 1, function* (t) {
-  drone(t, [[70, 0.4, 0.7], [140.6, 0.3, 1.1], [281, 0.12, 2.6]]);
-  yield;
-  hiss(t, 0.3, 300, 1800, 9, 0.9);
-  yield;
-  t.grains({ dur: 3.8, n: 46, g: 0.3, f0: 1800, f1: 7e3, bias: 1 });
-  round(t);
-  return t.finish(0.5, 0);
 }, 2);
 add("sala.zumbido", 4, 1, function* (t) {
   drone(t, [[55, 0.5, 0.4], [82.4, 0.3, 0.6], [110.4, 0.28, 0.9], [220.8, 0.08, 1.4], [659, 0.012, 0.8]]);
@@ -51138,7 +51175,7 @@ var MODES = {
 var DEVICES = 10;
 var TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
 var RAISE = 10;
-var START = 330;
+var START = 396;
 var END = 5;
 function zoneAt(t, mode2, last2, out = {}) {
   const { wait: wait2, close } = mode2.zone, u = Math.min(Math.max((t - wait2) / (close - wait2), 0), 1), k = 1 - (1 - u) ** 1.35;
@@ -51258,7 +51295,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
   const say2 = (type, more) => emit({ type, ...more });
   for (const p of people2) actors.set(p.id, { ...p, hp: 100, state: "air", vest: null, helmet: "", device: 0, boost: 0, kills: 0, assists: 0, damage: 0, place: 0, lived: 0, left: 0, tick: 0, hurt: /* @__PURE__ */ new Map(), helper: null, helped: 0, lastBy: null, shield: 0 });
   const list2 = [...actors.values()], teams = [...new Set(list2.map((a2) => a2.team))];
-  const a = rnd2() * 6.283, last2 = { x: Math.cos(a) * rnd2() ** 0.5 * 150, z: Math.sin(a) * rnd2() ** 0.5 * 120 };
+  const a = rnd2() * 6.283, last2 = { x: Math.cos(a) * rnd2() ** 0.5 * 180, z: Math.sin(a) * rnd2() ** 0.5 * 144 };
   for (let i = 0; i < 30 && ground(last2.x, last2.z) < 5.4; i++) {
     last2.x *= 0.85;
     last2.z *= 0.85;
@@ -51266,7 +51303,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
   const zone = { x: 0, z: 0, r: 999 }, code = nuclearCode(rnd2);
   const secret = parts3.secret ? Math.floor(rnd2() * info.pits.length) : -1;
   const computer = parts3.nuke && info.nooks.length ? info.nooks[Math.floor(rnd2() * info.nooks.length)] : null;
-  const angle = rnd2() * 6.283, side3 = (rnd2() - 0.5) * 120, plane = { x: Math.cos(angle) * -390 - Math.sin(angle) * side3, z: Math.sin(angle) * -390 + Math.cos(angle) * side3, dx: Math.cos(angle), dz: Math.sin(angle), speed: 21, y: 128, long: 780 };
+  const angle = rnd2() * 6.283, side3 = (rnd2() - 0.5) * 144, plane = { x: Math.cos(angle) * -468 - Math.sin(angle) * side3, z: Math.sin(angle) * -468 + Math.cos(angle) * side3, dx: Math.cos(angle), dz: Math.sin(angle), speed: 25, y: 128, long: 936 };
   function put3(it, x, y, z, spread2 = 0) {
     const id = next2++;
     let dx = 0, dz = 0;
@@ -51603,7 +51640,7 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
         p.hp = 100;
         p.shield = 60;
         p.hurt.clear();
-        const q = rnd2() * 6.283, r = Math.min(zone.r * 0.6, 150) * Math.sqrt(rnd2()), mate = mates(p).find((o) => o.state === "play"), at = mate ? mate.pos : { x: zone.x + Math.cos(q) * r, z: zone.z + Math.sin(q) * r };
+        const q = rnd2() * 6.283, r = Math.min(zone.r * 0.6, 180) * Math.sqrt(rnd2()), mate = mates(p).find((o) => o.state === "play"), at = mate ? mate.pos : { x: zone.x + Math.cos(q) * r, z: zone.z + Math.sin(q) * r };
         say2("back", { id: p.id, x: at.x + (mate ? rnd2() * 20 - 10 : 0), z: at.z + (mate ? rnd2() * 20 - 10 : 0) });
         continue;
       }
@@ -51632,8 +51669,8 @@ function createServer2({ info, mode: modeId, people: people2, seed, ground, emit
       let x = 0, z = 0;
       for (let i = 0; i < 60; i++) {
         const q = rnd2() * 6.283, r = zone.r * 0.8 * Math.sqrt(rnd2());
-        x = zone.x + Math.cos(q) * Math.min(r, 210);
-        z = zone.z + Math.sin(q) * Math.min(r, 210);
+        x = zone.x + Math.cos(q) * Math.min(r, 252);
+        z = zone.z + Math.sin(q) * Math.min(r, 252);
         if (ground(x, z) > 5.2 && (!ground.clear || ground.clear(x, z))) break;
       }
       const c = { i: dropN++, x, z, y: ground(x, z), land: time + 18, open: false };
@@ -51793,14 +51830,33 @@ function createBots2({ world: world2, characters: characters2, player: player2, 
     c.pace = BOT_PACE;
     minds.push({ c, a, wait: random2() * 0.2, goal: null, until: 0, bend: 0, bendFor: 0, best: Infinity, stuck: 0, gunAt: 0, foe: null, seenFor: 0, cool: 0, burst: 0, mag: 20, rest: 0, heal: 0, loots: 0, idle: 0, air: null });
   }
-  const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === "down" ? 0.7 : 1.5), a.pos.z);
+  const eye = (a, out) => out.set(a.pos.x, a.pos.y + (a.state === "down" ? 0.7 : a.low ? 1.05 : 1.5), a.pos.z);
   function sees(a, b) {
     eye(a, from2);
     eye(b, dir).sub(from2);
     const l = dir.length();
     if (l > SIGHT || l < 0.01) return l < 1;
     dir.multiplyScalar(1 / l);
-    return !world2.raycast(from2, dir, l - 0.3, ray) && !smoke3?.blocks(from2, to.copy(from2).addScaledVector(dir, l));
+    return !world2.raycast(from2, dir, l - 0.3, ray) && !hidden(l) && !smoke3?.blocks(from2, to.copy(from2).addScaledVector(dir, l));
+  }
+  const patch2 = /* @__PURE__ */ new Map(), CELL6 = 8;
+  for (const b of info.bushes ?? []) {
+    const k = `${Math.floor(b.x / CELL6)},${Math.floor(b.z / CELL6)}`;
+    patch2.has(k) ? patch2.get(k).push(b) : patch2.set(k, [b]);
+  }
+  function hidden(l) {
+    if (l < 3) return false;
+    let last2 = "";
+    for (let d = 2; d < l + 4; d += 4) {
+      const x = from2.x + dir.x * Math.min(d, l), z = from2.z + dir.z * Math.min(d, l), i = Math.floor(x / CELL6 - 0.5), k = Math.floor(z / CELL6 - 0.5), id = `${i},${k}`;
+      if (id === last2) continue;
+      last2 = id;
+      for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) for (const b of patch2.get(`${i + u},${k + v}`) ?? []) {
+        const t = Math.min(l, (b.x - from2.x) * dir.x + (b.z - from2.z) * dir.z);
+        if (t > 1.2 && Math.hypot(from2.x + dir.x * t - b.x, from2.z + dir.z * t - b.z) < b.s * 0.72 && from2.y + dir.y * t < b.y + b.s * 0.68) return true;
+      }
+    }
+    return false;
   }
   function setGoal(m, x, z, time = 40) {
     m.goal = { x, z };
@@ -54520,6 +54576,7 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     nuke = null;
     audio2?.fetch("voz.nuclear", "sons/vitoria-nuclear.mp3");
     audio2?.fetch("voo.turbina", "sons/turbina.mp3");
+    for (const [k, v] of [["sirene", "fecha"], ["aviso", "aviso"], ["fora", "fora"], ["campo", "parede"]]) audio2?.fetch(`zona.${k}`, `sons/zona-${v}.mp3`);
     for (let i = 0; i < world2.info.pits.length; i++) world2.toggle(`door${i}`, true);
     const c = server.computer;
     let yaw = 0, far3 = 0;
@@ -54623,15 +54680,15 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     const z = server.zone, x = camera2.position.x - z.x, w = camera2.position.z - z.z, d = Math.hypot(x, w) || 1, off = d - z.r;
     const alarm = (name, gain) => bus2.emit("som", { name, gain, group: "feedback", priority: 3, wobble: 0 }), t = server.time, q = server.mode.zone;
     if (!warming && !nuke && t >= q.wait && t < q.close) {
-      if ((pulseT += dt) >= 30) {
+      if ((pulseT += dt) >= 60) {
         pulseT = 0;
-        alarm("zona.aviso", 0.4);
+        alarm("zona.aviso", 0.22);
       }
     }
     if (!mine2 && off > 0 && me.state === "play") {
       if ((outT -= dt) <= 0) {
         outT = 2.4;
-        alarm("zona.fora", 0.5);
+        alarm("zona.fora", 0.35);
       }
     } else outT = 0;
     if (!mine2 && off > -55) {
@@ -55975,11 +56032,11 @@ function createRoyale({ bus: bus2, world: world2, player: player2, weapons: weap
     } else if (warned === "" && t >= w.wait - 10 && t < w.wait && calm) {
       calm = false;
       hud2.note("A zona fecha em 10 segundos", "Veja o círculo azul no mapa.", 4);
-      bus2.emit("som", { name: "zona.aviso", gain: 0.55, group: "feedback", priority: 3, wobble: 0 });
+      bus2.emit("som", { name: "zona.aviso", gain: 0.32, group: "feedback", priority: 3, wobble: 0 });
     } else if (warned === "" && t >= w.wait) {
       warned = "zone";
       pulseT = 0;
-      bus2.emit("som", { name: "zona.sirene", gain: 0.7, group: "feedback", priority: 4, wobble: 0 });
+      bus2.emit("som", { name: "zona.sirene", gain: 0.4, group: "feedback", priority: 4, wobble: 0 });
       hud2.note("A zona começou a fechar", "Fique dentro do círculo azul do mapa.", 5);
     } else if (warned === "zone" && !free) {
       warned = "real";

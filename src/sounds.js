@@ -783,12 +783,6 @@ add('br.caiu', 2, 1, function* (t) {
   t.thud(0, 1.4, 48, 160, 0.06); t.cloth(0.05, 0.35, 0.3); yield; for (const at of [0.5, 0.68, 1.15, 1.33]) t.thud(at, 0.8, 46, 100, 0.045); yield;
   for (const out of t.ch) for (let i = 0; i < t.n; i++) { const u = i / RATE; out[i] += Math.sin(TAU * 2650 * u) * 0.045 * Math.min(1, u * 14) * Math.exp(-u * 2.2); } return t.finish(0.75, 0.2);
 }, 2);
-// Zona: sirene grave de duas notas quando começa a fechar; aviso curto no caminho; bip duplo para quem está fora.
-const horn = (t, at, d, f0, f1, g) => { for (const [c, out] of t.ch.entries()) { let a = 0; for (let i = Math.floor(at * RATE), e = Math.min(t.n, Math.floor((at + d) * RATE)), s = i; i < e; i++) { const u = (i - s) / RATE, k = u / d; a += TAU * (f0 + (f1 - f0) * Math.min(1, k * 1.6) + c * 0.8) / RATE; out[i] += g * (Math.sin(a) + 0.5 * Math.sin(2 * a) + 0.32 * Math.sin(3 * a) + 0.18 * Math.sin(5 * a)) * Math.min(1, u * 16) * Math.min(1, (d - u) * 7); } } };
-add('zona.sirene', 3.8, 1, function* (t) { for (let i = 0; i < 3; i++) { horn(t, i * 1.2, 0.62, 196, 247, 0.42); horn(t, i * 1.2 + 0.58, 0.6, 247, 175, 0.42); yield; } hiss(t, 0.18, 200, 1400, 3, 0.6); t.drive(1.3, 0.06); return t.finish(0.65, 0.2); }, 2);
-add('zona.aviso', 1.3, 1, function* (t) { horn(t, 0, 0.5, 220, 220, 0.4); yield; horn(t, 0.55, 0.65, 175, 165, 0.4); return t.finish(0.55, 0.15); }, 2);
-add('zona.fora', 0.6, 1, function* (t) { horn(t, 0, 0.14, 620, 620, 0.3); yield; horn(t, 0.2, 0.2, 520, 520, 0.3); return t.finish(0.45, 0.05); });
-add('zona.campo', 4, 1, function* (t) { drone(t, [[70, 0.4, 0.7], [140.6, 0.3, 1.1], [281, 0.12, 2.6]]); yield; hiss(t, 0.3, 300, 1800, 9, 0.9); yield; t.grains({ dur: 3.8, n: 46, g: 0.3, f0: 1800, f1: 7000, bias: 1 }); round(t); return t.finish(0.5, 0); }, 2);
 add('sala.zumbido', 4, 1, function* (t) { drone(t, [[55, 0.5, 0.4], [82.4, 0.3, 0.6], [110.4, 0.28, 0.9], [220.8, 0.08, 1.4], [659, 0.012, 0.8]]); yield; hiss(t, 0.1, 120, 500, 1, 0.6); round(t); return t.finish(0.5, 0); });
 add('voo.abre', 1.5, 2, function* (t) { // o pano sai, estica e segura o corpo
   t.rub({ dur: 0.5, g: 0.5, f0: 420, f1: 1900, q: 0.55, rough: 0.75, grain: 0.008, peak: 0.75 }); yield; t.noise({ at: 0.42, a: 0.012, d: 0.09, g: 0.9, f0: 900, f1: 180 }); t.thud(0.43, 1.2, 48, 150, 0.06); yield;

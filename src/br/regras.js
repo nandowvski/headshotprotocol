@@ -85,7 +85,7 @@ export const MODES = {
 export const DEVICES = 10; // aparelhos de ressurreição espalhados, fora os dos drops
 export const TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
 export const RAISE = 10; // s segurando a tecla para levantar alguém
-const START = 330, END = 5;
+const START = 396, END = 5;
 /** Círculo seguro no instante t. Fecha sem parar (Nando, 30/12: metade do tempo de antes), do tamanho da ilha até 5 m, escorregando para o ponto final. */
 export function zoneAt(t, mode, last, out = {}) {
   const { wait, close } = mode.zone, u = Math.min(Math.max((t - wait) / (close - wait), 0), 1), k = 1 - (1 - u) ** 1.35;

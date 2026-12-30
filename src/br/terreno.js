@@ -1,6 +1,6 @@
 // Relevo da ilha: malha de alturas em quadrados de T metros, cada um com dois triângulos. O mesmo desenho serve para pisar, atirar e mostrar.
 // Só números: funciona fora do navegador. O mar fica em SEA; embaixo do relevo (y perto de 0) cabem as salas subterrâneas.
-export const T = 4, HALF = 296, N = HALF * 2 / T, SEA = 4, BED = 2.95; // BED: fundo do mar e dos rios; de pé, a cabeça fica fora da água
+export const T = 4, HALF = 356, N = HALF * 2 / T, SEA = 4, BED = 2.95; // BED: fundo do mar e dos rios; de pé, a cabeça fica fora da água
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, soft = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const hash = (x, y) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /** Ruído suave de 0 a 1. */

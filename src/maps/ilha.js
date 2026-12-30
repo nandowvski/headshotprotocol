@@ -7,8 +7,8 @@ import { HALF, SEA, createTerrain, noise } from '../br/terreno.js';
 const K = KIND, C = { plaster: 0xcfc5ae, brick: 0x9a5f49, white: 0xdcd8cc, blue: 0x5f7f94, green: 0x63705a, olive: 0x6b7050, wood: 0x8f6d4b, dark: 0x4c4338, metal: 0x7d868c, rust: 0x86503a, roof: 0x7c4538, slate: 0x59636b, concrete: 0x9d9a91, sand: 0xc7b182, hay: 0xc4a350, red: 0xa8392c, yellow: 0xc79a34, teal: 0x3f7d7a, stone: 0x85837c };
 const BOXES = [C.rust, C.teal, C.blue, C.olive, C.red, C.yellow];
 
-// Planta do Nando (plantas/ilha-battle-royale.png): tudo sai em pixels dela. A escala desenhada seria 1,4 m por pixel; a pé, 0,8 deixa a partida andar.
-const SCALE = 0.8, M = (px, py) => [(px - 378) * SCALE, (py - 352) * SCALE], line = (...p) => p.map(([x, y]) => M(x, y));
+// Planta do Nando (plantas/ilha-battle-royale.png): tudo sai em pixels dela. A escala desenhada seria 1,4 m por pixel; a pé, 0,96 deixa a partida andar (Nando, 30/12: 20% maior que o 0,8 de antes).
+const SCALE = 0.96, GROW = SCALE / 0.8, M = (px, py) => [(px - 378) * SCALE, (py - 352) * SCALE], line = (...p) => p.map(([x, y]) => M(x, y));
 /** tier: loot da região (0 raro, 1 épico, 2 lendário). O jogador nunca vê isto no mapa. home: centro usado nas medidas das construções abaixo; at: lugar na planta. */
 const PLACES = [
   { id: 'fabrica', name: 'Fábrica', home: [0, 0], at: [375, 385], r: 34, y: 7.2, tier: 2, pit: [-20, 20] },
@@ -40,7 +40,8 @@ export const ROADS = [
 const COAST = line([264, 118], [235, 124], [205, 130], [170, 155], [135, 185], [105, 215], [92, 250], [98, 290], [75, 320], [55, 350], [50, 385], [62, 415], [80, 440], [105, 460], [150, 485], [165, 510], [172, 545], [190, 580], [215, 605], [250, 600], [285, 582], [320, 604], [345, 635], [385, 648], [425, 635], [455, 610], [480, 585], [520, 568], [560, 538], [585, 502], [594, 462], [625, 445], [655, 422], [682, 386], [706, 358], [700, 345], [672, 325], [655, 300], [640, 280], [606, 245], [582, 225], [560, 195], [540, 168], [500, 158], [450, 160], [410, 152], [392, 128], [375, 112], [325, 106], [280, 110]);
 /** Morros, em pixels da planta: [x, y, altura, largura em metros]. No meio cercam a Fábrica; nas laterais quebram a visão da costa. */
 const HILLS = [[190, 208, 7, 100], [120, 262, 6, 40], [332, 322, 12, 46], [344, 456, 10, 38], [432, 462, 11, 40], [430, 372, 6, 28], [420, 322, 7, 30], [407, 212, 9, 36], [440, 190, 6, 34], [469, 318, 12, 42], [516, 306, 8, 32],
-  [571, 266, 13, 50], [630, 300, 6, 40], [633, 412, 11, 42], [205, 420, 13, 48], [84, 398, 10, 40], [235, 566, 11, 46], [290, 540, 8, 34], [446, 532, 10, 38], [352, 606, 8, 34], [560, 440, 7, 30], [250, 262, 6, 34]];
+  [571, 266, 13, 50], [630, 300, 6, 40], [633, 412, 11, 42], [205, 420, 13, 48], [84, 398, 10, 40], [235, 566, 11, 46], [290, 540, 8, 34], [446, 532, 10, 38], [352, 606, 8, 34], [560, 440, 7, 30], [250, 262, 6, 34],
+  [300, 262, 8, 34], [394, 442, 6, 26], [228, 356, 8, 30], [470, 494, 8, 32], [604, 332, 7, 28], [286, 156, 7, 30], [150, 300, 7, 30]];
 /** Metros para dentro da praia (negativo no mar). */
 function shore(x, z) {
   let d = Infinity, inside = false;
@@ -55,11 +56,12 @@ function shore(x, z) {
 export const buildIlha = () => build(build([]).info.foot);
 function build(flats) {
   const regions = REGIONS.map((r) => ({ ...r })), chunks = [], loot = [], posts = [], chests = [], nooks = [], devices = [], trees = [], ladders = [], pits = [];
-  const pads = regions.map((r) => [r.x, r.z, r.r, r.y, r.id === 'radio' ? 62 : 18]), holes = [];
+  const pads = regions.map((r) => [r.x, r.z, r.r, r.y, r.id === 'radio' ? 72 : 18]), holes = [];
   for (const r of regions) { const x = r.pit[0] + r.dx, z = r.pit[1] + r.dz, y = r.id === 'radio' || r.id === 'farol' ? 7 : r.y; if (r.id === 'radio') pads.push([r.x + 22, r.z + 20, 6, 19, 10]); pads.push([x + 2, z + 2, 13, y, 12]); holes.push({ x0: x, x1: x + 12, z0: z, z1: z + 4 }); }
   for (const [x, z, way, l] of BRIDGES) for (const s of [-l - 2, l + 2]) pads.push([way === 'x' ? x + s : x, way === 'x' ? z : z + s, 5, 6.6, 7]);
-  const hill = (px, py, up, wide) => [...M(px, py), up, wide];
-  const lonely = [[300, 312, 0], [412, 312, 90], [322, 428, 180], [432, 432, 90], [408, 352, 0], [312, 372, 90], [430, 205, 0], [400, 178, 90], [440, 262, 180], [566, 268, 0], [610, 300, 90], [590, 330, 0], [140, 434, 180], [205, 448, 90], [112, 296, 0], [430, 598, 180], [452, 500, 0], [560, 478, 90], [278, 556, 90], [616, 402, 180], [132, 218, 0], [222, 350, 90], [262, 408, 0], [340, 520, 180], [250, 170, 0], [470, 300, 90]];
+  const hill = (px, py, up, wide) => [...M(px, py), up, wide * (up > 9 ? GROW : 1.08)];
+  const lonely = [[300, 312, 0], [412, 312, 90], [322, 428, 180], [432, 432, 90], [408, 352, 0], [312, 372, 90], [430, 205, 0], [400, 178, 90], [440, 262, 180], [566, 268, 0], [610, 300, 90], [590, 330, 0], [140, 434, 180], [205, 448, 90], [112, 296, 0], [430, 598, 180], [452, 500, 0], [560, 478, 90], [278, 556, 90], [616, 402, 180], [132, 218, 0], [222, 350, 90], [262, 408, 0], [340, 520, 180], [250, 170, 0], [470, 300, 90],
+    [346, 300, 180], [470, 440, 0], [400, 460, 90], [246, 380, 90], [604, 268, 0], [96, 332, 90], [180, 292, 180], [420, 602, 0], [236, 200, 90], [560, 232, 180], [664, 380, 270], [340, 566, 90], [184, 520, 0], [104, 262, 90], [470, 170, 180], [536, 470, 0]];
   const shape = { shore, hills: HILLS.map((q) => hill(...q)), pads, rivers: RIVERS, roads: ROADS, holes, flats };
   const raw = createTerrain({ ...shape, flats: [] }); for (const q of lonely) { const [x, z] = M(q[0], q[1]); q.on = raw.height(x, z) > SEA + 1.2 && raw.road(x, z) > 5; }
   const terrain = createTerrain(shape);
@@ -177,12 +179,13 @@ function build(flats) {
     for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, xa = Math.min(x0 + (x1 - x0) * a, x0 + (x1 - x0) * b), xb = Math.max(x0 + (x1 - x0) * a, x0 + (x1 - x0) * b), za = Math.min(z0 + (z1 - z0) * a, z0 + (z1 - z0) * b), zb = Math.max(z0 + (z1 - z0) * a, z0 + (z1 - z0) * b), y = ground((xa + xb) / 2, (za + zb) / 2);
       if (X) P.box(xa, xb, za - t / 2, za + t / 2, y - 0.7, y + h, o); else P.box(xa - t / 2, xa + t / 2, za, zb, y - 0.7, y + h, o); }
   }
-  /** Pedra: o corpo sólido é um prisma simples; o que se vê é uma pedra lascada do mesmo tamanho. */
+  /** Pedra: o corpo sólido é um prisma simples; o que se vê é uma pedra lascada que nunca passa dele, para a câmera não entrar. Segura qualquer bala. */
   function rock(x, z, s) {
-    const y = ground(x, z), n = 6, a0 = rnd() * 6, R = Array.from({ length: n }, () => s * (0.75 + rnd() * 0.4)), h = s * (0.75 + rnd() * 0.5);
-    P.prism(R.map((r, i) => { const a = a0 + i / n * 6.283; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; }), y - 0.6, y + h, { color: C.stone, draw: false, ray: true });
-    const at = (a) => { const u = ((a - a0) / 6.283 * n % n + n) % n, i = Math.floor(u), t = u - i; return R[i] * (1 - t) + R[(i + 1) % n] * t; }, g = ROCK, pos = [], nor = [], q = [];
-    for (const [u, v, w] of g) { const f = Math.hypot(u, w), a = Math.atan2(w, u), k = 0.94 + noise(u * 2.3 + x, w * 2.3 + v * 3 + z) * 0.22, r = at(a) * Math.min(1, f * 1.22) * k; q.push([x + Math.cos(a) * r, y - 0.5 + (h + 0.5) * Math.min(1, (v * 0.5 + 0.5) * 1.12) * (0.9 + noise(u * 3 + z, w * 3 + x) * 0.16), z + Math.sin(a) * r]); }
+    const y = ground(x, z), n = 6, a0 = rnd() * 6, R = Array.from({ length: n }, () => s * (0.8 + rnd() * 0.4)), h = s * (0.75 + rnd() * 0.5), V = R.map((r, i) => { const a = a0 + i / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; });
+    const deep = y - Math.min(y, ...V.map(([u, v]) => ground(x + u, z + v))) + 0.5; // no morro, desce até o chão do lado de baixo
+    P.prism(V.map(([u, v]) => [x + u, z + v]), y - deep - 0.2, y + h, { color: C.stone, draw: false, ray: true, hard: true });
+    const at = (a) => { const c = Math.cos(a), e = Math.sin(a), i = Math.floor((((a - a0) / (Math.PI * 2) * n) % n + n) % n), [ax, az] = V[i], [bx, bz] = V[(i + 1) % n], dx = bx - ax, dz = bz - az; return (ax * dz - az * dx) / (c * dz - e * dx); }, g = ROCK, pos = [], nor = [], q = [];
+    for (const [u, v, w] of g) { const f = Math.hypot(u, w), a = Math.atan2(w, u), k = 0.86 + noise(u * 2.3 + x, w * 2.3 + v * 3 + z) * 0.14, r = at(a) * Math.min(1, f * 1.22) * k; q.push([x + Math.cos(a) * r, y - deep + (h + deep) * Math.min(1, (v * 0.5 + 0.5) * 1.12) * (0.9 + noise(u * 3 + z, w * 3 + x) * 0.1), z + Math.sin(a) * r]); }
     for (let i = 0; i < q.length; i += 3) { const [a, b, c] = [q[i], q[i + 1], q[i + 2]], U = b.map((v, k) => v - a[k]), V = c.map((v, k) => v - a[k]), N = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]], l = Math.hypot(...N); if (l < 1e-7) continue; pos.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) nor.push(N[0] / l, N[1] / l, N[2] / l); }
     P.meshes.push({ pos, nor, color: ROCKS[Math.floor(noise(x * 3, z * 3) * 2.99)], kind: K.concrete });
   }
@@ -220,7 +223,7 @@ function build(flats) {
     house(20, 12, 180, { w: 10, d: 8, floors: 2, roof: 'flat', color: C.brick }); house(-24, -14, 90, { w: 9, d: 7, floors: 2, roof: 'flat', color: C.concrete });
     container(-24, 6, 0); container(-24, 6, 0, C.teal, ground(-24, 6) + 2.5); container(4, 16, 0, C.red, null, true); container(12, -22, 90); container(-12, -22, 0, C.yellow, null, true); container(26, 0, 90, C.blue);
     for (const [u, v, s] of [[-8, 12, 1.4], [-6.4, 12.2, 1], [16, -16, 1.5], [-18, -2, 1.2]]) crate(P.at(u, v, 0, ground(u, v)), 0, 0, s);
-    cottages(7, { top: C.slate, colors: [C.brick, C.concrete, C.plaster] });
+    cottages(9, { top: C.slate, colors: [C.brick, C.concrete, C.plaster] });
   }
   // Base militar: alojamentos, hangar, guaritas e muro baixo
   chunk(1); pit(1); {
@@ -231,14 +234,14 @@ function build(flats) {
     fence(-128, -34, -76, -34, m); fence(-76, -34, -76, -8, m); fence(-76, 8, -76, 24, m); fence(-128, -34, -128, 22, m);
     for (const [x, z, d] of [[-96, 2, 0], [-100, -6, 90], [-86, -4, 0]]) { const p = P.at(x, z, d, ground(x, z)); p(-1.8, 1.8, -0.4, 0.4, 0, 1, { color: C.sand, kind: K.wall, surface: 'sand' }); }
     container(-98, -28, 0, C.olive, null, true); container(-106, 2, 90, C.olive);
-    cottages(3, { top: C.green, colors: [C.olive, C.concrete] });
+    cottages(5, { top: C.green, colors: [C.olive, C.concrete] });
   }
   // Depósito
   chunk(2); pit(2); {
     shed(74, 0, 0, { w: 22, d: 12, color: C.blue }); shed(92, 22, 90, { w: 22, d: 12, color: C.metal, top: C.rust }); shed(70, 22, 0, { w: 18, d: 11, h: 5.6, color: C.rust });
     container(100, 2, 0); container(100, 5, 0, C.yellow, null, true); container(100, 2, 0, C.red, ground(100, 2) + 2.5); container(82, 38, 0, C.teal); container(56, 10, 90, C.blue);
     for (let i = 0; i < 5; i++) crate(P.at(80 + (i % 3) * 1.3, 9 + Math.floor(i / 3) * 1.3, 0, ground(80, 9)), 0, 0, 1.3);
-    cottages(4, { top: C.slate, colors: [C.metal, C.plaster] });
+    cottages(6, { top: C.slate, colors: [C.metal, C.plaster] });
   }
   // Porto: pilhas de contêineres, guindaste e cais
   chunk(3); pit(3); {
@@ -249,7 +252,7 @@ function build(flats) {
     ladders.push({ x: 2 + 4.7 + shift[0], z: -122 + 4 + shift[1], nx: 0, nz: -1, half: 0.5, y0: g.y - 1, y1: g.y + 11.8 }); spot(2 + 3.5, g.y + 11.8, -122 + 3.7, false); g(3.6, 5, 2.4, 4, 11.7, 11.8, m); g(4.3, 5, 4, 4.04, 0, 11.4, { ...m, color: C.metal, move: false });
     house(-22, -92, 0, { w: 9, d: 7, floors: 2, roof: 'flat', color: C.white, top: C.slate }); shed(26, -112, 90, { w: 16, d: 10, h: 5.4, color: C.teal });
     for (const x of [-14, 14]) P.box(x - 2, x + 2, -168, -126, SEA + 0.7, SEA + 1.1, { color: C.wood, kind: K.wood, surface: 'wood' }), P.box(x - 2, x + 2, -130, -125, SEA - 1, Math.max(SEA + 1.1, ground(x, -125)), { color: C.wood, kind: K.wood, surface: 'wood', axis: 'z', h0: SEA + 1.1, h1: Math.max(SEA + 1.1, ground(x, -125)) });
-    cottages(3, { top: C.slate, colors: [C.white, C.blue] });
+    cottages(5, { top: C.slate, colors: [C.white, C.blue] });
   }
   // Fazenda: celeiros, casa, silo, fardos e cercas
   chunk(4); pit(4); {
@@ -257,7 +260,7 @@ function build(flats) {
     P.at(-26, 104, 0, ground(-26, 104)).drum(0, 0, 2.4, 0, 9, { color: C.metal, kind: K.siding, surface: 'metal' }, 12);
     for (let i = 0; i < 9; i++) { const x = 2 + (i % 3) * 6, z = 88 + Math.floor(i / 3) * 5; P.at(x, z, (i * 40) % 180, ground(x, z))(-0.9, 0.9, -0.6, 0.6, 0, 1.1, { color: C.hay, kind: K.wood, surface: 'wood' }); }
     fence(-30, 122, 30, 122); fence(30, 98, 30, 122); fence(-30, 110, -30, 122); fence(6, 82, 28, 82);
-    cottages(3, { colors: [C.white, C.plaster] });
+    cottages(6, { colors: [C.white, C.plaster] });
   }
   // Morro e torre de rádio
   chunk(5); pit(5); {
@@ -290,7 +293,7 @@ function build(flats) {
     tower(100, 108, 3.4); tower(76, 112, 3.4);
     for (const [x, z, d] of [[88, 106, 20], [112, 78, 70], [70, 100, 140]]) boat(x, z, d);
     for (let i = 0; i < 8; i++) { const x = 78 + (i % 4) * 8, z = 98 + Math.floor(i / 4) * 8 + (i % 3), y = ground(x, z); P.at(x, z, 0, y)(-0.05, 0.05, -0.05, 0.05, 0, 2.2, { color: C.white, kind: K.paint, move: false }); P.at(x, z, 0, y).drum(0, 0, 1.4, 2.1, 2.25, { color: BOXES[i % 6], kind: K.paint, move: false }, 8); if (i % 2) spot(x + 0.8, y, z + 0.5, false); }
-    cottages(10, { kind: K.wood, surface: 'wood', top: C.hay, colors: [C.wood, C.white, C.teal, C.yellow, C.blue] });
+    cottages(12, { kind: K.wood, surface: 'wood', top: C.hay, colors: [C.wood, C.white, C.teal, C.yellow, C.blue] });
   }
   function boat(x, z, d, color = BOXES[Math.floor(rnd() * 6)]) { const p = P.at(x, z, d, ground(x, z)), o = { color, kind: K.wood, surface: 'wood' }; p(-2.4, 2, -0.9, -0.75, 0, 0.8, o); p(-2.4, 2, 0.75, 0.9, 0, 0.8, o); p(-2.4, 2, -0.75, 0.75, 0, 0.2, o); p(-2.5, -2.3, -0.9, 0.9, 0, 0.9, o); p(1.9, 2.1, -0.9, 0.9, 0, 0.9, o); p(-0.3, 0.2, -0.75, 0.75, 0.4, 0.5, o); }
   // Floresta: cabanas entre as árvores
@@ -298,7 +301,7 @@ function build(flats) {
     house(-84, 76, 0, { w: 8, d: 6.5, color: C.wood, kind: K.wood, surface: 'wood', top: C.green }); house(-100, 98, 90, { w: 7, d: 6, color: C.wood, kind: K.wood, surface: 'wood', top: C.green }); house(-68, 112, 180, { w: 7, d: 6, color: C.wood, kind: K.wood, surface: 'wood', top: C.dark });
     tower(-112, 76, 6);
     for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 12 + (i * 7) % 30; rock(-86 + Math.cos(a) * r, 90 + Math.sin(a) * r * 0.8, 0.8 + rnd() * 1.2); }
-    cottages(3, { kind: K.wood, surface: 'wood', top: C.green, colors: [C.wood] });
+    cottages(6, { kind: K.wood, surface: 'wood', top: C.green, colors: [C.wood] });
   }
   // Vila de pescadores
   chunk(9); pit(9); {
@@ -307,7 +310,7 @@ function build(flats) {
     boat(104, -92, 40); boat(100, -104, 110); boat(72, -102, 10);
     P.box(104, 146, -100, -97, SEA + 0.7, SEA + 1.1, { color: C.wood, ...wood }); for (let x = 106; x < 146; x += 6) P.box(x, x + 0.3, -100, -99.7, SEA - 2, SEA + 1.8, { color: C.dark, ...wood });
     fence(70, -78, 70, -92); for (const [x, z] of [[86, -82], [90, -66]]) { const p = P.at(x, z, 0, ground(x, z)); p(-1.5, 1.5, -0.05, 0.05, 1.6, 1.7, { color: C.wood, ...wood, move: false }); for (const u of [-1.5, 1.4]) p(u, u + 0.1, -0.05, 0.05, 0, 1.7, { color: C.wood, ...wood }); }
-    cottages(4, { kind: K.wood, surface: 'wood', colors: [C.blue, C.white, C.yellow] });
+    cottages(6, { kind: K.wood, surface: 'wood', colors: [C.blue, C.white, C.yellow] });
   }
   // Pontes, casas à beira da estrada e pedras soltas
   chunk(10); region = -1;
@@ -317,7 +320,15 @@ function build(flats) {
   }
   // Raras da estrada: 'region' decide só a raridade do que aparece
   for (const q of lonely) { const [px, py, d] = q, [x, z] = M(px, py); if (q.on) house(x, z, d, { w: 7.5, d: 6.5, color: [C.plaster, C.white, C.brick][Math.floor(rnd() * 3)], roof: rnd() < 0.4 ? 'flat' : 'gable', chestAt: 0.45 }); }
-  for (let i = 0; i < 110; i++) { const a = rnd() * 6.283, r = 40 + rnd() * 220, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ground(x, z) > SEA + 0.4 && clear(x, z, 3)) { rock(x, z, 0.6 + rnd() * 1.5); if (i % 4 === 0) spot(x + 2.2, ground(x + 2.2, z), z, false); } }
+  // Abrigos entre uma região e outra: muro quebrado, sacos de areia, fardos ou carroceria, para ter onde se cobrir no caminho
+  for (const [px, py, kind] of [[222, 318, 0], [300, 350, 1], [350, 330, 2], [402, 398, 0], [452, 410, 1], [420, 250, 3], [530, 268, 0], [600, 392, 1], [470, 556, 2], [420, 524, 0], [350, 520, 3], [300, 516, 1], [212, 398, 2], [180, 410, 0], [120, 300, 3], [250, 226, 1], [270, 180, 0], [440, 176, 2], [540, 430, 3], [400, 574, 1], [258, 440, 0], [96, 420, 2], [330, 190, 0], [626, 312, 1]]) {
+    const [x, z] = M(px, py); if (ground(x, z) < SEA + 1 || !clear(x, z, 5, 4)) continue; const turn = Math.floor(rnd() * 4) * 90, p = P.at(x, z, turn, ground(x, z)), brick = { color: C.brick, kind: K.wall }, bag = { color: C.sand, kind: K.wall, surface: 'sand' };
+    if (kind === 0) { p(-4, 1.2, -0.15, 0.15, -1.4, 1.5, brick); p(-4, -2.2, -0.15, 0.15, 1.5, 2.5, brick); p(-4, -3.7, 0.15, 3.6, -1.4, 1.9, brick); p(2.6, 4, -0.15, 0.15, -1.4, 0.9, brick); }
+    else if (kind === 1) { p(-2, 2, -0.4, 0.4, -0.8, 1.05, bag); p(-2.7, -2, -0.4, 1.4, -0.8, 1.05, bag); p(2, 2.7, -0.4, 1.4, -0.8, 1.05, bag); }
+    else if (kind === 2) for (const [u, v, h] of [[0, 0, 1.2], [2.1, 0.3, 1.2], [0.9, 1.7, 1.2]]) p(u - 0.95, u + 0.95, v - 0.65, v + 0.65, -0.8, h, { color: C.hay, kind: K.wood, surface: 'wood' });
+    else container(x, z, turn, undefined, null, true);
+  }
+  for (let i = 0; i < 165; i++) { const a = rnd() * 6.283, r = 40 + rnd() * 265, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ground(x, z) > SEA + 0.4 && clear(x, z, 3)) { rock(x, z, 0.6 + rnd() * 1.5); if (i % 4 === 0) spot(x + 2.2, ground(x + 2.2, z), z, false); } }
 
   for (const [px, py, up, wide] of HILLS.slice(1)) for (let i = 0; i < 4; i++) { const [cx, cz] = M(px, py), a = i * 1.7 + px, r = wide * (0.08 + i * 0.1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (up > 6 && ground(x, z) > SEA + 2 && clear(x, z, 3.5)) rock(x, z, 1.5 + rnd() * 1.1); } // pedras grandes no alto, para ter onde se esconder
 
@@ -343,30 +354,30 @@ function build(flats) {
     return true;
   }
   const grove = regions.find((q) => q.id === 'floresta');
-  for (let i = 0; i < 2400 && trees.length < 470; i++) { // floresta densa no sudoeste, arvoredo leve no resto
-    const wood = i < 520, a = rnd() * 6.283, r = Math.sqrt(rnd()) * (wood ? 58 : 270), x = (wood ? grove.x - 4 : 0) + Math.cos(a) * r, z = (wood ? grove.z + 6 : 0) + Math.sin(a) * r, y = ground(x, z);
+  for (let i = 0; i < 3600 && trees.length < 640; i++) { // floresta densa no sudoeste, arvoredo leve no resto
+    const wood = i < 640, a = rnd() * 6.283, r = Math.sqrt(rnd()) * (wood ? 68 : 324), x = (wood ? grove.x - 4 : 0) + Math.cos(a) * r, z = (wood ? grove.z + 6 : 0) + Math.sin(a) * r, y = ground(x, z);
     if (y < SEA + 1.6 || !clear(x, z, 1.6) || regions.some((q) => !wood && q !== grove && q.id !== 'radio' && Math.hypot(x - q.x, z - q.z) < q.r - 3) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6)) continue;
     tree(x, z, wood ? (rnd() < 0.7 ? 'pine' : 'leaf') : noise(x * 0.02, z * 0.02) > 0.5 ? 'pine' : 'leaf', 0.8 + rnd() * 0.6);
   }
-  for (let i = 0; i < 9000 && palms < 60; i++) { const x = (rnd() * 2 - 1) * 270, z = (rnd() * 2 - 1) * 250, y = ground(x, z); if (y > SEA + 0.5 && y < SEA + 2.4 && clear(x, z, 1.5) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5)) tree(x, z, 'palm', 0.85 + rnd() * 0.4); }
-  for (const t of trees) P.box(t.x - 0.22, t.x + 0.22, t.z - 0.22, t.z + 0.22, t.y - 0.4, t.y + 3.4 * t.s, { draw: false, surface: 'wood', ray: true });
+  for (let i = 0; i < 9000 && palms < 76; i++) { const x = (rnd() * 2 - 1) * 324, z = (rnd() * 2 - 1) * 300, y = ground(x, z); if (y > SEA + 0.5 && y < SEA + 2.4 && clear(x, z, 1.5) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5)) tree(x, z, 'palm', 0.85 + rnd() * 0.4); }
+  for (const t of trees) P.box(t.x - 0.22 * t.s, t.x + 0.22 * t.s, t.z - 0.22 * t.s, t.z + 0.22 * t.s, t.y - 0.4, t.y + 3.4 * t.s, { draw: false, surface: 'wood', ray: true, hard: true }); // o tronco segura qualquer bala; a copa, nenhuma
 
   // Aparelhos de ressurreição: três nas margens em volta da Fábrica e um em cada região rara, sempre fora do caminho
   for (const [x, z] of [M(272, 352), M(424, 316), M(484, 412), M(548, 520), M(196, 540), M(545, 205)]) devices.push({ x, y: ground(x, z), z });
   for (const r of regions) for (let i = 0; i < (r.id === 'floresta' ? 14 : 6); i++) { const a = rnd() * 6.283, d = r.r * (0.5 + rnd() * 0.8), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; region = regions.indexOf(r); if (ground(x, z) > SEA + 0.4 && !chunks[region].solids.some((s) => x > s.x0 - 0.5 && x < s.x1 + 0.5 && z > s.z0 - 0.5 && z < s.z1 + 0.5) && !holes.some((h) => x > h.x0 - 1 && x < h.x1 + 1 && z > h.z0 - 1 && z < h.z1 + 1)) spot(x, ground(x, z), z, false); }
 
-  // Arbustos: só visuais, em moitas. Sorteio próprio, para não mudar o resto do mapa.
-  const bushes = []; for (let i = 0; i < 4000 && bushes.length < 420; i++) {
-    const q = (k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, x = (q(1) * 2 - 1) * 262, z = (q(2) * 2 - 1) * 250, y = ground(x, z);
-    if (y > SEA + 1.7 && noise(x * 0.045 + 7, z * 0.045) > 0.52 && clear(x, z, 1.1)) bushes.push({ x, y, z, s: 0.8 + q(3) * 0.7, turn: q(4) * 6.283 });
+  // Arbustos: ninguém esbarra e a bala passa inteira; os grandes escondem quem entra agachado ou deitado, até dos bots. Sorteio próprio, para não mudar o resto do mapa.
+  const bushes = []; for (let i = 0; i < 6000 && bushes.length < 600; i++) {
+    const q = (k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, x = (q(1) * 2 - 1) * 314, z = (q(2) * 2 - 1) * 300, y = ground(x, z);
+    if (y > SEA + 1.7 && noise(x * 0.045 + 7, z * 0.045) > 0.52 && !bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 0.6)) { const big = q(5) < 0.4, s = big ? 1.9 + q(3) * 0.6 : 0.8 + q(3) * 0.6; if (clear(x, z, s * 0.95 + 0.15, s + 1.4)) bushes.push({ x, y, z, s, turn: q(4) * 6.283 }); } // nunca encosta em parede
   }
   const E = HALF - 18, solids = chunks.flatMap((c) => c.solids), wallO = { draw: false, ray: false };
   for (const [a, b, c, d] of [[-E - 2, -E, -E, E], [E, E + 2, -E, E], [-E, E, -E - 2, -E], [-E, E, E, E + 2]]) solids.push({ x0: a, x1: b, z0: c, z1: d, y0: 0, y1: 60, axis: null, h0: 60, h1: 60, surface: 'sand', move: true, ...wallO });
   return {
     half: HALF, BOUNDS: { minX: -E, maxX: E, minZ: -E, maxZ: E }, capTop: 60, texel: 4, bare: true, terrain, chunks, trees, bushes, solids,
-    floors: [{ x0: -HALF, x1: HALF, z0: -HALF, z1: HALF, surface: 'sand' }], decals: [], shadow: [285, 260, 340, -240], shadowScale: 3, shadowBias: -0.0007,
+    floors: [{ x0: -HALF, x1: HALF, z0: -HALF, z1: HALF, surface: 'sand' }], decals: [], shadow: [342, 312, 400, -290], shadowScale: 3, shadowBias: -0.0007,
     spawn: { x: 0, y: ground(0, 60), z: 60, yaw: 0 }, bots: [], menuCamera: { position: [70, 38, 118], target: [0, 8, 20] },
-    info: { ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } },
+    info: { bushes, ladders, foot, regions, loot, posts, chests, nooks, devices, pits, spawns: { tr: [{ x: 0, y: 30, z: 60, yaw: 0 }], ct: [{ x: 0, y: 30, z: 60, yaw: 0 }] } },
   };
 }
 const DECOR = { move: false, ray: false, surface: 'wood' }, RUGS = [0x8a4038, 0x3f5f74, 0x6b7050, 0xa07a3c, 0x5d4a66]; // enfeite: só aparência, não segura corpo nem tiro

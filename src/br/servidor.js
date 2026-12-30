@@ -19,12 +19,12 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   const list = [...actors.values()], teams = [...new Set(list.map((a) => a.team))];
 
   // ---------- Sorteios da partida ----------
-  const a = rnd() * 6.283, last = { x: Math.cos(a) * rnd() ** 0.5 * 150, z: Math.sin(a) * rnd() ** 0.5 * 120 };
+  const a = rnd() * 6.283, last = { x: Math.cos(a) * rnd() ** 0.5 * 180, z: Math.sin(a) * rnd() ** 0.5 * 144 };
   for (let i = 0; i < 30 && ground(last.x, last.z) < 5.4; i++) { last.x *= 0.85; last.z *= 0.85; }
   const zone = { x: 0, z: 0, r: 999 }, code = R.nuclearCode(rnd);
   const secret = parts.secret ? Math.floor(rnd() * info.pits.length) : -1; // a única sala que existe de verdade nesta partida
   const computer = parts.nuke && info.nooks.length ? info.nooks[Math.floor(rnd() * info.nooks.length)] : null;
-  const angle = rnd() * 6.283, side = (rnd() - 0.5) * 120, plane = { x: Math.cos(angle) * -390 - Math.sin(angle) * side, z: Math.sin(angle) * -390 + Math.cos(angle) * side, dx: Math.cos(angle), dz: Math.sin(angle), speed: 21, y: 128, long: 780 };
+  const angle = rnd() * 6.283, side = (rnd() - 0.5) * 144, plane = { x: Math.cos(angle) * -468 - Math.sin(angle) * side, z: Math.sin(angle) * -468 + Math.cos(angle) * side, dx: Math.cos(angle), dz: Math.sin(angle), speed: 25, y: 128, long: 936 };
 
   // ---------- Itens ----------
   function put(it, x, y, z, spread = 0) {
@@ -156,7 +156,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     const burn = R.zoneDamage(time, mode);
     for (const p of list) {
       if (p.shield > 0) p.shield -= dt; if (p.boost > 0) p.boost = Math.max(0, p.boost - dt);
-      if (p.state === 'wait' && (p.left -= dt) <= 0) { p.state = 'air'; p.hp = 100; p.shield = 60; p.hurt.clear(); const q = rnd() * 6.283, r = Math.min(zone.r * 0.6, 150) * Math.sqrt(rnd()), mate = mates(p).find((o) => o.state === 'play'), at = mate ? mate.pos : { x: zone.x + Math.cos(q) * r, z: zone.z + Math.sin(q) * r }; say('back', { id: p.id, x: at.x + (mate ? rnd() * 20 - 10 : 0), z: at.z + (mate ? rnd() * 20 - 10 : 0) }); continue; }
+      if (p.state === 'wait' && (p.left -= dt) <= 0) { p.state = 'air'; p.hp = 100; p.shield = 60; p.hurt.clear(); const q = rnd() * 6.283, r = Math.min(zone.r * 0.6, 180) * Math.sqrt(rnd()), mate = mates(p).find((o) => o.state === 'play'), at = mate ? mate.pos : { x: zone.x + Math.cos(q) * r, z: zone.z + Math.sin(q) * r }; say('back', { id: p.id, x: at.x + (mate ? rnd() * 20 - 10 : 0), z: at.z + (mate ? rnd() * 20 - 10 : 0) }); continue; }
       if (p.state === 'down') {
         if (p.helper) { if (p.helper.state !== 'play' || !near(p.helper, p.pos)) stopHelp(p); else if ((p.helped += dt) >= R.RAISE) { p.helper.assists++; raise(p, 50, p.helper, 'friend'); continue; } } // o relógio para enquanto alguém ajuda
         else if ((p.left -= dt) <= 0) { fall(p, null, p.downWeapon); continue; }
@@ -165,7 +165,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       if (Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) > zone.r) { if ((p.tick += dt) >= 1) { p.tick -= 1; hurt(p, null, 'zona', 'torso', burn * (p.boost > 0 ? R.BOOST.zone : 1)); } } else p.tick = 0;
     }
     if (dropN < mode.drops.length && time >= mode.drops[dropN]) {
-      let x = 0, z = 0; for (let i = 0; i < 60; i++) { const q = rnd() * 6.283, r = zone.r * 0.8 * Math.sqrt(rnd()); x = zone.x + Math.cos(q) * Math.min(r, 210); z = zone.z + Math.sin(q) * Math.min(r, 210); if (ground(x, z) > 5.2 && (!ground.clear || ground.clear(x, z))) break; }
+      let x = 0, z = 0; for (let i = 0; i < 60; i++) { const q = rnd() * 6.283, r = zone.r * 0.8 * Math.sqrt(rnd()); x = zone.x + Math.cos(q) * Math.min(r, 252); z = zone.z + Math.sin(q) * Math.min(r, 252); if (ground(x, z) > 5.2 && (!ground.clear || ground.clear(x, z))) break; }
       const c = { i: dropN++, x, z, y: ground(x, z), land: time + 18, open: false }; crates.push(c); say('airdrop', { ...c });
     }
     if (time > mode.zone.close + 40) { for (const p of list) if (p.state === 'play') hurt(p, null, 'zona', 'torso', 40 * dt); } // ninguém segura a partida para sempre
