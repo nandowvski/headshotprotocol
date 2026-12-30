@@ -35,7 +35,8 @@ const wrap = (a) => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Ma
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-export function createBots({ smoke = null, world, characters, player, match, bus }) {
+/** net: bots de uma sala online. O servidor desconta o colete, e o minimapa não ganha inimigo visto (online ninguém tem isso). */
+export function createBots({ smoke = null, world, characters, player, match, bus, net = false }) {
   const nav = createNav(world, { crouchHeight: CROUCH });
   const brains = [], units = []; // units: todos que podem ser vistos, com o jogador no fim
   const me = { c: null, isPlayer: true, index: 0, side: 'tr', alive: false, pos: player.state.position, vel: player.state.velocity, height: STAND, noisy: 0 };
@@ -154,7 +155,7 @@ export function createBots({ smoke = null, world, characters, player, match, bus
     for (const s of mid.spots) s.owner = null;
     characters.list.forEach((c, i) => {
       const u = { c, isPlayer: false, index: i, side: c.side, alive: c.alive, pos: c.position, vel: c.velocity, height: STAND, noisy: 0, seenT: -99 };
-      units.push(u); c.seen = false; if (!c.brain) return;
+      units.push(u); c.seen = false; if (!c.brain || c.net) return; // c.net: gente
       const b = newBrain(c, i); b.unit = u; b.taste = rnd(0.2, 9); b.yaw = c.yaw; b.sightT = i * 0.009; b.thinkT = i * 0.021; b.lastX = c.position.x; b.lastZ = c.position.z;
       brains.push(b);
     });
@@ -315,6 +316,7 @@ export function createBots({ smoke = null, world, characters, player, match, bus
   function hear(b, p, error) { const n = b.noise; n.t = clock; n.x = p.x + rnd(-error, error); n.y = p.y; n.z = p.z + rnd(-error, error); }
   function noise(side, p, range) { for (const b of brains) if (b.c.alive && b.c.side !== side && !b.target && flat(b.c.position, p) < range) hear(b, p, 2.5); }
   bus.on('shot', (e) => { if (ready && match.active && me.alive && e.origin) noise(me.side, e.origin, CONFIG.hearShot); });
+  bus.on('botShot', (e) => { if (ready && match.active && e.character?.net) noise(e.character.side, e.character.position, CONFIG.hearShot); }); // tiro de outra pessoa da sala
   bus.on('footstep', (e) => { if (ready && match.active && e.gait === 'run' && e.position === player.state.position) noise(me.side, e.position, CONFIG.hearStep); });
   bus.on('death', (e) => { // CT caiu perto de um bomb: o resto do time fica sabendo e gira
     const c = e.character; if (!ready || !match.active || c?.side !== 'ct') return;
@@ -404,7 +406,7 @@ export function createBots({ smoke = null, world, characters, player, match, bus
       const k = cfg.headAlways && part === 'head' ? left / (moving ? GAME.moving.factor : 1) : left, side = hit === 'player' ? me.side : body.side;
       const amount = friendly(side === c.side ? 'ally' : 'enemy', shotDamage(cfg, part, limit, k));
       info.by = c; info.part = part; info.point = end; info.distance = limit; info.weapon = c.weapon; info.moving = moving; info.how = (c.onGround ? 0 : HOW.air) | (through ? HOW.wall : 0);
-      if (hit === 'player') player.damage?.(amount, info); else characters.damage(body, shield(c.weapon, part, amount, body), info); // o colete do jogador sai em player.damage
+      if (hit === 'player') player.damage?.(amount, info); else characters.damage(body, net ? amount : shield(c.weapon, part, amount, body), info); // o colete do jogador sai em player.damage
     }
   }
   let playerPart = '';
@@ -542,7 +544,7 @@ export function createBots({ smoke = null, world, characters, player, match, bus
       if (b.reload > 0) m.aim = 0;
       apply(b);
     }
-    shareView(dt);
+    if (!net) shareView(dt);
   }
   function prepare(b, st) { const w = b.wait; b.wait = 0; think(b, st); b.wait = w; }
   function apply(b) { const m = b.c.move; m.yaw = b.yaw; m.pitch = b.pitch; if (m.x === 0 && m.z === 0 && m.gait !== 'crouch') m.gait = 'idle'; }
@@ -556,5 +558,5 @@ export function createBots({ smoke = null, world, characters, player, match, bus
     for (let i = 0; i < units.length - 1; i++) { const u = units[i]; u.c.seen = u.alive && u.side !== me.side && clock - u.seenT < 0.45; }
   }
 
-  return { load, reset, update, setLevel, stats, nav, brains, CONFIG, get sites() { return sites; }, get mid() { return mid; }, get plan() { return plan; } };
+  return { load, reset, clear() { brains.length = units.length = 0; }, update, setLevel, stats, nav, brains, CONFIG, get sites() { return sites; }, get mid() { return mid; }, get plan() { return plan; } };
 }
