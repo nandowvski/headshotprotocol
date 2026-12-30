@@ -27,6 +27,25 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   let computer = null; // surge aos PC_TIME
   const angle = rnd() * 6.283, side = (rnd() - 0.5) * 144, plane = { x: Math.cos(angle) * -468 - Math.sin(angle) * side, z: Math.sin(angle) * -468 + Math.cos(angle) * side, dx: Math.cos(angle), dz: Math.sin(angle), speed: 25, y: 128, long: 936 };
 
+  // ---------- Zona vermelha ----------
+  const red = { x: 0, z: 0, r: 0, on: false }, bombs = [], craters = []; let bombIn = 0;
+  const inRed = (p) => red.on && Math.hypot(p.x - red.x, p.z - red.z) < red.r + 6;
+  function raid(dt) {
+    R.redAt(time, mode, seed, red);
+    if (red.on && (bombIn -= dt) <= 0) { // cai dentro do círculo, já contando com o quanto ele anda
+      bombIn += mode.red.every * (0.6 + rnd() * 0.8); const w = R.redAt(time + R.BOMB.fall, mode, seed), q = rnd() * 6.283, r = w.r * Math.sqrt(rnd()), x = w.x + Math.cos(q) * r, z = w.z + Math.sin(q) * r, low = ground(x, z), y = Math.max(low, ground.top?.(x, z) ?? low);
+      const b = { x, y, z, t: time + R.BOMB.fall, roof: y > low + 0.8 || low < 4.2 }; bombs.push(b); say('bomb', { ...b });
+    }
+    while (bombs.length && bombs[0].t <= time) { const b = bombs.shift(); if (!b.roof && craters.length < 700) craters.push([b.x, b.z]); burst(b); }
+  }
+  /** Bomba: perto é queda na hora; mais longe machuca menos. Debaixo de um teto ninguém se machuca. */
+  function burst(b) {
+    for (const p of list) {
+      if (p.state !== 'play' || Math.abs(p.pos.y - b.y) > 6) continue; const d = flat(p.pos, b); if (d > R.BOMB.reach || ground.covered?.(p.pos)) continue;
+      hurt(p, null, 'bomba', 'torso', d < R.BOMB.kill ? 999 : R.BOMB.hurt * (1 - (d - R.BOMB.kill) / (R.BOMB.reach - R.BOMB.kill)), { direction: { x: (p.pos.x - b.x) / (d || 1), y: 0.3, z: (p.pos.z - b.z) / (d || 1) } });
+    }
+  }
+
   // ---------- Itens ----------
   function put(it, x, y, z, spread = 0) {
     const id = next++; let dx = 0, dz = 0;
@@ -127,7 +146,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
     help(p, m) { // começou ou largou de levantar alguém
       const q = actors.get(m.to); if (!q) return;
       if (!m.on) { if (q.helper === p) stopHelp(q); return; }
-      if (q.state !== 'down' || q.team !== p.team || p.state !== 'play' || q.helper || !near(p, q.pos)) return;
+      if (q.state !== 'down' || q.team !== p.team || p.state !== 'play' || q.helper || !near(p, q.pos) || inRed(q.pos)) return; // na zona vermelha não dá: só depois que ela passa
       q.helper = p; q.helped = 0; p.helping = q.id; say('help', { id: q.id, by: p.id, on: true });
     },
     device(p, m) { // em si mesmo caído, ou num amigo caído ao lado
@@ -158,13 +177,14 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
       const z = R.zoneAt(time + 60, mode, last), room = info.nooks.filter((n) => Math.hypot(n.x - z.x, n.z - z.z) < z.r - 6), l = room.length ? room : [info.nooks.reduce((m, n) => (Math.hypot(n.x - z.x, n.z - z.z) < Math.hypot(m.x - z.x, m.z - z.z) ? n : m))];
       const n = l[Math.floor(rnd() * l.length)]; computer = { x: n.x, y: n.y, z: n.z }; say('computer', { ...computer });
     }
+    raid(dt); if (phase !== 'play') return;
     const burn = R.zoneDamage(time, mode);
     for (const p of list) {
       if (p.shield > 0) p.shield -= dt; if (p.boost > 0) p.boost = Math.max(0, p.boost - dt);
       if (p.state === 'wait' && (p.left -= dt) <= 0) { p.state = 'air'; p.hp = 100; p.shield = 60; p.hurt.clear(); const q = rnd() * 6.283, r = Math.min(zone.r * 0.6, 180) * Math.sqrt(rnd()), mate = mates(p).find((o) => o.state === 'play'), at = mate ? mate.pos : { x: zone.x + Math.cos(q) * r, z: zone.z + Math.sin(q) * r }; say('back', { id: p.id, x: at.x + (mate ? rnd() * 20 - 10 : 0), z: at.z + (mate ? rnd() * 20 - 10 : 0) }); continue; }
       if (p.state === 'down') {
         if (p.helper) { if (p.helper.state !== 'play' || !near(p.helper, p.pos)) stopHelp(p); else if ((p.helped += dt) >= R.RAISE) { p.helper.assists++; raise(p, 50, p.helper, 'friend'); continue; } } // o relógio para enquanto alguém ajuda
-        else if ((p.left -= dt) <= 0) { fall(p, null, p.downWeapon); continue; }
+        else if (!inRed(p.pos) && (p.left -= dt) <= 0) { fall(p, null, p.downWeapon); continue; }
       }
       if (p.state !== 'play' && p.state !== 'down') continue;
       if (Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) > zone.r) { if ((p.tick += dt) >= 1) { p.tick -= 1; hurt(p, null, 'zona', 'torso', burn * (p.boost > 0 ? R.BOOST.zone : 1)); } } else p.tick = 0;
@@ -177,7 +197,7 @@ export function createServer({ info, mode: modeId, people, seed, ground, emit, p
   }
 
   return {
-    actors, list, items, chests, crates, panels, zone, last, plane, code, get computer() { return computer; }, mode, modeId, seed, update, hurt,
+    actors, list, items, chests, crates, panels, zone, red, craters, inRed, last, plane, code, get computer() { return computer; }, mode, modeId, seed, update, hurt,
     get warm() { return warm; }, set warm(v) { if (phase === 'warm') warm = v; },
     /** Foi embora de vez. */
     quit(id) { const p = actors.get(id); if (p && p.state !== 'out' && phase !== 'end') { p.hp = 0; fall(p, null, '', { final: true }); } },

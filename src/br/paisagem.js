@@ -202,5 +202,5 @@ export function createScenery(data, { sun, hemi, sunDir, noise }) {
     }
     return sheet;
   }
-  return { group, setDetail, mapImage, update(dt, eye) { time.value += dt; nature.update(dt, eye); } };
+  return { group, nature, setDetail, mapImage, update(dt, eye) { time.value += dt; nature.update(dt, eye); } };
 }

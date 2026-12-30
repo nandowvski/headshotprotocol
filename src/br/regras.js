@@ -79,8 +79,8 @@ export const PC_TIME = 120; // s até o computador nuclear surgir, já ligado, n
 export const POINTS = [10, 7, 5, 3, 2]; export const pointsFor = (place) => POINTS[place - 1] ?? 1;
 /** big: até 32; mini: 5 a 10. Tempos em segundos desde que o avião decola. */
 export const MODES = {
-  big: { name: 'Você e 32 bots', players: 33, zone: { wait: 45, close: 300 }, drops: [70, 130, 190, 245] },
-  mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, zone: { wait: 30, close: 215 }, drops: [60, 130] },
+  big: { name: 'Você e 32 bots', players: 33, red: { r: 44, start: 55, every: 0.85 }, zone: { wait: 45, close: 300 }, drops: [70, 130, 190, 245] },
+  mini: { name: 'Mínimo, 5 a 10 jogadores', players: 10, red: { r: 32, start: 45, every: 1.1 }, zone: { wait: 30, close: 215 }, drops: [60, 130] },
 };
 export const DEVICES = 10; // aparelhos de ressurreição espalhados, fora os dos drops
 export const TEAMS = { solo: 1, dupla: 2, esquadrao: 4 };
@@ -91,6 +91,13 @@ export function zoneAt(t, mode, last, out = {}) {
   const { wait, close } = mode.zone, u = Math.min(Math.max((t - wait) / (close - wait), 0), 1), k = 1 - (1 - u) ** 1.35;
   out.r = START + (END - START) * k; const m = Math.min(1, k * 1.12); out.x = last.x * m; out.z = last.z * m; return out;
 }
+/** Zona vermelha (Nando, 30/12): menor, sempre andando pela ilha toda, com bombas caindo do céu. O caminho sai só da semente, então é igual em todas as telas. */
+export function redAt(t, mode, seed, out = {}) {
+  const a = (seed % 6283) / 1000, b = ((seed >>> 8) % 6283) / 1000, u = t * (seed & 1 ? 1 : -1); out.on = t >= mode.red.start; out.r = mode.red.r;
+  out.x = 200 * Math.sin(a + u * 0.043) + 45 * Math.sin(b + u * 0.017); out.z = 185 * Math.sin(b + u * 0.031) + 40 * Math.cos(a + u * 0.021); return out;
+}
+/** kill: m em que a bomba derruba na hora quem está a céu aberto; reach: até onde ainda machuca; fall: s de queda; speed: m/s. */
+export const BOMB = { kill: 4.2, reach: 11, hurt: 90, fall: 2.2, speed: 48 };
 export const zoneDamage = (t, mode) => 3 + 8 * Math.min(1, Math.max(0, (t - mode.zone.wait) / (mode.zone.close - mode.zone.wait))); // por segundo fora
 
 // ---------- O que nasce ----------

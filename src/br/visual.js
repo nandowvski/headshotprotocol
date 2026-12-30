@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { matte } from '../look.js';
 import { worldItem } from '../view/world.js';
 import { NADES, TIERS } from './regras.js';
+import { createBombs } from './bombas.js';
 import { createSecrets } from './segredos.js';
 
 const NEAR = 38, MAX = 2400, CHUTE = 0.7;
@@ -53,7 +54,7 @@ const SHAPES = {
 const SCALE = { mm9: 0.72, c556: 0.76, c762: 0.8, c50: 0.86, bandagem: 0.62, avancada: 0.68, kit: 0.72, energetico: 0.78, device: 0.62 }, sizeOf = (k) => SCALE[k] ?? (k[0] === 'v' ? 0.86 : 0.82);
 const keyOf = (it) => (it.kind === 'gun' || it.kind === 'knife' ? it.what : it.kind === 'vest' || it.kind === 'helmet' ? `${it.kind}_${it.what}` : it.what);
 
-export function createVisual({ scene, camera, info }) {
+export function createVisual({ scene, camera, info, ground, nature }) {
   const root = new THREE.Group(); root.name = 'battle-royale'; scene.add(root);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), color = new THREE.Color();
   const solid = matte(0xffffff, { vertexColors: true });
@@ -130,7 +131,7 @@ export function createVisual({ scene, camera, info }) {
       if (up > 0) { p.set(c.x, c.y + up - 0.3, c.z); api.chute(p, 0, 1, 3, 1.45); }
     });
   }
-  const secrets = createSecrets({ root, info, blocks });
+  const secrets = createSecrets({ root, info, blocks }), bombs = createBombs({ root, blocks, ground, nature });
 
   // ---------- Avião e paraquedas ----------
   const G = 0x5f6a58, D = 0x3f463c, plane = new THREE.Mesh(blocks([[3, 3, 17, 0, 0, 0, G], [2.4, 2.4, 3, 0, -0.1, -9.6, G], [2.5, 0.9, 0.6, 0, 0.7, -10.6, 0x9fc3d8], [28, 0.4, 3.4, 0, 1.6, -1, D], [10, 0.3, 2, 0, 1.4, 8.6, D], [0.35, 4, 2.6, 0, 3, 8.6, G], [1.8, 1.2, 0.3, 0, -0.6, 8.7, 0x22252a],
@@ -156,7 +157,7 @@ export function createVisual({ scene, camera, info }) {
   const api = {
     /** Para os testes: quantos itens e brilhos foram desenhados, e as malhas dos baús. */
     get drawn() { return { items: far.count + Object.values(kinds).reduce((n, k) => n + k.mesh.count, 0), beams: beam.count, chests: [...boxes, ...lids] }; },
-    root, chests, plane, crates, secrets,
+    root, chests, plane, crates, secrets, bombs,
     dirty() { wait = 0; },
     zone(z) { wall.position.set(z.x, 0, z.z); wall.scale.set(z.r, 1, z.r); wall.material.uniforms.r.value = z.r * 6.283; },
     /** Todos os paraquedas abertos deste quadro, um por vez, entre begin e end. */
